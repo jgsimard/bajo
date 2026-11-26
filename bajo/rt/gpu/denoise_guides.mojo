@@ -13,7 +13,7 @@ from bajo.rt.denoise_guides import (
 )
 from bajo.rt.gpu.config import GpuRtSceneKind, _GpuRtKernelFormats
 from bajo.rt.gpu.views import GpuRtSceneView
-from bajo.rt.gpu.spectral_trace import spectral_trace_surface
+from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.textures import (
     _sample_gpu_lambertian,
     _sample_gpu_coated_albedo,
@@ -54,7 +54,7 @@ def _guide_kernel[
     var sampling = SamplingConfig(
         0, .INDEPENDENT, 1, 0, 1, UInt32(width), image_height=UInt32(height)
     )
-    var hit, primitive = spectral_trace_surface[.NORMALS, kind, Formats](
+    var hit, primitive = gpu_trace_surface[.NORMALS, kind, Formats](
         scene, ray, sampling, UInt32(i), 0, 1, 0.5
     )
     surfaces[unsafe_offset=i] = GuideLayout.MISS

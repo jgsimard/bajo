@@ -52,7 +52,7 @@ from bajo.rt.gpu.config import (
     GpuRtSceneKind,
 )
 from bajo.rt.gpu.spectral_state import GpuSpectralStateView
-from bajo.rt.gpu.spectral_trace import spectral_trace_surface
+from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.spectral_bsdf import load_spectral_material
 from bajo.rt.gpu.spectral_lighting import sample_spectral_light
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
@@ -379,7 +379,7 @@ def spectral_bounce_kernel[
             path.t_min,
             path.t_max,
         )
-        var hit, primitive = spectral_trace_surface[
+        var hit, primitive = gpu_trace_surface[
             integrator,
             scene_kind,
             Formats,

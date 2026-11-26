@@ -8,6 +8,7 @@ from max.gpu.host import DeviceContext
 from bajo.rt.gpu.config import _gpu_rt_kernel_formats
 from bajo.rt.gpu.scene_trace import _trace_scene_any
 from bajo.rt.gpu.views import GpuRtSceneView
+from bajo.rt.gpu.auto_renderer import GpuRtAutoRenderer
 from bajo.core import Rayf32
 from bajo.core.camera import Camera
 from bajo.core.aabb import compute_bounds
@@ -683,6 +684,14 @@ def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
             settings, camera, world.scene_data()
         )
         assert_equal(actual.pixels, expected.pixels)
+        var prepared = GpuRtAutoRenderer[rgb_only=True](
+            settings, camera, world.scene_data()
+        )
+        assert_true(prepared.scene_kind() == kind)
+        var retained = prepared.render[.NORMALS](settings, camera)
+        assert_equal(retained.pixels, expected.pixels)
+        var repeated = prepared.render[.NORMALS](settings, camera)
+        assert_equal(repeated.pixels, expected.pixels)
         var cpu = render_wavefront[.NORMALS, 1, PARALLEL=False](
             settings, camera, world
         )

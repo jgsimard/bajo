@@ -16,6 +16,12 @@ from bajo.rt.coated_diffuse import (
     _evaluate_coated_diffuse,
     _sample_coated_diffuse,
 )
+from bajo.core.sampled_spectrum import SampledSpectrum
+from bajo.rt.spectral_shading_types import SpectralCoatedParameters
+from bajo.rt.coated_spectral import (
+    _evaluate_coated_diffuse as _evaluate_spectral_coating,
+    _sample_coated_diffuse as _sample_spectral_coating,
+)
 
 
 def _parameters(index: Int) -> CoatedParameters[1]:
@@ -315,6 +321,112 @@ def test_shared_coating_matches_original_scalar_reference() raises:
                 assert_almost_equal(
                     actual[field], reference, atol=2e-6, rtol=2e-5
                 )
+
+
+def test_constant_spectra_preserve_rgb_coating_sampling_and_evaluation() raises:
+    var ray = normalize(Vec3f32[.WORLD](0.2, -0.1, -1))
+    var normal = Vec3f32[.WORLD](0, 0, 1)
+    var outgoing = normalize(Vec3f32[.WORLD](-0.3, 0.1, 1))
+    for kind in range(8):
+        var rgb = _parameters(kind)
+        rgb.layer_albedo = Vec3f32[.WORLD](rgb.layer_albedo.x)
+        rgb.conductor_eta = Vec3f32[.WORLD](rgb.conductor_eta.x)
+        rgb.conductor_k = Vec3f32[.WORLD](rgb.conductor_k.x)
+        var spectral = SpectralCoatedParameters[1](
+            rgb.roughness,
+            rgb.eta,
+            rgb.thickness,
+            SampledSpectrum[1](rgb.layer_albedo.x),
+            rgb.g,
+            rgb.max_depth,
+            rgb.n_samples,
+            SampledSpectrum[1](rgb.conductor_eta.x),
+            SampledSpectrum[1](rgb.conductor_k.x),
+            rgb.conductor_roughness,
+        )
+        var evaluated = _evaluate_coated_diffuse(
+            ray,
+            normal,
+            Vec3f32[.WORLD](0.6),
+            rgb,
+            outgoing,
+            estimator_seed=173,
+        )
+        var spectral_evaluated = _evaluate_spectral_coating(
+            ray,
+            normal,
+            SampledSpectrum[1](0.6),
+            spectral,
+            outgoing,
+            estimator_seed=173,
+        )
+        assert_almost_equal(
+            evaluated.pdf[0], spectral_evaluated.pdf[0], atol=1e-6
+        )
+        for channel in range(4):
+            assert_almost_equal(
+                evaluated.value.x[0],
+                spectral_evaluated.value[channel][0],
+                atol=1e-5,
+            )
+        for sample in range(16):
+            var u = Float32(sample + 1) / 17
+            var v = Float32((sample * 7) % 16 + 1) / 17
+            var sampled = _sample_coated_diffuse(
+                ray, normal, Vec3f32[.WORLD](0.6), rgb, u, v, estimator_seed=173
+            )
+            var spectral_sampled = _sample_spectral_coating(
+                ray,
+                normal,
+                SampledSpectrum[1](0.6),
+                spectral,
+                u,
+                v,
+                estimator_seed=173,
+            )
+            assert_equal(sampled.ok, spectral_sampled.ok)
+            assert_equal(sampled.delta, spectral_sampled.delta)
+            assert_almost_equal(
+                sampled.pdf[0], spectral_sampled.pdf[0], atol=1e-5
+            )
+            for axis in range(3):
+                assert_almost_equal(
+                    sampled.direction[axis][0],
+                    spectral_sampled.direction[axis][0],
+                    atol=1e-6,
+                )
+            for channel in range(4):
+                assert_almost_equal(
+                    sampled.weight.x[0],
+                    spectral_sampled.weight[channel][0],
+                    atol=1e-5,
+                )
+
+
+def test_spectral_coating_keeps_four_distinct_conductor_channels() raises:
+    var p = SpectralCoatedParameters[1]()
+    p.eta = 1
+    p.thickness = 0
+    p.conductor_eta = SampledSpectrum[1](1, 2, 3, 4)
+    p.conductor_k = SampledSpectrum[1](2, 3, 4, 5)
+    var sampled = _sample_spectral_coating(
+        Vec3f32[.WORLD](0, 0, -1),
+        Vec3f32[.WORLD](0, 0, 1),
+        SampledSpectrum[1](1),
+        p,
+        0.2,
+        0.7,
+    )
+    assert_true(sampled.ok[0])
+    assert_true(sampled.delta[0])
+    assert_equal(sampled.pdf[0], Float32(1))
+    for channel in range(4):
+        var eta = Float32(channel + 1)
+        var k = Float32(channel + 2)
+        var expected = ((eta - 1) * (eta - 1) + k * k) / (
+            (eta + 1) * (eta + 1) + k * k
+        )
+        assert_almost_equal(sampled.weight[channel][0], expected, atol=1e-6)
 
 
 def run_tests[_discovery: Bool = True]() raises:

@@ -20,9 +20,8 @@ from bajo.rt.cpu.wavefront import (
 )
 from bajo.bvh.cpu import CpuTraversalMode
 from bajo.rt.cpu.scene import CpuScene
-from bajo.rt.gpu.prepared_renderer import GpuRtPreparedRenderer
+from bajo.rt.gpu.auto_renderer import GpuRtAutoRenderer
 from bajo.rt.preview_types import PreviewResult
-from bajo.rt.gpu.config import GpuRtSceneKind
 from bajo.viewer.core import ViewerScene
 from .debug import DebugBox, cpu_bvh_boxes
 from .preview import CpuPreviewAccumulator
@@ -31,9 +30,9 @@ from .notification import create_notification, notify, wait_notification
 
 
 def _render_backend[
-    integrator: Integrator, kind: GpuRtSceneKind
+    integrator: Integrator
 ](
-    mut renderer: GpuRtPreparedRenderer[kind],
+    mut renderer: GpuRtAutoRenderer[],
     settings: RenderSettings,
     camera: Camera,
     preview: Bool,
@@ -57,25 +56,11 @@ def _render_backend[
 
 struct GpuBackend:
     var preview_result: Optional[PreviewResult]
-    var spheres: Optional[GpuRtPreparedRenderer[.SPHERES]]
-    var triangles: Optional[GpuRtPreparedRenderer[.TRIANGLES]]
-    var spheres_triangles: Optional[GpuRtPreparedRenderer[.SPHERES_TRIANGLES]]
-    var instances: Optional[GpuRtPreparedRenderer[.INSTANCES]]
-    var spheres_instances: Optional[GpuRtPreparedRenderer[.SPHERES_INSTANCES]]
-    var triangles_instances: Optional[
-        GpuRtPreparedRenderer[.TRIANGLES_INSTANCES]
-    ]
-    var all: Optional[GpuRtPreparedRenderer[.ALL]]
+    var renderer: Optional[GpuRtAutoRenderer[]]
 
     def __init__(out self):
         self.preview_result = {}
-        self.spheres = {}
-        self.triangles = {}
-        self.spheres_triangles = {}
-        self.instances = {}
-        self.spheres_instances = {}
-        self.triangles_instances = {}
-        self.all = {}
+        self.renderer = {}
 
     def render[
         integrator: Integrator
@@ -91,127 +76,21 @@ struct GpuBackend:
     ) raises -> RenderResult:
         self.preview_result = {}
         var preparation_t0 = perf_counter_ns()
-        ref data = scene.scene_data()
-        var mask = (
-            Int(len(data.spheres()) > 0)
-            + 2 * Int(len(data.triangle_vertices()) > 0)
-            + 4 * Int(len(data.triangle_instances()) > 0)
+        if not self.renderer:
+            self.renderer = GpuRtAutoRenderer(
+                settings, camera, scene.scene_data()
+            )
+        return _render_backend[integrator](
+            self.renderer.value(),
+            settings,
+            camera,
+            preview,
+            generation,
+            self.preview_result,
+            denoise,
+            refresh,
+            Int(perf_counter_ns() - preparation_t0),
         )
-        match mask:
-            case 1:
-                if not self.spheres:
-                    self.spheres = GpuRtPreparedRenderer[.SPHERES](
-                        settings, camera, data
-                    )
-                return _render_backend[integrator](
-                    self.spheres.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 2:
-                if not self.triangles:
-                    self.triangles = GpuRtPreparedRenderer[.TRIANGLES](
-                        settings, camera, data
-                    )
-                return _render_backend[integrator](
-                    self.triangles.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 3:
-                if not self.spheres_triangles:
-                    self.spheres_triangles = GpuRtPreparedRenderer[
-                        .SPHERES_TRIANGLES
-                    ](settings, camera, data)
-                return _render_backend[integrator](
-                    self.spheres_triangles.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 4:
-                if not self.instances:
-                    self.instances = GpuRtPreparedRenderer[.INSTANCES](
-                        settings, camera, data
-                    )
-                return _render_backend[integrator](
-                    self.instances.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 5:
-                if not self.spheres_instances:
-                    self.spheres_instances = GpuRtPreparedRenderer[
-                        .SPHERES_INSTANCES
-                    ](settings, camera, data)
-                return _render_backend[integrator](
-                    self.spheres_instances.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 6:
-                if not self.triangles_instances:
-                    self.triangles_instances = GpuRtPreparedRenderer[
-                        .TRIANGLES_INSTANCES
-                    ](settings, camera, data)
-                return _render_backend[integrator](
-                    self.triangles_instances.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case 7:
-                if not self.all:
-                    self.all = GpuRtPreparedRenderer[.ALL](
-                        settings, camera, data
-                    )
-                return _render_backend[integrator](
-                    self.all.value(),
-                    settings,
-                    camera,
-                    preview,
-                    generation,
-                    self.preview_result,
-                    denoise,
-                    refresh,
-                    Int(perf_counter_ns() - preparation_t0),
-                )
-            case _:
-                raise Error("scene has no supported geometry")
 
 
 struct CompletedFrame:

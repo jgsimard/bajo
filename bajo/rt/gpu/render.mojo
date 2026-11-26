@@ -3,13 +3,13 @@ from bajo.rt.gpu.spectral_render import spectral_capture_samples_kernel
 
 from std.time import perf_counter_ns
 from std.math import ceildiv
-from bajo.rt.gpu.views import gpu_rt_trace_queue_view
+
 from bajo.rt.gpu.spectral_render import (
     spectral_initialize_kernel,
     spectral_bounce_kernel,
     spectral_resolve_kernel,
 )
-from bajo.rt.render_types import SamplingConfig
+
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from bajo.core.camera import Camera
@@ -30,7 +30,6 @@ from bajo.rt.gpu.config import (
 from bajo.rt.gpu.resources import (
     GpuRtRenderTarget,
     download_gpu_pixels,
-    enqueue_gpu_wavefront,
     _enqueue_gpu_primary,
 )
 from bajo.rt.gpu.scene import GpuRtScene, prepare_gpu_scene
@@ -39,14 +38,17 @@ from bajo.rt.gpu.wavefront_contract import (
     enqueue_wavefront_advance,
 )
 from bajo.core.color import Color
-from bajo.rt.render_types import (
-    RenderResult,
-    RenderSettings,
-    RenderTimings,
-)
+from bajo.rt.render_types import RenderResult, RenderSettings, RenderTimings
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
+from bajo.rt.gpu.scheduler import (
+    _enqueue_gpu_rgb_chunk,
+    enqueue_gpu_chunks,
+    gpu_rt_bounce_queue_view,
+)
 from bajo.rt.material_types import Integrator
+from bajo.rt.film import FilmResponse
 from bajo.rt.scene_data import SceneData
+from bajo.rt.gpu.dispatch import GPU_RT_SCENE_KINDS, gpu_rt_scene_kind
 
 
 def _validate_rgb_settings(settings: RenderSettings) raises:
@@ -156,6 +158,85 @@ def _enqueue_scene_primary_bounce[
     )
 
 
+def _enqueue_scene_spectral_chunk[
+    integrator: Integrator,
+    kind: GpuRtSceneKind,
+    sphere_format: GpuRtBvhFormat,
+    triangle_format: GpuRtBvhFormat,
+    tlas_format: GpuRtBvhFormat,
+    blas_format: GpuRtBvhFormat,
+](
+    ctx: DeviceContext,
+    mut target: GpuRtRenderTarget,
+    world: GpuRtScene[
+        kind, sphere_format, triangle_format, tlas_format, blas_format
+    ],
+    settings: RenderSettings,
+    sampling: GpuRtSamplingConfig,
+    film: FilmResponse,
+    sample_begin: Int,
+    count: Int,
+) raises:
+    comptime Formats = _gpu_rt_kernel_formats[
+        kind, sphere_format, triangle_format, tlas_format, blas_format
+    ]
+    _enqueue_gpu_primary[integrator](ctx, target, sampling, sample_begin, count)
+    var state = target.spectral.value().view(UInt32(sample_begin))
+    ctx.enqueue_function[spectral_initialize_kernel](
+        state,
+        sampling,
+        Int32(count),
+        grid_dim=ceildiv(count, 128),
+        block_dim=128,
+    )
+    for bounce in range(settings.max_depth + 1):
+        var queues = gpu_rt_bounce_queue_view(target.arena, bounce)
+        ctx.enqueue_function[
+            spectral_bounce_kernel[
+                integrator,
+                kind,
+                Formats,
+            ]
+        ](
+            world.view(),
+            queues,
+            state,
+            sampling,
+            UInt32(bounce),
+            UInt32(settings.max_depth),
+            grid_dim=min(ceildiv(count, 128), 2048),
+            block_dim=128,
+        )
+        enqueue_wavefront_advance(ctx, target.arena)
+    ctx.enqueue_function[spectral_resolve_kernel](
+        state,
+        target.arena.sample_radiance.unsafe_ptr()
+        .unsafe_mut_cast[False]()
+        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        target.pixels.unsafe_ptr()
+        .unsafe_mut_cast[True]()
+        .unsafe_origin_cast[MutUntrackedOrigin](),
+        Int32(settings.samples_per_pixel),
+        Int32(count),
+        film,
+        grid_dim=ceildiv(count // settings.samples_per_pixel, 128),
+        block_dim=128,
+    )
+    if target.denoise_samples:
+        ctx.enqueue_function[spectral_capture_samples_kernel](
+            state,
+            target.arena.sample_radiance.unsafe_ptr()
+            .unsafe_mut_cast[False]()
+            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            target.denoise_samples.value().colors,
+            target.denoise_samples.value().weights,
+            Int32(count),
+            film,
+            grid_dim=ceildiv(count, 128),
+            block_dim=128,
+        )
+
+
 def enqueue_render_gpu[
     integrator: Integrator = .PATH,
     kind: GpuRtSceneKind = .ALL,
@@ -175,9 +256,6 @@ def enqueue_render_gpu[
     sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
 ) raises:
     """Submit any prepared scene through one compile-time-specialized path."""
-    comptime Formats = _gpu_rt_kernel_formats[
-        kind, sphere_format, triangle_format, tlas_format, blas_format
-    ]
     comptime if Integrator.is_path_tracing[integrator]:
         if settings.color_mode == .SPECTRAL:
             target.validate_compatible(settings)
@@ -186,89 +264,17 @@ def enqueue_render_gpu[
                     "spectral GPU rendering requires scene.enable_spectral(ctx)"
                 )
             target.ensure_spectral(ctx)
-            target.filter.update(ctx, settings.filter)
-            var fixed = SamplingConfig.from_settings(settings)
-            fixed.filter = target.filter.view()
-            var sampling = GpuRtSamplingConfig(fixed, sample_offset)
-            var film = settings.film.prepared_spectral()
-            for sample_begin in range(
-                0, target.sample_count, target.arena.capacity
-            ):
-                var count = min(
-                    target.arena.capacity, target.sample_count - sample_begin
-                )
-                _enqueue_gpu_primary[integrator](
-                    ctx, target, sampling, sample_begin, count
-                )
-                var state = target.spectral.value().view(UInt32(sample_begin))
-                ctx.enqueue_function[spectral_initialize_kernel](
-                    state,
-                    sampling,
-                    Int32(count),
-                    grid_dim=ceildiv(count, 128),
-                    block_dim=128,
-                )
-                for bounce in range(settings.max_depth + 1):
-                    var queues = gpu_rt_trace_queue_view(
-                        target.arena,
-                        target.arena.path_a.path_ids,
-                        target.arena.path_a.fields,
-                        target.arena.path_b.path_ids,
-                        target.arena.path_b.fields,
-                    )
-                    if bounce % 2 != 0:
-                        queues = gpu_rt_trace_queue_view(
-                            target.arena,
-                            target.arena.path_b.path_ids,
-                            target.arena.path_b.fields,
-                            target.arena.path_a.path_ids,
-                            target.arena.path_a.fields,
-                        )
-                    queues.sample_base = UInt32(sample_begin)
-                    ctx.enqueue_function[
-                        spectral_bounce_kernel[
-                            integrator,
-                            kind,
-                            Formats,
-                        ]
-                    ](
-                        world.view(),
-                        queues,
-                        state,
-                        sampling,
-                        UInt32(bounce),
-                        UInt32(settings.max_depth),
-                        grid_dim=min(ceildiv(count, 128), 2048),
-                        block_dim=128,
-                    )
-                    enqueue_wavefront_advance(ctx, target.arena)
-                ctx.enqueue_function[spectral_resolve_kernel](
-                    state,
-                    target.arena.sample_radiance.unsafe_ptr()
-                    .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmUntrackedOrigin](),
-                    target.pixels.unsafe_ptr()
-                    .unsafe_mut_cast[True]()
-                    .unsafe_origin_cast[MutUntrackedOrigin](),
-                    Int32(settings.samples_per_pixel),
-                    Int32(count),
-                    film,
-                    grid_dim=ceildiv(count // settings.samples_per_pixel, 128),
-                    block_dim=128,
-                )
-                if target.denoise_samples:
-                    ctx.enqueue_function[spectral_capture_samples_kernel](
-                        state,
-                        target.arena.sample_radiance.unsafe_ptr()
-                        .unsafe_mut_cast[False]()
-                        .unsafe_origin_cast[ImmUntrackedOrigin](),
-                        target.denoise_samples.value().colors,
-                        target.denoise_samples.value().weights,
-                        Int32(count),
-                        film,
-                        grid_dim=ceildiv(count, 128),
-                        block_dim=128,
-                    )
+            enqueue_gpu_chunks[
+                _enqueue_scene_spectral_chunk[
+                    integrator,
+                    kind,
+                    sphere_format,
+                    triangle_format,
+                    tlas_format,
+                    blas_format,
+                ],
+                spectral=True,
+            ](ctx, target, world, settings, sample_offset)
             return
     _enqueue_render_gpu_rgb[
         integrator,
@@ -301,28 +307,30 @@ def _enqueue_render_gpu_rgb[
     sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
 ) raises:
     """Shared RGB scheduler; mode-aware entry points also use this path."""
-    enqueue_gpu_wavefront[
-        integrator,
-        _enqueue_scene_primary_bounce[
+    enqueue_gpu_chunks[
+        _enqueue_gpu_rgb_chunk[
             integrator,
-            kind,
-            sphere_format,
-            triangle_format,
-            tlas_format,
-            blas_format,
-            MAX_BLOCKS,
-            SHADOW_MAX_BLOCKS,
-        ],
-        _enqueue_scene_bounce[
-            integrator,
-            kind,
-            sphere_format,
-            triangle_format,
-            tlas_format,
-            blas_format,
-            MAX_BLOCKS,
-            SHADOW_MAX_BLOCKS,
-        ],
+            _enqueue_scene_primary_bounce[
+                integrator,
+                kind,
+                sphere_format,
+                triangle_format,
+                tlas_format,
+                blas_format,
+                MAX_BLOCKS,
+                SHADOW_MAX_BLOCKS,
+            ],
+            _enqueue_scene_bounce[
+                integrator,
+                kind,
+                sphere_format,
+                triangle_format,
+                tlas_format,
+                blas_format,
+                MAX_BLOCKS,
+                SHADOW_MAX_BLOCKS,
+            ],
+        ]
     ](ctx, target, world, settings, sample_offset)
 
 
@@ -404,31 +412,11 @@ def render_gpu[
     """Select geometry with WIDE4 spheres, CWBVH8 triangles/BLASes and TLAS4."""
     comptime if _rgb_only:
         _validate_rgb_settings(settings)
-    if len(world.triangle_instances()) > 0:
-        if len(world.spheres()) > 0:
-            if len(world.triangle_vertices()) > 0:
-                return render_gpu_configured[
-                    .ALL, integrator, _rgb_only=_rgb_only
-                ](settings, camera, world)
-            return render_gpu_configured[
-                .SPHERES_INSTANCES, integrator, _rgb_only=_rgb_only
-            ](settings, camera, world)
-        if len(world.triangle_vertices()) > 0:
-            return render_gpu_configured[
-                .TRIANGLES_INSTANCES, integrator, _rgb_only=_rgb_only
-            ](settings, camera, world)
-        return render_gpu_configured[
-            .INSTANCES, integrator, _rgb_only=_rgb_only
-        ](settings, camera, world)
-
-    if len(world.spheres()) > 0:
-        if len(world.triangle_vertices()) > 0:
-            return render_gpu_configured[
-                .SPHERES_TRIANGLES, integrator, _rgb_only=_rgb_only
-            ](settings, camera, world)
-        return render_gpu_configured[.SPHERES, integrator, _rgb_only=_rgb_only](
-            settings, camera, world
-        )
-    return render_gpu_configured[.TRIANGLES, integrator, _rgb_only=_rgb_only](
-        settings, camera, world
-    )
+    var selected = gpu_rt_scene_kind(world)
+    comptime for index in range(len(GPU_RT_SCENE_KINDS)):
+        comptime kind = GPU_RT_SCENE_KINDS[index]
+        if selected == kind:
+            return render_gpu_configured[kind, integrator, _rgb_only=_rgb_only](
+                settings, camera, world
+            )
+    raise Error("scene has no supported GPU geometry")

@@ -3,6 +3,10 @@
 from bajo.bvh.gpu import GpuBvhLayout
 
 
+# Threshold for the separately compiled large static-triangle traversal.
+comptime GPU_RT_LARGE_QUEUE_MIN_CAPACITY = 1 << 19
+
+
 __enum GpuRtSceneKind(Equatable, ImplicitlyCopyable, Intable):
     """Geometry-presence mask used as one specialization value."""
 

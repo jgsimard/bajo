@@ -20,6 +20,7 @@ from .config import (
     GPU_RT_BVH_TLAS4,
 )
 from .prepared_renderer import GpuRtPreparedRenderer as _PreparedRenderer
+from .auto_renderer import GpuRtAutoRenderer as _AutoRenderer
 from .render import (
     _enqueue_render_gpu_rgb,
     _validate_rgb_settings,
@@ -29,6 +30,8 @@ from .render import (
 from .resources import GpuRtRenderTarget
 from .scene import GpuRtScene
 
+
+comptime GpuRtAutoRenderer = _AutoRenderer[rgb_only=True]
 
 comptime GpuRtPreparedRenderer[
     kind: GpuRtSceneKind,

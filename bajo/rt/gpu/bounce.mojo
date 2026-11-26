@@ -7,6 +7,7 @@ from bajo.bvh.constants import PrimitiveKind
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.material_types import Integrator
 from bajo.rt.gpu.config import (
+    GPU_RT_LARGE_QUEUE_MIN_CAPACITY,
     _GpuRtKernelFormats,
     GpuRtSceneKind,
 )
@@ -20,7 +21,6 @@ from bajo.rt.gpu.path_shading import _enqueue_material_shading
 from bajo.rt.gpu.spatial_order import enqueue_gpu_rt_spatial_order
 from bajo.rt.gpu.coated_shading import enqueue_coated_shading
 from bajo.rt.gpu.scene_trace import (
-    GPU_RT_LARGE_QUEUE_MIN_CAPACITY,
     enqueue_gpu_shadows,
     gpu_rt_primary_scene_trace_kernel,
     gpu_rt_scene_trace_kernel,

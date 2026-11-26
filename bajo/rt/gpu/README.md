@@ -9,6 +9,9 @@ dielectric, coated-diffuse and emissive materials; textures and image lighting.
 - `render_gpu[integrator](settings, camera, scene_data)` selects geometry and
   BVH defaults, renders synchronously and downloads pixels.
 - `GpuRtPreparedRenderer[kind]` retains the scene and allocations across renders.
+- `GpuRtAutoRenderer(settings, camera, scene_data)` selects and owns one
+  geometry-specialized prepared renderer. Its `render`, `preview`, and
+  `refresh_preview` methods retain that selection across camera and batch changes.
 - For asynchronous rendering, use `prepare_gpu_scene[kind]`,
   `scene.make_render_target`, `enqueue_render_gpu[integrator]` and
   `download_gpu_pixels`. Update the camera with `update_gpu_camera`.
@@ -25,6 +28,11 @@ Each chunk contains complete pixels. Tracing fuses Lambertian shading and
 queues other materials; deferred material/coated shading precedes shadow
 tracing. Device counters advance ping-pong path queues without host readback
 between bounces. Resolve writes the chunk into persistent device pixels.
+
+RGB, spectral, and denoising guides share surface traversal and material-hit
+reconstruction in `surface_query.mojo`. RGB and spectral submission share
+validation, sampling setup, complete-pixel chunking, and queue selection in
+`scheduler.mojo`; transport-specific callbacks retain their launch sequences.
 
 Queues use field-major storage: 13 path, 13 shade, 11 shadow and 3 radiance
 float planes, plus IDs and packed material/face flags. Coated shade records
@@ -46,7 +54,7 @@ uses a 256K-path fallback. Larger queues trade GPU memory for throughput.
 
 Automatic `render_gpu` selection and the viewer use CWBVH8 (node8/leaf4)
 with H-PLOC for all triangles and instance BLASes, including small meshes.
-TLAS uses H-PLOC, node2/leaf1; sphere BVHs use wide4, node4/leaf4.
+TLAS uses H-PLOC, node4/leaf1; sphere BVHs use wide4, node4/leaf4.
 One format set per scene kind reduces compilation by eliminating size-based
 layout dispatch. Explicit formats/builders remain available through the
 configured and prepared-scene APIs.

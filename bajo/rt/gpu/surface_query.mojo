@@ -1,4 +1,4 @@
-"""Surface traversal and material-hit reconstruction for spectral transport."""
+"""Transport-independent GPU surface traversal and material-hit reconstruction."""
 
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.bvh.types import Hit
@@ -49,10 +49,11 @@ from bajo.rt.gpu.textures import (
 )
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.shading_types import SurfaceHit
-from bajo.rt.gpu.scene_trace import GPU_RT_LARGE_QUEUE_MIN_CAPACITY
+from bajo.rt.gpu.config import GPU_RT_LARGE_QUEUE_MIN_CAPACITY
 
 
-def spectral_trace_surface[
+@inline(.always)
+def gpu_trace_surface[
     integrator: Integrator,
     scene_kind: GpuRtSceneKind,
     Formats: _GpuRtKernelFormats,

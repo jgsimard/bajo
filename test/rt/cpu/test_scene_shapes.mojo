@@ -6,8 +6,9 @@ from std.testing import (
 )
 
 from bajo.core.aabb import compute_bounds
-from bajo.core import Point3W, cross, dot, length
+from bajo.core import Point3W, Point3f32, Affine3f32, cross, dot, length
 from bajo.rt import Color, SceneBuilder
+from bajo.rt.gpu.dispatch import gpu_rt_scene_kind
 
 
 def test_box_has_closed_outward_faces_bounds_and_surfaces() raises:
@@ -45,6 +46,35 @@ def test_box_has_closed_outward_faces_bounds_and_surfaces() raises:
         area += length(normal) * 0.5
         assert_equal(scene.triangle_surfaces()[triangle].value, surface.value)
     assert_almost_equal(area, Float32(2 * (5 * 2 + 5 * 3 + 2 * 3)))
+
+
+def test_automatic_gpu_scene_selection_covers_all_geometry_combinations() raises:
+    for bits in range(1, 8):
+        var builder = SceneBuilder()
+        var material = builder.add_lambertian(Color(0.5))
+        if bits & 1:
+            builder.add_sphere(Point3W(0, 0, -2), 0.5, material)
+        if bits & 2:
+            builder.add_triangle(
+                Point3W(-1, -1, -2),
+                Point3W(1, -1, -2),
+                Point3W(0, 1, -2),
+                material,
+            )
+        if bits & 4:
+            var mesh: List[Point3f32[.LOCAL]] = [
+                Point3f32[.LOCAL](-1, -1, -2),
+                Point3f32[.LOCAL](1, -1, -2),
+                Point3f32[.LOCAL](0, 1, -2),
+            ]
+            _ = builder.add_triangle_mesh_instance(
+                mesh,
+                Affine3f32[.LOCAL, .WORLD].identity(),
+                compute_bounds(mesh),
+                material,
+            )
+        var data = builder^.finish()
+        assert_equal(Int(gpu_rt_scene_kind(data)), bits)
 
 
 def run_tests[_discovery: Bool = True]() raises:

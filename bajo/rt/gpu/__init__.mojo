@@ -19,3 +19,5 @@ from .render import (
 )
 from .prepared_renderer import GpuRtPreparedRenderer
 from .preview import GpuRtPreviewResult
+
+from .auto_renderer import GpuRtAutoRenderer

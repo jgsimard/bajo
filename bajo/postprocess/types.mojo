@@ -4,7 +4,7 @@ from std.math import isfinite
 
 
 struct GuideLayout:
-    """Thirteen Float32 words per pixel; UInt32.MAX marks a background surface.
+    """Thirteen Float32 words per pixel; UInt32.max marks a background surface.
     """
 
     comptime STRIDE = 13
@@ -15,7 +15,7 @@ struct GuideLayout:
     comptime DEPTH = 10
     comptime DEPTH_FWIDTH = 11
     comptime DIFFUSE = 12
-    comptime MISS = UInt32.MAX
+    comptime MISS = UInt32.max
 
 
 struct AtrousSettings(Copyable):

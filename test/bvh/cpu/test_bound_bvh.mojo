@@ -550,7 +550,7 @@ def _reference_hploc_neighbors(
     # Keep an independent, scalar oracle in the test rather than production.
     var nearest = List[Int]()
     for position in range(len(boxes)):
-        var best_area = Float32.MAX
+        var best_area = Float32.max
         var best = -1
         for radius in range(1, min(search_radius, len(boxes) - 1) + 1):
             for candidate in [position + radius, position - radius]:

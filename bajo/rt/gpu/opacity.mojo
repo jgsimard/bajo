@@ -75,7 +75,7 @@ struct _GpuOpacityFilter(TriangleHitFilter, TrivialRegisterPassable):
 
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
         var key = self.shape_key
-        if key == UInt32.MAX:
+        if key == UInt32.max:
             key = PrimitiveId(.TRIANGLE, primitive).value
         var tu = u + v
         var tv = v
@@ -106,7 +106,7 @@ def trace_gpu_opacity_triangles[
     var triangles = scene.triangles.unsafe_value()
     var filter = _GpuOpacityFilter(
         scene.opacity,
-        UInt32.MAX,
+        UInt32.max,
         NO_TEXTURE,
         scene.opacity.pixels,
         opacity_ray_sample(ray),

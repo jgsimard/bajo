@@ -54,10 +54,10 @@ def _mask[width: SIMDLength](selector: Int) -> UInt32:
     comptime if width <= 8:
         return UInt32(selector)
     else:
-        var full = UInt32.MAX >> UInt32(32 - Int(width))
+        var full = UInt32.max >> UInt32(32 - Int(width))
         # Dense roots must fit within the traversal's bounded sibling stack.
         comptime if width > GPU_STACK_SIZE:
-            full = UInt32.MAX >> UInt32(32 - GPU_STACK_SIZE)
+            full = UInt32.max >> UInt32(32 - GPU_STACK_SIZE)
         if selector == 0:
             return 0
         if selector == 1:

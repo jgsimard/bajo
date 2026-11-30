@@ -824,7 +824,7 @@ def _assemble_surface_hit[
 
     var emission = Vec3[.float32, .WORLD, length](0.0)
     var emission_two_sided = SIMD[.bool, length](fill=False)
-    var emission_spectrum = SIMD[.uint32, length](UInt32.MAX)
+    var emission_spectrum = SIMD[.uint32, length](UInt32.max)
     var center = Point3[.float32, .WORLD, length](0.0)
     var radius = SIMD[.float32, length](1.0)
     var labels: Tuple[SIMD[.uint32, length], SIMD[.uint32, length]]

@@ -118,7 +118,7 @@ def main() raises:
         sizes.clear()
         for i in range(1, len(args)):
             var size = parse_int_f32(StringSpan(args[i]), "size")
-            if size < 1 or size > Int(Int32.MAX):
+            if size < 1 or size > Int(Int32.max):
                 raise Error("size must be positive and fit Int32")
             sizes.append(size)
     var csv = String("Algorithm,N,Time_ms,Throughput_GKs\n")

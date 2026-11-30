@@ -47,7 +47,7 @@ struct SpectralLightCandidate(TrivialRegisterPassable):
 
     @staticmethod
     def make_empty() -> Self:
-        return Self(False, Vec3f32[.WORLD](0), Color(0), 0, 0, 0, UInt32.MAX)
+        return Self(False, Vec3f32[.WORLD](0), Color(0), 0, 0, 0, UInt32.max)
 
 
 def sample_spectral_light[
@@ -75,7 +75,7 @@ def sample_spectral_light[
     )
     var light_id: UInt32
     var emission: Color
-    var primitive = UInt32.MAX
+    var primitive = UInt32.max
     var geometry: _DirectLightGeometrySample[1]
     if selection_u < environment_probability:
         var selected_pixel = 0

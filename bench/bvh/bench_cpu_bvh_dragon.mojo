@@ -80,7 +80,7 @@ def benchmark_scene[
 ) -> SceneBenchResult:
     # Warm-up.
     var summary = trace_scene[bounds_width, leaf_width](bvh, rays)
-    var best_ns = Int.MAX
+    var best_ns = Int.max
 
     for _ in range(TRAVERSAL_REPEATS):
         var t0 = perf_counter_ns()

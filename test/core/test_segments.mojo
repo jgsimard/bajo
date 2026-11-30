@@ -45,9 +45,9 @@ def test_segment_offsets_can_describe_no_segments() raises:
 
 
 def test_segment_offsets_preserve_the_uint32_limit() raises:
-    var segments = SegmentOffsets.from_counts([Int(UInt32.MAX) - 1, 0, 1])
-    assert_equal(segments.item_count(), Int(UInt32.MAX))
-    assert_equal(segments.count(0), UInt32.MAX - 1)
+    var segments = SegmentOffsets.from_counts([Int(UInt32.max) - 1, 0, 1])
+    assert_equal(segments.item_count(), Int(UInt32.max))
+    assert_equal(segments.count(0), UInt32.max - 1)
     assert_equal(segments.count(1), UInt32(0))
     assert_equal(segments.count(2), UInt32(1))
 

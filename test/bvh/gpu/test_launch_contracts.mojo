@@ -22,7 +22,7 @@ def test_ray_launch_rejects_invalid_counts_and_short_records() raises:
         var rays = ctx.enqueue_create_buffer[.float32](Rayf32.STRIDE)
         var hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
         validate_ray_launch(rays, hits, 1)
-        for count in [-1, 0, 2, Int.MAX]:
+        for count in [-1, 0, 2, Int.max]:
             with assert_raises():
                 validate_ray_launch(rays, hits, count)
         var short_rays = ctx.enqueue_create_buffer[.float32](Rayf32.STRIDE - 1)
@@ -38,7 +38,7 @@ def test_camera_launch_rejects_invalid_shapes_and_partial_records() raises:
         var camera = ctx.enqueue_create_buffer[.float32](Camera.STRIDE)
         var hits = ctx.enqueue_create_buffer[.float32](2 * Hit.STRIDE)
         validate_camera_launch(camera, hits, 2, 2, 1)
-        for bad in [-1, 0, Int.MAX]:
+        for bad in [-1, 0, Int.max]:
             with assert_raises():
                 validate_camera_launch(camera, hits, bad, 2, 1)
             with assert_raises():

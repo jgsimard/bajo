@@ -21,7 +21,7 @@ from bajo.core.sampled_spectrum import (
 from bajo.core.spectrum_tables import PiecewiseSpectrumView
 from bajo.core.vec import Vec3
 
-comptime NO_SPECTRUM = UInt32.MAX
+comptime NO_SPECTRUM = UInt32.max
 
 
 @fieldwise_init

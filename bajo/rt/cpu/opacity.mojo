@@ -102,7 +102,7 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
         ref data = self.data[unsafe_offset=0]
         var key = self.shape_key
-        if key == UInt32.MAX:
+        if key == UInt32.max:
             key = PrimitiveId(.TRIANGLE, primitive).value
         if case .Some(opacity) = data.opacity().records.get(key):
             var tu = u + v
@@ -142,7 +142,7 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
         comptime assert width == Self.length
         ref data = self.data[unsafe_offset=0]
         var key = self.shape_key
-        if key == UInt32.MAX:
+        if key == UInt32.max:
             key = PrimitiveId(.TRIANGLE, primitive).value
         if case .Some(opacity) = data.opacity().records.get(key):
             var tu = u + v
@@ -182,7 +182,7 @@ def trace_opacity_triangles[
     ray: Rayf32[.WORLD],
 ) -> Hit[.WORLD]:
     var filter = _CpuOpacityFilter(
-        Pointer(to=data), UInt32.MAX, NO_TEXTURE, opacity_ray_sample(ray)
+        Pointer(to=data), UInt32.max, NO_TEXTURE, opacity_ray_sample(ray)
     )
     return trace_filtered_triangle_blas[.WORLD, node_width, leaf_width, mode](
         blases, 0, ray, filter
@@ -349,7 +349,7 @@ def trace_opacity_triangles_packet[
     valid: SIMD[.bool, length],
 ) -> Hit[.WORLD, length]:
     var filter = _CpuOpacityFilter(
-        Pointer(to=data), UInt32.MAX, NO_TEXTURE, opacity_ray_sample(rays)
+        Pointer(to=data), UInt32.max, NO_TEXTURE, opacity_ray_sample(rays)
     )
     return trace_filtered_triangle_blas_packet[
         .WORLD, node_width, leaf_width, mode, length

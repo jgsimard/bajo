@@ -1797,7 +1797,7 @@ def _parse_text[
                     ):
                         raise Error("Z-Sobol supports fastowen randomization")
                     var seed = params.integer("integer seed", 0)
-                    if seed < Int(Int32.MIN) or seed > Int(Int32.MAX):
+                    if seed < Int(Int32.min) or seed > Int(Int32.max):
                         raise Error(
                             "Z-Sobol seed must fit a signed 32-bit integer"
                         )

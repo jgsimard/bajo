@@ -22,7 +22,7 @@ from bajo.core.tensor_gather import gather_record_vec3, gather_record_field
 from bajo.bvh.constants import PrimitiveKind
 
 
-comptime NO_TEXTURE = UInt32.MAX
+comptime NO_TEXTURE = UInt32.max
 
 
 __enum EnvironmentKind(DevicePassable, Equatable, ImplicitlyCopyable, Writable):

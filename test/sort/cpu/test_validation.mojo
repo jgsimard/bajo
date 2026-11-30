@@ -11,9 +11,9 @@ from bajo.sort.gpu.validation import (
 
 
 def test_sort_size_limits() raises:
-    for size in [0, 1, Int(Int32.MAX)]:
+    for size in [0, 1, Int(Int32.max)]:
         validate_sort_size(size)
-    for size in [-1, Int(Int32.MAX) + 1, Int.MAX]:
+    for size in [-1, Int(Int32.max) + 1, Int.max]:
         with assert_raises():
             validate_sort_size(size)
 

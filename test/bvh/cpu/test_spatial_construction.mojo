@@ -125,7 +125,7 @@ def _check_parallel_group_emission_thresholds_and_refit(
 ) raises:
     var boxes = List[AABB[.WORLD]]()
     var groups = List[UInt32]()
-    var labels: List[UInt32] = [97, 3, 200, 17, 19, 21, 23, 25, UInt32.MAX]
+    var labels: List[UInt32] = [97, 3, 200, 17, 19, 21, 23, 25, UInt32.max]
     var sizes: List[Int] = [16383, 16384, 16385, 1, 2, 3, 4, 5, 6]
     for group in range(group_count):
         for item in range(sizes[group]):
@@ -196,9 +196,9 @@ def test_many_sparse_groups_preserve_membership_and_morton_order() raises:
         var groups = List[UInt32](capacity=count)
         var labels = List[UInt32](capacity=group_count)
         for group in range(group_count):
-            # Include UInt32.MAX and non-dense, unsorted labels. Their order
+            # Include UInt32.max and non-dense, unsorted labels. Their order
             # must follow first appearance rather than a directory's iteration.
-            labels.append(UInt32.MAX - UInt32(group) * UInt32(2654435761))
+            labels.append(UInt32.max - UInt32(group) * UInt32(2654435761))
         for face in range(count):
             var x = Float32((face * 17) % 19)
             var y = Float32((face * 13) % 7)

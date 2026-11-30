@@ -66,7 +66,7 @@ def make_scene() raises -> SceneData:
 
 def check_packets[length: SIMDLength](data: SceneData) raises:
     for pattern in range(7):
-        var instances = SIMD[.uint32, length](UInt32.MAX)
+        var instances = SIMD[.uint32, length](UInt32.max)
         var triangles = instances
         var u = SIMD[.float32, length](0.0)
         var v = SIMD[.float32, length](0.3)

@@ -411,7 +411,7 @@ def _check_piecewise_packets[width: SIMDLength]() raises:
         for lane in range(Int(width)):
             var index = batch * Int(width) + lane
             var choice = index % (len(curves) + 2)
-            ids[lane] = UInt32(choice) if choice <= len(curves) else UInt32.MAX
+            ids[lane] = UInt32(choice) if choice <= len(curves) else UInt32.max
             fallback[lane] = -Float32(index + 1)
             nm[lane] = Float32(359.5) + Float32(index % 140) * 3
             if index % 5 == 0:
@@ -445,7 +445,7 @@ def _check_piecewise_packets[width: SIMDLength]() raises:
                     atol=1e-6,
                 )
     var missing = table.sample(
-        SIMD[.uint32, width](UInt32.MAX),
+        SIMD[.uint32, width](UInt32.max),
         reference_wavelengths[width](),
         SIMD[.float32, width](1.4),
     )

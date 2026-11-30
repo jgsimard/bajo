@@ -373,7 +373,7 @@ def build_hploc_multi_wave_kernel[
                     own_bounds = load_cached_bounds(shared_lane)
 
                 var nearest = WARP_SIZE
-                var minimum_area = UInt32.MAX
+                var minimum_area = UInt32.max
                 # Evaluate each neighbor pair once and share its cost with
                 # both endpoints through warp shuffles.
                 for neighbor_distance in range(1, search_radius + 1):
@@ -402,7 +402,7 @@ def build_hploc_multi_wave_kernel[
                             ),
                         ),
                     )
-                    var area_bits = UInt32.MAX
+                    var area_bits = UInt32.max
                     if active and lane + neighbor_distance < cluster_count:
                         var merged = AABB[.WORLD].merge(
                             own_bounds, right_bounds

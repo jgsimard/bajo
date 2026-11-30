@@ -207,7 +207,7 @@ def _shade[
                 Formats,
             ](scene, shadow, False):
                 var emission: SampledSpectrum[1]
-                if light.primitive == UInt32.MAX:
+                if light.primitive == UInt32.max:
                     emission = _environment(scene, light.direction, wavelengths)
                 else:
                     var source = _emitter_source(scene, light.primitive)

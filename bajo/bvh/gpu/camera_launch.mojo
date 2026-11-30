@@ -17,11 +17,11 @@ def validate_camera_launch(
 ) raises:
     if (
         ray_count <= 0
-        or ray_count > Int(Int32.MAX)
+        or ray_count > Int(Int32.max)
         or width <= 0
-        or width > Int(Int32.MAX)
+        or width > Int(Int32.max)
         or height <= 0
-        or height > Int(Int32.MAX)
+        or height > Int(Int32.max)
     ):
         raise Error("camera launch dimensions must fit positive Int32 values")
     if (

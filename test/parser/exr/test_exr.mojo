@@ -373,7 +373,7 @@ def test_simd_uint_and_float_channels_preserve_bits_and_tails() raises:
         var expected_int = List[Float32]()
         var expected_float = List[UInt32]()
         for x in range(width):
-            var value = UInt32.MAX - UInt32(7919 * x)
+            var value = UInt32.max - UInt32(7919 * x)
             if x % 3 == 0:
                 value = UInt32(16777217 + x)
             _append_u32(integers, value)

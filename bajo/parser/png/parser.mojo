@@ -95,7 +95,7 @@ def _try_parse_png_simd(
     if width == 0 or height == 0 or width > 0x7FFFFFFF or height > 0x7FFFFFFF:
         raise Error("invalid PNG dimensions")
     var stride = width * 3 + 1
-    if height > (Int.MAX - 1) // stride:
+    if height > (Int.max - 1) // stride:
         raise Error("PNG dimensions overflow decoded storage")
 
     var ranges = List[Tuple[Int, Int]]()

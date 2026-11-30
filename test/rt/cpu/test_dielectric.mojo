@@ -139,7 +139,7 @@ def test_packet_materials_gather_distinct_glass_roughness() raises:
     var material = _MaterialParameters[4]()
     material.gather[.DIELECTRIC](
         surfaces,
-        SIMD[.uint32, 4](0, 1, UInt32.MAX, 2),
+        SIMD[.uint32, 4](0, 1, UInt32.max, 2),
         SIMD[.bool, 4](True, True, False, True),
     )
     assert_almost_equal(material.parameter[0], 1.5)

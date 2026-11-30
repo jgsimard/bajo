@@ -28,7 +28,7 @@ def _check_parallel_sobol_dimension_one[length: SIMDLength]() raises:
         for lane in range(Int(length)):
             var index = UInt32(0)
             if sample == 1:
-                index = UInt32.MAX
+                index = UInt32.max
             elif sample < 34 and sample >= 2:
                 index = UInt32(1) << UInt32((sample - 2 + lane) % 32)
             elif sample >= 34:
@@ -110,10 +110,10 @@ def test_sampler_sequence_ids() raises:
 
 
 def test_sampler_rejects_unknown_sequence_ids() raises:
-    for id in [Int.MIN, -1, 7, Int.MAX]:
+    for id in [Int.min, -1, 7, Int.max]:
         with assert_raises():
             _ = Sampler(id)
-    for id in [UInt32(7), UInt32.MAX]:
+    for id in [UInt32(7), UInt32.max]:
         with assert_raises():
             _ = Sampler(id)
 
@@ -141,7 +141,7 @@ def test_zsobol_matches_independent_pbrt_index_and_sample_references() raises:
             ),
             reference.index,
         )
-        covered_high_bits |= reference.index > UInt64(UInt32.MAX)
+        covered_high_bits |= reference.index > UInt64(UInt32.max)
         var rng = Rng[1](
             UInt64(reference.seed),
             0,

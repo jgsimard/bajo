@@ -370,7 +370,7 @@ def _nearest_neighbors_impl[
 
         var active = positions.lt(Int32(cluster_count))
         var own = cluster_bounds.load[width](_HPLOC_BOUNDS_PAD + cluster_base)
-        var best_areas = SIMD[.float32, width](Float32.MAX)
+        var best_areas = SIMD[.float32, width](Float32.max)
         var best_neighbors = SIMD[.int32, width](-1)
 
         for radius in range(1, min(search_radius, cluster_count - 1) + 1):

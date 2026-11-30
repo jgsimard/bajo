@@ -56,7 +56,7 @@ def global_histogram[
     var bid = block_idx.x
 
     var s_hists = stack_allocation[
-        PADDED_RADIX * BYTES_PER_KEY, UInt32, address_space=AddressSpace.SHARED
+        PADDED_RADIX * BYTES_PER_KEY, UInt32, address_space=AddressSpace.shared
     ]()
 
     for i in range(tid, PADDED_RADIX * BYTES_PER_KEY, BLOCK_SIZE):
@@ -108,7 +108,7 @@ def global_histogram[
 @inline(.always)
 def scan_local_histogram[
     BITS_PER_PASS: Int
-](s_local_histogram: MutPointer[UInt32, _, address_space=AddressSpace.SHARED],):
+](s_local_histogram: MutPointer[UInt32, _, address_space=AddressSpace.shared],):
     comptime RADIX = 2**BITS_PER_PASS
     comptime LANE_LOG = count_trailing_zeros(WARP_SIZE)
     var tid = thread_idx.x
@@ -142,11 +142,11 @@ def scatter_radix_tile[
     keys_alternate: MutPointer[Scalar[keys_dtype], _],
     vals_current_opt: Optional[MutPointer[Scalar[vals_dtype], _]],
     vals_alternate_opt: Optional[MutPointer[Scalar[vals_dtype], _]],
-    s_keys: Pointer[Scalar[keys_dtype], _, address_space=AddressSpace.SHARED],
+    s_keys: Pointer[Scalar[keys_dtype], _, address_space=AddressSpace.shared],
     s_values: MutPointer[
-        Scalar[vals_dtype], _, address_space=AddressSpace.SHARED
+        Scalar[vals_dtype], _, address_space=AddressSpace.shared
     ],
-    s_local_histogram: Pointer[UInt32, _, address_space=AddressSpace.SHARED],
+    s_local_histogram: Pointer[UInt32, _, address_space=AddressSpace.shared],
     offsets: Array[UInt32, KEYS_PER_THREAD],
     partition_index: Int,
     size: Int32,
@@ -198,7 +198,7 @@ def scatter_radix_tile[
             if t_payload < size_int:
                 vals[i] = vals_current[unsafe_offset=t_payload]
             else:
-                vals[i] = Scalar[vals_dtype].MAX
+                vals[i] = Scalar[vals_dtype].max
             t_payload += WARP_SIZE
 
         comptime for i in range(KEYS_PER_THREAD):

@@ -21,7 +21,7 @@ def main() raises:
         raise Error("usage: bench_deflate stream.zlib decoded_bytes [compare]")
     var size = 0
     for byte in StringSpan(args[2]).as_bytes():
-        if byte < 48 or byte > 57 or size > (Int.MAX - Int(byte - 48)) // 10:
+        if byte < 48 or byte > 57 or size > (Int.max - Int(byte - 48)) // 10:
             raise Error("invalid output size")
         size = size * 10 + Int(byte - 48)
     var mapped = MMap(String(args[1]))

@@ -92,7 +92,7 @@ def _check_material_packet[length: SIMDLength]() raises:
         u[lane] = 0.25 if lane % 2 else 0.75
         if lane % 4 == 3:
             active[lane] = False
-            ids[lane] = UInt32.MAX
+            ids[lane] = UInt32.max
     var columns = pack_coated_materials[True](surfaces)
     for prepared in [False, True]:
         var parameters = _MaterialParameters[length]()

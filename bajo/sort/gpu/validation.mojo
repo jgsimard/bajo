@@ -4,7 +4,7 @@ from std.math import ceildiv
 
 
 def validate_sort_size(size: Int) raises:
-    if size < 0 or size > Int(Int32.MAX):
+    if size < 0 or size > Int(Int32.max):
         raise Error("sort size must fit a nonnegative Int32")
 
 
@@ -22,7 +22,7 @@ def validate_onesweep_size[
     if size > 0x3FFFFFFF:
         raise Error("OneSweep size exceeds its 30-bit look-back count storage")
     var length = (ceildiv(size, partition_size) + 1) * 256 * passes
-    if length > Int(Int32.MAX):
+    if length > Int(Int32.max):
         raise Error("OneSweep histogram length exceeds Int32 storage")
     return length
 

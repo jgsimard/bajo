@@ -77,7 +77,7 @@ def gpu_trace_surface[
     var closest_t = ray.t_max
     var outward = Vec3f32[.WORLD](0.0)
     var surface_value = UInt32(0)
-    var primitive_value = UInt32.MAX
+    var primitive_value = UInt32.max
     var uv_u = Float32(0.0)
     var uv_v = Float32(0.0)
 
@@ -256,7 +256,7 @@ def gpu_trace_surface[
                 inverse_span, instance_idx * Affine3f32.STRIDE
             )
             var texcoord_offset = texcoord_offsets[unsafe_offset=mesh_idx]
-            if texcoord_offset != UInt32.MAX:
+            if texcoord_offset != UInt32.max:
                 # Tangents use three floats per triangle; UVs use six.
                 var tangent_offset = (
                     Int(texcoord_offset) // 2 + 3 * triangle_idx
@@ -288,7 +288,7 @@ def gpu_trace_surface[
                     instance_hit.v,
                 )
             var normal_offset = normal_offsets[unsafe_offset=mesh_idx]
-            if normal_offset != UInt32.MAX:
+            if normal_offset != UInt32.max:
                 var records = TileTensor(
                     ptr=vertex_normals.unsafe_offset(Int(normal_offset)),
                     layout=row_major(Coord(triangle_idx + 1, Idx[9])),
@@ -324,7 +324,7 @@ def gpu_trace_surface[
             surface_value = instance_surfaces[unsafe_offset=instance_idx]
 
     if not found:
-        return SurfaceHit[1](ray.t_max), UInt32.MAX
+        return SurfaceHit[1](ray.t_max), UInt32.max
     if SurfaceId.kind_from_raw(surface_value) == .MIX:
         var material_rng = path_stage_rng(
             sampling, path_id, wavefront_rng_material_stage(UInt32(bounce))

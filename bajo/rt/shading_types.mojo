@@ -92,7 +92,7 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
         emission_two_sided: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
             fill=False
         ),
-        emission_spectrum: SIMD[.uint32, Self.length] = UInt32.MAX,
+        emission_spectrum: SIMD[.uint32, Self.length] = UInt32.max,
     ):
         self.normal = normal
         self.surface = surface.copy()

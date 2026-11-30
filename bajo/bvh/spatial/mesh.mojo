@@ -80,7 +80,7 @@ struct SpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8](
         cache_winding: Bool = True,
         cache_adjacency: Bool = True,
     ) raises:
-        if len(points) > Int(UInt32.MAX) or len(indices) > Int(UInt32.MAX):
+        if len(points) > Int(UInt32.max) or len(indices) > Int(UInt32.max):
             raise Error("Mesh incidence storage exceeds UInt32 capacity")
         if len(indices) % 3 != 0:
             raise Error("Mesh indices must contain three vertex IDs per face")

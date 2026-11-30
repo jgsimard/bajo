@@ -506,7 +506,7 @@ def _trace_spectral_packets[
                         ] = denoise_component(
                             hit.surface.get(lane).kind(),
                             hit.emission.max_component()[lane] > 0
-                            or hit.emission_spectrum[lane] != UInt32.MAX,
+                            or hit.emission_spectrum[lane] != UInt32.max,
                         ).value()
             if world.has_shading_normals():
                 hit.normal = (

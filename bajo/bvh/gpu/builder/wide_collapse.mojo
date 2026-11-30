@@ -921,7 +921,7 @@ def hploc_literature_to_wide_kernel[
         # invalid; valid frontier indices are in 0..7.
         # Direct encoding reuses the boxes loaded for spatial slot selection.
         var direct_bounds = Array[AABB[.WORLD], 8](fill=AABB[.WORLD].invalid())
-        var slot_candidates = UInt32.MAX
+        var slot_candidates = UInt32.max
         var wide_slot_candidates = Array[Int, node_width](fill=-1)
         comptime if spatial_slots:
             var occupied_slot_mask = UInt32(0)

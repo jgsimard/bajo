@@ -27,7 +27,7 @@ def _media[width: SIMDLength]() raises:
                 pattern == 1 or (lane + pattern) % 3 == 0
             )
             if not active[lane]:
-                ids[lane] = UInt32.MAX
+                ids[lane] = UInt32.max
                 distances[lane] = nan
         var actual = media.transmittance(ids, distances, active)
         for lane in range(Int(width)):
@@ -73,7 +73,7 @@ def _parameters[kind: MaterialKind, width: SIMDLength]() raises:
             )
             ids[lane] = UInt32((lane * 3 + pattern) % 7) if active[
                 lane
-            ] else UInt32.MAX
+            ] else UInt32.max
         var material = _MaterialParameters[width]()
         material.gather[kind](surfaces, ids, active)
         for lane in range(Int(width)):
@@ -88,7 +88,7 @@ def _parameters[kind: MaterialKind, width: SIMDLength]() raises:
     var empty = SurfaceStore()
     var material = _MaterialParameters[width]()
     material.gather[kind](
-        empty, SIMD[.uint32, width](UInt32.MAX), SIMD[.bool, width](fill=False)
+        empty, SIMD[.uint32, width](UInt32.max), SIMD[.bool, width](fill=False)
     )
 
 
@@ -101,7 +101,7 @@ def test_material_parameter_packets_use_record_stride_and_masks() raises:
 def _surface_label_packets[width: SIMDLength]() raises:
     var surfaces: List[SurfaceId[1]] = [
         SurfaceId.from_raw(UInt32(0)),
-        SurfaceId.from_raw(UInt32.MAX),
+        SurfaceId.from_raw(UInt32.max),
         SurfaceId.from_raw(UInt32(0x80000000)),
     ]
     for prefix in range(4):
@@ -109,7 +109,7 @@ def _surface_label_packets[width: SIMDLength]() raises:
         for index in range(prefix):
             boundaries[index] = UInt32(index + 1) * UInt32(0x01020304)
         for pattern in range(5):
-            var ids = SIMD[.uint32, width](UInt32.MAX)
+            var ids = SIMD[.uint32, width](UInt32.max)
             var active = SIMD[.bool, width](fill=False)
             for lane in range(Int(width)):
                 active[lane] = pattern != 0 and (

@@ -648,7 +648,7 @@ def trace_bounds_bvh_state[
         var lane_ids = iota[.uint32, width]()
         # Lowest index wins ties; UINT32_MAX reinterprets as -1 when none qualify.
         var nearest_index = nearest.select(
-            lane_ids, SIMD[.uint32, width](UInt32.MAX)
+            lane_ids, SIMD[.uint32, width](UInt32.max)
         ).reduce_min()
         var nearest_lane = Int(bitcast[.int32](nearest_index))
         var selected = lane_ids.eq(SIMD[.uint32, width](nearest_index))

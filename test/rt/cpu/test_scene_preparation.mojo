@@ -273,7 +273,7 @@ def test_instance_light_preparation_retains_uvs_emission_and_opacity_on_both_pat
         assert_equal(len(data.lights().records), 2 * triangles)
         assert_equal(len(data.lights().spectrum_ids), 2 * triangles)
         for source in data.lights().spectrum_ids:
-            assert_equal(source, UInt32.MAX)
+            assert_equal(source, UInt32.max)
         assert_equal(len(parallel_records), 2 * triangles)
         for instance in range(2):
             ref transform = data.triangle_instances()[instance].transform

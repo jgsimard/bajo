@@ -550,7 +550,7 @@ AttributeEnd
     assert_almost_equal(sampled.x, 0.21586, atol=0.0001)
     assert_almost_equal(sampled.y, 0.05127, atol=0.0001)
     assert_almost_equal(sampled.z, 0.01444, atol=0.0001)
-    assert_true(second_material.displacement_texture_index != UInt32.MAX)
+    assert_true(second_material.displacement_texture_index != UInt32.max)
     assert_almost_equal(second_material.displacement_scale, 0.1)
 
 

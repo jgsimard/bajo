@@ -138,7 +138,7 @@ struct GpuRtLights:
         self.environment_alias_count = len(
             world.environment_alias_probabilities()
         )
-        if self.environment_alias_count > Int(Int32.MAX):
+        if self.environment_alias_count > Int(Int32.max):
             raise Error("GPU environment table exceeds Int32 indexing")
         self.environment_alias_probabilities = _upload_nonempty(
             ctx, world.environment_alias_probabilities()

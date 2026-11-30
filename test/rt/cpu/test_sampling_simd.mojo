@@ -158,7 +158,7 @@ def _textures[length: SIMDLength]() raises:
             v[lane] = Float32(lane + offset) * -0.13
             active[lane] = (lane + offset) % 4 != 0
             if not active[lane]:
-                ids[lane] = UInt32.MAX
+                ids[lane] = UInt32.max
                 u[lane] = bitcast[.float32](UInt32(0x7FC00000))
                 v[lane] = bitcast[.float32](UInt32(0x7F800000))
         var albedo = surfaces.sample_albedo(
@@ -225,7 +225,7 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
         ref material = surfaces.coated_diffuses[index]
         material.conductor_roughness = Float32(index + 1) * 0.05
         material.roughness_texture_index = (
-            texture if index % 3 != 0 else UInt32.MAX
+            texture if index % 3 != 0 else UInt32.max
         )
         material.roughness_scale = Float32(index + 1) * 0.1
         material.roughness_u_scale = Float32(index + 1) * 0.7
@@ -240,7 +240,7 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
             active[lane] = batch != 0 and (lane + batch) % 3 != 0
             ids[lane] = SurfaceId(
                 .COATED_DIFFUSE, UInt32((lane + batch) % 8)
-            ).value[0] if active[lane] else UInt32.MAX
+            ).value[0] if active[lane] else UInt32.max
             u[lane] = Float32(lane - batch) * 0.25 if active[lane] else bitcast[
                 .float32
             ](UInt32(0x7FC00000))
@@ -255,7 +255,7 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
             if active[lane]:
                 ref material = surfaces.coated_diffuses[(lane + batch) % 8]
                 expected = material.conductor_roughness
-                if material.roughness_texture_index != UInt32.MAX:
+                if material.roughness_texture_index != UInt32.max:
                     expected = roughness_from_texture(
                         surfaces.image_textures[
                             Int(material.roughness_texture_index)
@@ -269,7 +269,7 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
             assert_equal(actual[lane], expected)
     var empty = SurfaceStore()
     var missing = empty.sample_conductor_roughness(
-        SurfaceId[width](SIMD[.uint32, width](UInt32.MAX)),
+        SurfaceId[width](SIMD[.uint32, width](UInt32.max)),
         SIMD[.float32, width](bitcast[.float32](UInt32(0x7FC00000))),
         SIMD[.float32, width](bitcast[.float32](UInt32(0x7F800000))),
         SIMD[.bool, width](fill=False),
@@ -411,7 +411,7 @@ def _emission_packets[width: SIMDLength]() raises:
     var second = surfaces.add_emissive(Color(4.0))
     var matte = surfaces.add_lambertian(Color(0.5))
     for offset in range(6):
-        var ids = SIMD[.uint32, width](UInt32.MAX)
+        var ids = SIMD[.uint32, width](UInt32.max)
         var front = SIMD[.bool, width](fill=True)
         var active = SIMD[.bool, width](fill=True)
         var delta = SIMD[.bool, width](fill=False)
@@ -422,7 +422,7 @@ def _emission_packets[width: SIMDLength]() raises:
                 or scenario == 2 else second.value[0] if scenario == 1
                 or scenario
                 == 5 else matte.value[0] if scenario
-                == 3 else UInt32.MAX
+                == 3 else UInt32.max
             )
             front[lane] = scenario != 2
             active[lane] = scenario < 4
@@ -466,7 +466,7 @@ def _emission_packets[width: SIMDLength]() raises:
             assert_equal(primary[lane], Float32(1))
     var empty = SurfaceStore()
     var ignored = empty.emitted_radiance(
-        SurfaceId[width](SIMD[.uint32, width](UInt32.MAX)),
+        SurfaceId[width](SIMD[.uint32, width](UInt32.max)),
         SIMD[.bool, width](fill=True),
         SIMD[.bool, width](fill=False),
     )
@@ -533,7 +533,7 @@ def _packet_bsdf_draws[kind: MaterialKind, width: SIMDLength]() raises:
     _ = surfaces.add_metal(Color(0.5), 0.3)
     _ = surfaces.add_dielectric(1.5)
     for pattern in range(4):
-        var indices = SIMD[.uint32, width](UInt32.MAX)
+        var indices = SIMD[.uint32, width](UInt32.max)
         var path_ids = SIMD[.uint64, width](0)
         var active = SIMD[.bool, width](fill=False)
         var front = SIMD[.bool, width](fill=True)

@@ -246,7 +246,7 @@ def benchmark[
         summary = trace_packet[bounds_width, leaf_width, length, common_octant](
             bvh, rays
         )
-    var best = Int.MAX
+    var best = Int.max
     for _ in range(REPEATS):
         var t0 = perf_counter_ns()
         comptime if length == 1:
@@ -276,7 +276,7 @@ def benchmark_adaptive[
 
     var sink = AdaptiveBenchmarkSink()
     trace(sink)
-    var best = Int.MAX
+    var best = Int.max
     for _ in range(REPEATS):
         sink = AdaptiveBenchmarkSink()
         var t0 = perf_counter_ns()
@@ -301,7 +301,7 @@ def benchmark_any_hit[
         hits = trace_packet_any_hit[
             bounds_width, leaf_width, length, common_octant
         ](bvh, rays)
-    var best = Int.MAX
+    var best = Int.max
     for _ in range(REPEATS):
         var t0 = perf_counter_ns()
         comptime if length == 1:

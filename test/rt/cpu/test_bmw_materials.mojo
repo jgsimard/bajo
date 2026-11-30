@@ -251,7 +251,7 @@ def _check_mix_packet[width: SIMDLength]() raises:
         u[lane] = Float32(lane) / 9
         active[lane] = lane % 5 != 1
         if not active[lane]:
-            ids.value[lane] = UInt32.MAX
+            ids.value[lane] = UInt32.max
         elif lane % 7 == 0:
             ids.value[lane] = first.value[0]
     var actual = surfaces.resolve_mix_packet(ids, random, u, v, active)

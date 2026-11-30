@@ -22,9 +22,9 @@ def _check[
         var x = Float32(i % 31)
         boxes.append(AABB(Point3f32[.WORLD](x), Point3f32[.WORLD](x + 0.5)))
         if grouped:
-            # Uneven sparse groups, including a singleton and UInt32.MAX.
+            # Uneven sparse groups, including a singleton and UInt32.max.
             groups.append(
-                UInt32.MAX if i == count - 1 else UInt32(i % 17) * 65537
+                UInt32.max if i == count - 1 else UInt32(i % 17) * 65537
             )
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes, groups))

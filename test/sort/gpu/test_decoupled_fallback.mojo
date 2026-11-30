@@ -313,7 +313,7 @@ def test_size_validation() raises:
         var workspace = DecoupledFallbackWorkspace[
             .uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=9
         ](ctx, 33)
-        for size in [-1, 34, Int(Int32.MAX) + 1]:
+        for size in [-1, 34, Int(Int32.max) + 1]:
             with assert_raises():
                 decoupled_fallback_radix_sort_pairs[
                     .uint32, .uint32, BINNING_TPB=512, KEYS_PER_THREAD=9

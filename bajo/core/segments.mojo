@@ -26,7 +26,7 @@ struct SegmentOffsets(Copyable):
                 count >= 0, "segment counts must be nonnegative"
             )
             debug_assert["safe", _use_compiler_assume=True](
-                UInt64(count) <= UInt64(UInt32.MAX - total),
+                UInt64(count) <= UInt64(UInt32.max - total),
                 "segment item count exceeds UInt32 storage",
             )
             total += UInt32(count)

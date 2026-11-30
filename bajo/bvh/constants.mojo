@@ -57,7 +57,7 @@ __enum PrimitiveKind(Equatable, ImplicitlyCopyable, Writable):
     def value(self) -> UInt32:
         match self:
             case .UNKNOWN:
-                return UInt32.MAX
+                return UInt32.max
             case .TRIANGLE:
                 return 0
             case .SPHERE:

@@ -55,7 +55,7 @@ def test_all_allocating_entry_points_validate_before_early_return() raises:
         var values = ctx.enqueue_create_buffer[.uint32](0)
         comptime for algorithm in range(7):
             _sort[algorithm](ctx, keys, values, 0)
-            for size in [-1, 1, 2, Int(Int32.MAX) + 1]:
+            for size in [-1, 1, 2, Int(Int32.max) + 1]:
                 with assert_raises():
                     _sort[algorithm](ctx, keys, values, size)
 

@@ -45,7 +45,7 @@ def publish_split_histogram[
     BLOCK_SIZE: Int, STATE: UInt32
 ](
     pass_hist: MutPointer[UInt32, _],
-    histogram: Pointer[UInt32, _, address_space=AddressSpace.SHARED],
+    histogram: Pointer[UInt32, _, address_space=AddressSpace.shared],
     row: Int,
 ):
     # Adjacent lanes publish the halves with the same atomic instruction.
@@ -83,8 +83,8 @@ def fallback_lookback[
 ](
     keys: MutPointer[Scalar[keys_dtype], _],
     pass_hist: MutPointer[UInt32, _],
-    local_offsets: MutPointer[UInt32, _, address_space=AddressSpace.SHARED],
-    scratch: MutPointer[UInt32, _, address_space=AddressSpace.SHARED],
+    local_offsets: MutPointer[UInt32, _, address_space=AddressSpace.shared],
+    scratch: MutPointer[UInt32, _, address_space=AddressSpace.shared],
     local_reduction: UInt32,
     partition_index: Int,
     radix_shift: UInt32,
@@ -98,7 +98,7 @@ def fallback_lookback[
     var finished = tid >= RADIX
 
     while True:
-        var missing = UInt32.MAX
+        var missing = UInt32.max
         if not finished:
             var spins = 0
             while not finished and spins < FALLBACK_SPIN_LIMIT:
@@ -127,7 +127,7 @@ def fallback_lookback[
         # All lanes agree on one blocking predecessor. Finished digit lanes
         # still participate in every collective and every fallback histogram.
         var chosen = block.min[block_size=BLOCK_SIZE, broadcast=True](missing)
-        if chosen == UInt32.MAX:
+        if chosen == UInt32.max:
             break
         debug_assert["safe", _use_compiler_assume=True](chosen > 0)
         for digit in range(tid, RADIX, BLOCK_SIZE):
@@ -171,7 +171,7 @@ def fallback_lookback[
 
 
 def _validate_size(size: Int, capacity: Int, key_count: Int) raises:
-    if size < 0 or size > Int(Int32.MAX):
+    if size < 0 or size > Int(Int32.max):
         raise "Decoupled Fallback size must fit a nonnegative Int32"
     if size > capacity or size > key_count:
         raise "Decoupled Fallback input exceeds the buffer capacity"
@@ -246,17 +246,17 @@ def digit_binning[
         ),
     )
     var s_storage = stack_allocation[
-        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=AddressSpace.SHARED
+        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=AddressSpace.shared
     ]()
     var s_warp_histograms = s_storage.unsafe_bitcast[UInt32]()
     var s_keys = s_storage.unsafe_bitcast[Scalar[keys_dtype]]()
     var s_values = s_storage.unsafe_bitcast[Scalar[vals_dtype]]()
     var s_local_histogram = stack_allocation[
-        RADIX, UInt32, address_space=AddressSpace.SHARED
+        RADIX, UInt32, address_space=AddressSpace.shared
     ]()
 
     var s_fallback_histogram = stack_allocation[
-        RADIX, UInt32, address_space=AddressSpace.SHARED
+        RADIX, UInt32, address_space=AddressSpace.shared
     ]()
     var tile_reduction = UInt32(0)
 
@@ -290,7 +290,7 @@ def digit_binning[
     comptime for i in range(KEYS_PER_THREAD):
         keys[i] = (
             keys_current[unsafe_offset=t_base + i * WARP_SIZE] if full_partition
-            or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].MAX
+            or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].max
         )
 
     # Warp-Level Multi-Split (WLMS)
@@ -392,7 +392,7 @@ struct DecoupledFallbackWorkspace[
             and Self.BLOCK_SIZE % WARP_SIZE == 0
             and Self.KEYS_PER_THREAD > 0
         )
-        if size < 0 or size > Int(Int32.MAX):
+        if size < 0 or size > Int(Int32.max):
             raise "Decoupled Fallback size must fit a nonnegative Int32"
         comptime RADIX = 256
         comptime BIN_PART_SIZE = Self.BLOCK_SIZE * Self.KEYS_PER_THREAD

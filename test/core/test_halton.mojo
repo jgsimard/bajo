@@ -36,20 +36,20 @@ def test_halton_prime_dimensions_and_single_digit_boundary() raises:
 
 def test_halton_large_index_fallback() raises:
     var indices: List[UInt64] = [
-        UInt64(UInt32.MAX) - 1,
-        UInt64(UInt32.MAX),
-        UInt64(UInt32.MAX) + 1,
-        UInt64.MAX,
+        UInt64(UInt32.max) - 1,
+        UInt64(UInt32.max),
+        UInt64(UInt32.max) + 1,
+        UInt64.max,
     ]
     var primes = materialize[_HALTON_PRIMES]()
     for index in indices:
         for prime in primes:
             var base = UInt64(prime)
             assert_equal(_radical_inverse(index, base), _reference(index, base))
-    var large_base = UInt64(UInt32.MAX) + 32
+    var large_base = UInt64(UInt32.max) + 32
     assert_equal(
-        _radical_inverse(UInt64.MAX, large_base),
-        _reference(UInt64.MAX, large_base),
+        _radical_inverse(UInt64.max, large_base),
+        _reference(UInt64.max, large_base),
     )
 
 

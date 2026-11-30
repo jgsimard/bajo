@@ -519,7 +519,7 @@ def test_normal_sign_without_adjacency_and_invalid_root() raises:
     assert_equal(len(uncached.adjacency), 0)
     var p = Point3f32[.WORLD](-0.1)
     var nearest = cached.view().query_point_no_sign(p)
-    for root in [UInt32(0), UInt32.MAX]:
+    for root in [UInt32(0), UInt32.max]:
         assert_equal(
             cached.view().apply_point_sign_normal(p, nearest, root=root).sign,
             uncached.view().apply_point_sign_normal(p, nearest, root=root).sign,

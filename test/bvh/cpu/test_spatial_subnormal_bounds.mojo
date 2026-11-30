@@ -162,7 +162,7 @@ def test_many_groups_precise_build_and_rebuild_preserve_roots_and_storage() rais
                     Point3f32[.WORLD](x + 0.5, 0.25, z),
                 )
             )
-            groups.append(UInt32.MAX - UInt32(i % 33) * UInt32(65537))
+            groups.append(UInt32.max - UInt32(i % 33) * UInt32(65537))
         var tree = SpatialBoundsBvh(boxes, groups)
         check_bits(tree, boxes)
         var roots = tree.group_roots.copy()

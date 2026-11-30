@@ -71,7 +71,7 @@ def benchmark_triangle[
 ) -> PrimaryBenchResult:
     # Warm-up.
     var checksum = trace_triangle[width](bvh, rays)
-    var best_ns = Int.MAX
+    var best_ns = Int.max
 
     for _ in range(TRAVERSAL_REPEATS):
         var t0 = perf_counter_ns()

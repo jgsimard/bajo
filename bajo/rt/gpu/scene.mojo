@@ -380,13 +380,13 @@ def prepare_gpu_scene[
         for mesh_idx in range(len(data.triangle_meshes())):
             ref mesh_normals = data.triangle_mesh_normals()[mesh_idx]
             if len(mesh_normals) == 0:
-                normal_offsets.append(UInt32.MAX)
+                normal_offsets.append(UInt32.max)
             else:
                 normal_offsets.append(UInt32(len(normals)))
                 normals.extend(Span(mesh_normals))
             ref mesh_texcoords = data.triangle_mesh_texcoords()[mesh_idx]
             if len(mesh_texcoords) == 0:
-                texcoord_offsets.append(UInt32.MAX)
+                texcoord_offsets.append(UInt32.max)
             else:
                 texcoord_offsets.append(UInt32(len(texcoords)))
                 texcoords.extend(Span(mesh_texcoords))

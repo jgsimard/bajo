@@ -19,7 +19,7 @@ struct GpuEmissionTables:
         for entry in data.emission().records.items():
             keys.append(entry.key)
         sort(keys)
-        if len(keys) > Int(Int32.MAX):
+        if len(keys) > Int(Int32.max):
             raise Error("GPU emission table exceeds Int32 indexing")
         var keys_and_flags = List[UInt32](capacity=2 * len(keys))
         var radiance = List[Float32](capacity=3 * len(keys))

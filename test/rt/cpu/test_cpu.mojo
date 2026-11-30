@@ -500,8 +500,8 @@ def test_enum_kind_ids_preserve_packed_ids() raises:
         var primitive = PrimitiveId(primitives[id], UInt32(123))
         assert_equal(primitive.value, (UInt32(id) << 28) | UInt32(123))
         assert_equal(primitive.kind(), primitives[id])
-    assert_equal(PrimitiveKind.UNKNOWN.value(), UInt32.MAX)
-    assert_equal(PrimitiveKind(UInt32.MAX), PrimitiveKind.UNKNOWN)
+    assert_equal(PrimitiveKind.UNKNOWN.value(), UInt32.max)
+    assert_equal(PrimitiveKind(UInt32.max), PrimitiveKind.UNKNOWN)
 
 
 def test_surface_hit_is_width_generic() raises:

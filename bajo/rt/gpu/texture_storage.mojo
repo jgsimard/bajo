@@ -86,7 +86,7 @@ def plan_texture_upload(surfaces: SurfaceStore) raises -> TextureUploadPlan:
         else:
             word_count += len(words)
         packed_images.append(words^)
-        if word_count >= Int(UInt32.MAX):
+        if word_count >= Int(UInt32.max):
             raise Error("GPU texture storage exceeds 32-bit word offsets")
         records[index, TextureDescLayout.PIXEL_OFFSET] = UInt32(offset)
         records[index, TextureDescLayout.WIDTH] = UInt32(image.width)

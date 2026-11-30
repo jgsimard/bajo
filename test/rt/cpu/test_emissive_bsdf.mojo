@@ -308,7 +308,7 @@ def _check_packet_emission[
         assert_equal(hits.hit[lane], active[lane])
         var expected = Color(0)
         var two_sided = False
-        var spectrum = UInt32.MAX
+        var spectrum = UInt32.max
         if active[lane]:
             assert_equal(hits.front_face[lane], not back)
             var emitter = data.emitter(

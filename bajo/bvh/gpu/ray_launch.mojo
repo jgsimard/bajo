@@ -13,7 +13,7 @@ def validate_ray_launch(
     d_hits: DeviceBuffer[.float32],
     ray_count: Int,
 ) raises:
-    if ray_count <= 0 or ray_count > Int(Int32.MAX):
+    if ray_count <= 0 or ray_count > Int(Int32.max):
         raise Error("ray count must fit a positive Int32")
     if ray_count > len(d_rays) // Rayf32.STRIDE:
         raise Error("packed ray input buffer is too short")

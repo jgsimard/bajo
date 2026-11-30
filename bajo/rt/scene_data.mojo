@@ -356,7 +356,7 @@ struct SceneData:
         self._build_environment_distribution()
         self._build_light_store()
         self._lights.spectrum_ids.resize(
-            len(self._lights.records), fill=UInt32.MAX
+            len(self._lights.records), fill=UInt32.max
         )
         if len(self._emission.records):
             for index in range(len(self._lights.records)):
@@ -767,7 +767,7 @@ struct SceneData:
                     Int(self._environment.texture_index)
                 ]
                 var count = texture.width * texture.height
-                if count > Int(UInt32.MAX):
+                if count > Int(UInt32.max):
                     raise Error(
                         "environment importance table exceeds UInt32 indexing"
                     )

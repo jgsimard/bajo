@@ -59,7 +59,7 @@ def test_scene_kind_masks_preserve_external_ids() raises:
     comptime for bits in range(1, 8):
         comptime kind = GpuRtSceneKind.__init__[bits]()
         comptime assert Int(kind) == bits
-    for bits in [Int.MIN, -1, 0, 8, Int.MAX]:
+    for bits in [Int.min, -1, 0, 8, Int.max]:
         with assert_raises():
             _ = GpuRtSceneKind(bits)
 

@@ -103,7 +103,7 @@ struct RenderSettings(Copyable, Writable):
         ):
             raise Error("sample batch is outside the sample sequence")
 
-        var u32_max = UInt64(UInt32.MAX)
+        var u32_max = UInt64(UInt32.max)
         if (
             UInt64(self.image_width) > u32_max
             or UInt64(self.image_height) > u32_max

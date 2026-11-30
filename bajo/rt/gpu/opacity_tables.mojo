@@ -41,7 +41,7 @@ struct GpuOpacityTables:
                     offset = stored
                 else:
                     if len(pixels) + image.width * image.height >= Int(
-                        UInt32.MAX
+                        UInt32.max
                     ):
                         raise Error(
                             "GPU scalar opacity images exceed 32-bit offsets"

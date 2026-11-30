@@ -63,7 +63,7 @@ struct _DirectLightSample[length: SIMDLength = 1](Copyable):
             0.0,
             0.0,
             0.0,
-            UInt32.MAX,
+            UInt32.max,
             SIMD[.bool, Self.length](fill=False),
         )
 
@@ -330,7 +330,7 @@ def _sample_environment_candidate[
         surface_cosine,
         light_pdf,
         max_finite[.float32](),
-        UInt32.MAX,
+        UInt32.max,
         SIMD[.bool, length](fill=True),
     )
 

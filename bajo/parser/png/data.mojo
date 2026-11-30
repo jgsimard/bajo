@@ -104,7 +104,7 @@ def parse_data_png(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
         raise Error("invalid PNG data image color type / bit depth")
     var row_bytes = (width * channels * depth + 7) // 8
     var stride = row_bytes + 1
-    if height > Int.MAX // stride or width > Int.MAX // height // 3:
+    if height > Int.max // stride or width > Int.max // height // 3:
         raise Error("PNG data image dimensions overflow storage")
     var bpp = max(1, (channels * depth + 7) // 8)
     var compressed = List[UInt8]()

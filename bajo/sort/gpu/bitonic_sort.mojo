@@ -42,10 +42,10 @@ def bitonic_sort_shared[
     var block_start = bid * PART_SIZE
 
     var shared_keys = stack_allocation[
-        PART_SIZE, Scalar[keys_dtype], address_space=AddressSpace.SHARED
+        PART_SIZE, Scalar[keys_dtype], address_space=AddressSpace.shared
     ]()
     var shared_vals = stack_allocation[
-        PART_SIZE, Scalar[vals_dtype], address_space=AddressSpace.SHARED
+        PART_SIZE, Scalar[vals_dtype], address_space=AddressSpace.shared
     ]()
 
     var g_base = bid * PART_SIZE + (tid * ITEMS_PER_THREAD)
@@ -56,7 +56,7 @@ def bitonic_sort_shared[
         r_keys = keys.unsafe_load[width=ITEMS_PER_THREAD](g_base)
         r_vals = values.unsafe_load[width=ITEMS_PER_THREAD](g_base)
     else:
-        r_keys = Scalar[keys_dtype].MAX
+        r_keys = Scalar[keys_dtype].max
         r_vals = 0
 
     def _step(j: Int, k: Int) {imm}:

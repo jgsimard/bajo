@@ -79,9 +79,9 @@ struct ReconstructionFilter(
                 raise Error(
                     "Gaussian radii must provide at least one PBRT table cell"
                 )
-            if Float64(self.x_radius) * 32 > Float64(Int32.MAX) or Float64(
+            if Float64(self.x_radius) * 32 > Float64(Int32.max) or Float64(
                 self.y_radius
-            ) * 32 > Float64(Int32.MAX):
+            ) * 32 > Float64(Int32.max):
                 raise Error("Gaussian table exceeds 32-bit dimensions")
 
     def evaluate(self, x: Float32, y: Float32) -> Float32:

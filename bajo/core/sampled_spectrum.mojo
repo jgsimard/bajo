@@ -7,6 +7,7 @@ wavelengths, per-wavelength PDFs, and explicit secondary termination.
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.builtin.globals import global_constant
+from std.sys.info import is_gpu
 from std.math import atanh, cosh, floor, sqrt, exp
 from bajo.core.cie_data import CIE_XYZ
 from bajo.core.vec import Vec3
@@ -170,12 +171,35 @@ struct SampledSpectrum[width: SIMDLength = 1](
         self = self / scale
 
     @inline(.always)
+    def packed(self) -> SIMD[.float32, 4 * Self.width]:
+        """Join channel vectors, preserving the path order within each channel.
+        """
+        return self.s0.join(self.s1).join(self.s2.join(self.s3))
+
+    @staticmethod
+    @inline(.always)
+    def from_packed(value: SIMD[.float32, 4 * Self.width]) -> Self:
+        return Self(
+            value.slice[Self.width](),
+            value.slice[Self.width, offset=Int(Self.width)](),
+            value.slice[Self.width, offset=2 * Int(Self.width)](),
+            value.slice[Self.width, offset=3 * Int(Self.width)](),
+        )
+
+    @inline(.always)
     def safe_divide(self, other: Self) -> Self:
-        var result = Self()
-        comptime for i in range(4):
-            var valid = other[i].ne(0)
-            result[i] = valid.select(self[i] / valid.select(other[i], 1), 0)
-        return result
+        comptime if Self.width == 1 and not is_gpu():
+            # Scalar sensor consumers benefit from keeping channels separate.
+            var result = Self()
+            comptime for i in range(4):
+                var valid = other[i].ne(0)
+                result[i] = valid.select(self[i] / valid.select(other[i], 1), 0)
+            return result
+        var denominator = other.packed()
+        var valid = denominator.ne(0)
+        return Self.from_packed(
+            valid.select(self.packed() / valid.select(denominator, 1), 0)
+        )
 
     @inline(.always)
     def average(self) -> SIMD[.float32, Self.width]:
@@ -261,28 +285,34 @@ struct SampledWavelengths[width: SIMDLength = 1](
 
     @staticmethod
     def visible(u: SIMD[.float32, Self.width]) -> Self:
-        var wavelengths = SampledSpectrum[Self.width]()
-        var pdf = SampledSpectrum[Self.width]()
-        comptime for i in range(4):
-            var sample = u + Float32(i) * 0.25
-            sample = sample.gt(1).select(sample - 1, sample)
-            wavelengths[i] = 538 - Float32(138.888889) * atanh(
-                Float32(0.85691062) - Float32(1.82750197) * sample
-            )
-            pdf[i] = visible_wavelength_pdf(wavelengths[i])
-        return Self(wavelengths, pdf)
+        var sample = (
+            u.join(u).join(u.join(u))
+            + SampledSpectrum[Self.width](0, 0.25, 0.5, 0.75).packed()
+        )
+        sample = sample.gt(1).select(sample - 1, sample)
+        var nm = 538 - Float32(138.888889) * atanh(
+            Float32(0.85691062) - Float32(1.82750197) * sample
+        )
+        return Self(
+            SampledSpectrum[Self.width].from_packed(nm),
+            SampledSpectrum[Self.width].from_packed(visible_wavelength_pdf(nm)),
+        )
 
     @staticmethod
     def uniform(u: SIMD[.float32, Self.width]) -> Self:
-        var wavelengths = SampledSpectrum[Self.width]()
-        wavelengths.s0 = LAMBDA_MIN * (1 - u) + LAMBDA_MAX * u
-        comptime for i in range(1, 4):
-            var sample = wavelengths.s0 + Float32(i) * (
-                (LAMBDA_MAX - LAMBDA_MIN) * 0.25
-            )
-            wavelengths[i] = sample.gt(LAMBDA_MAX).select(
-                sample - (LAMBDA_MAX - LAMBDA_MIN), sample
-            )
+        var first = LAMBDA_MIN * (1 - u) + LAMBDA_MAX * u
+        var nm = (
+            first.join(first).join(first.join(first))
+            + SampledSpectrum[Self.width](
+                0,
+                (LAMBDA_MAX - LAMBDA_MIN) * 0.25,
+                (LAMBDA_MAX - LAMBDA_MIN) * 0.5,
+                (LAMBDA_MAX - LAMBDA_MIN) * 0.75,
+            ).packed()
+        )
+        nm = nm.gt(LAMBDA_MAX).select(nm - (LAMBDA_MAX - LAMBDA_MIN), nm)
+        var wavelengths = SampledSpectrum[Self.width].from_packed(nm)
+        wavelengths.s0 = first
         return Self(
             wavelengths,
             SampledSpectrum[Self.width](Float32(1) / (LAMBDA_MAX - LAMBDA_MIN)),
@@ -333,11 +363,22 @@ def sampled_sensor_xyz[
 ) -> Vec3[.float32, .WORLD, width]:
     """CIE sensor estimator; photometric light scaling belongs at light setup.
     """
+    comptime if is_gpu() or width == 1:
+        var weighted = spectrum.safe_divide(wavelengths.pdf)
+        var result = Vec3[.float32, .WORLD, width](0)
+        comptime for i in range(4):
+            result += cie_xyz(wavelengths.lambda_nm[i]) * weighted[i]
+        return result * Float32(0.25)
     var weighted = spectrum.safe_divide(wavelengths.pdf)
-    var result = Vec3[.float32, .WORLD, width](0)
-    comptime for i in range(4):
-        result += cie_xyz(wavelengths.lambda_nm[i]) * weighted[i]
-    return result * Float32(0.25)
+    var response = cie_xyz(wavelengths.lambda_nm.packed()) * weighted.packed()
+    var x = SampledSpectrum[width].from_packed(response.x)
+    var y = SampledSpectrum[width].from_packed(response.y)
+    var z = SampledSpectrum[width].from_packed(response.z)
+    return Vec3[.float32, .WORLD, width](
+        ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
+        ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
+        ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
+    ) * Float32(0.25)
 
 
 @inline(.always)

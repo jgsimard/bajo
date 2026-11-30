@@ -24,6 +24,94 @@ from bajo.rt.cpu.wavefront import render_wavefront_configured
 from bajo.rt.gpu.prepared_renderer import GpuRtPreparedRenderer
 
 
+from bajo.rt.gpu.views import GpuRtSceneView
+from bajo.rt.gpu.spectral_bsdf import load_spectral_material
+from bajo.rt.gpu.scene import prepare_gpu_scene
+from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+from bajo.rt.cpu.spectral_resources import CpuSpectralResources
+from bajo.rt.material_storage import pack_coated_materials
+from test.rt.cpu.test_coated_reflectance import make_reflectance_scene
+
+
+def _reflectance_material_kernel[
+    _device: Bool = True
+](scene: GpuRtSceneView, output: Pointer[Float32, MutUntrackedOrigin]):
+    var index = Int(global_idx.x)
+    if index >= 16:
+        return
+    var u = Float32(index) / 16
+    var wavelengths = SampledWavelengths[1].uniform(u)
+    var value = load_spectral_material[.COATED_DIFFUSE](
+        scene, 0, u, 0.37, wavelengths
+    )
+    for channel in range(4):
+        output[unsafe_offset=index * 16 + channel] = value.albedo[channel]
+        output[
+            unsafe_offset=index * 16 + 4 + channel
+        ] = value.coated.conductor_eta[channel]
+        output[
+            unsafe_offset=index * 16 + 8 + channel
+        ] = value.coated.conductor_k[channel]
+        output[
+            unsafe_offset=index * 16 + 12 + channel
+        ] = value.coated.layer_albedo[channel]
+
+
+def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raises:
+    for eta in ["1", "1.5"]:
+        var parsed = make_reflectance_scene(eta)
+        ref surfaces = parsed.data.surfaces()
+        var resources = CpuSpectralResources(surfaces)
+        var fields = pack_coated_materials[True](surfaces)
+        with DeviceContext() as ctx:
+            var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, parsed.data)
+            scene.enable_spectral(ctx)
+            var output = ctx.enqueue_create_buffer[.float32](16 * 16)
+            ctx.enqueue_function[_reflectance_material_kernel[True]](
+                scene.view(), output, grid_dim=1, block_dim=32
+            )
+            with output.map_to_host() as actual:
+                for index in range(16):
+                    var u = Float32(index) / 16
+                    var wavelengths = SampledWavelengths[1].uniform(u)
+                    var expected = SpectralMaterialParameters[1]()
+                    expected.load[.COATED_DIFFUSE](
+                        surfaces,
+                        resources.view(),
+                        SIMD[.uint32, 1](0),
+                        u,
+                        SIMD[.float32, 1](0.37),
+                        SIMD[.bool, 1](True),
+                        wavelengths,
+                        fields,
+                    )
+                    for channel in range(4):
+                        assert_almost_equal(
+                            actual[index * 16 + channel],
+                            expected.albedo[channel],
+                            atol=0.0002,
+                            rtol=0.0002,
+                        )
+                        assert_almost_equal(
+                            actual[index * 16 + 4 + channel],
+                            expected.coated.conductor_eta[channel],
+                            atol=0.0002,
+                            rtol=0.0002,
+                        )
+                        assert_almost_equal(
+                            actual[index * 16 + 8 + channel],
+                            expected.coated.conductor_k[channel],
+                            atol=0.0002,
+                            rtol=0.0002,
+                        )
+                        assert_almost_equal(
+                            actual[index * 16 + 12 + channel],
+                            expected.coated.layer_albedo[channel],
+                            atol=0.0002,
+                            rtol=0.0002,
+                        )
+
+
 def _canon_kernel[
     _device: Bool = True
 ](film: FilmResponse, output: Pointer[Float32, MutUntrackedOrigin]):

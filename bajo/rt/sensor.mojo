@@ -3,6 +3,7 @@
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.globals import global_constant
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
+from std.sys.info import is_gpu
 from std.math import floor
 from bajo.core import Vec3
 from bajo.core.color import Color
@@ -42,22 +43,42 @@ def canon_sensor_sample[
     wavelengths: SampledWavelengths[width],
 ) -> Vec3[.float32, .WORLD, width]:
     ref responses = global_constant[CANON_RESPONSE]()
-    var result = Vec3[.float32, .WORLD, width](0)
+    comptime if is_gpu() or width == 1:
+        var result = Vec3[.float32, .WORLD, width](0)
+        var weighted = radiance.safe_divide(wavelengths.pdf)
+        var records = TileTensor(
+            ptr=responses.unsafe_ptr().unsafe_bitcast[Float32](),
+            layout=row_major(Coord(len(responses), Idx[3])),
+        )
+        comptime for channel in range(4):
+            var nm = wavelengths.lambda_nm[channel]
+            var valid = nm.ge(360) & nm.le(830)
+            var index = floor(valid.select(nm, 360) + 0.5).cast[.int32]() - 360
+            var response = gather_record_vec3(records, index)
+            var value = weighted[channel] * Float32(0.25)
+            result += Vec3.select(
+                valid, response * value, Vec3[.float32, .WORLD, width](0)
+            )
+        return result
     var weighted = radiance.safe_divide(wavelengths.pdf)
     var records = TileTensor(
         ptr=responses.unsafe_ptr().unsafe_bitcast[Float32](),
         layout=row_major(Coord(len(responses), Idx[3])),
     )
-    comptime for channel in range(4):
-        var nm = wavelengths.lambda_nm[channel]
-        var valid = nm.ge(360) & nm.le(830)
-        var index = floor(valid.select(nm, 360) + 0.5).cast[.int32]() - 360
-        var response = gather_record_vec3(records, index)
-        var value = weighted[channel] * Float32(0.25)
-        result += Vec3.select(
-            valid, response * value, Vec3[.float32, .WORLD, width](0)
-        )
-    return result
+    var nm = wavelengths.lambda_nm.packed()
+    var valid = nm.ge(360) & nm.le(830)
+    var index = floor(valid.select(nm, 360) + 0.5).cast[.int32]() - 360
+    var response = gather_record_vec3(records, index)
+    var value = weighted.packed() * Float32(0.25)
+    response = Vec3.select(valid, response * value, type_of(response)(0))
+    var x = SampledSpectrum[width].from_packed(response.x)
+    var y = SampledSpectrum[width].from_packed(response.y)
+    var z = SampledSpectrum[width].from_packed(response.z)
+    return Vec3[.float32, .WORLD, width](
+        ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
+        ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
+        ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
+    )
 
 
 def daylight(temperature: Float32, nm: Int) -> Color:

@@ -1,4 +1,5 @@
 from layout import Idx, TileTensor, Coord, row_major
+from std.math import iota
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits, bitcast
 from std.sys.intrinsics import prefetch
@@ -908,16 +909,28 @@ def _packet_range_has_common_octant[
     var positive_x = rays.d.x[base] >= 0.0
     var positive_y = rays.d.y[base] >= 0.0
     var positive_z = rays.d.z[base] >= 0.0
-    comptime for offset in range(1, range_length):
-        var lane = base + offset
-        if (
-            not valid[lane]
-            or (rays.d.x[lane] >= 0.0) != positive_x
-            or (rays.d.y[lane] >= 0.0) != positive_y
-            or (rays.d.z[lane] >= 0.0) != positive_z
-        ):
-            return False
-    return True
+    comptime if range_length <= 4:
+        # Early rejection wins for short divergent ranges.
+        comptime for offset in range(1, range_length):
+            var lane = base + offset
+            if (
+                not valid[lane]
+                or (rays.d.x[lane] >= 0.0) != positive_x
+                or (rays.d.y[lane] >= 0.0) != positive_y
+                or (rays.d.z[lane] >= 0.0) != positive_z
+            ):
+                return False
+        return True
+    var same = (
+        valid
+        & rays.d.x.ge(0.0).eq(SIMD[.bool, length](fill=positive_x))
+        & rays.d.y.ge(0.0).eq(SIMD[.bool, length](fill=positive_y))
+        & rays.d.z.ge(0.0).eq(SIMD[.bool, length](fill=positive_z))
+    )
+    var lanes = iota[.int, length]()
+    return (
+        lanes.lt(base) | lanes.ge(base + Int(range_length)) | same
+    ).reduce_and()
 
 
 def _extract_ray_range[
@@ -962,16 +975,42 @@ def _store_hit_range[
     source: Hit[frame, range_length],
     base: Int,
 ):
-    comptime for offset in range(range_length):
-        var lane = base + offset
-        destination.u[lane] = source.u[offset]
-        destination.v[lane] = source.v[offset]
-        destination.prim[lane] = source.prim[offset]
-        destination.inst[lane] = source.inst[offset]
-        destination.normal.x[lane] = source.normal.x[offset]
-        destination.normal.y[lane] = source.normal.y[offset]
-        destination.normal.z[lane] = source.normal.z[offset]
-        destination.t[lane] = source.t[offset]
+    comptime if range_length <= 4:
+        comptime for offset in range(range_length):
+            var lane = base + offset
+            destination.u[lane] = source.u[offset]
+            destination.v[lane] = source.v[offset]
+            destination.prim[lane] = source.prim[offset]
+            destination.inst[lane] = source.inst[offset]
+            destination.normal.x[lane] = source.normal.x[offset]
+            destination.normal.y[lane] = source.normal.y[offset]
+            destination.normal.z[lane] = source.normal.z[offset]
+            destination.t[lane] = source.t[offset]
+        return
+    Pointer(to=destination.u).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.u
+    )
+    Pointer(to=destination.v).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.v
+    )
+    Pointer(to=destination.prim).unsafe_bitcast[UInt32]().unsafe_store(
+        base, source.prim
+    )
+    Pointer(to=destination.inst).unsafe_bitcast[UInt32]().unsafe_store(
+        base, source.inst
+    )
+    Pointer(to=destination.normal.x).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.normal.x
+    )
+    Pointer(to=destination.normal.y).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.normal.y
+    )
+    Pointer(to=destination.normal.z).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.normal.z
+    )
+    Pointer(to=destination.t).unsafe_bitcast[Float32]().unsafe_store(
+        base, source.t
+    )
 
 
 def _trace_first_coherent_packet_range[

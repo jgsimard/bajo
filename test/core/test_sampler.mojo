@@ -93,6 +93,23 @@ def test_parallel_sobol_columns_match_scalar_polynomial_recurrences() raises:
             assert_equal(actual, _sobol_bits(index, dimension + 4))
 
 
+def test_sobol_packet_columns_match_independent_polynomial_recurrences() raises:
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        for sample in range(128):
+            var indices = SIMD[.uint32, width](0)
+            for lane in range(width):
+                indices[lane] = UInt32(sample * width + lane) * UInt32(
+                    0x9E3779B9
+                )
+            for dimension in [2, 3]:
+                var actual = _sobol_bits(indices, dimension)
+                for lane in range(width):
+                    assert_equal(
+                        actual[lane],
+                        _sobol_polynomial_reference(indices[lane], dimension),
+                    )
+
+
 def test_sampler_sequence_ids() raises:
     var cases = [
         Sampler.INDEPENDENT,

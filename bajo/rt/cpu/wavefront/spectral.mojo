@@ -163,15 +163,14 @@ def _absorption[
     sigma = spectra.sample_packet(
         sources, wavelengths, RgbSpectrumView.UNBOUNDED, present, sigma
     )
-    comptime for channel in range(4):
-        var absorbing = present & sigma[channel].gt(0)
-        var depth = absorbing.select(sigma[channel], 0) * absorbing.select(
-            distance, 0
-        )
-        result[channel] = absorbing.select(
-            depth.lt(80).select(exp(-min(depth, 80)), 0), 1
-        )
-    return result
+    var sigma4 = sigma.packed()
+    var present4 = present.join(present).join(present.join(present))
+    var distance4 = distance.join(distance).join(distance.join(distance))
+    var absorbing = present4 & sigma4.gt(0)
+    var depth = absorbing.select(sigma4, 0) * absorbing.select(distance4, 0)
+    return SampledSpectrum[width].from_packed(
+        absorbing.select(depth.lt(80).select(exp(-min(depth, 80)), 0), 1)
+    )
 
 
 def _shade[
@@ -214,9 +213,9 @@ def _shade[
         wavelengths,
         world.coated_materials(),
     )
-    var beta = throughput
-    comptime for channel in range(4):
-        beta[channel] = wavelengths.pdf[channel].gt(0).select(beta[channel], 0)
+    var beta = SampledSpectrum[width].from_packed(
+        wavelengths.pdf.packed().gt(0).select(throughput.packed(), 0)
+    )
     var point = ShadingPoint[width].from_hit(ray, hit)
     var estimator_seed = path_stage_seed(sampling, packet.path_ids, stage)
     comptime if Integrator.uses_direct_lighting[integrator]:

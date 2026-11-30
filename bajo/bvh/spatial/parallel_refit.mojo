@@ -168,8 +168,8 @@ def _publish_leaf(
     var item_records = TileTensor(
         ptr=items.unsafe_ptr(), layout=row_major(Coord(Int(item) + 1, Idx[6]))
     )
-    comptime for axis in range(6):
-        bound_records[node, axis] = item_records[Int(item), axis]
+    var output = bound_records[node, :]
+    output.copy_from(item_records[Int(item), :])
     _publish_parent(node, bounds, nodes, parents, counters)
 
 

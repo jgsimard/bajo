@@ -203,12 +203,31 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
             scale = 2 * rgb.max_component()
             normalized = rgb / scale.ne(0).select(scale, 1)
         var polynomial = self.coefficients(normalized)
-        var result = SampledSpectrum[width]()
-        comptime for i in range(4):
-            result[i] = scale * polynomial.evaluate(wavelengths.lambda_nm[i])
-            if kind == Self.ILLUMINANT:
-                result[i] *= self.illuminant(wavelengths.lambda_nm[i])
-        return result
+        comptime if is_gpu():
+            var result = SampledSpectrum[width]()
+            comptime for i in range(4):
+                result[i] = scale * polynomial.evaluate(
+                    wavelengths.lambda_nm[i]
+                )
+                if kind == Self.ILLUMINANT:
+                    result[i] *= self.illuminant(wavelengths.lambda_nm[i])
+            return result
+        var a = polynomial.a.join(polynomial.a).join(
+            polynomial.a.join(polynomial.a)
+        )
+        var b = polynomial.b.join(polynomial.b).join(
+            polynomial.b.join(polynomial.b)
+        )
+        var c = polynomial.c.join(polynomial.c).join(
+            polynomial.c.join(polynomial.c)
+        )
+        var packed_polynomial = SigmoidPolynomial[4 * width](a, b, c)
+        var nm = wavelengths.lambda_nm.packed()
+        var scale4 = scale.join(scale).join(scale.join(scale))
+        var result = scale4 * packed_polynomial.evaluate(nm)
+        if kind == Self.ILLUMINANT:
+            result *= self.illuminant(nm)
+        return SampledSpectrum[width].from_packed(result)
 
 
 struct RgbSpectrumTable:

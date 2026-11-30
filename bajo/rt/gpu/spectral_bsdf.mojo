@@ -159,9 +159,8 @@ def load_spectral_material[
             result.coated.conductor_eta = SampledSpectrum[1](
                 1 / result.coated.eta
             )
-            comptime for channel in range(4):
-                var r = result.albedo[channel].clamp(0, 0.9999)
-                result.coated.conductor_k[channel] = (
-                    2 * sqrt(r / (1 - r)) / result.coated.eta
-                )
+            var r = result.albedo.packed().clamp(0, 0.9999)
+            result.coated.conductor_k = SampledSpectrum[1].from_packed(
+                2 * sqrt(r / (1 - r)) / SIMD[.float32, 4](result.coated.eta)
+            )
     return result^

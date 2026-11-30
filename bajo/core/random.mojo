@@ -212,6 +212,24 @@ def _sobol_bits[
         bits ^= (bits >> UInt32(16)) & UInt32(0x0000FFFF)
         return bit_reverse(bits)
 
+    comptime if not is_gpu() and length == 1:
+        var selected = (
+            SIMD[.uint32, 32](index[0])
+            & (SIMD[.uint32, 32](1) << iota[.uint32, 32]())
+        ).ne(0)
+        var columns = _SOBOL_COLUMNS_2 if dim == 2 else _SOBOL_COLUMNS_3
+        var values = selected.select(columns, 0)
+        var x16 = values.slice[16]() ^ values.slice[16, offset=16]()
+        var x8 = x16.slice[8]() ^ x16.slice[8, offset=8]()
+        var x4 = x8.slice[4]() ^ x8.slice[4, offset=4]()
+        var x2 = x4.slice[2]() ^ x4.slice[2, offset=2]()
+        return x2[0] ^ x2[1]
+
+    comptime if not is_gpu() and length > 1:
+        if dim == 2:
+            return _sobol_fold_columns[length, _SOBOL_COLUMNS_2](index)
+        return _sobol_fold_columns[length, _SOBOL_COLUMNS_3](index)
+
     comptime if length == 1:
         # Fold groups of direction columns in parallel, limiting live vectors
         # on scalar GPU threads while avoiding 32 separate scalar expansions.
@@ -276,6 +294,44 @@ def _sobol_bits[
                 .select(direction, UInt32(0))
             )
         return result
+
+
+@inline(.always)
+def _sobol_fold_columns[
+    length: SIMDLength, columns: SIMD[.uint32, 32]
+](index: SIMD[.uint32, length],) -> SIMD[.uint32, length]:
+    var packed_index = index.join(index).join(index.join(index))
+    var result = SIMD[.uint32, length](0)
+    comptime for group in range(8):
+        var shifts = (
+            SIMD[.uint32, length](group * 4)
+            .join(SIMD[.uint32, length](group * 4 + 1))
+            .join(
+                SIMD[.uint32, length](group * 4 + 2).join(
+                    SIMD[.uint32, length](group * 4 + 3)
+                )
+            )
+        )
+        var directions = (
+            SIMD[.uint32, length](columns[group * 4])
+            .join(SIMD[.uint32, length](columns[group * 4 + 1]))
+            .join(
+                SIMD[.uint32, length](columns[group * 4 + 2]).join(
+                    SIMD[.uint32, length](columns[group * 4 + 3])
+                )
+            )
+        )
+        var values = (
+            (packed_index & (SIMD[.uint32, 4 * length](1) << shifts))
+            .ne(0)
+            .select(directions, 0)
+        )
+        var two = (
+            values.slice[2 * Int(length)]()
+            ^ values.slice[2 * Int(length), offset=2 * Int(length)]()
+        )
+        result ^= two.slice[length]() ^ two.slice[length, offset=Int(length)]()
+    return result
 
 
 @inline(.always)

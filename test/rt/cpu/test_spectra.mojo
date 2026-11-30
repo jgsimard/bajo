@@ -55,6 +55,95 @@ def reference_wavelengths[width: SIMDLength = 1]() -> SampledWavelengths[width]:
     )
 
 
+def test_spectral_channel_simd_preserves_mixed_path_lanes() raises:
+    # Different values in every channel/path expose joins or slices in the
+    # wrong order. Scalar reference calls also cover the narrow fallback.
+    from bajo.core.optics import fresnel_conductor
+    from bajo.rt.spectrum_sources import blackbody_spectrum
+
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        var u = SIMD[.float32, width](0)
+        var temperature = SIMD[.float32, width](0)
+        var numerator = SampledSpectrum[width]()
+        var denominator = SampledSpectrum[width]()
+        for lane in range(width):
+            u[lane] = Float32(lane % 7) / 6
+            temperature[lane] = Float32((lane % 5) - 1) * 2000
+            for channel in range(4):
+                numerator[channel][lane] = Float32(1 + lane + channel * 3) / 13
+                denominator[channel][lane] = (
+                    Float32(0) if (lane + channel) % 3
+                    == 0 else Float32(2 + lane + channel) / 17
+                )
+        var quotient = numerator.safe_divide(denominator)
+        var uniform = SampledWavelengths[width].uniform(u)
+        var visible = SampledWavelengths[width].visible(u)
+        var blackbody = blackbody_spectrum(temperature, uniform)
+        var conductor = fresnel_conductor(
+            u, numerator, numerator + SampledSpectrum[width](1)
+        )
+        var cie = sampled_sensor_xyz(numerator, visible)
+        var canon = canon_sensor_sample(numerator, visible)
+        for lane in range(width):
+            var scalar_visible = SampledWavelengths[1].visible(u[lane])
+            var scalar_uniform = SampledWavelengths[1].uniform(u[lane])
+            var scalar_blackbody = blackbody_spectrum(
+                temperature[lane], scalar_uniform
+            )
+            var scalar_conductor = fresnel_conductor(
+                u[lane],
+                numerator.get(lane),
+                numerator.get(lane) + SampledSpectrum[1](1),
+            )
+            var scalar_cie = sampled_sensor_xyz(
+                numerator.get(lane), scalar_visible
+            )
+            var scalar_canon = canon_sensor_sample(
+                numerator.get(lane), scalar_visible
+            )
+            for channel in range(4):
+                var n = numerator[channel][lane]
+                var d = denominator[channel][lane]
+                assert_equal(
+                    quotient[channel][lane], Float32(0) if d == 0 else n / d
+                )
+                assert_almost_equal(
+                    uniform.lambda_nm[channel][lane],
+                    scalar_uniform.lambda_nm[channel],
+                    atol=0.0002,
+                )
+                assert_almost_equal(
+                    visible.lambda_nm[channel][lane],
+                    scalar_visible.lambda_nm[channel],
+                    atol=0.0002,
+                )
+                assert_almost_equal(
+                    visible.pdf[channel][lane],
+                    scalar_visible.pdf[channel],
+                    atol=1e-8,
+                )
+                assert_almost_equal(
+                    blackbody[channel][lane],
+                    scalar_blackbody[channel],
+                    atol=1e-6,
+                )
+                assert_almost_equal(
+                    conductor[channel][lane],
+                    scalar_conductor[channel],
+                    atol=1e-6,
+                )
+            for axis in range(3):
+                assert_almost_equal(
+                    cie[axis][lane], scalar_cie[axis], atol=0.002, rtol=0.00002
+                )
+                assert_almost_equal(
+                    canon[axis][lane],
+                    scalar_canon[axis],
+                    atol=0.002,
+                    rtol=0.00002,
+                )
+
+
 def test_visible_and_uniform_wavelengths_match_independent_reference() raises:
     var inputs: Array[Float32, 6] = [0, 0.1, 0.25, 0.5, 0.9, 1]
     ref expected_visible = global_constant[REFERENCE_VISIBLE]()

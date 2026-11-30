@@ -249,28 +249,31 @@ def _crc32_pclmul(bytes: ImmSpan[UInt8, _], initial: UInt32) -> UInt32:
     var offset = 0
     comptime one = SIMD[.uint64, 2](0xAE689191, 0xCCAA009E)
     if len(bytes) >= 4 * vector_bytes:
-        var four = SIMD[.uint64, lanes](0)
-        var two = four
-        var step = four
-        comptime for lane in range(lanes // 2):
-            four[2 * lane] = UInt64(
+        var even = (iota[.uint64, lanes]() & 1).eq(0)
+        var four = even.select(
+            UInt64(
                 0xCE3371CB if lanes == 8 else 0x33FFF533 if wide else 0x8F352D95
-            )
-            four[2 * lane + 1] = UInt64(
+            ),
+            UInt64(
                 0xE95C1271 if lanes == 8 else 0x910EEEC1 if wide else 0x1D9513D7
-            )
-            two[2 * lane] = UInt64(
+            ),
+        )
+        var two = even.select(
+            UInt64(
                 0x33FFF533 if lanes == 8 else 0x8F352D95 if wide else 0xF1DA05AA
-            )
-            two[2 * lane + 1] = UInt64(
+            ),
+            UInt64(
                 0x910EEEC1 if lanes == 8 else 0x1D9513D7 if wide else 0x81256527
-            )
-            step[2 * lane] = UInt64(
+            ),
+        )
+        var step = even.select(
+            UInt64(
                 0x8F352D95 if lanes == 8 else 0xF1DA05AA if wide else 0xAE689191
-            )
-            step[2 * lane + 1] = UInt64(
+            ),
+            UInt64(
                 0x1D9513D7 if lanes == 8 else 0x81256527 if wide else 0xCCAA009E
-            )
+            ),
+        )
         var seed = SIMD[.uint64, lanes](0)
         seed[0] = UInt64(~initial)
         var a = (

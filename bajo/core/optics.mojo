@@ -89,26 +89,15 @@ def fresnel_conductor[
     eta: Vec3[.float32, .WORLD, length],
     k: Vec3[.float32, .WORLD, length],
 ) -> Vec3[.float32, .WORLD, length]:
-    var c = abs(cosine).clamp(0.0, 1.0)
-    var c2 = c * c
-    var s2 = 1.0 - c2
-    var result = Vec3[.float32, .WORLD, length](0.0)
-    comptime for channel in range(3):
-        var e2 = eta[channel] * eta[channel]
-        var k2 = k[channel] * k[channel]
-        var t = e2 - k2 - s2
-        var magnitude = sqrt(t * t + 4.0 * e2 * k2)
-        var real = sqrt(max(SIMD[.float32, length](0.0), (magnitude + t) * 0.5))
-        var rs = (magnitude + c2 - 2.0 * c * real) / max(
-            SIMD[.float32, length](1.0e-20), magnitude + c2 + 2.0 * c * real
-        )
-        var rp = (
-            rs
-            * (c2 * magnitude + s2 * s2 - 2.0 * c * real * s2)
-            / max(c2 * magnitude + s2 * s2 + 2.0 * c * real * s2, 1.0e-20)
-        )
-        result[channel] = ((rs + rp) * 0.5).clamp(0.0, 1.0)
-    return result
+    var c = cosine.join(cosine).join(cosine.join(cosine))
+    var eta4 = eta.x.join(eta.y).join(eta.z.join(SIMD[.float32, length](0)))
+    var k4 = k.x.join(k.y).join(k.z.join(SIMD[.float32, length](0)))
+    var result = _fresnel_conductor_components(c, eta4, k4)
+    return Vec3[.float32, .WORLD, length](
+        result.slice[length](),
+        result.slice[length, offset=Int(length)](),
+        result.slice[length, offset=2 * Int(length)](),
+    )
 
 
 @inline(.always)
@@ -119,26 +108,37 @@ def fresnel_conductor[
     eta: SampledSpectrum[length],
     k: SampledSpectrum[length],
 ) -> SampledSpectrum[length]:
+    var c = cosine.join(cosine).join(cosine.join(cosine))
+    return SampledSpectrum[length].from_packed(
+        _fresnel_conductor_components(c, eta.packed(), k.packed())
+    )
+
+
+@inline(.always)
+def _fresnel_conductor_components[
+    width: SIMDLength
+](
+    cosine: SIMD[.float32, width],
+    eta: SIMD[.float32, width],
+    k: SIMD[.float32, width],
+) -> SIMD[.float32, width]:
     var c = abs(cosine).clamp(0.0, 1.0)
     var c2 = c * c
     var s2 = 1.0 - c2
-    var result = SampledSpectrum[length](0.0)
-    comptime for channel in range(4):
-        var e2 = eta[channel] * eta[channel]
-        var k2 = k[channel] * k[channel]
-        var t = e2 - k2 - s2
-        var magnitude = sqrt(t * t + 4.0 * e2 * k2)
-        var real = sqrt(max(SIMD[.float32, length](0.0), (magnitude + t) * 0.5))
-        var rs = (magnitude + c2 - 2.0 * c * real) / max(
-            SIMD[.float32, length](1.0e-20), magnitude + c2 + 2.0 * c * real
-        )
-        var rp = (
-            rs
-            * (c2 * magnitude + s2 * s2 - 2.0 * c * real * s2)
-            / max(c2 * magnitude + s2 * s2 + 2.0 * c * real * s2, 1.0e-20)
-        )
-        result[channel] = ((rs + rp) * 0.5).clamp(0.0, 1.0)
-    return result
+    var e2 = eta * eta
+    var k2 = k * k
+    var t = e2 - k2 - s2
+    var magnitude = sqrt(t * t + 4.0 * e2 * k2)
+    var real = sqrt(max(SIMD[.float32, width](0.0), (magnitude + t) * 0.5))
+    var rs = (magnitude + c2 - 2.0 * c * real) / max(
+        SIMD[.float32, width](1.0e-20), magnitude + c2 + 2.0 * c * real
+    )
+    var rp = (
+        rs
+        * (c2 * magnitude + s2 * s2 - 2.0 * c * real * s2)
+        / max(c2 * magnitude + s2 * s2 + 2.0 * c * real * s2, 1.0e-20)
+    )
+    return ((rs + rp) * 0.5).clamp(0.0, 1.0)
 
 
 @inline(.always)
@@ -148,14 +148,16 @@ def medium_transmittance[
     sigma_a: Vec3[.float32, .WORLD, length],
     distance: SIMD[.float32, length],
 ) -> Vec3[.float32, .WORLD, length]:
-    # Mask the distance before multiplication: zero absorption is transparent
-    # even for infinite segments, without forming 0 * infinity.
-    var result = Vec3[.float32, .WORLD, length](0.0)
-    comptime for axis in range(3):
-        var depth = sigma_a[axis] * sigma_a[axis].ne(0.0).select(distance, 0.0)
-        # SIMD exp may clamp its argument; preserve exact zero for an
-        # infinitely absorbing segment (including overflowed optical depth).
-        result[axis] = depth.gt(max_finite[.float32]()).select(
-            Float32(0.0), exp(-depth)
-        )
-    return result
+    var sigma = sigma_a.x.join(sigma_a.y).join(
+        sigma_a.z.join(SIMD[.float32, length](0))
+    )
+    var distance4 = distance.join(distance).join(distance.join(distance))
+    var depth = sigma * sigma.ne(0.0).select(distance4, 0.0)
+    var result = depth.gt(max_finite[.float32]()).select(
+        Float32(0), exp(-depth)
+    )
+    return Vec3[.float32, .WORLD, length](
+        result.slice[length](),
+        result.slice[length, offset=Int(length)](),
+        result.slice[length, offset=2 * Int(length)](),
+    )

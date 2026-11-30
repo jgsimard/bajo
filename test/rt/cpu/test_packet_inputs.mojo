@@ -59,6 +59,59 @@ def test_medium_packets_mixed_vacuum_infinity_and_invalid_inactive_ids() raises:
     _media[16]()
 
 
+def test_spectral_medium_simd_matches_constant_absorption_law() raises:
+    from std.math import exp
+    from bajo.rt.scene_data import SceneBuilder
+    from bajo.rt.cpu.scene import CpuScene
+    from bajo.rt.cpu.spectral_resources import CpuSpectralResources
+    from bajo.rt.cpu.wavefront.spectral import _absorption
+    from bajo.core.sampled_spectrum import SampledWavelengths
+    from bajo.core import Point3f32
+
+    var builder = SceneBuilder()
+    var surface = builder.add_lambertian(Color(0.5))
+    builder.add_sphere(Point3f32[.WORLD](0), 1, surface)
+    builder.media.absorption.append(Color(0.2))
+    builder.media.spectra.append(UInt32.max)
+    var world = CpuScene[16, 16](builder^.finish())
+    var spectra = CpuSpectralResources(world.scene_data().surfaces())
+    var infinity = bitcast[.float32](UInt32(0x7F800000))
+    var nan = bitcast[.float32](UInt32(0x7FC00000))
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        for pattern in range(3):
+            var ids = SIMD[.uint32, width](1)
+            var distance = SIMD[.float32, width](0)
+            var active = SIMD[.bool, width](fill=True)
+            var u = SIMD[.float32, width](0)
+            for lane in range(width):
+                u[lane] = Float32(lane % 7) / 7
+                distance[lane] = (
+                    Float32(lane + 1) * 0.7 if pattern
+                    == 1 else infinity if pattern
+                    == 2 else Float32(0)
+                )
+                if lane % 3 == 1:
+                    ids[lane] = 0
+                elif lane % 3 == 2:
+                    active[lane] = False
+                    ids[lane] = UInt32.max
+                    distance[lane] = nan
+            var wavelengths = SampledWavelengths[width].uniform(u)
+            var actual = _absorption(
+                world, spectra.view(), ids, distance, wavelengths, active
+            )
+            for lane in range(width):
+                var expected = Float32(1)
+                if active[lane] and ids[lane] == 1:
+                    expected = Float32(0) if pattern == 2 else exp(
+                        -Float32(0.2) * distance[lane]
+                    )
+                for channel in range(4):
+                    assert_almost_equal(
+                        actual[channel][lane], expected, atol=0.000002
+                    )
+
+
 def _parameters[kind: MaterialKind, width: SIMDLength]() raises:
     var surfaces = SurfaceStore()
     for i in range(7):

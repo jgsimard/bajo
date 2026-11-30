@@ -7,9 +7,9 @@ from bajo.core.aabb import finite_box_properties, bounds_have_subnormal
 from max.algorithm import parallelize
 from bajo.bvh.cpu.parallel import _worker_count
 from bajo.core import AABB, Frame, Point3f32, longest_axis
-from std.math import min, max
+from std.math import min, max, iota
 from std.memory import Pointer
-from std.sys.intrinsics import masked_load
+from std.sys.intrinsics import masked_load, masked_store
 from std.sys.info import size_of
 from bajo.bvh.constants import EMPTY_LANE
 from bajo.bvh.cpu.builder import BoundsItem
@@ -18,6 +18,7 @@ from .query import BoundsQueryView
 from .radix import sort_morton30
 from .policy import REFIT_WIDTH, BUILD_WIDTH, MORTON_BUILD_MIN_ITEMS
 from bajo.core.morton import morton3
+from bajo.core.tensor_gather import gather_record_field
 from bajo.bvh.cpu.builder.lbvh import MortonItem, LbvhFrontierTask
 
 
@@ -270,16 +271,22 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
                 var normalized = Array[SIMD[.float32, width], 3](
                     fill=SIMD[.float32, width](0.0)
                 )
+                comptime assert (
+                    size_of[BoundsItem[Self.frame]]() == 10 * size_of[Float32]()
+                )
+                var records = TileTensor(
+                    ptr=items.unsafe_ptr().unsafe_bitcast[Float32](),
+                    layout=row_major(Coord(len(items), Idx[10])),
+                )
+                var ids = order.unsafe_ptr().unsafe_load[width=width](first)
                 if shared_extent > 0.0:
                     comptime for axis in range(3):
-                        var lower = SIMD[.float64, width](0.0)
-                        var upper = SIMD[.float64, width](0.0)
-                        comptime for lane in range(width):
-                            ref bounds = items.unsafe_get(
-                                Int(order.unsafe_get(first + lane))
-                            ).bounds
-                            lower[lane] = Float64(bounds._min[axis])
-                            upper[lane] = Float64(bounds._max[axis])
+                        var lower = gather_record_field[axis](
+                            records, ids
+                        ).cast[.float64]()
+                        var upper = gather_record_field[axis + 3](
+                            records, ids
+                        ).cast[.float64]()
                         var center = (lower + upper) * 0.5
                         normalized[axis] = (
                             ((center - Float64(box._min[axis])) / shared_extent)
@@ -287,10 +294,18 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
                             .cast[.float32]()
                         )
                 var codes = morton3(normalized[0], normalized[1], normalized[2])
-                comptime for lane in range(width):
-                    pairs.unsafe_get(first + lane) = MortonItem(
-                        codes[lane], order.unsafe_get(first + lane)
-                    )
+                comptime assert size_of[MortonItem]() == 2 * size_of[UInt32]()
+                var output = (
+                    pairs.unsafe_ptr()
+                    .unsafe_bitcast[UInt32]()
+                    .unsafe_offset(first * 2)
+                )
+                output.unsafe_store(
+                    codes.shuffle[0, 8, 1, 9, 2, 10, 3, 11](ids)
+                )
+                output.unsafe_store(
+                    8, codes.shuffle[4, 12, 5, 13, 6, 14, 7, 15](ids)
+                )
             for tail in range(batch_end, len(order)):
                 var id = order.unsafe_get(tail)
                 var normalized = Point3f32[Self.frame](0.0)
@@ -453,11 +468,9 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
         if count == 1:
             return box
         comptime for chunk in range((6 + width - 1) // width):
-            var valid = SIMD[.bool, width](fill=False)
-            var lower = SIMD[.bool, width](fill=False)
-            comptime for lane in range(width):
-                valid[lane] = chunk * width + lane < 6
-                lower[lane] = chunk * width + lane < 3
+            var indices = iota[.int, width]() + chunk * Int(width)
+            var valid = indices.lt(6)
+            var lower = indices.lt(3)
             var start = (
                 Pointer(
                     to=items.unsafe_get(Int(order.unsafe_get(first))).bounds
@@ -653,15 +666,45 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
                 var left = node + 1
                 var right = Int(nodes[left, 0])
                 comptime for chunk in range((6 + width - 1) // width):
-                    var a = SIMD[.float32, width](0.0)
-                    var b = SIMD[.float32, width](0.0)
-                    var lower_mask = SIMD[.bool, width](fill=False)
-                    comptime for lane in range(width):
-                        comptime index = chunk * width + lane
-                        comptime if index < 6:
-                            a[lane] = bounds[left, index]
-                            b[lane] = bounds[right, index]
-                            lower_mask[lane] = index < 3
+                    var indices = iota[.int, width]() + chunk * Int(width)
+                    var valid = indices.lt(6)
+                    var lower_mask = indices.lt(3)
+                    var a: SIMD[.float32, width]
+                    var b: SIMD[.float32, width]
+                    comptime if (chunk + 1) * width <= 6:
+                        a = bounds.load[width=width](
+                            Coord(left, chunk * Int(width))
+                        )
+                        b = bounds.load[width=width](
+                            Coord(right, chunk * Int(width))
+                        )
+                    else:
+                        comptime if width == 4:
+                            a = (
+                                bounds.load[width=2](Coord(left, 4))
+                                .join(SIMD[.float32, 2](0))
+                                .slice[width]()
+                            )
+                            b = (
+                                bounds.load[width=2](Coord(right, 4))
+                                .join(SIMD[.float32, 2](0))
+                                .slice[width]()
+                            )
+                        else:
+                            a = masked_load(
+                                bounds.ptr_at_offset(
+                                    Coord(left, chunk * Int(width))
+                                ),
+                                valid,
+                                SIMD[.float32, width](0),
+                            )
+                            b = masked_load(
+                                bounds.ptr_at_offset(
+                                    Coord(right, chunk * Int(width))
+                                ),
+                                valid,
+                                SIMD[.float32, width](0),
+                            )
                     var merged: SIMD[.float32, width]
                     comptime if precise:
                         merged = lower_mask.select(
@@ -674,11 +717,18 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
                             Coord(node, chunk * width), merged
                         )
                     else:
-                        comptime for lane in range(width):
-                            comptime if chunk * width + lane < 6:
-                                bounds[node, chunk * width + lane] = merged[
-                                    lane
-                                ]
+                        comptime if width == 4:
+                            bounds.store[width=2](
+                                Coord(node, 4), merged.slice[2]()
+                            )
+                        else:
+                            masked_store(
+                                merged,
+                                bounds.ptr_at_offset(
+                                    Coord(node, chunk * Int(width))
+                                ),
+                                valid,
+                            )
 
     def rebuild(mut self, boxes: ImmSpan[AABB[Self.frame], _]) raises:
         """Rebuild topology while retaining published buffer addresses.

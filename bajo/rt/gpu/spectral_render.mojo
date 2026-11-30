@@ -151,12 +151,14 @@ def _absorption(
         sigma = spectral.sources.sample(
             source, wavelengths, RgbSpectrumView.UNBOUNDED
         )
-    var result = SampledSpectrum[1](1)
-    comptime for channel in range(4):
-        if sigma[channel] > 0:
-            var depth = sigma[channel] * distance
-            result[channel] = depth.lt(80).select(exp(-min(depth, 80)), 0)
-    return result
+    var sigma4 = sigma.packed()
+    var positive = sigma4.gt(0)
+    var depth = positive.select(sigma4, 0) * positive.select(
+        SIMD[.float32, 4](distance), 0
+    )
+    return SampledSpectrum[1].from_packed(
+        positive.select(depth.lt(80).select(exp(-min(depth, 80)), 0), 1)
+    )
 
 
 def _shade[

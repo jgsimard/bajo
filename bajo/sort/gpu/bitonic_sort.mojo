@@ -14,6 +14,12 @@ from std.memory import stack_allocation
 from .validation import validate_bitonic_size, require_sort_capacity
 
 
+def _xor_lane_mask[width: Int, offset: Int]() -> Array[SIMDLength, width]:
+    return Array[SIMDLength, width](
+        fill_with=lambda (lane: Int) -> SIMDLength: SIMDLength(lane ^ offset)
+    )
+
+
 def bitonic_sort_shared[
     keys_dtype: DType,
     vals_dtype: DType,
@@ -95,13 +101,11 @@ def bitonic_sort_shared[
                         comptime i_vec = iota[.uint32, ITEMS_PER_THREAD]()
                         comptime is_lower_vec = (i_vec & UInt32(j)).eq(0)
 
-                        var other_keys = SIMD[keys_dtype, ITEMS_PER_THREAD]()
-                        var other_vals = SIMD[vals_dtype, ITEMS_PER_THREAD]()
-
-                        # TODO: maybe replace this with a suffle
-                        comptime for i in range(ITEMS_PER_THREAD):
-                            other_keys[i] = r_keys[i ^ j]
-                            other_vals[i] = r_vals[i ^ j]
+                        comptime permutation = _xor_lane_mask[
+                            ITEMS_PER_THREAD, j
+                        ]()
+                        var other_keys = r_keys.shuffle[permutation]()
+                        var other_vals = r_vals.shuffle[permutation]()
 
                         var logical_i_vec = (
                             UInt32(tid * ITEMS_PER_THREAD) + i_vec

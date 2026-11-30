@@ -7,7 +7,7 @@ every published address, need no host geometry transfer and support capture. Reb
 root, then refits the retained balanced skeleton. Group membership stays fixed.
 """
 
-from layout import TileTensor, row_major
+from layout import TileTensor, Coord, Idx, row_major
 from max.gpu.host import DeviceContext, DeviceBuffer
 from bajo.gpu.buffers import _device_span
 from max.gpu import global_idx, thread_idx, block_idx, block_dim, grid_dim
@@ -18,7 +18,8 @@ from std.memory import stack_allocation, bitcast
 from std.atomic import Atomic, Ordering
 from std.bit import log2_floor, pop_count
 from std.sys.info import is_nvidia_gpu
-from std.math import min, max, ceildiv
+from std.math import min, max, ceildiv, iota
+from std.sys.intrinsics import masked_load, masked_store
 from std.utils.numerics import isfinite
 from bajo.bvh.constants import EMPTY_LANE
 
@@ -34,17 +35,20 @@ def refit_forest[
     nodes: ImmSpan[UInt32, _],
 ):
     var node_fields = TileTensor(nodes, row_major(len(nodes) // 2, 2))
-    var node_bounds = TileTensor(bounds, row_major(len(bounds) // 6, 6))
+    var node_bounds = TileTensor(
+        bounds, row_major(Coord(len(bounds) // 6, Idx[6]))
+    )
     var lane = Int(thread_idx.x)
     var count = len(nodes) // 2
     for node in range(lane, count, block_size):
         var item = node_fields[node, 1]
         if item != EMPTY_LANE:
             var item_bounds = TileTensor(
-                ptr=items.unsafe_ptr(), layout=row_major(Int(item) + 1, 6)
+                ptr=items.unsafe_ptr(),
+                layout=row_major(Coord(Int(item) + 1, Idx[6])),
             )
-            comptime for axis in range(6):
-                node_bounds[node, axis] = item_bounds[Int(item), axis]
+            var output = node_bounds[node, :]
+            output.copy_from(item_bounds[Int(item), :])
     barrier()
     # Each lane first merges complete subtrees in its contiguous node slice.
     # Reverse preorder makes children ready before their parent. No lane reads
@@ -421,19 +425,18 @@ def validate_velocity_blocks[
         UInt32, scope="device" if is_nvidia_gpu() else ""
     ]
     var i = Int(global_idx.x) * width
-    var invalid = False
+    var invalid: Bool
     if i + width <= len(input):
         var values = input.unsafe_ptr().unsafe_load[
             width=width, alignment=width * 4
         ](i)
-        comptime for component in range(width):
-            invalid |= not isfinite(values[component])
+        invalid = not isfinite(values).reduce_and()
     else:
-        comptime for component in range(width):
-            if i + component < len(input):
-                invalid |= not isfinite(
-                    input.unsafe_ptr().unsafe_load(i + component)
-                )
+        var valid = (iota[.int, width]() + i).lt(len(input))
+        var values = masked_load(
+            input.unsafe_ptr().unsafe_offset(i), valid, SIMD[.float32, width](0)
+        )
+        invalid = not isfinite(values).reduce_and()
     var rejected = block.sum[block_size=block_size, broadcast=True](
         UInt32(invalid)
     )
@@ -472,11 +475,11 @@ def publish_velocity_blocks[
             input.unsafe_ptr().unsafe_load[width=width, alignment=width * 4](i),
         )
     else:
-        comptime for component in range(width):
-            if i + component < len(velocities):
-                velocities.unsafe_ptr().unsafe_store(
-                    i + component, input.unsafe_ptr().unsafe_load(i + component)
-                )
+        var valid = (iota[.int, width]() + i).lt(len(velocities))
+        var values = masked_load(
+            input.unsafe_ptr().unsafe_offset(i), valid, SIMD[.float32, width](0)
+        )
+        masked_store(values, velocities.unsafe_ptr().unsafe_offset(i), valid)
 
 
 def clear_velocity_kernel(

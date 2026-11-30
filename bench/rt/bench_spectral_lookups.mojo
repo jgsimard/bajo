@@ -18,6 +18,10 @@ from bajo.core.spectrum_tables import (
     PiecewiseSpectrumTable,
 )
 from bajo.rt.sensor import canon_sensor_sample
+from bajo.rt.spectral_light_distribution import (
+    _environment_importance,
+    ENVIRONMENT_SPECTRAL_BINS,
+)
 
 
 def benchmark[
@@ -80,6 +84,22 @@ def benchmark[
             keep(result.y)
             keep(result.z)
 
+    def reconstructed() {imm}:
+        for i in range(len(colors)):
+            var result = rgb.sample(
+                colors[i], wavelengths[i], RgbSpectrumView.ILLUMINANT
+            )
+            keep(result)
+
+    var factors = List[Float32](
+        length=ENVIRONMENT_SPECTRAL_BINS,
+        fill=Float32(1) / ENVIRONMENT_SPECTRAL_BINS,
+    )
+
+    def importance() {imm}:
+        for color in colors:
+            keep(_environment_importance(color, rgb, factors.unsafe_ptr()))
+
     print("width", Int(width), "ns/path (mean, 4096 paths per iteration)")
     print(
         "  coefficients", run(coefficients, max_iters=20).mean(Unit.ns) / count
@@ -87,6 +107,11 @@ def benchmark[
     print("  piecewise", run(piecewise, max_iters=20).mean(Unit.ns) / count)
     print("  illuminant", run(illuminant, max_iters=20).mean(Unit.ns) / count)
     print("  cie", run(observer, max_iters=20).mean(Unit.ns) / count)
+    print(
+        "  reconstructed",
+        run(reconstructed, max_iters=20).mean(Unit.ns) / count,
+    )
+    print("  importance", run(importance, max_iters=20).mean(Unit.ns) / count)
     print("  canon", run(sensor, max_iters=20).mean(Unit.ns) / count)
 
 

@@ -3,6 +3,7 @@ from max.algorithm import parallelize
 from std.atomic import Atomic, Ordering
 from std.math import abs, max, min, iota
 from std.sys import simd_width_of
+from std.sys.intrinsics import masked_store
 
 from bajo.bvh.constants import LBVH_SENTINEL
 from bajo.core import AABB, Frame
@@ -394,14 +395,15 @@ def _nearest_neighbors_impl[
             best_areas = take_left.select(left_areas, best_areas)
             best_neighbors = take_left.select(left_positions, best_neighbors)
 
-        comptime for lane in range(width):
-            if cluster_base + lane < cluster_count:
-                var best_neighbor = Int(best_neighbors[lane])
-                debug_assert["safe", _use_compiler_assume=True](
-                    best_neighbor >= 0,
-                    "H-PLOC SIMD cluster has no neighbor in the search radius",
-                )
-                nearest[cluster_base + lane] = best_neighbor
+        debug_assert["safe", _use_compiler_assume=True](
+            (best_neighbors.ge(0) | ~active).reduce_and(),
+            "H-PLOC SIMD cluster has no neighbor in the search radius",
+        )
+        masked_store(
+            best_neighbors.cast[.int](),
+            nearest.unsafe_ptr().unsafe_offset(cluster_base),
+            active,
+        )
 
     return nearest^
 

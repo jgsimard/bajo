@@ -51,36 +51,54 @@ struct CoatingSpectrum[length: SIMDLength, channels: Int](Copyable):
             self.values[0], self.values[1], self.values[2], self.values[3]
         )
 
-    def __add__(self, other: Self) -> Self:
-        var result = Self()
-        comptime for channel in range(Self.channels):
-            result.values[channel] = (
-                self.values[channel] + other.values[channel]
+    @inline(.always)
+    def packed(self) -> SIMD[.float32, 4 * Self.length]:
+        comptime if Self.channels == 4:
+            return (
+                self.values[0]
+                .join(self.values[1])
+                .join(self.values[2].join(self.values[3]))
             )
+        else:
+            return (
+                self.values[0]
+                .join(self.values[1])
+                .join(self.values[2].join(SIMD[.float32, Self.length](0)))
+            )
+
+    @staticmethod
+    @inline(.always)
+    def from_packed(value: SIMD[.float32, 4 * Self.length]) -> Self:
+        var result = Self()
+        result.values[0] = value.slice[Self.length]()
+        result.values[1] = value.slice[Self.length, offset=Int(Self.length)]()
+        result.values[2] = value.slice[
+            Self.length, offset=2 * Int(Self.length)
+        ]()
+        comptime if Self.channels == 4:
+            result.values[3] = value.slice[
+                Self.length, offset=3 * Int(Self.length)
+            ]()
         return result^
+
+    def __add__(self, other: Self) -> Self:
+        return Self.from_packed(self.packed() + other.packed())
 
     def __iadd__(mut self, other: Self):
         self = self + other
 
     def __mul__(self, other: Self) -> Self:
-        var result = Self()
-        comptime for channel in range(Self.channels):
-            result.values[channel] = (
-                self.values[channel] * other.values[channel]
-            )
-        return result^
+        return Self.from_packed(self.packed() * other.packed())
 
     def __mul__(self, other: SIMD[.float32, Self.length]) -> Self:
-        var result = Self()
-        comptime for channel in range(Self.channels):
-            result.values[channel] = self.values[channel] * other
-        return result^
+        return Self.from_packed(
+            self.packed() * other.join(other).join(other.join(other))
+        )
 
     def __truediv__(self, other: SIMD[.float32, Self.length]) -> Self:
-        var result = Self()
-        comptime for channel in range(Self.channels):
-            result.values[channel] = self.values[channel] / other
-        return result^
+        return Self.from_packed(
+            self.packed() / other.join(other).join(other.join(other))
+        )
 
     def __imul__(mut self, other: Self):
         self = self * other
@@ -102,12 +120,8 @@ struct CoatingSpectrum[length: SIMDLength, channels: Int](Copyable):
 
     @staticmethod
     def select(mask: SIMD[.bool, Self.length], yes: Self, no: Self) -> Self:
-        var result = Self()
-        comptime for channel in range(Self.channels):
-            result.values[channel] = mask.select(
-                yes.values[channel], no.values[channel]
-            )
-        return result^
+        var mask4 = mask.join(mask).join(mask.join(mask))
+        return Self.from_packed(mask4.select(yes.packed(), no.packed()))
 
 
 @fieldwise_init

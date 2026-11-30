@@ -10,7 +10,7 @@ from std.math import pi
 from bajo.core import Vec3
 from bajo.core.color import Color
 from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX
-from bajo.core.rgb_spectrum import RgbSpectrumView
+from bajo.core.rgb_spectrum import RgbSpectrumView, SigmoidPolynomial
 from bajo.core.sampled_spectrum import (
     SampledSpectrum,
     SampledWavelengths,
@@ -42,14 +42,43 @@ def _environment_importance[
     var scale = 2 * rgb.max_component()
     var polynomial = table.coefficients(rgb / scale.gt(0).select(scale, 1))
     var result = SIMD[.float32, width](0)
-    comptime for index in range(ENVIRONMENT_SPECTRAL_BINS):
-        var nm = Float32(360) + (Float32(index) + 0.5) * (
-            471.0 / ENVIRONMENT_SPECTRAL_BINS
+    var a = polynomial.a.join(polynomial.a).join(
+        polynomial.a.join(polynomial.a)
+    )
+    var b = polynomial.b.join(polynomial.b).join(
+        polynomial.b.join(polynomial.b)
+    )
+    var c = polynomial.c.join(polynomial.c).join(
+        polynomial.c.join(polynomial.c)
+    )
+    var packed_polynomial = SigmoidPolynomial[4 * width](a, b, c)
+    comptime assert ENVIRONMENT_SPECTRAL_BINS % 4 == 0
+    comptime for group in range(ENVIRONMENT_SPECTRAL_BINS // 4):
+        var nm = SampledSpectrum[width](
+            Float32(360)
+            + (Float32(group * 4) + 0.5) * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
+            Float32(360)
+            + (Float32(group * 4 + 1) + 0.5)
+            * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
+            Float32(360)
+            + (Float32(group * 4 + 2) + 0.5)
+            * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
+            Float32(360)
+            + (Float32(group * 4 + 3) + 0.5)
+            * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
         )
-        result += (
-            polynomial.evaluate(SIMD[.float32, width](nm))
-            * factors[unsafe_offset=index]
+        var weights = factors.unsafe_load[width=4](group * 4)
+        var packed_weights = SampledSpectrum[width](
+            weights[0], weights[1], weights[2], weights[3]
+        ).packed()
+        var values = SampledSpectrum[width].from_packed(
+            packed_polynomial.evaluate(nm.packed()) * packed_weights
         )
+        # Keep the original integration order for light-selection PDFs.
+        result += values.s0
+        result += values.s1
+        result += values.s2
+        result += values.s3
     return max(scale * result, 0)
 
 

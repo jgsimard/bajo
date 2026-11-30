@@ -203,5 +203,68 @@ def test_matching_interface_ignores_roughness_in_layered_value_and_pdf() raises:
         assert_almost_equal(actual.pdf, reference.pdf, atol=1e-6)
 
 
+def test_spectral_reflectance_material_preserves_active_paths_and_channels() raises:
+    from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+    from bajo.rt.cpu.spectral_resources import CpuSpectralResources
+    from bajo.core.sampled_spectrum import SampledWavelengths
+
+    var scene = make_reflectance_scene()
+    ref surfaces = scene.data.surfaces()
+    var resources = CpuSpectralResources(surfaces)
+    var fields = pack_coated_materials[True](surfaces)
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        var u = SIMD[.float32, width](0)
+        var active = SIMD[.bool, width](fill=True)
+        for lane in range(width):
+            u[lane] = Float32(lane % 5) / 5
+            active[lane] = lane % 3 != 2
+        var wavelengths = SampledWavelengths[width].uniform(u)
+        var actual = SpectralMaterialParameters[width]()
+        actual.load[.COATED_DIFFUSE](
+            surfaces,
+            resources.view(),
+            SIMD[.uint32, width](0),
+            u,
+            u,
+            active,
+            wavelengths,
+            fields,
+        )
+        for lane in range(width):
+            var scalar_wavelengths = SampledWavelengths[1].uniform(u[lane])
+            var scalar = SpectralMaterialParameters[1]()
+            scalar.load[.COATED_DIFFUSE](
+                surfaces,
+                resources.view(),
+                SIMD[.uint32, 1](0),
+                u[lane],
+                u[lane],
+                active[lane],
+                scalar_wavelengths,
+                fields,
+            )
+            for channel in range(4):
+                assert_almost_equal(
+                    actual.albedo[channel][lane],
+                    scalar.albedo[channel],
+                    atol=0.00001,
+                )
+                assert_almost_equal(
+                    actual.coated.layer_albedo[channel][lane],
+                    scalar.coated.layer_albedo[channel],
+                    atol=0.00001,
+                )
+                assert_almost_equal(
+                    actual.coated.conductor_eta[channel][lane],
+                    scalar.coated.conductor_eta[channel],
+                    atol=0.00001,
+                )
+                assert_almost_equal(
+                    actual.coated.conductor_k[channel][lane],
+                    scalar.coated.conductor_k[channel],
+                    atol=0.00001,
+                )
+
+
 def run_tests[_discovery: Bool = True]() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

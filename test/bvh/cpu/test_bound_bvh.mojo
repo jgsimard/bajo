@@ -1513,3 +1513,66 @@ def test_segmented_sphere_blases_allow_empty_segments() raises:
 
 def run_tests[_discovery: Bool = True]() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
+
+
+def test_packet_range_simd_keeps_unselected_hit_lanes_and_octants() raises:
+    from bajo.bvh.cpu.blas_set import (
+        _store_hit_range,
+        _packet_range_has_common_octant,
+    )
+    from std.math import iota
+
+    comptime for width in [8, 16, 32]:
+        comptime for count in [4, 8]:
+            for base in range(width - count + 1):
+                var target = Hit[.WORLD, width].miss(100)
+                var source = Hit[.WORLD, count].miss(10)
+                source.u = iota[.float32, count]() + 1
+                source.v = source.u + 11
+                source.prim = iota[.uint32, count]() + 1000
+                source.inst = source.prim + 1000
+                source.normal.x = source.u + 22
+                source.normal.y = source.u + 33
+                source.normal.z = source.u + 44
+                _store_hit_range(target, source, base)
+                for lane in range(width):
+                    if lane >= base and lane < base + count:
+                        var j = lane - base
+                        assert_equal(target.u[lane], source.u[j])
+                        assert_equal(target.v[lane], source.v[j])
+                        assert_equal(target.prim[lane], source.prim[j])
+                        assert_equal(target.inst[lane], source.inst[j])
+                        assert_equal(target.normal.x[lane], source.normal.x[j])
+                        assert_equal(target.normal.y[lane], source.normal.y[j])
+                        assert_equal(target.normal.z[lane], source.normal.z[j])
+                        assert_equal(target.t[lane], source.t[j])
+                    else:
+                        assert_equal(target.t[lane], Float32(100))
+                        assert_equal(target.prim[lane], UInt32(0xFFFFFFFF))
+                var rays = Ray[.float32, .WORLD, width](
+                    Point3[.float32, .WORLD, width](0),
+                    Vec3[.float32, .WORLD, width](1),
+                )
+                var active = SIMD[.bool, width](fill=True)
+                assert_true(
+                    _packet_range_has_common_octant[.WORLD, width, count](
+                        rays, active, base
+                    )
+                )
+                for lane in range(width):
+                    active[lane] = False
+                    assert_equal(
+                        _packet_range_has_common_octant[.WORLD, width, count](
+                            rays, active, base
+                        ),
+                        lane < base or lane >= base + count,
+                    )
+                    active[lane] = True
+                    rays.d.z[lane] = -1
+                    assert_equal(
+                        _packet_range_has_common_octant[.WORLD, width, count](
+                            rays, active, base
+                        ),
+                        lane < base or lane >= base + count,
+                    )
+                    rays.d.z[lane] = 1

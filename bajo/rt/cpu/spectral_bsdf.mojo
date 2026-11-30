@@ -179,9 +179,10 @@ struct SpectralMaterialParameters[width: SIMDLength]:
                         )
                     if material.conductor_reflectance:
                         conductor_eta = SampledSpectrum[1](1 / eta)
-                        comptime for channel in range(4):
-                            var r = self.albedo[channel][lane].clamp(0, 0.9999)
-                            conductor_k[channel] = 2 * sqrt(r / (1 - r)) / eta
+                        var r = self.albedo.get(lane).packed().clamp(0, 0.9999)
+                        conductor_k = SampledSpectrum[1].from_packed(
+                            2 * sqrt(r / (1 - r)) / SIMD[.float32, 4](eta)
+                        )
                     self.coated.conductor_eta.set(lane, conductor_eta)
                     self.coated.conductor_k.set(lane, conductor_k)
             return
@@ -263,14 +264,20 @@ struct SpectralMaterialParameters[width: SIMDLength]:
                 var modulation = spectra.rgb.sample(
                     texel.clamp(0, 1), wavelengths, RgbSpectrumView.ALBEDO
                 )
-                comptime for channel in range(4):
-                    albedo[channel] = textured.select(
-                        albedo[channel] * modulation[channel], albedo[channel]
-                    )
-            comptime for channel in range(4):
-                self.albedo[channel] = active.select(
-                    albedo[channel].clamp(0, 1), self.albedo[channel]
+                var textured4 = textured.join(textured).join(
+                    textured.join(textured)
                 )
+                albedo = SampledSpectrum[Self.width].from_packed(
+                    textured4.select(
+                        albedo.packed() * modulation.packed(), albedo.packed()
+                    )
+                )
+            var active4 = active.join(active).join(active.join(active))
+            self.albedo = SampledSpectrum[Self.width].from_packed(
+                active4.select(
+                    albedo.packed().clamp(0, 1), self.albedo.packed()
+                )
+            )
         comptime if kind == .COATED_DIFFUSE:
             var layer = spectra.rgb.sample(
                 base.coated.layer_albedo, wavelengths, RgbSpectrumView.ALBEDO
@@ -291,28 +298,34 @@ struct SpectralMaterialParameters[width: SIMDLength]:
                 spectra.curves.sample(eta_curves, wavelengths) / eta
             )
             var measured_k = spectra.curves.sample(k_curves, wavelengths) / eta
-            comptime for channel in range(4):
-                n[channel] = eta_curves.ne(NO_TEXTURE).select(
-                    measured_n[channel], n[channel]
+            var eta_mask = eta_curves.ne(NO_TEXTURE)
+            var k_mask = k_curves.ne(NO_TEXTURE)
+            var eta_mask4 = eta_mask.join(eta_mask).join(
+                eta_mask.join(eta_mask)
+            )
+            var k_mask4 = k_mask.join(k_mask).join(k_mask.join(k_mask))
+            var n4 = eta_mask4.select(measured_n.packed(), n.packed())
+            var k4 = k_mask4.select(measured_k.packed(), k.packed())
+            var r = self.albedo.packed().clamp(0, 0.9999)
+            var eta4 = eta.join(eta).join(eta.join(eta))
+            var reflectance4 = reflectance.join(reflectance).join(
+                reflectance.join(reflectance)
+            )
+            n4 = reflectance4.select(1 / eta4, n4)
+            k4 = reflectance4.select(2 * sqrt(r / (1 - r)) / eta4, k4)
+            var active4 = active.join(active).join(active.join(active))
+            self.coated.layer_albedo = SampledSpectrum[Self.width].from_packed(
+                active4.select(
+                    layer.packed().clamp(0, 1),
+                    self.coated.layer_albedo.packed(),
                 )
-                k[channel] = k_curves.ne(NO_TEXTURE).select(
-                    measured_k[channel], k[channel]
-                )
-                var r = self.albedo[channel].clamp(0, 0.9999)
-                n[channel] = reflectance.select(1 / eta, n[channel])
-                k[channel] = reflectance.select(
-                    2 * sqrt(r / (1 - r)) / eta, k[channel]
-                )
-                self.coated.layer_albedo[channel] = active.select(
-                    layer[channel].clamp(0, 1),
-                    self.coated.layer_albedo[channel],
-                )
-                self.coated.conductor_eta[channel] = active.select(
-                    n[channel], self.coated.conductor_eta[channel]
-                )
-                self.coated.conductor_k[channel] = active.select(
-                    k[channel], self.coated.conductor_k[channel]
-                )
+            )
+            self.coated.conductor_eta = SampledSpectrum[Self.width].from_packed(
+                active4.select(n4, self.coated.conductor_eta.packed())
+            )
+            self.coated.conductor_k = SampledSpectrum[Self.width].from_packed(
+                active4.select(k4, self.coated.conductor_k.packed())
+            )
 
     def sample[
         kind: MaterialKind

@@ -2,6 +2,7 @@
 
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.core.tensor_gather import gather_record_field
+from std.sys.info import is_gpu
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from bajo.core.spectrum import (
     PiecewiseLinearSpectrum,
@@ -88,11 +89,16 @@ struct PiecewiseSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
         var values = _evaluate_piecewise_spectrum(
             self.samples, packed_offsets, packed_counts, packed_nm, packed_valid
         )
-        comptime for channel in range(4):
-            result[channel] = valid.select(
-                values.slice[width, offset=channel * Int(width)](), fallback
-            )
-        return result
+        comptime if is_gpu():
+            comptime for channel in range(4):
+                result[channel] = valid.select(
+                    values.slice[width, offset=channel * Int(width)](), fallback
+                )
+            return result
+        var fallback_twice = fallback.join(fallback)
+        return SampledSpectrum[width].from_packed(
+            packed_valid.select(values, fallback_twice.join(fallback_twice))
+        )
 
 
 struct PiecewiseSpectrumTable:

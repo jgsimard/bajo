@@ -176,8 +176,37 @@ def digit_binning[
 
     scan_local_histogram[BITS_PER_PASS](s_local_histogram)
 
-    # Update offsets
-    comptime for i in range(KEYS_PER_THREAD):
+    # Pack independent key digits and histogram additions; ballots stay scalar.
+    comptime for group in range(KEYS_PER_THREAD // 4):
+        comptime first = group * 4
+        var digits = (
+            (
+                SIMD[keys_dtype, 4](
+                    keys[first],
+                    keys[first + 1],
+                    keys[first + 2],
+                    keys[first + 3],
+                )
+                >> Scalar[keys_dtype](radix_shift)
+            )
+            & RADIX_MASK
+        ).cast[.int32]()
+        var values = SIMD[.uint32, 4](
+            offsets[first],
+            offsets[first + 1],
+            offsets[first + 2],
+            offsets[first + 3],
+        )
+        values += s_local_histogram.unsafe_gather(digits)
+        if wid > 0:
+            values += s_warp_histograms.unsafe_gather(
+                digits + Int32(wid * RADIX)
+            )
+        offsets[first] = values[0]
+        offsets[first + 1] = values[1]
+        offsets[first + 2] = values[2]
+        offsets[first + 3] = values[3]
+    comptime for i in range(KEYS_PER_THREAD // 4 * 4, KEYS_PER_THREAD):
         var t2 = Int((keys[i] >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK)
         offsets[i] += s_local_histogram[unsafe_offset=t2]
         if wid > 0:

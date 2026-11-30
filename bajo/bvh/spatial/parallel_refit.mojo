@@ -13,7 +13,11 @@ from std.utils.numerics import isfinite
 from max.gpu import global_idx, thread_idx, block_idx
 from max.gpu.sync import barrier
 from bajo.bvh.constants import EMPTY_LANE
-from .device_update import centroid_order_key
+from .device_update import (
+    centroid_order_key,
+    _bounds_record_valid,
+    _merge_bounds_records,
+)
 
 
 def forest_parents(nodes: ImmSpan[UInt32, _]) -> List[UInt32]:
@@ -139,13 +143,12 @@ def validate_bounds_refit_kernel(
     )
     var i = Int(global_idx.x)
     if i < len(input) // 6:
-        comptime for axis in range(3):
-            var lo = input_records[i, axis]
-            var hi = input_records[i, axis + 3]
-            if not isfinite(lo) or not isfinite(hi) or lo > hi:
-                _reject(status)
-            item_records[i, axis] = lo
-            item_records[i, axis + 3] = hi
+        var lo = input_records.load[width=4, alignment=4](Coord(i, 0))
+        var tail = input_records.load[width=2](Coord(i, 4))
+        if not _bounds_record_valid(lo, tail):
+            _reject(status)
+        item_records.store[width=4, alignment=4](Coord(i, 0), lo)
+        item_records.store[width=2](Coord(i, 4), tail)
 
 
 def _publish_leaf(
@@ -183,9 +186,6 @@ def _publish_parent(
     var node_records = TileTensor(
         nodes, row_major(Coord(len(nodes) // 2, Idx[2]))
     )
-    var bound_records = TileTensor(
-        bounds, row_major(Coord(len(bounds) // 6, Idx[6]))
-    )
     comptime AtomicU32 = Atomic[
         UInt32, scope="device" if is_nvidia_gpu() else ""
     ]
@@ -198,15 +198,7 @@ def _publish_parent(
             return
         var left = Int(parent) + 1
         var right = Int(node_records[left, 0])
-        comptime for axis in range(3):
-            bound_records[Int(parent), axis] = min(
-                bound_records[left, axis],
-                bound_records[right, axis],
-            )
-            bound_records[Int(parent), axis + 3] = max(
-                bound_records[left, axis + 3],
-                bound_records[right, axis + 3],
-            )
+        _merge_bounds_records(bounds, Int(parent), left, right)
         parent = parents.unsafe_get(Int(parent))
 
 
@@ -242,7 +234,7 @@ def refit_mesh_chunks_kernel[
     var bound_records = TileTensor(
         bounds, row_major(Coord(len(bounds) // 6, Idx[6]))
     )
-    var scratch = stack_allocation[.float32, address_space=.SHARED](
+    var scratch = stack_allocation[.float32, address_space=.shared](
         row_major[6, 128]()
     )
     var valid = status.unsafe_get(0) == 0

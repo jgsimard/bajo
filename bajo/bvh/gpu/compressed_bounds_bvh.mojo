@@ -16,6 +16,8 @@ from bajo.bvh.constants import (
 from bajo.bvh.gpu.builder.binary_layout import _segment_for_item
 
 from bajo.bvh.wide_meta import (
+    WIDE_META_COUNT_SHIFT,
+    WIDE_META_INDEX_MASK,
     _wide_meta_count,
     _wide_meta_data,
     _wide_node_index,
@@ -153,6 +155,16 @@ def _unary_triangle_count(count: UInt32) -> UInt32:
     return ((1 << count) - 1) << 5
 
 
+@inline(.always)
+def _exclusive_prefix8(values: SIMD[.uint32, 8]) -> SIMD[.uint32, 8]:
+    var zero = SIMD[.uint32, 8](0)
+    var sums = values
+    sums += sums.shuffle[8, 0, 1, 2, 3, 4, 5, 6](zero)
+    sums += sums.shuffle[8, 8, 0, 1, 2, 3, 4, 5](zero)
+    sums += sums.shuffle[8, 8, 8, 8, 0, 1, 2, 3](zero)
+    return sums - values
+
+
 def _encode_cwbvh8_node[
     leaf_width: SIMDLength,
 ](
@@ -194,32 +206,27 @@ def _encode_cwbvh8_node[
     var hi_x = valid.select(max_x, -f32_max).reduce_max()
     var hi_y = valid.select(max_y, -f32_max).reduce_max()
     var hi_z = valid.select(max_z, -f32_max).reduce_max()
-    var leaf_triangle_count = UInt32(0)
-    var child_base = UInt32(0)
-    var internal_count = UInt32(0)
-    var imask = UInt32(0)
-
-    comptime for lane in range(CWBVH_WIDTH):
-        var meta = metadata[lane]
-        var count = _wide_meta_count(meta)
-        if count == EMPTY_LANE:
-            continue
-
-        if count == 0:
-            var child = _wide_meta_data(meta)
-            if internal_count == 0:
-                child_base = child
-            debug_assert["safe", _use_compiler_assume=True](
-                child == child_base + internal_count,
-                "CWBVH8 requires contiguous internal children",
-            )
-            internal_count += 1
-            imask |= UInt32(1) << UInt32(lane)
-        else:
-            debug_assert["safe", _use_compiler_assume=True](
-                count <= UInt32(CWBVH_MAX_LEAF_SIZE)
-            )
-            leaf_triangle_count += count
+    var counts = metadata >> WIDE_META_COUNT_SHIFT
+    var internal = valid & counts.eq(0)
+    var leaves = valid & counts.ne(0)
+    var leaf_counts = leaves.select(counts, 0)
+    var leaf_triangle_count = leaf_counts.reduce_add()
+    var internal_count = internal.cast[.uint32]().reduce_add()
+    var child_data = metadata & WIDE_META_INDEX_MASK
+    var child_base = internal.select(child_data, UInt32.max).reduce_min()
+    if internal_count == 0:
+        child_base = 0
+    var internal_offsets = _exclusive_prefix8(internal.cast[.uint32]())
+    debug_assert["safe", _use_compiler_assume=True](
+        (~internal | child_data.eq(child_base + internal_offsets)).reduce_and(),
+        "CWBVH8 requires contiguous internal children",
+    )
+    debug_assert["safe", _use_compiler_assume=True](
+        (~leaves | counts.le(UInt32(CWBVH_MAX_LEAF_SIZE))).reduce_and()
+    )
+    var imask = internal.select(
+        SIMD[.uint32, 8](1) << iota[.uint32, 8](), 0
+    ).reduce_add()
 
     debug_assert["safe", _use_compiler_assume=True](valid.reduce_or())
     debug_assert["safe", _use_compiler_assume=True](
@@ -255,28 +262,24 @@ def _encode_cwbvh8_node[
     )
     var cwbvh_u32 = cwbvh_nodes.unsafe_bitcast[UInt32]()
 
-    var leaf_offset = UInt32(0)
-    var meta_bytes = SIMD[.uint8, CWBVH_WIDTH](0)
+    var leaf_offsets = _exclusive_prefix8(leaf_counts)
+    var unary_counts = ((SIMD[.uint32, 8](1) << leaf_counts) - 1) << 5
+    var meta_bytes = internal.select(
+        UInt32(0x20) | (iota[.uint32, 8]() + UInt32(24)),
+        leaves.select(unary_counts | leaf_offsets, 0),
+    ).cast[.uint8]()
+    # Primitive lists remain irregular, but metadata and prefix offsets are SIMD.
     comptime for lane in range(CWBVH_WIDTH):
-        var source_meta = metadata[lane]
-        var count = _wide_meta_count(source_meta)
-        var byte = UInt32(0)
-        if count == 0:
-            # Published internal encoding: 001 in the high bits and slot+24
-            # in the low five bits. imask distinguishes it from a leaf.
-            byte = UInt32(0x20) | (UInt32(24) + UInt32(lane))
-        elif count != EMPTY_LANE:
-            byte = _unary_triangle_count(count) | leaf_offset
-            var leaf_block = _wide_meta_data(source_meta)
+        var count = leaf_counts[lane]
+        if count != 0:
+            var leaf_block = child_data[lane]
+            var leaf_offset = leaf_offsets[lane]
             for item in range(Int(count)):
                 compact_primitive_ids[
                     unsafe_offset=Int(triangle_base + leaf_offset) + item
                 ] = leaf_block_indices[
                     unsafe_offset=Int(leaf_block) * leaf_width + item
                 ]
-            leaf_offset += count
-
-        meta_bytes[lane] = UInt8(byte)
 
     var packed_meta = bitcast[.uint32, 2](meta_bytes)
     cwbvh_u32[unsafe_offset=base + CWBVH_META_BASE + 0] = packed_meta[0]

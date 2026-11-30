@@ -26,6 +26,24 @@ from bajo.bvh.constants import EMPTY_LANE
 comptime UPDATE_BLOCK_SIZE = 256
 
 
+@inline(.always)
+def _merge_bounds_records(
+    bounds: MutSpan[Float32, _], node: Int, left: Int, right: Int
+):
+    var ptr = bounds.unsafe_ptr()
+    var a = ptr.unsafe_load[width=4, alignment=4](left * 6)
+    var b = ptr.unsafe_load[width=4, alignment=4](right * 6)
+    var low = SIMD[.bool, 4](True, True, True, False).select(
+        min(a, b), max(a, b)
+    )
+    var high = max(
+        ptr.unsafe_load[width=2](left * 6 + 4),
+        ptr.unsafe_load[width=2](right * 6 + 4),
+    )
+    ptr.unsafe_store[width=4, alignment=4](node * 6, low)
+    ptr.unsafe_store[width=2](node * 6 + 4, high)
+
+
 @inline(.never)
 def refit_forest[
     block_size: Int
@@ -67,14 +85,7 @@ def refit_forest[
             ):
                 var left = node + 1
                 var right = Int(node_fields[left, 0])
-                comptime for axis in range(3):
-                    node_bounds[node, axis] = min(
-                        node_bounds[left, axis], node_bounds[right, axis]
-                    )
-                    node_bounds[node, axis + 3] = max(
-                        node_bounds[left, axis + 3],
-                        node_bounds[right, axis + 3],
-                    )
+                _merge_bounds_records(bounds, node, left, right)
         barrier()
     # The retained median skeleton has ceil(log2(leaf_count)) height. Its
     # preorder span is 2*leaf_count-1, so span ranges identify ready levels
@@ -93,14 +104,7 @@ def refit_forest[
             if span > previous and span <= limit:
                 var left = node + 1
                 var right = Int(node_fields[left, 0])
-                comptime for axis in range(3):
-                    node_bounds[node, axis] = min(
-                        node_bounds[left, axis], node_bounds[right, axis]
-                    )
-                    node_bounds[node, axis + 3] = max(
-                        node_bounds[left, axis + 3],
-                        node_bounds[right, axis + 3],
-                    )
+                _merge_bounds_records(bounds, node, left, right)
             node += step
         barrier()
         previous = limit
@@ -306,6 +310,16 @@ def _begin_single_block_update[
     return True
 
 
+@inline(.always)
+def _bounds_record_valid(
+    lo: SIMD[.float32, 4], tail: SIMD[.float32, 2]
+) -> Bool:
+    # The six-word record needs no padding or read beyond its final endpoint.
+    var hi = lo.shuffle[3, 4, 5, 6](tail.join(SIMD[.float32, 2](0)))
+    var valid = isfinite(lo) & isfinite(hi) & lo.le(hi)
+    return (valid | SIMD[.bool, 4](False, False, False, True)).reduce_and()
+
+
 def bounds_update_kernel[
     rebuild: Bool, block_size: Int = UPDATE_BLOCK_SIZE
 ](
@@ -322,10 +336,10 @@ def bounds_update_kernel[
     var lane = Int(thread_idx.x)
     var invalid = False
     for item in range(lane, len(input) // 6, block_size):
-        comptime for axis in range(3):
-            var lo = input_bounds[item, axis]
-            var hi = input_bounds[item, axis + 3]
-            invalid |= not isfinite(lo) or not isfinite(hi) or lo > hi
+        invalid |= not _bounds_record_valid(
+            input_bounds.load[width=4, alignment=4](Coord(item, 0)),
+            input_bounds.load[width=2](Coord(item, 4)),
+        )
     if block.sum[block_size=block_size, broadcast=True](UInt32(invalid)) != 0:
         return
     # Validation completes before any geometry or topology buffer is mutated.

@@ -6,9 +6,10 @@ the last row. Four-byte pixel loads preserve the overlapping fourth byte.
 """
 
 from layout import Coord, TileTensor, row_major
-from std.math import abs
+from std.math import abs, iota
 from std.memory import bitcast
 from std.sys import simd_width_of
+from std.sys.intrinsics import gather, scatter
 
 
 def _undo_sub(row: MutSpan[UInt8, _]):
@@ -94,14 +95,24 @@ def _average_diagonal[
     var stride = width * 3 + 1
     var scanlines = TileTensor(raw, row_major(len(raw) // stride, stride))
     var packed = SIMD[.uint32, 4](0)
-    comptime for row in range(4):
-        var x = diagonal - row
-        if steady or (x >= 0 and x < width):
+    var addresses = SIMD[.int, 4](0)
+    var active = SIMD[.bool, 4](fill=False)
+    comptime if steady:
+        # Four ordinary accesses are faster in the interior on the measured CPU.
+        comptime for row in range(4):
             packed[row] = bitcast[.uint32, 1](
                 scanlines.load[width=4, alignment=1](
-                    Coord(first_row + row, 1 + x * 3)
+                    Coord(first_row + row, 1 + (diagonal - row) * 3)
                 )
             )
+    else:
+        var rows = iota[.int, 4]()
+        var x = SIMD[.int, 4](diagonal) - rows
+        active = x.ge(0) & x.lt(width)
+        # RGB words are unaligned: use byte addresses rather than word offsets.
+        var base = Int(raw.unsafe_ptr()) + first_row * stride + 1 + diagonal * 3
+        addresses = SIMD[.int, 4](base) + rows * (stride - 3)
+        packed = gather[alignment=1](addresses, active, SIMD[.uint32, 4](0))
     var above = UInt32(0)
     if steady or diagonal < width:
         above = bitcast[.uint32, 1](
@@ -122,13 +133,15 @@ def _average_diagonal[
     var output = (bitcast[.uint32, 4](value) & UInt32(0xFFFFFF)) | (
         packed & UInt32(0xFF000000)
     )
-    comptime for row in range(4):
-        var x = diagonal - row
-        if steady or (x >= 0 and x < width):
+    comptime if steady:
+        comptime for row in range(4):
             scanlines.store[width=4, alignment=1](
-                Coord(first_row + row, 1 + x * 3),
+                Coord(first_row + row, 1 + (diagonal - row) * 3),
                 bitcast[.uint8, 4](output[row]),
             )
+    else:
+        scatter[alignment=1](output, addresses, active)
+    _ = len(raw)
 
 
 def _undo_average_four(raw: MutSpan[UInt8, _], first_row: Int, width: Int):
@@ -155,14 +168,24 @@ def _paeth_diagonal[
     var stride = width * 3 + 1
     var scanlines = TileTensor(raw, row_major(len(raw) // stride, stride))
     var packed = SIMD[.uint32, 4](0)
-    comptime for row in range(4):
-        var x = diagonal - row
-        if steady or (x >= 0 and x < width):
+    var addresses = SIMD[.int, 4](0)
+    var active = SIMD[.bool, 4](fill=False)
+    comptime if steady:
+        # Four ordinary accesses are faster in the interior on the measured CPU.
+        comptime for row in range(4):
             packed[row] = bitcast[.uint32, 1](
                 scanlines.load[width=4, alignment=1](
-                    Coord(first_row + row, 1 + x * 3)
+                    Coord(first_row + row, 1 + (diagonal - row) * 3)
                 )
             )
+    else:
+        var rows = iota[.int, 4]()
+        var x = SIMD[.int, 4](diagonal) - rows
+        active = x.ge(0) & x.lt(width)
+        # RGB words are unaligned: use byte addresses rather than word offsets.
+        var base = Int(raw.unsafe_ptr()) + first_row * stride + 1 + diagonal * 3
+        addresses = SIMD[.int, 4](base) + rows * (stride - 3)
+        packed = gather[alignment=1](addresses, active, SIMD[.uint32, 4](0))
     var above = UInt32(0)
     if steady or diagonal < width:
         above = bitcast[.uint32, 1](
@@ -190,13 +213,15 @@ def _paeth_diagonal[
     var output = (bitcast[.uint32, 4](value) & UInt32(0xFFFFFF)) | (
         packed & UInt32(0xFF000000)
     )
-    comptime for row in range(4):
-        var x = diagonal - row
-        if steady or (x >= 0 and x < width):
+    comptime if steady:
+        comptime for row in range(4):
             scanlines.store[width=4, alignment=1](
-                Coord(first_row + row, 1 + x * 3),
+                Coord(first_row + row, 1 + (diagonal - row) * 3),
                 bitcast[.uint8, 4](output[row]),
             )
+    else:
+        scatter[alignment=1](output, addresses, active)
+    _ = len(raw)
 
 
 def _undo_paeth_four(raw: MutSpan[UInt8, _], first_row: Int, width: Int):

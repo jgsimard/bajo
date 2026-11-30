@@ -107,13 +107,13 @@ def digit_binning[
         ),
     )
     var s_storage = stack_allocation[
-        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=AddressSpace.shared
+        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=.shared
     ]()
     var s_warp_histograms = s_storage.unsafe_bitcast[UInt32]()
     var s_keys = s_storage.unsafe_bitcast[Scalar[keys_dtype]]()
     var s_values = s_storage.unsafe_bitcast[Scalar[vals_dtype]]()
     var s_local_histogram = stack_allocation[
-        RADIX, UInt32, address_space=AddressSpace.shared
+        RADIX, UInt32, address_space=.shared
     ]()
 
     var tid = thread_idx.x

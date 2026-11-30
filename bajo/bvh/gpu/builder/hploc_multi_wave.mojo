@@ -219,11 +219,11 @@ def build_hploc_multi_wave_kernel[
     comptime AtomicU32 = Atomic[UInt32, scope=atomic_scope]
     comptime assert block_size % WARP_SIZE == 0
     comptime assert compute_leaf_counts or compact_output
-    var boxes_cache = tile_stack_allocation[.float32, address_space=.SHARED](
+    var boxes_cache = tile_stack_allocation[.float32, address_space=.shared](
         row_major[block_size, AABB.STRIDE]()
     )
     var node_indices_cache = stack_allocation[
-        block_size, UInt32, address_space=AddressSpace.SHARED
+        block_size, UInt32, address_space=.shared
     ]()
 
     def load_cached_bounds(slot: Int) {imm} -> AABB[.WORLD]:

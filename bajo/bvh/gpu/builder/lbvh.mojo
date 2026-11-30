@@ -193,7 +193,7 @@ def _lbvh_delta(
     """XOR distance across one boundary, or infinity outside the segment."""
 
     if boundary < segment_begin or boundary + 1 >= segment_end:
-        return UInt64.MAX
+        return UInt64.max
     return morton_key_delta(
         sorted_morton_codes.unsafe_get(boundary),
         UInt32(boundary),

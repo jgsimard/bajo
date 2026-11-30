@@ -266,9 +266,7 @@ def _publish[
     counts: Pointer[UInt32, MutUntrackedOrigin],
     spine: Pointer[UInt32, MutUntrackedOrigin],
 ):
-    var shared = stack_allocation[
-        256, UInt32, address_space=AddressSpace.SHARED
-    ]()
+    var shared = stack_allocation[256, UInt32, address_space=.shared]()
     if thread_idx.x < 256:
         shared[unsafe_offset=thread_idx.x] = counts[unsafe_offset=thread_idx.x]
     barrier()

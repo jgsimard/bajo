@@ -45,7 +45,7 @@ struct BlockBoundsQuery[origin: ImmOrigin, frame: Frame, block_size: Int](
             self.batch_valid = False
             return False
         var scratch = stack_allocation[
-            Self.block_size + 1, UInt32, address_space=AddressSpace.SHARED
+            Self.block_size + 1, UInt32, address_space=.shared
         ]()
         var lane = Int(thread_idx.x)
         if self.query.kind == 1 or self.query.kind == 3:
@@ -92,7 +92,7 @@ struct BlockBoundsQuery[origin: ImmOrigin, frame: Frame, block_size: Int](
                 barrier()
             else:
                 var resumes = stack_allocation[
-                    Self.block_size, UInt32, address_space=AddressSpace.SHARED
+                    Self.block_size, UInt32, address_space=.shared
                 ]()
                 resumes[unsafe_offset=lane] = resume
                 scratch[unsafe_offset=lane + 1] = item

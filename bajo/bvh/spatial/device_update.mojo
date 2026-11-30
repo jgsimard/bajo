@@ -534,12 +534,10 @@ def rebuild_tile_sort_kernel[
     var count = Int(descriptors[tile, 1])
     var begin = Int(descriptors[tile, 2])
     var lane = Int(thread_idx.x)
-    var ids = stack_allocation[256, UInt32, address_space=AddressSpace.SHARED]()
-    var keys = stack_allocation[
-        256, UInt64, address_space=AddressSpace.SHARED
-    ]()
+    var ids = stack_allocation[256, UInt32, address_space=.shared]()
+    var keys = stack_allocation[256, UInt64, address_space=.shared]()
     var item = EMPTY_LANE
-    var key = UInt64.MAX
+    var key = UInt64.max
     if begin + lane < count:
         item = node_fields[_rebuild_leaf(nodes, root, count, begin + lane), 1]
         key = _rebuild_key[cached_keys](items, item)

@@ -45,7 +45,7 @@ def publish_split_histogram[
     BLOCK_SIZE: Int, STATE: UInt32
 ](
     pass_hist: MutPointer[UInt32, _],
-    histogram: Pointer[UInt32, _, address_space=AddressSpace.shared],
+    histogram: Pointer[UInt32, _, address_space=.shared],
     row: Int,
 ):
     # Adjacent lanes publish the halves with the same atomic instruction.
@@ -83,8 +83,8 @@ def fallback_lookback[
 ](
     keys: MutPointer[Scalar[keys_dtype], _],
     pass_hist: MutPointer[UInt32, _],
-    local_offsets: MutPointer[UInt32, _, address_space=AddressSpace.shared],
-    scratch: MutPointer[UInt32, _, address_space=AddressSpace.shared],
+    local_offsets: MutPointer[UInt32, _, address_space=.shared],
+    scratch: MutPointer[UInt32, _, address_space=.shared],
     local_reduction: UInt32,
     partition_index: Int,
     radix_shift: UInt32,
@@ -246,17 +246,17 @@ def digit_binning[
         ),
     )
     var s_storage = stack_allocation[
-        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=AddressSpace.shared
+        ceildiv(STORAGE_BYTES, 8), UInt64, address_space=.shared
     ]()
     var s_warp_histograms = s_storage.unsafe_bitcast[UInt32]()
     var s_keys = s_storage.unsafe_bitcast[Scalar[keys_dtype]]()
     var s_values = s_storage.unsafe_bitcast[Scalar[vals_dtype]]()
     var s_local_histogram = stack_allocation[
-        RADIX, UInt32, address_space=AddressSpace.shared
+        RADIX, UInt32, address_space=.shared
     ]()
 
     var s_fallback_histogram = stack_allocation[
-        RADIX, UInt32, address_space=AddressSpace.shared
+        RADIX, UInt32, address_space=.shared
     ]()
     var tile_reduction = UInt32(0)
 

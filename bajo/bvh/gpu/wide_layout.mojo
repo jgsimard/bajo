@@ -55,7 +55,7 @@ def compact_segmented_buffer_kernel[
             ceildiv(GPU_BVH_COMPACT_BLOCK_SIZE - 1, item_stride) + 1
         )
         var source_items = stack_allocation[
-            item_capacity, Int, address_space=AddressSpace.SHARED
+            item_capacity, Int, address_space=.shared
         ]()
         var block_first = block_idx.x * GPU_BVH_COMPACT_BLOCK_SIZE
         var first_item = block_first // item_stride

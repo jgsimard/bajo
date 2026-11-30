@@ -46,12 +46,8 @@ def finalize_wide_layout_kernel[
     var validate_collapse = (flags & _CHECK_COLLAPSE) != 0
     var validate_encoding = (flags & _CHECK_ENCODING) != 0
     var fat_leaves = (flags & _FAT_LEAVES) != 0
-    var errors = stack_allocation[
-        block_size, UInt32, address_space=AddressSpace.SHARED
-    ]()
-    var totals = stack_allocation[
-        2, UInt64, address_space=AddressSpace.SHARED
-    ]()
+    var errors = stack_allocation[block_size, UInt32, address_space=.shared]()
+    var totals = stack_allocation[2, UInt64, address_space=.shared]()
     var node_total = UInt64(0)
     var leaf_total = UInt64(0)
     var first_error = UInt32(0)

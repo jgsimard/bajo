@@ -29,19 +29,13 @@ def refine_morton_tiles_kernel[
     var lane = Int(thread_idx.x)
     var first = Int(block_idx.x) * tile_size
     var count = min(tile_size, len(leaf_ids) - first)
-    var coarse = stack_allocation[
-        tile_size, UInt64, address_space=AddressSpace.SHARED
-    ]()
-    var keys = stack_allocation[
-        tile_size, UInt64, address_space=AddressSpace.SHARED
-    ]()
-    var ids = stack_allocation[
-        tile_size, UInt32, address_space=AddressSpace.SHARED
-    ]()
+    var coarse = stack_allocation[tile_size, UInt64, address_space=.shared]()
+    var keys = stack_allocation[tile_size, UInt64, address_space=.shared]()
+    var ids = stack_allocation[tile_size, UInt32, address_space=.shared]()
     var centers = stack_allocation[
-        tile_size * 3, Float32, address_space=AddressSpace.SHARED
+        tile_size * 3, Float32, address_space=.shared
     ]()
-    var code = UInt64.MAX
+    var code = UInt64.max
     var item = UInt32(0)
     if lane < count:
         code = UInt64(coarse_codes.unsafe_get(first + lane))
@@ -53,7 +47,7 @@ def refine_morton_tiles_kernel[
     coarse[unsafe_offset=lane] = code
     keys[unsafe_offset=lane] = (UInt64(lane) << 40) | UInt64(
         lane
-    ) if lane < count else UInt64.MAX
+    ) if lane < count else UInt64.max
     ids[unsafe_offset=lane] = item
     barrier()
     var head = lane < count

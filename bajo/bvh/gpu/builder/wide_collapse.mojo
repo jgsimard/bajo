@@ -437,7 +437,7 @@ def init_hploc_literature_wide_kernel[
 ):
     var i = global_idx.x
     if i < len(index_pairs):
-        index_pairs.unsafe_get(i) = UInt64.MAX
+        index_pairs.unsafe_get(i) = UInt64.max
     if i < len(segment_offsets) - 1:
         var leaf_count = segment_offsets.unsafe_get(
             i + 1
@@ -566,9 +566,7 @@ def hploc_literature_to_wide_kernel[
         leaf_begin
     )
     var triangle_counter = all_triangle_counters.unsafe_offset(segment_idx)
-    var logical_block = stack_allocation[
-        1, UInt32, address_space=AddressSpace.SHARED
-    ]()
+    var logical_block = stack_allocation[1, UInt32, address_space=.shared]()
     if thread_idx.x == 0:
         logical_block[unsafe_offset=0] = AtomicU32.fetch_add[
             ordering=Ordering.relaxed
@@ -608,7 +606,7 @@ def hploc_literature_to_wide_kernel[
         var pair = AtomicU64.load[ordering=Ordering.relaxed](
             index_pairs.unsafe_offset(work_id)
         )
-        if pair == UInt64.MAX:
+        if pair == UInt64.max:
             if AtomicU32.load[ordering=Ordering.acquire](status) != (
                 HPLOC_WIDE_STATUS_OK
             ):

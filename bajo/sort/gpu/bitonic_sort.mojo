@@ -42,10 +42,10 @@ def bitonic_sort_shared[
     var block_start = bid * PART_SIZE
 
     var shared_keys = stack_allocation[
-        PART_SIZE, Scalar[keys_dtype], address_space=AddressSpace.shared
+        PART_SIZE, Scalar[keys_dtype], address_space=.shared
     ]()
     var shared_vals = stack_allocation[
-        PART_SIZE, Scalar[vals_dtype], address_space=AddressSpace.shared
+        PART_SIZE, Scalar[vals_dtype], address_space=.shared
     ]()
 
     var g_base = bid * PART_SIZE + (tid * ITEMS_PER_THREAD)

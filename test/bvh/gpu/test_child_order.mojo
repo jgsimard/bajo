@@ -140,7 +140,7 @@ def _check[width: SIMDLength](mut ctx: DeviceContext) raises:
             var mask = _mask[width](case_index % masks)
             var pattern = case_index // masks
             var nearest = -1
-            var nearest_distance = Float32.MAX
+            var nearest_distance = Float32.max
             var expected = List[UInt32]()
             for lane in range(Int(width)):
                 if (mask & (UInt32(1) << UInt32(lane))) != 0:

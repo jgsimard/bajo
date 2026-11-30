@@ -121,7 +121,7 @@ def _rebuild_key[
     cached_keys: Bool
 ](items: ImmSpan[Float32, _], item: UInt32) -> UInt64:
     if item == EMPTY_LANE:
-        return UInt64.MAX
+        return UInt64.max
     comptime if cached_keys:
         return (
             items.unsafe_ptr()

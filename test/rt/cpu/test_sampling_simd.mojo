@@ -41,7 +41,7 @@ def _streams[length: SIMDLength]() raises:
     var ids = SIMD[.uint64, length](0)
     for lane in range(Int(length)):
         ids[lane] = UInt64(lane) * 0x1234567887654321
-    for seed in [UInt64(0), UInt64(2026), UInt64.MAX]:
+    for seed in [UInt64(0), UInt64(2026), UInt64.max]:
         var rng = Rng[length](seed, ids)
         var expected = List[Float32]()
         for lane in range(Int(length)):

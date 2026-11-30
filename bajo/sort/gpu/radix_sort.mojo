@@ -230,7 +230,7 @@ def downsweep[
     comptime for i in range(KEYS_PER_THREAD):
         keys[i] = (
             keys_current[unsafe_offset=t_base + i * WARP_SIZE] if full_partition
-            or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].MAX
+            or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].max
         )
     barrier()
 

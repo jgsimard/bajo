@@ -1,3 +1,8 @@
+from test.parser.fixtures import (
+    append_u32_le as _append_u32,
+    append_f32_le as _append_f32,
+)
+
 from std.memory import bitcast
 from std.testing import (
     assert_almost_equal,
@@ -23,17 +28,6 @@ def _append_text(mut bytes: List[UInt8], text: String):
     var span = StringSpan(text)
     for c in span.as_bytes():
         bytes.append(c)
-
-
-def _append_u32(mut bytes: List[UInt8], value: UInt32):
-    bytes.append(UInt8(value & UInt32(0xFF)))
-    bytes.append(UInt8((value >> UInt32(8)) & UInt32(0xFF)))
-    bytes.append(UInt8((value >> UInt32(16)) & UInt32(0xFF)))
-    bytes.append(UInt8(value >> UInt32(24)))
-
-
-def _append_f32(mut bytes: List[UInt8], value: Float32):
-    _append_u32(bytes, bitcast[.uint32](value))
 
 
 def _fixture(with_uv: Bool = True, quad: Bool = False) -> List[UInt8]:

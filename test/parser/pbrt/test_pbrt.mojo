@@ -1,4 +1,8 @@
-from std.memory import bitcast
+from test.parser.fixtures import (
+    append_u32_le as _append_ply_u32,
+    append_f32_le as _append_ply_f32,
+)
+
 from std.math import sqrt
 from std.tempfile import TemporaryDirectory
 from std.testing import (
@@ -28,17 +32,6 @@ from bajo.rt.material_types import PrimitiveId
 def _append_ply_text(mut bytes: List[UInt8], text: String):
     for value in StringSpan(text).as_bytes():
         bytes.append(value)
-
-
-def _append_ply_u32(mut bytes: List[UInt8], value: UInt32):
-    bytes.append(UInt8(value & UInt32(0xFF)))
-    bytes.append(UInt8((value >> UInt32(8)) & UInt32(0xFF)))
-    bytes.append(UInt8((value >> UInt32(16)) & UInt32(0xFF)))
-    bytes.append(UInt8(value >> UInt32(24)))
-
-
-def _append_ply_f32(mut bytes: List[UInt8], value: Float32):
-    _append_ply_u32(bytes, bitcast[.uint32](value))
 
 
 def _append_ply_vertex(

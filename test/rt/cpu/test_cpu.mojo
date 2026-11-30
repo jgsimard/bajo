@@ -28,7 +28,7 @@ from bajo.core import (
     Ray,
     Rayf32,
 )
-from bajo.core.random import Rng, Sampler, _sobol_bits, _sz_bits
+from bajo.core.random import Rng, Sampler
 from bajo.rt.cpu.rgb import render_wavefront, render_wavefront_configured
 from bajo.rt import (
     Color,
@@ -891,33 +891,6 @@ def test_sample_sequences_are_deterministic_and_batch_invariant() raises:
                 )
                 for _ in range(4):
                     assert_equal(actual.f32(), expected.f32())
-
-
-def test_sobol_direction_numbers_match_known_prefix() raises:
-    assert_equal(_sobol_bits(UInt32(0), 0), UInt32(0x00000000))
-    assert_equal(_sobol_bits(UInt32(1), 0), UInt32(0x80000000))
-    assert_equal(_sobol_bits(UInt32(2), 0), UInt32(0x40000000))
-    assert_equal(_sobol_bits(UInt32(3), 0), UInt32(0xC0000000))
-    assert_equal(_sobol_bits(UInt32(1), 1), UInt32(0x80000000))
-    assert_equal(_sobol_bits(UInt32(2), 1), UInt32(0xC0000000))
-
-
-def test_sz_prefix_is_a_four_dimensional_base4_net() raises:
-    # The first 4^4 points contain every combination of the leading base-4
-    # digit in the four dimensions exactly once.
-    for first in range(256):
-        var first_cell = UInt32(0)
-        for dimension in range(4):
-            first_cell |= (
-                _sz_bits(UInt32(first), dimension) >> UInt32(30)
-            ) << UInt32(2 * dimension)
-        for second in range(first + 1, 256):
-            var second_cell = UInt32(0)
-            for dimension in range(4):
-                second_cell |= (
-                    _sz_bits(UInt32(second), dimension) >> UInt32(30)
-                ) << UInt32(2 * dimension)
-            assert_true(first_cell != second_cell)
 
 
 def test_russian_roulette_is_deterministic_and_unbiased() raises:

@@ -38,13 +38,6 @@ def _make_strip[
     return verts^
 
 
-def _make_two_depth_triangles[frame: Frame]() -> List[Point3f32[frame]]:
-    var verts = List[Point3f32[frame]](capacity=6)
-    _append_tri(verts, 0.0, 0.0, 2.0)
-    _append_tri(verts, 0.0, 0.0, 4.0)
-    return verts^
-
-
 def _make_small_scene[frame: Frame]() -> List[Point3f32[frame]]:
     var verts = List[Point3f32[frame]](capacity=8 * 3)
     _append_tri(verts, -1.0, -1.0, 2.0)

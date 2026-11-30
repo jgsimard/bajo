@@ -1,3 +1,8 @@
+from test.parser.fixtures import (
+    append_u32_le as _append_u32,
+    append_f32_le as _append_f32,
+)
+
 from std.memory import bitcast
 from std.ffi import OwnedDLHandle
 from std.sys import simd_width_of
@@ -21,20 +26,9 @@ from bajo.parser.exr import (
 )
 
 
-def _append_u32(mut bytes: List[UInt8], value: UInt32):
-    bytes.append(UInt8(value & UInt32(255)))
-    bytes.append(UInt8((value >> UInt32(8)) & UInt32(255)))
-    bytes.append(UInt8((value >> UInt32(16)) & UInt32(255)))
-    bytes.append(UInt8(value >> UInt32(24)))
-
-
 def _append_u64(mut bytes: List[UInt8], value: UInt64):
     for shift in range(8):
         bytes.append(UInt8(value >> UInt64(8 * shift)))
-
-
-def _append_f32(mut bytes: List[UInt8], value: Float32):
-    _append_u32(bytes, bitcast[.uint32](value))
 
 
 def _append_string(mut bytes: List[UInt8], value: String):

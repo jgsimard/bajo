@@ -75,10 +75,5 @@ Run GPU measurements sequentially after compilation. GPU RT coverage lives in
 [test/rt/gpu](../../../test/rt/gpu/), with traversal tests in
 [test/bvh/gpu](../../../test/bvh/gpu/).
 
-The 2026-10-11 architecture trials are recorded in
-[gpu_optimization_trials.csv](../../../bench/rt/gpu_optimization_trials.csv).
-HPLOC TLAS construction reduced warm render time by about 5–6% on the Crown
-and BMW quick workloads on an RTX 5060 Ti. Typed TileTensor queue/material
-views are retained as an ABI foundation, without a claimed runtime gain.
-Full timings, image comparisons and rejected prototypes are stored locally in
-`bench/results/gpu_next10_20261011/` (ignored by Git).
+Historical local reports and measurements are stored under `bench/results/`
+(ignored by Git).

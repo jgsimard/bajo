@@ -35,15 +35,27 @@ def _wide_node_index[
 
 
 def _pack_wide_meta(data: UInt32, count: UInt32) -> UInt32:
-    if count == EMPTY_LANE:
-        return EMPTY_LANE
+    return _pack_wide_meta_lanes(data, count)
+
+
+def _pack_wide_meta_lanes[
+    width: SIMDLength
+](data: SIMD[.uint32, width], count: SIMD[.uint32, width]) -> SIMD[
+    .uint32, width
+]:
+    var live = count.ne(EMPTY_LANE)
     debug_assert["safe", _use_compiler_assume=True](
-        data <= WIDE_META_INDEX_MASK, "wide BVH metadata index exceeds 26 bits"
+        (~live | data.le(WIDE_META_INDEX_MASK)).reduce_and(),
+        "wide BVH metadata index exceeds 26 bits",
     )
     debug_assert["safe", _use_compiler_assume=True](
-        count <= UInt32(32), "wide BVH metadata count exceeds leaf width 32"
+        (~live | count.le(UInt32(32))).reduce_and(),
+        "wide BVH metadata count exceeds leaf width 32",
     )
-    return (count << WIDE_META_COUNT_SHIFT) | (data & WIDE_META_INDEX_MASK)
+    return live.select(
+        (count << WIDE_META_COUNT_SHIFT) | (data & WIDE_META_INDEX_MASK),
+        SIMD[.uint32, width](EMPTY_LANE),
+    )
 
 
 def _wide_meta_data(meta: UInt32) -> UInt32:

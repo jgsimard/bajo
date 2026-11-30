@@ -667,6 +667,21 @@ def test_gpu_camera_update_is_ordered_before_render() raises:
         assert_equal(updated_pixels, reference_pixels)
 
 
+def _configured_normals_for_mask(
+    bits: Int,
+    settings: RenderSettings,
+    camera: Camera,
+    data: SceneData,
+) raises -> RenderResult:
+    comptime for kind_index in range(len(_GEOMETRY_KINDS)):
+        comptime kind = _GEOMETRY_KINDS[kind_index]
+        if bits == Int(kind):
+            return render_gpu_configured[kind=kind, integrator=.NORMALS](
+                settings, camera, data
+            )
+    raise Error("test geometry mask is outside 1..7")
+
+
 def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
     # Exercise all seven dispatch branches once. Feature tests select their
     # known geometry directly instead of compiling seven shapes per integrator.
@@ -674,20 +689,19 @@ def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
     # compiling a full direct-light renderer for every geometry mask.
     var settings = RenderSettings(7, 4, 2, UInt64(457))
     var camera = _camera()
-    comptime for bits in range(1, 8):
-        comptime kind = _GEOMETRY_KINDS[bits - 1]
+    for bits in range(1, 8):
         var world = _combined_instance_world(
             Bool(bits & 1), Bool(bits & 2), Bool(bits & 4)
         )
         var actual = render_gpu[.NORMALS](settings, camera, world.scene_data())
-        var expected = render_gpu_configured[kind=kind, integrator=.NORMALS](
-            settings, camera, world.scene_data()
+        var expected = _configured_normals_for_mask(
+            bits, settings, camera, world.scene_data()
         )
         assert_equal(actual.pixels, expected.pixels)
         var prepared = GpuRtAutoRenderer[rgb_only=True](
             settings, camera, world.scene_data()
         )
-        assert_true(prepared.scene_kind() == kind)
+        assert_true(Int(prepared.scene_kind()) == bits)
         var retained = prepared.render[.NORMALS](settings, camera)
         assert_equal(retained.pixels, expected.pixels)
         var repeated = prepared.render[.NORMALS](settings, camera)
@@ -728,27 +742,39 @@ def _geometry_visibility_kernel[
     )
 
 
-def test_gpu_geometry_masks_preserve_shadow_visibility() raises:
-    # Check any-hit composition directly instead of multiplying the complete
-    # NEE/MIS/AO renderer by every geometry mask. Short rays and misses also
-    # exercise each traversal branch without accepting an empty result set.
-    comptime for bits in range(1, 8):
-        comptime kind = _GEOMETRY_KINDS[bits - 1]
-        var world = _combined_instance_world(
-            Bool(bits & 1), Bool(bits & 2), Bool(bits & 4)
-        )
-        var hits = 0
-        with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind](ctx, world.scene_data())
+def _visibility_for_mask(
+    bits: Int,
+    mut ctx: DeviceContext,
+    data: SceneData,
+) raises -> List[UInt32]:
+    comptime for kind_index in range(len(_GEOMETRY_KINDS)):
+        comptime kind = _GEOMETRY_KINDS[kind_index]
+        if bits == Int(kind):
+            var scene = prepare_gpu_scene[kind](ctx, data)
             var output = ctx.enqueue_create_buffer[.uint32](24)
             ctx.enqueue_function[_geometry_visibility_kernel[kind]](
                 scene.view(), output, grid_dim=1, block_dim=32
             )
             with output.map_to_host() as values:
-                for index in range(24):
-                    var expected = world.occluded(_visibility_ray(index))
-                    assert_equal(values[index], UInt32(expected))
-                    hits += Int(expected)
+                return List[UInt32](values.as_span())
+    raise Error("test geometry mask is outside 1..7")
+
+
+def test_gpu_geometry_masks_preserve_shadow_visibility() raises:
+    # Check any-hit composition directly instead of multiplying the complete
+    # NEE/MIS/AO renderer by every geometry mask. Short rays and misses also
+    # exercise each traversal branch without accepting an empty result set.
+    for bits in range(1, 8):
+        var world = _combined_instance_world(
+            Bool(bits & 1), Bool(bits & 2), Bool(bits & 4)
+        )
+        var hits = 0
+        with DeviceContext() as ctx:
+            var values = _visibility_for_mask(bits, ctx, world.scene_data())
+            for index in range(24):
+                var expected = world.occluded(_visibility_ray(index))
+                assert_equal(values[index], UInt32(expected))
+                hits += Int(expected)
         assert_true(hits > 0)
         assert_true(hits < 24)
 

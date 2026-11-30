@@ -7,6 +7,9 @@ from std.testing import (
     assert_raises,
 )
 from std.memory import bitcast
+from std.math import iota
+from bajo.core.vec import Vec3
+from bajo.postprocess.cpu import _store_color_packet
 from bajo.core.color import Color, luminance
 from bajo.core import Point3W, Vec3W
 from bajo.rt import (
@@ -347,6 +350,28 @@ def test_packet_reconstruction_filter_borders_tails_masks_and_bootstrap() raises
             for passes in [0, 1, 3]:
                 for firefly in [False, True]:
                     _check_packet_postprocess[width](spp, passes, firefly)
+
+
+def test_packet_color_stores_preserve_bits_and_tail_guards() raises:
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        var ids = iota[.uint32, width]()
+        var color = Vec3[.float32, .WORLD, width](
+            bitcast[.float32](ids + UInt32(0x80000000)),
+            bitcast[.float32](ids + UInt32(0x7FC00000)),
+            bitcast[.float32](ids + UInt32(0x7F800000)),
+        )
+        for valid_count in range(width + 1):
+            var output = List[Color](length=width + 4, fill=Color(91, 92, 93))
+            _store_color_packet(output.unsafe_ptr(), 2, color, valid_count)
+            for pixel in range(len(output)):
+                for channel in range(3):
+                    var expected = Float32(91 + channel)
+                    if pixel >= 2 and pixel < 2 + valid_count:
+                        expected = color[channel][pixel - 2]
+                    assert_equal(
+                        bitcast[.uint32](output[pixel][channel]),
+                        bitcast[.uint32](expected),
+                    )
 
 
 def run_tests[_discovery: Bool = True]() raises:

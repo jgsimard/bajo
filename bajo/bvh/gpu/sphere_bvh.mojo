@@ -114,18 +114,10 @@ def _flatten_sphere_segment[
 
 @fieldwise_init
 struct _SegmentedSphereWideBuild[
-    frame: Frame,
-    node_width: SIMDLength,
-    leaf_width: SIMDLength,
-    build_method: GpuBvhBuildMethod,
+    frame: Frame, node_width: SIMDLength, leaf_width: SIMDLength
 ]:
     var hierarchy: GpuSegmentedWideBuildTicket[
-        Self.node_width,
-        Self.leaf_width,
-        Int(Self.leaf_width),
-        Self.build_method,
-        True,
-        False,
+        Self.node_width, Self.leaf_width, Int(Self.leaf_width), True
     ]
     var leaf_spheres: DeviceBuffer[.float32]
     var leaf_pack_start_ns: Int
@@ -142,7 +134,6 @@ struct _SegmentedSphereWideBuild[
         return finalize_ordinary_wide_blas_set[
             Self.node_width,
             Self.leaf_width,
-            Self.build_method,
             .SPHERE,
             GpuBvhLayout.WIDE,
             SPHERE_LEAF_PACKED_STRIDE,
@@ -189,9 +180,7 @@ def _enqueue_segmented_sphere_wide[
     mut ctx: DeviceContext,
     var inputs: _SphereHostSegments,
     measure_build: Bool = False,
-) raises -> _SegmentedSphereWideBuild[
-    frame, node_width, leaf_width, build_method
-]:
+) raises -> _SegmentedSphereWideBuild[frame, node_width, leaf_width]:
     """Run the one ordinary-wide sphere adapter for any segment count."""
     var sphere_count = inputs.segments.item_count()
     debug_assert["safe", _use_compiler_assume=True](
@@ -229,9 +218,9 @@ def _enqueue_segmented_sphere_wide[
         grid_dim=ceildiv(leaf_lane_capacity, GPU_BOUNDS_BVH_BLOCK_SIZE),
         block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
     )
-    return _SegmentedSphereWideBuild[
-        frame, node_width, leaf_width, build_method
-    ](hierarchy^, leaf_spheres^, leaf_pack_start_ns)
+    return _SegmentedSphereWideBuild[frame, node_width, leaf_width](
+        hierarchy^, leaf_spheres^, leaf_pack_start_ns
+    )
 
 
 def build_gpu_sphere_blas_set[

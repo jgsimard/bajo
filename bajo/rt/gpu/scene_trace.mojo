@@ -1,5 +1,8 @@
 """Compile-time-specialized traversal kernel for all GPU RT scene shapes."""
 
+from .launch import enqueue_rt_function
+
+
 from layout import TileTensor, row_major
 from bajo.rt.denoise_guides import denoise_component
 from max.gpu import block_dim, global_idx, grid_dim
@@ -720,15 +723,24 @@ def enqueue_gpu_shadows[
                         limit = GPU_RT_DIRECT_WIDE_SHADOW_MAX_BLOCKS
                 blocks = min(blocks, limit)
 
+        # NEE/MIS visibility has the same queue layout and accumulated values.
+        # Only pure compressed triangles use a MIS-specific traversal boundary.
+        comptime visibility = Integrator.MIS if Integrator.uses_direct_lighting[
+            integrator
+        ] and (
+            scene_kind != .TRIANGLES or Formats.triangle.layout != .CWBVH8
+        ) else integrator
+
         def enqueue_shadow[ordered: Bool]() raises {imm}:
-            ctx.enqueue_function[
+            enqueue_rt_function[
                 gpu_rt_shadow_kernel[
-                    integrator,
+                    visibility,
                     scene_kind,
                     Formats,
                     ordered,
                 ]
             ](
+                ctx,
                 scene,
                 queues,
                 grid_dim=blocks,

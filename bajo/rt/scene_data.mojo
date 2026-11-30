@@ -355,6 +355,15 @@ struct SceneData:
         self._validate()
         self._build_environment_distribution()
         self._build_light_store()
+        self._lights.spectrum_ids.resize(
+            len(self._lights.records), fill=UInt32.MAX
+        )
+        if len(self._emission.records):
+            for index in range(len(self._lights.records)):
+                ref light = self._lights.records[index]
+                self._lights.spectrum_ids[index] = self.emitter(
+                    light.primitive.value, light.surface
+                ).spectrum
         if not isfinite(self.total_light_weight()):
             raise Error("combined light weight must be finite")
         self._lights.build_alias_table()

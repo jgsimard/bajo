@@ -1,5 +1,8 @@
 """Fixed deferred coated-BSDF stage shared by every GPU scene shape."""
 
+from .launch import enqueue_rt_function
+
+
 from std.math import ceildiv
 from max.gpu import block_dim, global_idx, grid_dim
 from max.gpu.host import DeviceContext
@@ -53,6 +56,24 @@ def gpu_rt_coated_shade_kernel[
     queues: GpuRtTraceQueueView,
     sampling_arg: GpuRtSamplingConfig,
     bounce: UInt32,
+):
+    _gpu_rt_coated_shade_shared_kernel[
+        integrator, ordered, lighting, continuation
+    ](scene, queues, sampling_arg, bounce, UInt32(integrator == .MIS))
+
+
+@inline(.always)
+def _gpu_rt_coated_shade_shared_kernel[
+    integrator: Integrator,
+    ordered: Bool = False,
+    lighting: Bool = True,
+    continuation: Bool = True,
+](
+    scene: GpuRtSceneView,
+    queues: GpuRtTraceQueueView,
+    sampling_arg: GpuRtSamplingConfig,
+    bounce: UInt32,
+    use_mis_flag: UInt32,
 ):
     var sampling = sampling_arg.load()
     var capacity = Int(queues.capacity)
@@ -113,6 +134,7 @@ def gpu_rt_coated_shade_kernel[
                     scene,
                     sampling,
                     bounce,
+                    use_mis=use_mis_flag != 0,
                 )
                 _append_direct_light_shadow(
                     direct, path, ray.at(work.t), scene, queues
@@ -160,35 +182,53 @@ def enqueue_coated_shading[
         blocks, gpu_rt_bounce_block_limit(bounce, GPU_RT_SHADE_BLOCK_SIZE)
     )
 
+    # Share NEE/MIS material sampling and queue layout; the direct-light
+    # sampler selects their estimator weights with its existing runtime flag.
+    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+        integrator
+    ] else integrator
+
     def enqueue_shade[ordered: Bool]() raises {imm}:
         comptime if Integrator.uses_direct_lighting[integrator]:
             if gpu_rt_queue_order_enabled(Int(queues.capacity), bounce):
-                ctx.enqueue_function[
-                    gpu_rt_coated_shade_kernel[integrator, ordered, True, False]
+                enqueue_rt_function[
+                    _gpu_rt_coated_shade_shared_kernel[
+                        transport, ordered, True, False
+                    ]
                 ](
+                    ctx,
                     scene,
                     queues,
                     sampling,
                     bounce,
+                    UInt32(integrator == .MIS),
                     grid_dim=blocks,
                     block_dim=GPU_RT_SHADE_BLOCK_SIZE,
                 )
-                ctx.enqueue_function[
-                    gpu_rt_coated_shade_kernel[integrator, ordered, False, True]
+                enqueue_rt_function[
+                    _gpu_rt_coated_shade_shared_kernel[
+                        transport, ordered, False, True
+                    ]
                 ](
+                    ctx,
                     scene,
                     queues,
                     sampling,
                     bounce,
+                    UInt32(integrator == .MIS),
                     grid_dim=blocks,
                     block_dim=GPU_RT_SHADE_BLOCK_SIZE,
                 )
                 return
-        ctx.enqueue_function[gpu_rt_coated_shade_kernel[integrator, ordered]](
+        enqueue_rt_function[
+            _gpu_rt_coated_shade_shared_kernel[transport, ordered]
+        ](
+            ctx,
             scene,
             queues,
             sampling,
             bounce,
+            UInt32(integrator == .MIS),
             grid_dim=blocks,
             block_dim=GPU_RT_SHADE_BLOCK_SIZE,
         )

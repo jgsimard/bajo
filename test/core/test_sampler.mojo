@@ -3,13 +3,94 @@
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
 from std.memory import bitcast
 from std.builtin.globals import global_constant
-from bajo.core.random import Rng, Sampler
+from bajo.core.random import Rng, Sampler, _sobol_bits
 from bajo.core.zsobol import (
     zsobol_log2_samples,
     zsobol_morton_index,
     zsobol_sample_index,
 )
 from test.core.zsobol_reference import ZSOBOL_REFERENCE
+
+
+def _sobol_dimension_one_reference(index: UInt32) -> UInt32:
+    var result = UInt32(0)
+    var direction = UInt32(0x80000000)
+    for bit in range(32):
+        if (index & (UInt32(1) << UInt32(bit))) != 0:
+            result ^= direction
+        direction ^= direction >> UInt32(1)
+    return result
+
+
+def _check_parallel_sobol_dimension_one[length: SIMDLength]() raises:
+    for sample in range(290):
+        var indices = SIMD[.uint32, length](0)
+        for lane in range(Int(length)):
+            var index = UInt32(0)
+            if sample == 1:
+                index = UInt32.MAX
+            elif sample < 34 and sample >= 2:
+                index = UInt32(1) << UInt32((sample - 2 + lane) % 32)
+            elif sample >= 34:
+                index = UInt32(sample - 34) * UInt32(0x9E3779B9)
+                index ^= UInt32(lane + 1) * UInt32(0x85EBCA6B)
+            indices[lane] = index
+        var actual = _sobol_bits(indices, 1)
+        assert_equal(actual, _sobol_bits(indices, 5))
+        for lane in range(Int(length)):
+            assert_equal(
+                actual[lane], _sobol_dimension_one_reference(indices[lane])
+            )
+
+
+def test_parallel_sobol_dimension_one_matches_scalar_direction_numbers() raises:
+    _check_parallel_sobol_dimension_one[1]()
+    _check_parallel_sobol_dimension_one[4]()
+    _check_parallel_sobol_dimension_one[16]()
+    _check_parallel_sobol_dimension_one[32]()
+
+
+def _sobol_polynomial_reference(index: UInt32, dimension: Int) -> UInt32:
+    var previous_3 = UInt32(0x80000000)
+    var previous_2 = UInt32(0xC0000000) if dimension == 3 else UInt32(
+        0x80000000
+    )
+    var previous_1 = UInt32(0x20000000) if dimension == 3 else UInt32(
+        0xC0000000
+    )
+    var result = UInt32(0)
+    for bit in range(32):
+        var direction = previous_3 if dimension == 3 else previous_2
+        if bit == 1:
+            direction = previous_2 if dimension == 3 else previous_1
+        elif bit == 2 and dimension == 3:
+            direction = previous_1
+        elif bit >= dimension:
+            if dimension == 2:
+                direction = previous_2 ^ (previous_2 >> UInt32(2)) ^ previous_1
+            else:
+                direction = previous_3 ^ (previous_3 >> UInt32(3)) ^ previous_2
+                previous_3 = previous_2
+            previous_2 = previous_1
+            previous_1 = direction
+        if (index & (UInt32(1) << UInt32(bit))) != 0:
+            result ^= direction
+    return result
+
+
+def test_parallel_sobol_columns_match_scalar_polynomial_recurrences() raises:
+    for dimension in [2, 3]:
+        for bit in range(32):
+            var index = UInt32(1) << UInt32(bit)
+            assert_equal(
+                _sobol_bits(index, dimension),
+                _sobol_polynomial_reference(index, dimension),
+            )
+        for sample in range(4096):
+            var index = UInt32(sample) * UInt32(0x9E3779B9)
+            var actual = _sobol_bits(index, dimension)
+            assert_equal(actual, _sobol_polynomial_reference(index, dimension))
+            assert_equal(actual, _sobol_bits(index, dimension + 4))
 
 
 def test_sampler_sequence_ids() raises:

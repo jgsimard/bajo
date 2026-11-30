@@ -2,7 +2,7 @@
 
 from std.memory import bitcast
 from std.utils.numerics import isfinite
-from bajo.core import Ray, Rayf32, Point3f32, Vec3
+from bajo.core import Ray, Rayf32, Point3f32, Point3, Vec3
 from std.math import acos, atan2, pi
 from bajo.core.random import _mix32, _u32_to_unit_float
 from bajo.rt.material_types import NO_TEXTURE, SurfaceStore
@@ -60,9 +60,11 @@ def opacity_ray_sample[
     return _u32_to_unit_float(seed)
 
 
-def opacity_point_sample(point: Point3f32[.WORLD]) -> Float32:
+def opacity_point_sample[
+    length: SIMDLength = 1
+](point: Point3[.float32, .WORLD, length]) -> SIMD[.float32, length]:
     """Position-stable coverage for area-light emission, independent of RNG."""
-    var seed = UInt32(0x728E5B29)
+    var seed = SIMD[.uint32, length](UInt32(0x728E5B29))
     for value in [point.x, point.y, point.z]:
         seed = _mix32(seed ^ bitcast[.uint32](value))
     return _u32_to_unit_float(seed)

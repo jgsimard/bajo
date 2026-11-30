@@ -1,6 +1,7 @@
 """Spectral authoring, physical sensors and complete CPU transport."""
 
 from std.builtin.globals import global_constant
+from std.math import abs
 from std.testing import (
     TestSuite,
     assert_equal,
@@ -29,7 +30,7 @@ from bajo.rt.cpu.wavefront import (
 from bajo.rt.cpu.spectral_resources import CpuSpectralResources
 from bajo.rt.render_types import RenderSettings
 from bajo.rt.scene_data import SceneBuilder
-from bajo.rt.material_types import Environment
+from bajo.rt.material_types import Environment, Integrator
 from bajo.rt.film import FilmResponse
 from bajo.rt.sensor import sensor_to_xyz, canon_sensor_sample
 from bajo.rt.spectrum_sources import blackbody_spectrum, SpectrumSource
@@ -435,6 +436,52 @@ def test_dispersive_absorbing_sphere_matches_independent_analytic_series() raise
         assert_almost_equal(
             total[channel], ANALYTICAL_DISPERSIVE_ABSORPTION[channel], atol=0.01
         )
+
+
+def _spectral_estimator_total[
+    integrator: Integrator
+](
+    settings: RenderSettings, camera: Camera, world: CpuScene[16, 16]
+) raises -> Color:
+    var scalar = render_wavefront[
+        integrator, 1, CHUNK_PATHS=32, PARALLEL=False
+    ](settings, camera, world)
+    var wide = render_wavefront[integrator, 4, CHUNK_PATHS=96, PARALLEL=False](
+        settings, camera, world
+    )
+    var total = Color(0)
+    for pixel in range(len(scalar.pixels)):
+        assert_true(wide.pixels[pixel].is_finite()[0])
+        for channel in range(3):
+            assert_almost_equal(
+                scalar.pixels[pixel][channel],
+                wide.pixels[pixel][channel],
+                atol=1e-4,
+            )
+        total += wide.pixels[pixel]
+    return total
+
+
+def test_spectral_nee_and_mis_keep_distinct_weights_across_packet_widths() raises:
+    var scene = parse_pbrt(
+        'Film "rgb" "integer xresolution" [5] "integer yresolution" [3] Sampler'
+        ' "zsobol" "integer pixelsamples" [32] WorldBegin LightSource'
+        ' "infinite" "rgb L" [.8 .6 .4] Material "diffuse" "spectrum'
+        ' reflectance" [360 .2 830 .8] Translate 0 0 3 Shape "sphere"'
+    )
+    var camera = scene.camera
+    var settings = scene.settings.copy()
+    settings.max_depth = 3
+    settings.color_mode = .SPECTRAL
+    var world = CpuScene[16, 16](scene^.take_data())
+    var nee = _spectral_estimator_total[.NEE](settings, camera, world)
+    var mis = _spectral_estimator_total[.MIS](settings, camera, world)
+    var difference = Float32(0)
+    for channel in range(3):
+        difference += abs(nee[channel] - mis[channel])
+    # The estimators use different weights for this finite sample sequence.
+    # Accidentally routing both policies through MIS must not pass this test.
+    assert_true(difference > 1e-4)
 
 
 def run_tests[_discovery: Bool = True]() raises:

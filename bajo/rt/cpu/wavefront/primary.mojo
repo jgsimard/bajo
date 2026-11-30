@@ -2,6 +2,7 @@
 
 from std.math import iota
 from std.memory import bitcast
+from std.sys.intrinsics import masked_store
 from bajo.core.camera import Camera
 from bajo.rt.render_types import RenderSettings, SamplingConfig
 from bajo.rt.rays import make_camera_ray_from_samples
@@ -49,10 +50,11 @@ def _initialize_path_packets_range[
         var px = (pixel_ids % UInt32(settings.image_width)).cast[.float32]()
         var py = (pixel_ids / UInt32(settings.image_width)).cast[.float32]()
         var samples = sample_camera(sampling, ids, pinhole)
-        for lane in range(lane_count):
-            weights[packet_begin - path_begin + lane] = samples.filter_weight[
-                lane
-            ]
+        masked_store(
+            samples.filter_weight,
+            weights.unsafe_ptr().unsafe_offset(packet_begin - path_begin),
+            iota[.int, length]().lt(lane_count),
+        )
         packet.path_ids = ids
 
         var ray = make_camera_ray_from_samples[length](

@@ -1,5 +1,7 @@
 """Device filter samples and actual reconstruction match CPU and reference values."""
 
+from bajo.rt.render_types import RenderResult
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.testing import TestSuite, assert_almost_equal, assert_equal
@@ -75,13 +77,20 @@ def test_gpu_gaussian_reconstructs_light_outside_the_nominal_pixel() raises:
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.TRIANGLES](ctx, world.scene_data())
         var target = GpuRtRenderTarget(ctx, settings, camera)
-        comptime for integrator in [
-            Integrator.PATH,
-            Integrator.NEE,
-            Integrator.MIS,
-        ]:
-            var cpu = render_wavefront[integrator, 4](settings, camera, world)
-            enqueue_render_gpu[integrator](ctx, target, scene, settings)
+        for integrator in [Integrator.PATH, Integrator.NEE, Integrator.MIS]:
+            var cpu: RenderResult
+            if integrator == .PATH:
+                cpu = render_wavefront[.PATH, 4](settings, camera, world)
+            elif integrator == .NEE:
+                cpu = render_wavefront[.NEE, 4](settings, camera, world)
+            else:
+                cpu = render_wavefront[.MIS, 4](settings, camera, world)
+            if integrator == .PATH:
+                enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+            elif integrator == .NEE:
+                enqueue_render_gpu[.NEE](ctx, target, scene, settings)
+            else:
+                enqueue_render_gpu[.MIS](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             assert_pixels_close(gpu, cpu.pixels, atol=1e-6)
             assert_almost_equal(gpu[0].x, Float32(0.074630116), atol=0.003)

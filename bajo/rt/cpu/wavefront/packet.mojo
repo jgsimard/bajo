@@ -90,8 +90,38 @@ def _accumulate_direct_light_packet[
     stage: UInt32,
     sample_base: Int = -1,
 ):
-    """Evaluate collected NEE candidates with packet-wide BSDF and MIS math."""
     comptime assert Integrator.uses_direct_lighting[integrator]
+    _accumulate_direct_light_packet_runtime[length](
+        integrator,
+        pixels,
+        paths,
+        lights,
+        lane_count,
+        surfaces,
+        coated_fields,
+        samples_per_pixel,
+        sampling,
+        stage,
+        sample_base,
+    )
+
+
+def _accumulate_direct_light_packet_runtime[
+    length: SIMDLength
+](
+    policy: Integrator,
+    pixels: MutSpan[Color, _],
+    paths: PathPacket[length],
+    lights: _DirectLightBatch[length],
+    lane_count: Int,
+    surfaces: SurfaceStore,
+    coated_fields: ImmSpan[Float32, _],
+    samples_per_pixel: Int,
+    sampling: SamplingConfig,
+    stage: UInt32,
+    sample_base: Int = -1,
+):
+    """Evaluate collected NEE candidates with packet-wide BSDF and MIS math."""
     if not lights.sample.valid.reduce_or():
         return
     var ray_direction = Vec3[.float32, .WORLD, length](
@@ -179,7 +209,8 @@ def _accumulate_direct_light_packet[
     )
     var supported = is_lambertian | is_metal | is_coated | is_dielectric
     var ok = lights.sample.valid & supported & pdf.gt(0.0)
-    var scale = _direct_light_scale[integrator, length](
+    var scale = _direct_light_scale[length](
+        policy,
         lights.sample.surface_cosine,
         lights.sample.light_pdf,
         pdf,
@@ -246,6 +277,40 @@ def _accumulate_environment_packet[
     bounce: Int,
     sample_base: Int = -1,
 ):
+    _accumulate_environment_packet_runtime[
+        length, world_bvh_width, instance_bvh_width
+    ](
+        integrator,
+        pixels,
+        packet,
+        lane_count,
+        misses,
+        samples_per_pixel,
+        environment,
+        surfaces,
+        world,
+        bounce,
+        sample_base,
+    )
+
+
+def _accumulate_environment_packet_runtime[
+    length: SIMDLength,
+    world_bvh_width: SIMDLength,
+    instance_bvh_width: SIMDLength,
+](
+    policy: Integrator,
+    pixels: MutSpan[Color, _],
+    packet: PathPacket[length],
+    lane_count: Int,
+    misses: SIMD[.bool, length],
+    samples_per_pixel: Int,
+    environment: Environment,
+    surfaces: SurfaceStore,
+    world: CpuScene[world_bvh_width, instance_bvh_width],
+    bounce: Int,
+    sample_base: Int = -1,
+):
     if not misses.reduce_or():
         return
     var emission = environment_radiance(
@@ -253,8 +318,8 @@ def _accumulate_environment_packet[
         surfaces,
         Vec3[.float32, .WORLD, length](packet.dx, packet.dy, packet.dz),
     )
-    var weight = _environment_miss_weight[integrator](
-        world, emission, bounce, packet.bsdf_pdfs, packet.deltas
+    var weight = _environment_miss_weight(
+        policy, world, emission, bounce, packet.bsdf_pdfs, packet.deltas
     )
     var red = packet.tx * emission.x * weight
     var green = packet.ty * emission.y * weight
@@ -331,43 +396,20 @@ def _trace_packets[
         Pointer[UInt32, MutUntrackedOrigin]
     ](),
 ):
-    # The emission-only preview has no BSDF continuations. Bistro counts
-    # scattering events, so depth zero is main's former depth-one shortcut;
-    # positive depths must still trace their terminal emitted-light vertex.
-    comptime if Integrator.is_path_tracing[integrator]:
-        if settings.max_depth == 0:
-            _trace_packets_impl[
-                False,
-                length,
-                integrator,
-                world_bvh_width,
-                instance_bvh_width,
-                traversal_mode,
-                *adaptive_packet_sizes,
-            ](
-                settings,
-                sampling,
-                world,
-                pixels,
-                active_paths,
-                next_paths,
-                lambertian_queue,
-                metal_queue,
-                dielectric_queue,
-                coated_diffuse_queue,
-                sample_base,
-                components,
-            )
-            return
+    # NEE and MIS share traversal, queues, BSDF sampling and light candidates.
+    # Only their estimator weights differ, so compile that transport once.
+    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+        integrator
+    ] else integrator
     _trace_packets_impl[
-        True,
         length,
-        integrator,
+        transport,
         world_bvh_width,
         instance_bvh_width,
         traversal_mode,
         *adaptive_packet_sizes,
     ](
+        integrator,
         settings,
         sampling,
         world,
@@ -384,7 +426,6 @@ def _trace_packets[
 
 
 def _trace_packets_impl[
-    continue_paths: Bool,
     length: SIMDLength,
     integrator: Integrator,
     world_bvh_width: SIMDLength,
@@ -392,6 +433,7 @@ def _trace_packets_impl[
     traversal_mode: CpuTraversalMode,
     *adaptive_packet_sizes: SIMDLength,
 ](
+    policy: Integrator,
     settings: RenderSettings,
     sampling: SamplingConfig,
     world: CpuScene[world_bvh_width, instance_bvh_width],
@@ -512,7 +554,8 @@ def _trace_packets_impl[
                 )
                 if emitting.reduce_or():
                     var emission = surface_hits.emission
-                    var weight = _emissive_hit_weight[integrator](
+                    var weight = _emissive_hit_weight(
+                        policy,
                         world,
                         ray_packet,
                         surface_hits,
@@ -537,12 +580,12 @@ def _trace_packets_impl[
                                 red[lane], green[lane], blue[lane]
                             )
 
-                _accumulate_environment_packet[
+                _accumulate_environment_packet_runtime[
                     length,
-                    integrator,
                     world_bvh_width,
                     instance_bvh_width,
                 ](
+                    policy,
                     pixels,
                     packet,
                     lane_count,
@@ -561,33 +604,31 @@ def _trace_packets_impl[
 
                 var valid_shade = surface_hits.hit & valid_lanes
                 var kinds = surface_hits.surface.value >> SURFACE_INDEX_BITS
-                comptime if continue_paths:
-                    # Gather ray/throughput rows once, after per-lane attenuation;
-                    # append one compact tile per material, preserving lane order.
-                    var shade = ShadePacket[length]()
-                    shade.set_paths(packet)
-                    shade.set_hits(surface_hits)
-                    lambertian_queue.append_packet_masked(
-                        shade,
-                        kinds.eq(MaterialKind.LAMBERTIAN.value()) & valid_shade,
-                        lane_count,
-                    )
-                    metal_queue.append_packet_masked(
-                        shade,
-                        kinds.eq(MaterialKind.METAL.value()) & valid_shade,
-                        lane_count,
-                    )
-                    dielectric_queue.append_packet_masked(
-                        shade,
-                        kinds.eq(MaterialKind.DIELECTRIC.value()) & valid_shade,
-                        lane_count,
-                    )
-                    coated_diffuse_queue.append_packet_masked(
-                        shade,
-                        kinds.eq(MaterialKind.COATED_DIFFUSE.value())
-                        & valid_shade,
-                        lane_count,
-                    )
+                # Gather ray/throughput rows once, after per-lane attenuation;
+                # append one compact tile per material, preserving lane order.
+                var shade = ShadePacket[length]()
+                shade.set_paths(packet)
+                shade.set_hits(surface_hits)
+                lambertian_queue.append_packet_masked(
+                    shade,
+                    kinds.eq(MaterialKind.LAMBERTIAN.value()) & valid_shade,
+                    lane_count,
+                )
+                metal_queue.append_packet_masked(
+                    shade,
+                    kinds.eq(MaterialKind.METAL.value()) & valid_shade,
+                    lane_count,
+                )
+                dielectric_queue.append_packet_masked(
+                    shade,
+                    kinds.eq(MaterialKind.DIELECTRIC.value()) & valid_shade,
+                    lane_count,
+                )
+                coated_diffuse_queue.append_packet_masked(
+                    shade,
+                    kinds.eq(MaterialKind.COATED_DIFFUSE.value()) & valid_shade,
+                    lane_count,
+                )
                 comptime if Integrator.uses_direct_lighting[integrator]:
                     direct_lights.point = ShadingPoint[length].from_hit(
                         ray_packet, surface_hits
@@ -630,7 +671,8 @@ def _trace_packets_impl[
                     direct_lights.sample.valid &= ~world.occluded(
                         shadow_rays, direct_lights.sample.valid
                     )
-                    _accumulate_direct_light_packet[integrator, length](
+                    _accumulate_direct_light_packet_runtime[length](
+                        policy,
                         pixels,
                         packet,
                         direct_lights,
@@ -690,7 +732,7 @@ def _trace_packets_impl[
                         color.x[lane], color.y[lane], color.z[lane]
                     )
 
-        comptime if continue_paths and Integrator.is_path_tracing[integrator]:
+        comptime if Integrator.is_path_tracing[integrator]:
             if bounce == settings.max_depth:
                 break
             _shade_material_packets[.LAMBERTIAN, length](

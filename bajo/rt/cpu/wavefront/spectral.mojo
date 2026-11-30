@@ -181,6 +181,7 @@ def _shade[
     world_width: SIMDLength,
     instance_width: SIMDLength,
 ](
+    policy: Integrator,
     settings: RenderSettings,
     sampling: SamplingConfig,
     world: CpuScene[world_width, instance_width],
@@ -273,8 +274,12 @@ def _shade[
                 visible,
                 hit.front_face,
             )
-            var scale = _direct_light_scale[integrator, width](
-                light.surface_cosine, light.light_pdf, evaluated.pdf, visible
+            var scale = _direct_light_scale[width](
+                policy,
+                light.surface_cosine,
+                light.light_pdf,
+                evaluated.pdf,
+                visible,
             )
             var shadow_media = continuation_medium(
                 packet.medium_ids,
@@ -398,6 +403,56 @@ def trace_spectral_packets[
         Pointer[UInt32, MutUntrackedOrigin]
     ](),
 ):
+    # NEE and MIS differ only in estimator weights, as in RGB transport.
+    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+        integrator
+    ] else integrator
+    _trace_spectral_packets[
+        width,
+        transport,
+        world_width,
+        instance_width,
+        traversal_mode,
+        *adaptive_packet_sizes,
+    ](
+        integrator,
+        settings,
+        sampling,
+        world,
+        spectra,
+        lighting,
+        state,
+        paths,
+        next_paths,
+        sample_base,
+        sample_count,
+        components,
+    )
+
+
+def _trace_spectral_packets[
+    width: SIMDLength,
+    integrator: Integrator,
+    world_width: SIMDLength,
+    instance_width: SIMDLength,
+    traversal_mode: CpuTraversalMode,
+    *adaptive_packet_sizes: SIMDLength,
+](
+    policy: Integrator,
+    settings: RenderSettings,
+    sampling: SamplingConfig,
+    world: CpuScene[world_width, instance_width],
+    spectra: SpectrumSourcesView[_],
+    lighting: SpectralLightDistributionView[_],
+    mut state: SpectralSampleState,
+    mut paths: PacketPathQueue[width],
+    mut next_paths: PacketPathQueue[width],
+    sample_base: Int,
+    sample_count: Int,
+    components: Optional[MutPointer[UInt32, _]] = Optional[
+        Pointer[UInt32, MutUntrackedOrigin]
+    ](),
+):
     state.initialize[width](sample_count, sample_base, sampling)
     for bounce in range(settings.max_depth + 1):
         if len(paths) == 0:
@@ -503,8 +558,12 @@ def trace_spectral_packets[
             var miss_pdf = lighting.environment_pdf(
                 world.scene_data().environment().kind, rgb_environment
             )
-            var miss_weight = _emissive_hit_weight_from_pdf[integrator](
-                UInt32(bounce), packet.deltas, packet.bsdf_pdfs, miss_pdf
+            var miss_weight = _emissive_hit_weight_from_pdf[width](
+                policy,
+                UInt32(bounce),
+                packet.deltas,
+                packet.bsdf_pdfs,
+                miss_pdf,
             )
             var power = lighting.emission_packet(
                 hit.emission_spectrum, hit.emission, hit.hit & active
@@ -518,8 +577,8 @@ def trace_spectral_packets[
                 lighting.total_weight,
                 hit.emission_two_sided,
             )
-            var hit_weight = _emissive_hit_weight_from_pdf[integrator](
-                UInt32(bounce), packet.deltas, packet.bsdf_pdfs, hit_pdf
+            var hit_weight = _emissive_hit_weight_from_pdf[width](
+                policy, UInt32(bounce), packet.deltas, packet.bsdf_pdfs, hit_pdf
             )
             var emitting = (
                 active
@@ -564,6 +623,7 @@ def trace_spectral_packets[
                 MaterialKind.COATED_DIFFUSE,
             ]():
                 _shade[kind, width, integrator, world_width, instance_width](
+                    policy,
                     settings,
                     sampling,
                     world,

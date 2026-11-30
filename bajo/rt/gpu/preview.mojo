@@ -1,4 +1,7 @@
 """Retained progressive sums and host-ready RGBA for GPU preview consumers."""
+
+from .launch import enqueue_rt_function
+
 from layout import TileTensor, row_major
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
@@ -111,7 +114,8 @@ struct GpuRtPreviewAccumulator:
             )
         var reset = self.samples == 0 or self.generation != generation
         var total = samples if reset else self.samples + samples
-        ctx.enqueue_function[gpu_rt_accumulate_preview_kernel](
+        enqueue_rt_function[gpu_rt_accumulate_preview_kernel](
+            ctx,
             target.pixels,
             self.sums,
             target.arena.counters,
@@ -178,7 +182,8 @@ struct GpuRtPreviewAccumulator:
                 guides,
                 self.workspace.value(),
             )
-            ctx.enqueue_function[_encode_preview_kernel](
+            enqueue_rt_function[_encode_preview_kernel](
+                ctx,
                 self.workspace.value().ping,
                 self.rgba,
                 Int32(self.pixel_count),
@@ -187,7 +192,8 @@ struct GpuRtPreviewAccumulator:
                 block_dim=128,
             )
         else:
-            ctx.enqueue_function[_encode_preview_kernel](
+            enqueue_rt_function[_encode_preview_kernel](
+                ctx,
                 self.sums,
                 self.rgba,
                 Int32(self.pixel_count),

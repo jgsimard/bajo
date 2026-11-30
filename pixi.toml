@@ -2,7 +2,7 @@
 authors = ["jgsimard <jeangab23@gmail.com>"]
 channels = ["https://conda.modular.com/max-nightly", "conda-forge"]
 name = "bajo"
-platforms = [{ platform = "linux-64", glibc = "2.38" }]
+platforms = [{ subdir = "linux-64", glibc = "2.38" }]
 version = "0.1.0"
 preview = ["pixi-build"]
 
@@ -27,22 +27,10 @@ test = { cmd = "bash scripts/run_tests.sh test/{{suite}}", args = [
   { arg = "suite", default = "."}
 ], env = { BAJO_TEST_GPU = "1" } }
 
-test_host = { depends-on = [
-  { task = "test", args = ["core"] },
-  { task = "test", args = ["parser"] },
-  { task = "test", args = ["rt/cpu"] },
-  { task = "test", args = ["bvh/cpu"] },
-  { task = "test", args = ["sort/cpu"] },
-  { task = "test", args = ["viewer"] },
-  { task = "test", args = ["postprocess/cpu"] },
-] }
-test_gpu = { depends-on = [
-  { task = "test", args = ["sort/gpu"] },
-  { task = "test", args = ["bvh/gpu"] },
-  { task = "test", args = ["rt/gpu"] },
-  { task = "test", args = ["gpu"] },
-  { task = "test", args = ["postprocess/gpu"] },
-] }
+test_host = "bash scripts/run_tests.sh test/core test/parser test/rt/cpu test/bvh/cpu test/sort/cpu test/viewer test/postprocess/cpu"
+test_gpu = { cmd = "bash scripts/run_tests.sh test/sort/gpu test/bvh/gpu test/rt/gpu test/gpu test/postprocess/gpu", env = { BAJO_TEST_GPU = "1" } }
+test_build = "bash scripts/run_tests.sh --build-only test"
+test_host_build = "bash scripts/run_tests.sh --build-only test/core test/parser test/rt/cpu test/bvh/cpu test/sort/cpu test/viewer test/postprocess/cpu"
 
 test_python_host = "python test/viewer/test_viewer_launcher.py"
 
@@ -94,13 +82,13 @@ bench_bvh_smoke = { depends-on = ["bench_bvh_cpu_grid"] }
 [dependencies]
 raylib = { git = "https://github.com/jgsimard/raylib.git", branch = "dev" }
 libpng = ">=1.6.59,<2"
-mojo = ">=1.3.0.dev2026112605,<2"
-max = ">=26.8.0.dev2026112605,<27"
+mojo = ">=1.3.0.dev2026112805,<2"
+max = ">=26.8.0.dev2026112805,<27"
 python = ">=3.15.2,<3.16"
 
 [feature.plotting.dependencies]
 python = ">=3.15.2,<3.16"
-polars = ">=2.1.0,<3"
+polars = ">=2.2.0,<3"
 matplotlib = ">=3.11.2,<4"
 
 [feature.plotting.tasks]

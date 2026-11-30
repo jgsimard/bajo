@@ -96,6 +96,8 @@ struct LightStore(Defaultable):
     var total_weight: Float32
     var alias_probabilities: List[Float32]
     var alias_indices: List[UInt32]
+    var spectrum_ids: List[UInt32]
+    """Source IDs aligned with records, filled when SceneData finalizes lights."""
 
     def append(mut self, var record: LightRecord):
         self.total_weight += record.weight

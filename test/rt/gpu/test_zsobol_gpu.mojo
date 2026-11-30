@@ -3,6 +3,7 @@
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.builtin.globals import global_constant
+from std.math import iota
 from std.memory import bitcast
 from std.testing import TestSuite, assert_equal
 from bajo.core.random import Rng
@@ -64,17 +65,13 @@ def _stream_kernel[
     var first = Int(global_idx.x) * Int(width)
     if first >= 257:
         return
-    var ids = SIMD[.uint32, width](0)
-    for lane in range(Int(width)):
-        ids[lane] = UInt32(first + lane)
+    var ids = iota[.uint32, width]() + UInt32(first)
     var rng = path_stage_rng(config, ids, stage)
     for dimension in range(12):
         var values = rng.f32()
-        for lane in range(Int(width)):
-            if first + lane < 257:
-                output[unsafe_offset=(first + lane) * 12 + dimension] = values[
-                    lane
-                ]
+        output.unsafe_scatter(
+            (ids * 12 + UInt32(dimension)).cast[.int64](), values, ids.lt(257)
+        )
 
 
 def test_gpu_zsobol_matches_independent_pbrt_references() raises:
@@ -107,14 +104,19 @@ def test_gpu_zsobol_packet_streams_match_cpu_across_stages() raises:
             UInt32(0x80000009),
             UInt32(0xC0000009),
         ]:
-            comptime for width in [1, 4, 16]:
-                ctx.enqueue_function[_stream_kernel[width, True]](
-                    config,
-                    stage,
-                    output,
-                    grid_dim=(257 + Int(width) * 63) // (Int(width) * 64),
-                    block_dim=64,
-                )
+            for width_index in range(3):
+                if width_index == 0:
+                    ctx.enqueue_function[_stream_kernel[1, True]](
+                        config, stage, output, grid_dim=5, block_dim=64
+                    )
+                elif width_index == 1:
+                    ctx.enqueue_function[_stream_kernel[4, True]](
+                        config, stage, output, grid_dim=2, block_dim=64
+                    )
+                else:
+                    ctx.enqueue_function[_stream_kernel[16, True]](
+                        config, stage, output, grid_dim=1, block_dim=64
+                    )
                 with output.map_to_host() as values:
                     for index in range(257):
                         var rng = path_stage_rng(config, UInt32(index), stage)

@@ -171,6 +171,76 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         ) / Float32(count)
         return 0.5 + (1 - t) * (-radius) + t * radius
 
+    def _cell_packet[
+        width: SIMDLength
+    ](
+        self,
+        data: ImmPointer[Float32, _],
+        bases: SIMD[.int, width],
+        count: Int,
+        u: SIMD[.float32, width],
+    ) -> SIMD[.int, width]:
+        var lo = SIMD[.int, width](0)
+        var hi = SIMD[.int, width](count)
+        var active = (lo + 1).lt(hi)
+        while active.reduce_or():
+            var mid = (lo + hi) >> 1
+            var lower = data.unsafe_gather(bases + mid).le(u)
+            lo = (active & lower).select(mid, lo)
+            hi = (active & ~lower).select(mid, hi)
+            active = (lo + 1).lt(hi)
+        return lo
+
+    def _position_packet[
+        width: SIMDLength
+    ](
+        self,
+        data: ImmPointer[Float32, _],
+        bases: SIMD[.int, width],
+        cells: SIMD[.int, width],
+        count: Int,
+        u: SIMD[.float32, width],
+        radius: Float32,
+    ) -> SIMD[.float32, width]:
+        var low = data.unsafe_gather(bases + cells)
+        var delta = data.unsafe_gather(bases + cells + 1) - low
+        var t = (
+            cells.cast[.float32]() + (u - low) / delta.gt(0).select(delta, 1)
+        ) / Float32(count)
+        return 0.5 + (1 - t) * (-radius) + t * radius
+
+    def _sample_gaussian_packet[
+        width: SIMDLength
+    ](self, u: SIMD[.float32, width], v: SIMD[.float32, width]) -> FilterSample[
+        width
+    ]:
+        var nx = Int(self.nx)
+        var ny = Int(self.ny)
+        var rows = ny + 2
+        var conditional = rows + ny
+        var values = conditional + ny * (nx + 1)
+        var data = self.data.value()
+        var marginal = SIMD[.int, width](1)
+        var y = self._cell_packet(data, marginal, ny, v)
+        var row_cdfs = conditional + y * (nx + 1)
+        var x = self._cell_packet(data, row_cdfs, nx, u)
+        var pixel_u = self._position_packet(
+            data, row_cdfs, x, nx, u, self.config.x_radius
+        )
+        var pixel_v = self._position_packet(
+            data, marginal, y, ny, v, self.config.y_radius
+        )
+        var f = data.unsafe_gather(values + y * nx + x)
+        var row = data.unsafe_gather(rows + y)
+        var total = SIMD[.float32, width](data[unsafe_offset=0])
+        var valid = row.gt(0) & total.gt(0)
+        var safe_row = valid.select(row, 1)
+        var safe_total = valid.select(total, 1)
+        var pdf = valid.select((f / safe_row) * (safe_row / safe_total), 0)
+        var positive = pdf.gt(0)
+        var weight = positive.select(f / positive.select(pdf, 1), 0)
+        return FilterSample[width](pixel_u, pixel_v, weight)
+
     def sample[
         width: SIMDLength
     ](self, u: SIMD[.float32, width], v: SIMD[.float32, width]) -> FilterSample[
@@ -192,6 +262,8 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             self.nx > 0 and self.ny > 0,
             "Gaussian sampler tables must be prepared before use",
         )
+        comptime if width > 1:
+            return self._sample_gaussian_packet(u, v)
         var result = FilterSample[width](0, 0, 0)
         var nx = Int(self.nx)
         var ny = Int(self.ny)

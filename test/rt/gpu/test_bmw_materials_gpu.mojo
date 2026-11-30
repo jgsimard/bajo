@@ -1,5 +1,7 @@
 """Mixed coated conductors retain instance attributes and chunk invariance."""
 
+from bajo.rt.render_types import RenderResult
+
 from test.rt.helpers import assert_pixels_close
 from std.testing import TestSuite, assert_equal, assert_true
 from max.gpu.host import DeviceContext
@@ -43,16 +45,23 @@ Shape "plymesh" "string filename" "mesh.ply"
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        comptime for integrator in [
-            Integrator.PATH,
-            Integrator.MIS,
-        ]:
-            var cpu = render_wavefront[integrator, 4](settings, camera, world)
+        for integrator in [Integrator.PATH, Integrator.MIS]:
+            var cpu: RenderResult
+            if integrator == .PATH:
+                cpu = render_wavefront[.PATH, 4](settings, camera, world)
+            else:
+                cpu = render_wavefront[.MIS, 4](settings, camera, world)
             var full = GpuRtRenderTarget(ctx, settings, camera, 96 * 16)
-            enqueue_render_gpu[integrator](ctx, full, scene, settings)
+            if integrator == .PATH:
+                enqueue_render_gpu[.PATH](ctx, full, scene, settings)
+            else:
+                enqueue_render_gpu[.MIS](ctx, full, scene, settings)
             var expected = download_gpu_pixels(ctx, full)
             var chunked = GpuRtRenderTarget(ctx, settings, camera, 2 * 16)
-            enqueue_render_gpu[integrator](ctx, chunked, scene, settings)
+            if integrator == .PATH:
+                enqueue_render_gpu[.PATH](ctx, chunked, scene, settings)
+            else:
+                enqueue_render_gpu[.MIS](ctx, chunked, scene, settings)
             var actual = download_gpu_pixels(ctx, chunked)
             for pixel in expected:
                 assert_true(pixel.is_finite()[0])

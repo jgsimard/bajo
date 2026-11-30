@@ -2,6 +2,7 @@
 
 from std.testing import TestSuite, assert_equal
 from std.memory import bitcast
+from std.builtin.rebind import rebind
 
 from bajo.bvh.constants import (
     PrimitiveKind,
@@ -20,8 +21,10 @@ from bajo.bvh.cpu import (
 )
 from bajo.bvh.gpu.triangle_bvh import _flatten_triangle_sets
 from bajo.bvh.types import BlasDesc, SphereLeafBlock, Hit
+from bajo.bvh.cpu.bounds_bvh import WideBvhNode
+from bajo.bvh.cpu.blas_build import _store_wide_blas_node
 from bajo.core.geometry import Sphere
-from bajo.core import Point3, Point3f32, Ray, Rayf32, Vec3, Vec3f32
+from bajo.core import Frame, Point3, Point3f32, Ray, Rayf32, Vec3, Vec3f32
 
 
 def _assert_segments[
@@ -286,6 +289,59 @@ def test_packed_views_preserve_identifier_bits_and_record_boundaries() raises:
     assert_equal(hits[7], Float32(-17.0))
     assert_equal(hits[16], Float32(-17.0))
 
+    # Check literal packed words, including the largest index, 32-item leaves,
+    # ignored empty counts and unaligned storage with guards on both sides.
+    comptime for width in [4, 16, 32]:
+        _assert_wide_node_metadata_bits[width]()
+
+
+def _assert_wide_node_metadata_bits[width: SIMDLength]() raises:
+    var inputs: Array[UInt32, 6] = [
+        0xFFFFFFFF,
+        0x03FFFFFF,
+        0x80000000,
+        0x83FFFFFF,
+        0x80000011,
+        0x8000000E,
+    ]
+    var counts: Array[UInt32, 6] = [0, 0, 1, 32, 0xFFFFFFFF, 0]
+    var expected: Array[UInt32, 6] = [
+        0xFFFFFFFF,
+        0x03FFFFFF,
+        0x04000000,
+        0x83FFFFFF,
+        0xFFFFFFFF,
+        0x0000000E,
+    ]
+    var node = WideBvhNode[.LOCAL, width]()
+    var leaf_counts = SIMD[.uint32, width](0)
+    for lane in range(Int(width)):
+        node.data[lane] = inputs[lane % 6]
+        leaf_counts[lane] = counts[lane % 6]
+    node.aabb._min.x = 1
+    node.aabb._min.y = 2
+    node.aabb._min.z = 3
+    node.aabb._max.x = 4
+    node.aabb._max.y = 5
+    node.aabb._max.z = 6
+    var storage = List[Float32](
+        length=Int(width) * WideNode.CHILD_STRIDE + 2, fill=-17
+    )
+    _store_wide_blas_node(
+        node, leaf_counts, storage.unsafe_ptr().unsafe_offset(1), 0, 0
+    )
+    assert_equal(storage[0], Float32(-17))
+    assert_equal(storage[len(storage) - 1], Float32(-17))
+    for lane in range(Int(width)):
+        assert_equal(
+            bitcast[.uint32](storage[1 + WideNode.META * Int(width) + lane]),
+            expected[lane % 6],
+        )
+        for field in range(6):
+            assert_equal(
+                storage[1 + field * Int(width) + lane], Float32(field + 1)
+            )
+
 
 def _segment_packet_rays() -> Ray[.float32, .LOCAL, 4]:
     return Ray[.float32, .LOCAL, 4](
@@ -344,6 +400,158 @@ def test_sphere_packets_preserve_segment_offsets_and_empty_segments() raises:
             blases, UInt32(idx), rays, valid
         )
         _assert_packet_segment_hits(idx, hits, occluded, 1.5)
+
+
+def _check_blas_frame_labels[
+    frame: Frame, length: SIMDLength, kind: PrimitiveKind
+](blases: CpuBlasSet[kind, 4, 4]) raises:
+    var rays = Ray[.float32, frame, length](
+        Point3[.float32, frame, length](0),
+        Vec3[.float32, frame, length](0, 0, 1),
+        0.1,
+        3.0,
+    )
+    var valid = SIMD[.bool, length](fill=True)
+    for lane in range(Int(length)):
+        if lane % 4 == 1:
+            rays.o.x[lane] = 3.0
+        elif lane % 4 == 2:
+            valid[lane] = False
+        elif lane % 4 == 3:
+            rays.t_max[lane] = 1.0
+    for idx in range(2):
+        var packet: Hit[frame, length]
+        var occluded: SIMD[.bool, length]
+        comptime if kind == .TRIANGLE:
+            ref typed = rebind[CpuBlasSet[.TRIANGLE, 4, 4]](blases)
+            packet = trace_blas_set_packet[4, 4, length, False, frame](
+                typed, UInt32(idx), rays, valid
+            )
+            var coherent = trace_blas_set_packet[4, 4, length, True, frame](
+                typed, UInt32(idx), rays, valid
+            )
+            assert_equal(packet.t, coherent.t)
+            assert_equal(packet.prim, coherent.prim)
+            assert_equal(packet.normal.z, coherent.normal.z)
+            occluded = trace_blas_set_packet_any_hit[4, 4, length, True, frame](
+                typed, UInt32(idx), rays, valid
+            )
+        else:
+            ref typed = rebind[CpuBlasSet[.SPHERE, 4, 4]](blases)
+            packet = trace_blas_set_packet[4, 4, length, frame](
+                typed, UInt32(idx), rays, valid
+            )
+            occluded = trace_blas_set_packet_any_hit[4, 4, length, frame](
+                typed, UInt32(idx), rays, valid
+            )
+        for lane in range(Int(length)):
+            var expected = idx == 0 and lane % 4 == 0
+            assert_equal(packet.is_hit()[lane], expected)
+            assert_equal(occluded[lane], expected)
+            if expected:
+                assert_equal(packet.t[lane], Float32(2))
+                assert_equal(packet.normal.x[lane], Float32(0))
+                assert_equal(packet.normal.y[lane], Float32(0))
+                assert_equal(
+                    packet.normal.z[lane],
+                    Float32(1 if kind == .TRIANGLE else -1),
+                )
+            var scalar_ray = Rayf32[frame](
+                Point3f32[frame](rays.o.x[lane], 0, 0),
+                Vec3f32[frame](0, 0, 1),
+                rays.t_min[lane],
+                rays.t_max[lane],
+            )
+            var scalar: Hit[frame]
+            var shadow: Hit[frame]
+            comptime if kind == .TRIANGLE:
+                ref typed = rebind[CpuBlasSet[.TRIANGLE, 4, 4]](blases)
+                scalar = trace_blas_set[4, 4, .CLOSEST_HIT, frame](
+                    typed, UInt32(idx), scalar_ray
+                )
+                shadow = trace_blas_set[4, 4, .ANY_HIT, frame](
+                    typed, UInt32(idx), scalar_ray
+                )
+            else:
+                ref typed = rebind[CpuBlasSet[.SPHERE, 4, 4]](blases)
+                scalar = trace_blas_set[4, 4, .CLOSEST_HIT, frame](
+                    typed, UInt32(idx), scalar_ray
+                )
+                shadow = trace_blas_set[4, 4, .ANY_HIT, frame](
+                    typed, UInt32(idx), scalar_ray
+                )
+            assert_equal(scalar.is_hit()[0], idx == 0 and lane % 4 in [0, 2])
+            assert_equal(shadow.is_occluded()[0], scalar.is_hit()[0])
+            if expected:
+                assert_equal(scalar.t, packet.t[lane])
+                assert_equal(scalar.normal.z, packet.normal.z[lane])
+
+
+def _assert_same_packed_blas[
+    kind: PrimitiveKind
+](actual: CpuBlasSet[kind, 4, 4], expected: CpuBlasSet[kind, 4, 4],) raises:
+    assert_equal(actual.descs, expected.descs)
+    assert_equal(len(actual.nodes), len(expected.nodes))
+    assert_equal(len(actual.leaves), len(expected.leaves))
+    for index in range(len(actual.nodes)):
+        assert_equal(
+            bitcast[.uint32](actual.nodes[index]),
+            bitcast[.uint32](expected.nodes[index]),
+        )
+    for index in range(len(actual.leaves)):
+        assert_equal(
+            bitcast[.uint32](actual.leaves[index]),
+            bitcast[.uint32](expected.leaves[index]),
+        )
+
+
+def test_shared_blas_kernels_preserve_caller_frame_labels() raises:
+    var triangles = build_cpu_triangle_blas_set[4, 4](
+        [
+            _mesh(1, 0),
+            List[Point3f32[.LOCAL]](),
+        ]
+    )
+    var spheres = build_cpu_sphere_blas_set[4](
+        [
+            List[Sphere[.LOCAL]](
+                length=1, fill=Sphere[.LOCAL](Point3f32[.LOCAL](0, 0, 3), 1)
+            ),
+            List[Sphere[.LOCAL]](),
+        ]
+    )
+    var local_mesh = _mesh(1, 0)
+    var borrowed_reference = build_cpu_triangle_blas_set[4, 4](
+        ImmSpan(local_mesh)
+    )
+    comptime for frame in [Frame.WORLD, Frame.LOCAL, Frame.CAMERA]:
+        var mesh = List[Point3f32[frame]]()
+        for vertex in local_mesh:
+            mesh.append(vertex.unsafe_convert[new_frame=frame]())
+        var borrowed = build_cpu_triangle_blas_set[4, 4, frame=frame](
+            ImmSpan(mesh)
+        )
+        _assert_same_packed_blas(borrowed, borrowed_reference)
+        var triangle_sets: List[List[Point3f32[frame]]] = [
+            mesh^,
+            List[Point3f32[frame]](),
+        ]
+        var built_triangles = build_cpu_triangle_blas_set[4, 4, frame=frame](
+            triangle_sets
+        )
+        _assert_same_packed_blas(built_triangles, triangles)
+        var sphere_sets: List[List[Sphere[frame]]] = [
+            [Sphere[frame](Point3f32[frame](0, 0, 3), 1)],
+            List[Sphere[frame]](),
+        ]
+        var built_spheres = build_cpu_sphere_blas_set[4, frame=frame](
+            sphere_sets
+        )
+        _assert_same_packed_blas(built_spheres, spheres)
+        _check_blas_frame_labels[frame, 4](triangles)
+        _check_blas_frame_labels[frame, 16](triangles)
+        _check_blas_frame_labels[frame, 4](spheres)
+        _check_blas_frame_labels[frame, 16](spheres)
 
 
 def run_tests[_discovery: Bool = True]() raises:

@@ -14,9 +14,19 @@ fi
 
 viewer_compiler="$(command -v mojo)"
 viewer_version="$(mojo --version)"
+viewer_effective_target="$(mojo build "${viewer_flags[@]}" --print-effective-target)"
+if [[ ${#viewer_flags[@]} -eq 0 ]]; then
+  # A detected GPU otherwise uses the native/JIT compilation path. Select it
+  # explicitly so its kernels use the same AOT path as --gpu builds.
+  viewer_accelerator="$(sed -n 's/^[[:space:]]*--target-accelerator[[:space:]]\+//p' <<< "$viewer_effective_target")"
+  if [[ -n "$viewer_accelerator" ]]; then
+    viewer_target="$viewer_accelerator"
+    viewer_flags=(--target-accelerator "$viewer_target")
+  fi
+fi
 viewer_fingerprint="$(
   {
-    printf '%s\n' "$viewer_compiler" "$viewer_version" "$viewer_target"
+    printf '%s\n' "$viewer_compiler" "$viewer_version" "$viewer_target" "$viewer_effective_target"
     stat -Lc '%s:%Y' "$viewer_compiler"
     # Dependency upgrades must invalidate the executable as well as source edits.
     sha256sum scripts/run_viewer.sh pixi.toml pixi.lock

@@ -1,5 +1,7 @@
 """Bistro material and attributed-mesh regressions on an actual device."""
 
+from bajo.rt.render_types import RenderResult
+
 from max.gpu.host import DeviceContext
 from std.testing import TestSuite, assert_true, assert_almost_equal
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
@@ -37,14 +39,21 @@ Shape "sphere"
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.SPHERES](ctx, world.scene_data())
-        comptime for integrator in [
-            Integrator.PATH,
-            Integrator.NEE,
-            Integrator.MIS,
-        ]:
-            var cpu = render_wavefront[integrator, 4](settings, camera, world)
+        for integrator in [Integrator.PATH, Integrator.NEE, Integrator.MIS]:
+            var cpu: RenderResult
+            if integrator == .PATH:
+                cpu = render_wavefront[.PATH, 4](settings, camera, world)
+            elif integrator == .NEE:
+                cpu = render_wavefront[.NEE, 4](settings, camera, world)
+            else:
+                cpu = render_wavefront[.MIS, 4](settings, camera, world)
             var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 64)
-            enqueue_render_gpu[integrator](ctx, target, scene, settings)
+            if integrator == .PATH:
+                enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+            elif integrator == .NEE:
+                enqueue_render_gpu[.NEE](ctx, target, scene, settings)
+            else:
+                enqueue_render_gpu[.MIS](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             for pixel in gpu:
                 assert_true(pixel.is_finite()[0])
@@ -142,15 +151,17 @@ def test_coated_conductor_reflectance_cpu_gpu_path_and_mis() raises:
             var scene = prepare_gpu_scene[kind=.INSTANCES](
                 ctx, world.scene_data()
             )
-            comptime for integrator in [
-                Integrator.PATH,
-                Integrator.MIS,
-            ]:
-                var cpu = render_wavefront[integrator, 4](
-                    settings, camera, world
-                )
+            for integrator in [Integrator.PATH, Integrator.MIS]:
+                var cpu: RenderResult
+                if integrator == .PATH:
+                    cpu = render_wavefront[.PATH, 4](settings, camera, world)
+                else:
+                    cpu = render_wavefront[.MIS, 4](settings, camera, world)
                 var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 64)
-                enqueue_render_gpu[integrator](ctx, target, scene, settings)
+                if integrator == .PATH:
+                    enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+                else:
+                    enqueue_render_gpu[.MIS](ctx, target, scene, settings)
                 var gpu = download_gpu_pixels(ctx, target)
                 for pixel in gpu:
                     assert_true(pixel.is_finite()[0])

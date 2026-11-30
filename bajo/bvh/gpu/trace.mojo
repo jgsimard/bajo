@@ -1,8 +1,11 @@
 from layout import TileTensor, Coord, Idx, row_major
+from std.math import iota
 from std.memory import bitcast
 
 from bajo.bvh.gpu.wide_layout import _intersect_wide_node_precomputed
 from bajo.bvh.wide_meta import (
+    WIDE_META_COUNT_SHIFT,
+    WIDE_META_INDEX_MASK,
     _wide_meta_count,
     _wide_meta_data,
 )
@@ -618,32 +621,42 @@ def trace_bounds_bvh_state[
             current = stack[stack_ptr]
             continue
 
-        var child_valid = Array[Bool, width](fill=False)
-        var child_data = Array[UInt32, width](fill=0)
-        var child_t = Array[Float32, width](fill=0.0)
-
-        comptime for node_lane in range(width):
-            var meta = node_hit.meta[node_lane]
-            var count = _wide_meta_count(meta)
-            if count != EMPTY_LANE and node_hit.bounds_hit.mask[node_lane]:
-                var data = _wide_meta_data(meta)
-                if count == 0:
-                    child_valid[node_lane] = True
-                    child_data[node_lane] = data
-                    child_t[node_lane] = node_hit.bounds_hit.t[node_lane]
-                else:
-                    var leaf_hit = leaf_fn(leaf_state, data, count, ray, hit)
-                    comptime if mode == .ANY_HIT:
-                        if leaf_hit:
-                            return hit
-
-        var nearest_lane = -1
-        var nearest_t = f32_max
+        # Classify all children together; callback execution retains lane order.
+        var counts = node_hit.meta >> UInt32(WIDE_META_COUNT_SHIFT)
+        var valid = (
+            node_hit.meta.ne(SIMD[.uint32, width](EMPTY_LANE))
+            & node_hit.bounds_hit.mask
+        )
+        var child_valid = valid & counts.eq(SIMD[.uint32, width](0))
+        var child_data = node_hit.meta & UInt32(WIDE_META_INDEX_MASK)
+        var child_t = node_hit.bounds_hit.t
+        var leaves = valid & counts.ne(SIMD[.uint32, width](0))
         comptime for lane in range(width):
-            if child_valid[lane] and child_t[lane] < nearest_t:
-                nearest_lane = lane
-                nearest_t = child_t[lane]
+            if leaves[lane]:
+                _ = leaf_fn(
+                    leaf_state, child_data[lane], counts[lane], ray, hit
+                )
 
+        # Preserve strict '<', including NaNs and ties at the initial maximum.
+        var candidates = child_valid & child_t.lt(
+            SIMD[.float32, width](f32_max)
+        )
+        var nearest_t = candidates.select(
+            child_t, SIMD[.float32, width](f32_max)
+        ).reduce_min()
+        var nearest = candidates & child_t.eq(SIMD[.float32, width](nearest_t))
+        var lane_ids = iota[.uint32, width]()
+        # Lowest index wins ties; UINT32_MAX reinterprets as -1 when none qualify.
+        var nearest_index = nearest.select(
+            lane_ids, SIMD[.uint32, width](UInt32.MAX)
+        ).reduce_min()
+        var nearest_lane = Int(bitcast[.int32](nearest_index))
+        var selected = lane_ids.eq(SIMD[.uint32, width](nearest_index))
+        var nearest_data = selected.select(
+            child_data, SIMD[.uint32, width](0)
+        ).reduce_or()
+
+        # Preserve ascending sibling pushes and the original stack pop order.
         comptime for lane in range(width):
             if child_valid[lane] and lane != nearest_lane:
                 comptime if mode == .CLOSEST_HIT:
@@ -661,7 +674,7 @@ def trace_bounds_bvh_state[
                 if nearest_t > hit.t:
                     nearest_lane = -1
             if nearest_lane != -1:
-                current = child_data[nearest_lane]
+                current = nearest_data
                 continue
 
         if stack_ptr == 0:

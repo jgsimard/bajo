@@ -22,7 +22,7 @@ from bajo.core.sampling import draw_alias_column, resolve_alias_draw
 
 from bajo.core.color import Color
 from bajo.rt.render_types import SamplingConfig
-from bajo.rt.material_types import Integrator, SurfaceId
+from bajo.rt.material_types import SurfaceId
 from bajo.rt.wavefront_contract import (
     DeviceWavePath,
     wavefront_rng_light_stage,
@@ -51,7 +51,6 @@ struct SpectralLightCandidate(TrivialRegisterPassable):
 
 
 def sample_spectral_light[
-    integrator: Integrator,
     light_kind: PrimitiveKind = .UNKNOWN,
 ](
     path: DeviceWavePath,

@@ -1,7 +1,12 @@
 from max.algorithm import parallelize
-from std.math import clamp
+from std.math import clamp, iota
+from std.memory import bitcast
+from std.sys import simd_width_of
+from std.sys.info import size_of
+from std.sys.intrinsics import masked_load, masked_store
 
 from bajo.core import AABB, Frame, Vec3
+from bajo.core.utils import fmin, fmax
 from bajo.bvh.constants import f32_max
 from .types import BoundsItem, BoundsBvhNode
 
@@ -223,12 +228,40 @@ def _find_sah_split_parallel[
     parallelize(worker, worker_count, worker_count)
 
     var bins = Array[BoundsBin[frame], bins_per_worker](fill=BoundsBin[frame]())
+    # A bin is six bounds coordinates followed by its UInt32 count. Merge
+    # contiguous words with masks instead of expanding every bin's fields.
+    comptime words_per_bin = 7
+    comptime assert (
+        size_of[BoundsBin[frame]]() == words_per_bin * size_of[UInt32]()
+    )
+    comptime assert (
+        reflect[BoundsBin[frame]].field_offset[name="item_count"]()
+        == 6 * size_of[UInt32]()
+    )
+    comptime width = simd_width_of[UInt32]()
+    comptime words = bins_per_worker * words_per_bin
+    var destination = bins.unsafe_ptr().unsafe_bitcast[UInt32]()
+    var partials = partial_bins.unsafe_ptr().unsafe_bitcast[UInt32]()
+    var zero = SIMD[.uint32, width](0)
     for worker_idx in range(worker_count):
-        var worker_base = worker_idx * bins_per_worker
-        comptime for flat_idx in range(bins_per_worker):
-            ref partial = partial_bins[worker_base + flat_idx]
-            bins[flat_idx].item_count += partial.item_count
-            bins[flat_idx].bounds.grow(partial.bounds)
+        var source = partials.unsafe_offset(worker_idx * words)
+        for first in range(0, words, Int(width)):
+            var positions = iota[.int, width]() + first
+            var active = positions.lt(words)
+            var component = positions % words_per_bin
+            var counts = component.eq(6)
+            var upper = component.ge(3) & component.lt(6)
+            var left = masked_load(
+                destination.unsafe_offset(first), active, zero
+            )
+            var right = masked_load(source.unsafe_offset(first), active, zero)
+            # Count bits are integers, not floating-point values. Exclude them
+            # before comparisons, including counts whose bits encode a NaN.
+            var a = counts.select(Float32(0.0), bitcast[.float32](left))
+            var b = counts.select(Float32(0.0), bitcast[.float32](right))
+            var bounds = upper.select(fmax(a, b), fmin(a, b))
+            var merged = counts.select(left + right, bitcast[.uint32](bounds))
+            masked_store(merged, destination.unsafe_offset(first), active)
 
     return _choose_sah_split[frame, BVH_BINS](bins, centroid_bounds, bin_scale)
 

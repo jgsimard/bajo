@@ -1,5 +1,8 @@
 """Shared launch sequence for one GPU RT wavefront bounce."""
 
+from .launch import enqueue_rt_function
+
+
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -61,11 +64,12 @@ def _enqueue_primary_trace[
     comptime trace_integrator = Integrator.MIS if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
-    ctx.enqueue_function[
+    enqueue_rt_function[
         gpu_rt_primary_scene_trace_kernel[
             trace_integrator, scene_kind, Formats, store_source_path
         ]
     ](
+        ctx,
         camera,
         src_path_ids,
         src_path_fields,
@@ -225,9 +229,10 @@ def enqueue_gpu_rt_bounce[
     comptime trace_integrator = Integrator.MIS if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
-    ctx.enqueue_function[
+    enqueue_rt_function[
         gpu_rt_scene_trace_kernel[trace_integrator, scene_kind, Formats]
     ](
+        ctx,
         scene,
         queues,
         sampling,

@@ -225,5 +225,50 @@ def test_pinhole_shortcut_keeps_filter_samples_and_rng_dimensions() raises:
         _ = filter^
 
 
+def test_gaussian_packet_cdf_ties_zero_rows_and_adjacent_quantiles() raises:
+    for config in [
+        ReconstructionFilter.gaussian(0.03125, 0.03125, 0.5),
+        ReconstructionFilter.gaussian(0.1, 0.22, 0.3),
+        ReconstructionFilter.gaussian(),
+        ReconstructionFilter.gaussian(1.5, 1.1, 0.02),
+    ]:
+        var owner = FilterSampler(config)
+        var view = owner.view()
+        var nx = Int(owner.nx)
+        var ny = Int(owner.ny)
+        var conditional = 2 * ny + 2
+        comptime for width in [2, 4, 8, 16, 32]:
+            for block in range(33):
+                var u = SIMD[.float32, width](0)
+                var v = SIMD[.float32, width](0)
+                for lane in range(width):
+                    var cell = (block * width + lane) % (nx + 1)
+                    var row = (block + lane) % ny
+                    var ub = bitcast[.uint32](
+                        owner.data[conditional + row * (nx + 1) + cell]
+                    )
+                    var vb = bitcast[.uint32](
+                        owner.data[1 + (block + lane) % (ny + 1)]
+                    )
+                    var offset = Int(block % 3) - 1
+                    u[lane] = bitcast[.float32](UInt32(Int(ub) + offset))
+                    v[lane] = bitcast[.float32](UInt32(Int(vb) + offset))
+                var packet = view.sample(u, v)
+                for lane in range(width):
+                    var scalar = view.sample(u[lane], v[lane])
+                    assert_equal(
+                        bitcast[.uint32](packet.pixel_u[lane]),
+                        bitcast[.uint32](scalar.pixel_u),
+                    )
+                    assert_equal(
+                        bitcast[.uint32](packet.pixel_v[lane]),
+                        bitcast[.uint32](scalar.pixel_v),
+                    )
+                    assert_equal(
+                        bitcast[.uint32](packet.weight[lane]),
+                        bitcast[.uint32](scalar.weight),
+                    )
+
+
 def run_tests[_discovery: Bool = True]() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

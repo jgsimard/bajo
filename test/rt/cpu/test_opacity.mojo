@@ -1,5 +1,6 @@
 """Alpha rejection before hit reduction, including coplanar primitives."""
 
+from std.memory import bitcast
 from std.testing import (
     TestSuite,
     assert_equal,
@@ -384,6 +385,45 @@ def test_sphere_alpha_rejects_front_root_and_accepts_back_root() raises:
     assert_equal(world.occluded(rays).reduce_or(), False)
     rays.t_max = 3
     assert_equal(world.occluded(rays).reduce_and(), True)
+
+
+def test_point_opacity_hash_packets_preserve_scalar_golden_bits() raises:
+    var cases = [
+        (UInt32(0), UInt32(0), UInt32(0), UInt32(1060838855)),
+        (UInt32(2147483648), UInt32(0), UInt32(0), UInt32(1061204501)),
+        (
+            UInt32(2139095040),
+            UInt32(4286578688),
+            UInt32(2143363909),
+            UInt32(1031275488),
+        ),
+        (UInt32(4294967295), UInt32(1), UInt32(8388607), UInt32(1061330039)),
+        (
+            UInt32(1065353216),
+            UInt32(1073741824),
+            UInt32(1077936128),
+            UInt32(1059609183),
+        ),
+        (
+            UInt32(8388608),
+            UInt32(2155872256),
+            UInt32(1056964608),
+            UInt32(1063195674),
+        ),
+    ]
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        for first in range(len(cases)):
+            var points = Point3[.float32, .WORLD, width](0)
+            var expected = SIMD[.uint32, width](0)
+            for lane in range(width):
+                var bits = cases[(first + lane) % len(cases)]
+                points.x[lane] = bitcast[.float32](bits[0])
+                points.y[lane] = bitcast[.float32](bits[1])
+                points.z[lane] = bitcast[.float32](bits[2])
+                expected[lane] = bits[3]
+            var samples = opacity_point_sample(points)
+            for lane in range(width):
+                assert_equal(bitcast[.uint32](samples[lane]), expected[lane])
 
 
 def run_tests[_discovery: Bool = True]() raises:

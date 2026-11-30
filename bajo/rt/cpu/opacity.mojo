@@ -3,9 +3,12 @@
 from layout import Coord, Idx, TileTensor, row_major
 from bajo.core import Normal3, Affine3, Point3, Ray, Rayf32, Vec3, dot
 from std.math import sqrt
+from std.bit import count_trailing_zeros
+from std.memory import pack_bits
 from bajo.rt.opacity import (
     opacity_accepts,
     opacity_ray_sample,
+    opacity_point_sample,
     opacity_sphere_uv,
 )
 from bajo.bvh.constants import EMPTY_LANE, TraceMode
@@ -26,6 +29,65 @@ from bajo.bvh.tlas_common import (
 )
 from bajo.rt.scene_data import SceneData
 from bajo.rt.material_types import NO_TEXTURE, PrimitiveId
+
+
+def point_opacity_visibility[
+    length: SIMDLength = 1
+](
+    data: SceneData,
+    primitives: SIMD[.uint32, length],
+    u: SIMD[.float32, length],
+    v: SIMD[.float32, length],
+    points: Point3[.float32, .WORLD, length],
+    active: SIMD[.bool, length],
+) -> SIMD[.bool, length]:
+    """Share opacity lookups and evaluation within each primitive group."""
+    var visible = SIMD[.bool, length](fill=True)
+    comptime if length == 1 or length > 64:
+        for lane in range(Int(length)):
+            if active[lane]:
+                if case .Some(opacity) = data.opacity().records.get(
+                    primitives[lane]
+                ):
+                    visible[lane] = opacity_accepts(
+                        opacity.evaluate(data.surfaces(), u[lane], v[lane]),
+                        opacity_point_sample(
+                            Point3[.float32, .WORLD](
+                                points.x[lane], points.y[lane], points.z[lane]
+                            )
+                        ),
+                    )
+    else:
+        var pending = active
+        var samples = SIMD[.float32, length](0)
+        var samples_ready = False
+        while pending.reduce_or():
+            var lane = Int(count_trailing_zeros(pack_bits(pending)))
+            var group = pending & primitives.eq(primitives[lane])
+            if case .Some(opacity) = data.opacity().records.get(
+                primitives[lane]
+            ):
+                if UInt64(pack_bits(group)).is_power_of_two():
+                    visible[lane] = opacity_accepts(
+                        opacity.evaluate(data.surfaces(), u[lane], v[lane]),
+                        opacity_point_sample(
+                            Point3[.float32, .WORLD](
+                                points.x[lane], points.y[lane], points.z[lane]
+                            )
+                        ),
+                    )
+                else:
+                    if not samples_ready:
+                        samples = opacity_point_sample(points)
+                        samples_ready = True
+                    var alpha = opacity.evaluate(
+                        data.surfaces(), group.select(u, 0), group.select(v, 0)
+                    )
+                    visible = group.select(
+                        opacity_accepts(alpha, samples), visible
+                    )
+            pending &= ~group
+    return visible
 
 
 @fieldwise_init

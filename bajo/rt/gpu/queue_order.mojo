@@ -7,6 +7,9 @@ These aliases leave every ray, shade record, path ID and random stream intact.
 Stages reuse the index plane in stream order: traversal, coating, visibility.
 """
 
+from .launch import enqueue_rt_function
+
+
 from std.atomic import Atomic, Ordering
 from std.bit import count_trailing_zeros, pop_count
 from std.builtin.device_passable import DevicePassable
@@ -133,12 +136,16 @@ def enqueue_gpu_rt_queue_order[
 ](ctx: DeviceContext, *args: *Args) raises:
     """Launch ordering stages; kernels take the queue view as argument zero."""
     var queues = rebind[GpuRtTraceQueueView](args[0])
-    ctx.enqueue_function[gpu_rt_queue_order_init_kernel[bin_count, counter]](
-        queues, grid_dim=1, block_dim=bin_count
+    enqueue_rt_function[gpu_rt_queue_order_init_kernel[bin_count, counter]](
+        ctx, queues, grid_dim=1, block_dim=bin_count
     )
     var blocks = min(ceildiv(Int(queues.capacity), 256), 1024)
-    ctx.enqueue_function[count_kernel](*args, grid_dim=blocks, block_dim=256)
-    ctx.enqueue_function[gpu_rt_queue_order_scan_kernel[bin_count, counter]](
-        queues, grid_dim=1, block_dim=bin_count
+    enqueue_rt_function[count_kernel](
+        ctx, *args, grid_dim=blocks, block_dim=256
     )
-    ctx.enqueue_function[scatter_kernel](*args, grid_dim=blocks, block_dim=256)
+    enqueue_rt_function[gpu_rt_queue_order_scan_kernel[bin_count, counter]](
+        ctx, queues, grid_dim=1, block_dim=bin_count
+    )
+    enqueue_rt_function[scatter_kernel](
+        ctx, *args, grid_dim=blocks, block_dim=256
+    )

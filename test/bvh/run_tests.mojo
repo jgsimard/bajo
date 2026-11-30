@@ -18,6 +18,7 @@ import test.bvh.gpu.test_blas_tlas as gpu_test_blas_tlas
 import test.bvh.gpu.test_bounds_bvh as gpu_test_bounds_bvh
 import test.bvh.gpu.test_build_finalize as gpu_test_build_finalize
 import test.bvh.gpu.test_bvh2_closest_tasks as gpu_test_bvh2_closest_tasks
+import test.bvh.gpu.test_child_order as gpu_test_child_order
 import test.bvh.gpu.test_cwbvh8_node_tasks as gpu_test_cwbvh8_node_tasks
 import test.bvh.gpu.test_hit_store as gpu_test_hit_store
 import test.bvh.gpu.test_instance_bounds as gpu_test_instance_bounds
@@ -127,6 +128,11 @@ def main() raises:
         tests.run(
             "test/bvh/gpu/test_bvh2_closest_tasks.mojo",
             gpu_test_bvh2_closest_tasks.run_tests[True],
+        )
+    comptime if module_selected["gpu_test_child_order"]():
+        tests.run(
+            "test/bvh/gpu/test_child_order.mojo",
+            gpu_test_child_order.run_tests[True],
         )
     comptime if module_selected["gpu_test_cwbvh8_node_tasks"]():
         tests.run(

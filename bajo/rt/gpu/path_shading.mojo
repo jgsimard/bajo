@@ -1,5 +1,8 @@
 """GPU surface routing, BSDF shading, and path continuation."""
 
+from .launch import enqueue_rt_function
+
+
 from layout import TileTensor, row_major
 from std.memory import bitcast
 from max.gpu import block_dim, global_idx, grid_dim
@@ -686,7 +689,13 @@ def _enqueue_material_shading[
     blocks = min(
         blocks, gpu_rt_bounce_block_limit(bounce, GPU_RT_SHADE_BLOCK_SIZE)
     )
-    ctx.enqueue_function[gpu_rt_shade_dispatch_kernel[integrator]](
+    # Material continuation does not use estimator weights. Reuse MIS history
+    # storage for NEE, as the shared scene-trace kernels already do.
+    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+        integrator
+    ] else integrator
+    enqueue_rt_function[gpu_rt_shade_dispatch_kernel[transport]](
+        ctx,
         src_path_ids,
         src_path_fields,
         arena.shade.path_refs,

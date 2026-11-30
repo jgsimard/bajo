@@ -140,11 +140,20 @@ def test_gpu_wavelengths_spectral_arithmetic_and_cie_film_match_scalar_cpu() rai
     ref colors = global_constant[REFERENCE_RGB]()
     with DeviceContext() as ctx:
         var device = GpuRgbSpectrumTable(ctx, owner)
-        comptime for width in [1, 4, 16]:
+        for width_index in range(3):
             var output = ctx.enqueue_create_buffer[.float32](257 * 32)
-            ctx.enqueue_function[_spectra_kernel[width, True]](
-                device.view(), film, output, grid_dim=5, block_dim=64
-            )
+            if width_index == 0:
+                ctx.enqueue_function[_spectra_kernel[1, True]](
+                    device.view(), film, output, grid_dim=5, block_dim=64
+                )
+            elif width_index == 1:
+                ctx.enqueue_function[_spectra_kernel[4, True]](
+                    device.view(), film, output, grid_dim=5, block_dim=64
+                )
+            else:
+                ctx.enqueue_function[_spectra_kernel[16, True]](
+                    device.view(), film, output, grid_dim=5, block_dim=64
+                )
             with output.map_to_host() as values:
                 for index in range(257):
                     var u = (Float32(index) + 0.5) / 257
@@ -262,11 +271,20 @@ def test_gpu_scene_preparation_binds_original_optical_curves_and_material_ids() 
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.SPHERES](ctx, parsed.data)
         assert_equal(scene.materials.spectra.count, UInt32(3))
-        comptime for width in [1, 4, 16]:
+        for width_index in range(3):
             var output = ctx.enqueue_create_buffer[.float32](256 * 4)
-            ctx.enqueue_function[_optical_scene_kernel[width, True]](
-                scene.view(), output, grid_dim=4, block_dim=64
-            )
+            if width_index == 0:
+                ctx.enqueue_function[_optical_scene_kernel[1, True]](
+                    scene.view(), output, grid_dim=4, block_dim=64
+                )
+            elif width_index == 1:
+                ctx.enqueue_function[_optical_scene_kernel[4, True]](
+                    scene.view(), output, grid_dim=4, block_dim=64
+                )
+            else:
+                ctx.enqueue_function[_optical_scene_kernel[16, True]](
+                    scene.view(), output, grid_dim=4, block_dim=64
+                )
             with output.map_to_host() as values:
                 for index in range(256):
                     var nm = Float32(360) + Float32(index) * (

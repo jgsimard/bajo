@@ -42,6 +42,7 @@ import test.rt.gpu.test_crown_gpu as gpu_test_crown_gpu
 import test.rt.gpu.test_cwbvh_call_gpu as gpu_test_cwbvh_call_gpu
 import test.rt.gpu.test_delta_metal_gpu as gpu_test_delta_metal_gpu
 import test.rt.gpu.test_gpu as gpu_test_gpu
+import test.rt.gpu.test_launch_gpu as gpu_test_launch_gpu
 import test.rt.gpu.test_primary_launch_gpu as gpu_test_primary_launch_gpu
 import test.rt.gpu.test_ray_order_gpu as gpu_test_ray_order_gpu
 import test.rt.gpu.test_target_capacity_gpu as gpu_test_target_capacity_gpu
@@ -250,5 +251,10 @@ def main() raises:
         tests.run(
             "test/rt/gpu/test_wavefront_contract_gpu.mojo",
             gpu_test_wavefront_contract_gpu.run_tests[True],
+        )
+    comptime if module_selected["gpu_test_launch_gpu"]():
+        tests.run(
+            "test/rt/gpu/test_launch_gpu.mojo",
+            gpu_test_launch_gpu.run_tests[True],
         )
     tests^.finish()

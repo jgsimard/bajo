@@ -37,7 +37,7 @@ from bajo.core.intersect import (
     intersect_ray_tri_edges_scaled,
 )
 from bajo.bvh.cpu.trace import _extract_f32_lane
-from bajo.bvh.cpu.packet import trace_packet_stack_bounds_bvh
+from bajo.bvh.cpu.packet import _trace_packet_stack_bounds_bvh_runtime
 from bajo.bvh.cpu.parallel import _worker_count
 
 
@@ -398,13 +398,11 @@ def _trace_triangle_packet_policy[
     """Apply the production packet policy to typed or packed node spans."""
     var hit = Hit[frame, length].miss(rays.t_max)
     var reciprocal_direction = rays.reciprocal_direction()
+    var positive_x = rays.d.x[0] >= 0.0
+    var positive_y = rays.d.y[0] >= 0.0
+    var positive_z = rays.d.z[0] >= 0.0
 
-    def run_packet[
-        use_octant_fma: Bool,
-        positive_x: Bool = True,
-        positive_y: Bool = True,
-        positive_z: Bool = True,
-    ]() {imm, mut hit}:
+    def run_packet[use_octant_fma: Bool]() {imm, mut hit}:
         def run_kernel[
             hybrid_threshold: Int,
             root_scalar_max_tasks: Int,
@@ -414,16 +412,13 @@ def _trace_triangle_packet_policy[
             hybrid_leaves: Bool = False,
             hybrid_min_stack_tasks: Int = 4,
         ]() {imm, mut hit}:
-            trace_packet_stack_bounds_bvh[
+            _trace_packet_stack_bounds_bvh_runtime[
                 frame=frame,
                 bounds_width=bounds_width,
                 length=length,
                 hybrid_threshold=hybrid_threshold,
                 root_scalar_max_tasks=root_scalar_max_tasks,
                 common_octant_fma=use_octant_fma,
-                positive_x=positive_x,
-                positive_y=positive_y,
-                positive_z=positive_z,
                 hybrid_internals=hybrid_internals,
                 hybrid_leaves=hybrid_leaves,
                 hybrid_min_stack_tasks=hybrid_min_stack_tasks,
@@ -440,6 +435,9 @@ def _trace_triangle_packet_policy[
                 leaf_fn,
                 hybrid_fn,
                 prefetch_fn,
+                positive_x,
+                positive_y,
+                positive_z,
             )
 
         comptime if not use_production_tuning:
@@ -535,31 +533,7 @@ def _trace_triangle_packet_policy[
         debug_assert["safe", _use_compiler_assume=True](
             valid[0], "common-octant packet traversal requires lane zero"
         )
-        var positive_x = rays.d.x[0] >= 0.0
-        var positive_y = rays.d.y[0] >= 0.0
-        var positive_z = rays.d.z[0] >= 0.0
-        if positive_x:
-            if positive_y:
-                if positive_z:
-                    run_packet[True, True, True, True]()
-                else:
-                    run_packet[True, True, True, False]()
-            else:
-                if positive_z:
-                    run_packet[True, True, False, True]()
-                else:
-                    run_packet[True, True, False, False]()
-        else:
-            if positive_y:
-                if positive_z:
-                    run_packet[True, False, True, True]()
-                else:
-                    run_packet[True, False, True, False]()
-            else:
-                if positive_z:
-                    run_packet[True, False, False, True]()
-                else:
-                    run_packet[True, False, False, False]()
+        run_packet[True]()
         return hit
 
     run_packet[False]()

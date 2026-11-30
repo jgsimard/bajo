@@ -4,10 +4,66 @@ from layout import TileTensor, Coord, Idx, row_major
 from max.algorithm import parallelize
 from std.math import iota, ceildiv
 from std.sys import simd_width_of
+from std.sys.info import size_of
+from std.sys.intrinsics import masked_store
+from bajo.core.vec import Vec3
 from bajo.core.color import Color
 from .types import AtrousSettings, DenoiseGuides, GuideLayout
 from .common import _reconstruct_pixel, _filter_pixel, _albedo, _color
 from .statistics import DenoiseStatistics
+
+
+def _rgb_rg_mask[length: Int, part: Int]() -> Array[SIMDLength, length]:
+    var mask = Array[SIMDLength, length](fill=0)
+    comptime for lane in range(length):
+        comptime offset = part * length + lane
+        mask[lane] = SIMDLength(
+            offset // 3 + (offset % 3) * length if offset % 3 < 2 else 0
+        )
+    return mask^
+
+
+def _rgb_blue_mask[length: Int, part: Int]() -> Array[SIMDLength, length]:
+    var mask = Array[SIMDLength, length](fill=0)
+    comptime for lane in range(length):
+        comptime offset = part * length + lane
+        mask[lane] = SIMDLength(
+            length + offset // 3 if offset % 3 == 2 else lane
+        )
+    return mask^
+
+
+def _store_color_packet[
+    length: SIMDLength
+](
+    target: MutPointer[Color, _],
+    first: Int,
+    color: Vec3[.float32, .WORLD, length],
+    valid_count: Int,
+):
+    """Interleave RGB into contiguous stores, masking the final pixel packet."""
+    comptime assert size_of[Color]() == 3 * size_of[Float32]()
+    comptime if length == 1:
+        if valid_count > 0:
+            target[unsafe_offset=first] = Color(
+                color.x[0], color.y[0], color.z[0]
+            )
+    else:
+        var words = target.unsafe_offset(first).unsafe_bitcast[Float32]()
+        comptime for part in range(3):
+            var packed = color.x.shuffle[_rgb_rg_mask[Int(length), part]()](
+                color.y
+            ).shuffle[_rgb_blue_mask[Int(length), part]()](color.z)
+            if valid_count == Int(length):
+                words.unsafe_offset(part * Int(length)).unsafe_store(packed)
+            elif part * Int(length) < 3 * valid_count:
+                masked_store(
+                    packed,
+                    words.unsafe_offset(part * Int(length)),
+                    (iota[.int, length]() + part * Int(length)).lt(
+                        3 * valid_count
+                    ),
+                )
 
 
 struct DenoiseFrame:
@@ -62,19 +118,12 @@ def reconstruct_frame[
             albedo,
             firefly,
         )
-        for lane in range(Int(packet_width)):
-            if valid[lane]:
-                var at = indices[lane]
-                diffuse[unsafe_offset=at] = Color(
-                    d.x[lane], d.y[lane], d.z[lane]
-                )
-                glossy[unsafe_offset=at] = Color(
-                    g.x[lane], g.y[lane], g.z[lane]
-                )
-                variance[unsafe_offset=at] = v[lane]
-                passthrough[unsafe_offset=at] = Color(
-                    p.x[lane], p.y[lane], p.z[lane]
-                )
+        var first = block * Int(packet_width)
+        var valid_count = min(Int(packet_width), count - first)
+        _store_color_packet(diffuse, first, d, valid_count)
+        _store_color_packet(glossy, first, g, valid_count)
+        _store_color_packet(passthrough, first, p, valid_count)
+        masked_store(v, variance.unsafe_offset(first), valid)
 
     parallelize(reconstruct, ceildiv(count, Int(packet_width)))
     return frame^
@@ -143,12 +192,11 @@ def atrous_denoise[
         var i = valid.select(indices, block * Int(packet_width))
         var color = _color(diffuse, i) / _albedo(fields, i)
         var v = sample_variance.unsafe_gather(i)
-        for lane in range(Int(packet_width)):
-            if valid[lane]:
-                output[unsafe_offset=indices[lane]] = Color(
-                    color.x[lane], color.y[lane], color.z[lane]
-                )
-                var_out[unsafe_offset=indices[lane]] = v[lane]
+        var first = block * Int(packet_width)
+        _store_color_packet(
+            output, first, color, min(Int(packet_width), count - first)
+        )
+        masked_store(v, var_out.unsafe_offset(first), valid)
 
     parallelize(initialize, packets)
     for iteration in range(-1 if frame.samples < 4 else 0, settings.passes):
@@ -179,12 +227,11 @@ def atrous_denoise[
                 settings.phi_color,
                 settings.phi_normal,
             )
-            for lane in range(Int(packet_width)):
-                if valid[lane]:
-                    target[unsafe_offset=indices[lane]] = Color(
-                        color.x[lane], color.y[lane], color.z[lane]
-                    )
-                    next_variance[unsafe_offset=indices[lane]] = v[lane]
+            var first = block * Int(packet_width)
+            _store_color_packet(
+                target, first, color, min(Int(packet_width), count - first)
+            )
+            masked_store(v, next_variance.unsafe_offset(first), valid)
 
         parallelize(filter_pixel, packets)
         swap(workspace.ping, workspace.pong)
@@ -206,11 +253,10 @@ def atrous_denoise[
         if settings.passes != 0:
             d = _color(final_words, i) * _albedo(fields, i)
         var color = d + _color(glossy, i) + _color(passthrough, i)
-        for lane in range(Int(packet_width)):
-            if valid[lane]:
-                final_pixels[unsafe_offset=indices[lane]] = Color(
-                    color.x[lane], color.y[lane], color.z[lane]
-                )
+        var first = block * Int(packet_width)
+        _store_color_packet(
+            final_pixels, first, color, min(Int(packet_width), count - first)
+        )
 
     parallelize(compose, packets)
 

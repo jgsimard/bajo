@@ -5,8 +5,9 @@ from bajo.core import Vec3
 from bajo.rt.media import SceneMedia
 from bajo.core.optics import medium_transmittance
 from bajo.core.color import Color
-from bajo.rt.material_types import SurfaceStore, MaterialKind
+from bajo.rt.material_types import SurfaceStore, MaterialKind, SurfaceId
 from bajo.rt.cpu.bsdf import _MaterialParameters
+from bajo.rt.cpu.scene import _surface_labels
 
 
 def _media[width: SIMDLength]() raises:
@@ -95,6 +96,48 @@ def test_material_parameter_packets_use_record_stride_and_masks() raises:
     comptime for width in [1, 4, 8, 16]:
         _parameters[.METAL, width]()
         _parameters[.DIELECTRIC, width]()
+
+
+def _surface_label_packets[width: SIMDLength]() raises:
+    var surfaces: List[SurfaceId[1]] = [
+        SurfaceId.from_raw(UInt32(0)),
+        SurfaceId.from_raw(UInt32.MAX),
+        SurfaceId.from_raw(UInt32(0x80000000)),
+    ]
+    for prefix in range(4):
+        var boundaries = List[UInt32](length=prefix, fill=0)
+        for index in range(prefix):
+            boundaries[index] = UInt32(index + 1) * UInt32(0x01020304)
+        for pattern in range(5):
+            var ids = SIMD[.uint32, width](UInt32.MAX)
+            var active = SIMD[.bool, width](fill=False)
+            for lane in range(Int(width)):
+                active[lane] = pattern != 0 and (
+                    pattern == 1 or (lane + pattern) % 3 != 0
+                )
+                if active[lane]:
+                    ids[lane] = UInt32((lane + pattern) % len(surfaces))
+            var labels = _surface_labels(
+                Span(surfaces), Span(boundaries), ids, active
+            )
+            for lane in range(Int(width)):
+                var surface = UInt32(0)
+                var boundary = UInt32(0)
+                if active[lane]:
+                    var index = Int(ids[lane])
+                    surface = surfaces[index].value[0]
+                    if index < prefix:
+                        boundary = boundaries[index]
+                assert_equal(labels[0][lane], surface)
+                assert_equal(labels[1][lane], boundary)
+
+
+def test_surface_labels_ignore_invalid_masked_ids_and_short_boundary_tables() raises:
+    _surface_label_packets[1]()
+    _surface_label_packets[4]()
+    _surface_label_packets[8]()
+    _surface_label_packets[16]()
+    _surface_label_packets[32]()
 
 
 def run_tests[_discovery: Bool = True]() raises:

@@ -6,7 +6,7 @@ values is not equivalent to multiplying their reconstructed spectra.
 
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
-from std.math import exp, pow
+from std.math import exp
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits
 from std.sys.info import size_of
@@ -73,10 +73,11 @@ def blackbody_spectrum[
         var wavelength = wavelengths.lambda_nm[channel] * Float32(1e-9)
         var exponent = Float32(1.438776877e-2) / (wavelength * t)
         var ratio = peak / wavelength
+        # A fixed fifth power avoids a general pow specialization per width.
+        var ratio2 = ratio * ratio
+        var ratio5 = ratio2 * ratio2 * ratio
         result[channel] = (valid & exponent.lt(80)).select(
-            pow(ratio, Float32(5))
-            * Float32(142.324921)
-            / (exp(min(exponent, 80)) - 1),
+            ratio5 * Float32(142.324921) / (exp(min(exponent, 80)) - 1),
             0,
         )
     return result

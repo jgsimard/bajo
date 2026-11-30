@@ -213,6 +213,75 @@ def test_packet_texture_and_bump_masks_and_mixed_images() raises:
     _textures[16]()
 
 
+def _roughness_metadata_packets[width: SIMDLength]() raises:
+    from bajo.rt.texture_math import roughness_from_texture
+
+    var surfaces = SurfaceStore()
+    var texture = surfaces.add_image_texture(
+        ImageTexture(2, 2, [0, 0, 0, 1, 0.5, 0.25, 0.25, 0.5, 1, 1, 1, 1])
+    )
+    for index in range(8):
+        _ = surfaces.add_coated_diffuse(Color(0.6), 0.2, 1.5)
+        ref material = surfaces.coated_diffuses[index]
+        material.conductor_roughness = Float32(index + 1) * 0.05
+        material.roughness_texture_index = (
+            texture if index % 3 != 0 else UInt32.MAX
+        )
+        material.roughness_scale = Float32(index + 1) * 0.1
+        material.roughness_u_scale = Float32(index + 1) * 0.7
+        material.roughness_v_scale = Float32(index + 1) * 0.3
+        material.remap_roughness = index % 2 == 0
+    for batch in range(9):
+        var ids = SIMD[.uint32, width](0)
+        var u = SIMD[.float32, width](0)
+        var v = u
+        var active = SIMD[.bool, width](fill=False)
+        for lane in range(Int(width)):
+            active[lane] = batch != 0 and (lane + batch) % 3 != 0
+            ids[lane] = SurfaceId(
+                .COATED_DIFFUSE, UInt32((lane + batch) % 8)
+            ).value[0] if active[lane] else UInt32.MAX
+            u[lane] = Float32(lane - batch) * 0.25 if active[lane] else bitcast[
+                .float32
+            ](UInt32(0x7FC00000))
+            v[lane] = Float32(lane + batch) * -0.13 if active[
+                lane
+            ] else bitcast[.float32](UInt32(0x7F800000))
+        var actual = surfaces.sample_conductor_roughness(
+            SurfaceId[width](ids), u, v, active
+        )
+        for lane in range(Int(width)):
+            var expected = Float32(0)
+            if active[lane]:
+                ref material = surfaces.coated_diffuses[(lane + batch) % 8]
+                expected = material.conductor_roughness
+                if material.roughness_texture_index != UInt32.MAX:
+                    expected = roughness_from_texture(
+                        surfaces.image_textures[
+                            Int(material.roughness_texture_index)
+                        ].sample(
+                            u[lane] * material.roughness_u_scale,
+                            v[lane] * material.roughness_v_scale,
+                        ),
+                        material.roughness_scale,
+                        material.remap_roughness,
+                    )
+            assert_equal(actual[lane], expected)
+    var empty = SurfaceStore()
+    var missing = empty.sample_conductor_roughness(
+        SurfaceId[width](SIMD[.uint32, width](UInt32.MAX)),
+        SIMD[.float32, width](bitcast[.float32](UInt32(0x7FC00000))),
+        SIMD[.float32, width](bitcast[.float32](UInt32(0x7F800000))),
+        SIMD[.bool, width](fill=False),
+    )
+    assert_true(missing.eq(0).reduce_and())
+
+
+def test_conductor_roughness_packets_gather_distinct_fields_and_mask_empty_storage() raises:
+    comptime for width in [1, 2, 4, 8, 16, 32]:
+        _roughness_metadata_packets[width]()
+
+
 def test_alias_distribution_preserves_sparse_hdr_weights_and_zero_boundary() raises:
     var weights: List[Float32] = [0, 1e-10, 1, 10000, 0, 3]
     var total = Float64(0)

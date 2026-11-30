@@ -155,9 +155,6 @@ def _trace_bounds_bvh_impl[
     packed_meta: Bool,
     use_precomputed_rcp: Bool,
     reverse_any_order: Bool,
-    positive_x: Bool,
-    positive_y: Bool,
-    positive_z: Bool,
     LeafFn: def(
         Rayf32[frame],
         Point3[.float32, frame, leaf_width],
@@ -203,14 +200,32 @@ def _trace_bounds_bvh_impl[
             rcp_d.x[0], rcp_d.y[0], rcp_d.z[0]
         )
 
+    # One set of ray masks serves every node, keeping the walk independent
+    # of the eight direction-sign combinations.
+    var x_positive = SIMD[.bool, bounds_width](fill=ray.d.x >= 0.0)
+    var y_positive = SIMD[.bool, bounds_width](fill=ray.d.y >= 0.0)
+    var z_positive = SIMD[.bool, bounds_width](fill=ray.d.z >= 0.0)
+
     def intersect_node(
         aabb: AxisAlignedBoundingBox[.float32, frame, bounds_width]
     ) {imm} -> RayDistanceHit[.float32, bounds_width]:
+        var ordered = AxisAlignedBoundingBox[.float32, frame, bounds_width](
+            Point3[.float32, frame, bounds_width](
+                x_positive.select(aabb._min.x, aabb._max.x),
+                y_positive.select(aabb._min.y, aabb._max.y),
+                z_positive.select(aabb._min.z, aabb._max.z),
+            ),
+            Point3[.float32, frame, bounds_width](
+                x_positive.select(aabb._max.x, aabb._min.x),
+                y_positive.select(aabb._max.y, aabb._min.y),
+                z_positive.select(aabb._max.z, aabb._min.z),
+            ),
+        )
         return intersect_ray_aabb_octant_fma[
-            positive_x=positive_x,
-            positive_y=positive_y,
-            positive_z=positive_z,
-        ](origin_rcp_d, rcp_d, aabb, hit.t)
+            positive_x=True,
+            positive_y=True,
+            positive_z=True,
+        ](origin_rcp_d, rcp_d, ordered, hit.t)
 
     comptime if mode == .CLOSEST_HIT:
         # stack entries are tagged child references, so they can represent either an internal node or a packed leaf
@@ -537,68 +552,27 @@ def _trace_bounds_bvh_octant[
     initial_hit: Hit[frame],
     ref leaf_fn: LeafFn,
 ) -> Hit[frame]:
-    def trace_octant[
-        positive_x: Bool, positive_y: Bool, positive_z: Bool
-    ]() {imm} -> Hit[frame]:
-        return _trace_bounds_bvh_impl[
-            frame=frame,
-            bounds_width=bounds_width,
-            leaf_width=leaf_width,
-            mode=mode,
-            leaf_uses_rcp_direction=leaf_uses_rcp_direction,
-            single_child_fast_path=single_child_fast_path,
-            terminal_mask_fast_path=terminal_mask_fast_path,
-            packed_meta=packed_meta,
-            use_precomputed_rcp=use_precomputed_rcp,
-            reverse_any_order=reverse_any_order,
-            positive_x=positive_x,
-            positive_y=positive_y,
-            positive_z=positive_z,
-        ](
-            nodes,
-            ray,
-            ray_a,
-            ray_inv_a,
-            precomputed_rcp,
-            initial_ref,
-            initial_hit,
-            leaf_fn,
-        )
-
-    var positive_x = ray.d.x >= 0.0
-    var positive_y = ray.d.y >= 0.0
-    var positive_z = ray.d.z >= 0.0
-
-    if positive_x:
-        if positive_y:
-            if positive_z:
-                return trace_octant[
-                    positive_x=True, positive_y=True, positive_z=True
-                ]()
-            return trace_octant[
-                positive_x=True, positive_y=True, positive_z=False
-            ]()
-        if positive_z:
-            return trace_octant[
-                positive_x=True, positive_y=False, positive_z=True
-            ]()
-        return trace_octant[
-            positive_x=True, positive_y=False, positive_z=False
-        ]()
-
-    if positive_y:
-        if positive_z:
-            return trace_octant[
-                positive_x=False, positive_y=True, positive_z=True
-            ]()
-        return trace_octant[
-            positive_x=False, positive_y=True, positive_z=False
-        ]()
-    if positive_z:
-        return trace_octant[
-            positive_x=False, positive_y=False, positive_z=True
-        ]()
-    return trace_octant[positive_x=False, positive_y=False, positive_z=False]()
+    return _trace_bounds_bvh_impl[
+        frame=frame,
+        bounds_width=bounds_width,
+        leaf_width=leaf_width,
+        mode=mode,
+        leaf_uses_rcp_direction=leaf_uses_rcp_direction,
+        single_child_fast_path=single_child_fast_path,
+        terminal_mask_fast_path=terminal_mask_fast_path,
+        packed_meta=packed_meta,
+        use_precomputed_rcp=use_precomputed_rcp,
+        reverse_any_order=reverse_any_order,
+    ](
+        nodes,
+        ray,
+        ray_a,
+        ray_inv_a,
+        precomputed_rcp,
+        initial_ref,
+        initial_hit,
+        leaf_fn,
+    )
 
 
 def trace_bounds_bvh[

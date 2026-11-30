@@ -951,6 +951,79 @@ def _test_triangle_packet_paths_match[length: SIMDLength]() raises:
     )
     _assert_packet_hits_equal(common_octant, production)
 
+    # Keep the ray signs runtime values: one traversal must handle every octant,
+    # parallel axes (including negative zero), masked lanes and short intervals.
+    for octant in range(12):
+        var direction = Vec3W(
+            Float32(0.25) if octant & 1 else Float32(-0.25),
+            Float32(0.125) if octant & 2 else Float32(-0.125),
+            Float32(1.0) if octant & 4 else Float32(-1.0),
+        )
+        if octant == 8 or octant == 9:
+            direction.x = Float32(0.0) if octant == 8 else -Float32(0.0)
+        elif octant == 10 or octant == 11:
+            direction.y = Float32(0.0) if octant == 10 else -Float32(0.0)
+        var oz = SIMD[.float32, length](2.0 - 2.0 * direction.z[0])
+        var limit = SIMD[.float32, length](10.0)
+        for lane in range(Int(length)):
+            var target = _triangle_center_xy(verts, (7 * lane) % 64)
+            if lane % 4 == 0:
+                target = Point3W(1000.0 + Float32(lane), 1000.0, 0.0)
+            ox[lane] = target.x[0] - 2.0 * direction.x[0]
+            oy[lane] = target.y[0] - 2.0 * direction.y[0]
+            valid[lane] = lane % 5 != 4
+            if lane % 6 == 1:
+                limit[lane] = 1.0
+        packet = Ray[.float32, .WORLD, length](
+            Point3[.float32, .WORLD, length](ox, oy, oz),
+            direction.broadcast[length](),
+            1e-4,
+            limit,
+        )
+        production = trace_blas_set_packet[16, 16, length, False, .WORLD](
+            blases, UInt32(0), packet, valid
+        )
+        common_octant = trace_blas_set_packet[16, 16, length, True, .WORLD](
+            blases, UInt32(0), packet, valid
+        )
+        _assert_packet_hits_equal(common_octant, production)
+        var occluded = trace_blas_set_packet_any_hit[
+            16, 16, length, True, .WORLD
+        ](blases, UInt32(0), packet, valid)
+        for lane in range(Int(length)):
+            var ray = Rayf32[.WORLD](
+                Point3W(ox[lane], oy[lane], oz[lane]),
+                direction,
+                1e-4,
+                limit[lane],
+            )
+            var expected = _brute_triangle_trace(verts, ray.o, ray.d)
+            var should_hit = expected.is_hit() and expected.t < limit[lane]
+            var expected_prim = expected.prim if should_hit else UInt32(
+                EMPTY_LANE
+            )
+            var scalar = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+                blases, UInt32(0), ray
+            )
+            assert_equal(scalar.prim, expected_prim)
+            assert_equal(
+                trace_blas_set[16, 16, .ANY_HIT, .WORLD](
+                    blases, UInt32(0), ray
+                ).is_occluded(),
+                should_hit,
+            )
+            assert_equal(occluded[lane], valid[lane] and should_hit)
+            assert_equal(
+                common_octant.prim[lane],
+                expected_prim if valid[lane] else UInt32(EMPTY_LANE),
+            )
+            if should_hit:
+                assert_almost_equal(scalar.t, expected.t, atol=1e-5)
+                if valid[lane]:
+                    assert_almost_equal(
+                        common_octant.t[lane], expected.t, atol=1e-5
+                    )
+
 
 def test_triangle_packet_paths_match() raises:
     _test_triangle_packet_paths_match[4]()

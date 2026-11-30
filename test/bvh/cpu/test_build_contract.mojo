@@ -26,16 +26,37 @@ def test_parallel_sah_preserves_split_ties_and_stable_partition() raises:
     var indices = [UInt32(i) for i in range(len(items))]
     var node = BoundsBvhNode[.WORLD]()
     node.set_leaf(0, UInt32(len(items)))
-    var expected = _find_sah_split[.WORLD, 16](node, centroids, indices, items)
-    assert_equal(expected.axis, 0)
-    for workers in [1, 3, 8, 41]:
-        var actual = _find_sah_split_parallel[.WORLD, 16](
-            node, centroids, indices, items, workers
+    # Five bins exercise a masked word tail; 41 workers include empty chunks.
+    comptime for bins in [5, 16]:
+        var expected = _find_sah_split[.WORLD, bins](
+            node, centroids, indices, items
         )
-        assert_equal(actual.axis, expected.axis)
-        assert_equal(actual.bin, expected.bin)
-        assert_equal(actual.cost, expected.cost)
-        assert_equal(actual.pos, expected.pos)
+        assert_equal(expected.axis, 0)
+        for workers in [1, 3, 8, 41]:
+            var actual = _find_sah_split_parallel[.WORLD, bins](
+                node, centroids, indices, items, workers
+            )
+            assert_equal(actual.axis, expected.axis)
+            assert_equal(actual.bin, expected.bin)
+            assert_equal(actual.cost, expected.cost)
+            assert_equal(actual.pos, expected.pos)
+            for axis in range(3):
+                assert_equal(
+                    actual.left_bounds._min[axis],
+                    expected.left_bounds._min[axis],
+                )
+                assert_equal(
+                    actual.left_bounds._max[axis],
+                    expected.left_bounds._max[axis],
+                )
+                assert_equal(
+                    actual.right_bounds._min[axis],
+                    expected.right_bounds._min[axis],
+                )
+                assert_equal(
+                    actual.right_bounds._max[axis],
+                    expected.right_bounds._max[axis],
+                )
 
     # Include untouched prefix/suffix entries and workers with empty chunks.
     for split_bin in [-1, 5, 16]:

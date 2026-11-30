@@ -1,7 +1,11 @@
 """Unified prepared and synchronous GPU RT entry points."""
+
+from .launch import enqueue_rt_function
+
 from bajo.rt.gpu.spectral_render import spectral_capture_samples_kernel
 
 from std.time import perf_counter_ns
+from std.sys.info import CompilationTarget
 from std.math import ceildiv
 
 from bajo.rt.gpu.spectral_render import (
@@ -42,6 +46,11 @@ from bajo.rt.render_types import RenderResult, RenderSettings, RenderTimings
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.gpu.scheduler import (
     _enqueue_gpu_rgb_chunk,
+    _GpuRtSubmissionScene,
+    _GpuRtSubmission,
+    _PrimaryQueueCallback,
+    _PrimaryBounceCallback,
+    _BounceCallback,
     enqueue_gpu_chunks,
     gpu_rt_bounce_queue_view,
 )
@@ -56,6 +65,18 @@ def _validate_rgb_settings(settings: RenderSettings) raises:
         raise Error("RGB-only GPU rendering requires RGB color mode")
 
 
+def _enqueue_primary_queue_callback[
+    integrator: Integrator, accelerator: CompilationTarget
+](
+    ctx: DeviceContext[accelerator],
+    mut target: GpuRtRenderTarget,
+    sampling: GpuRtSamplingConfig,
+    sample_begin: Int,
+    count: Int,
+) raises:
+    _enqueue_gpu_primary[integrator](ctx, target, sampling, sample_begin, count)
+
+
 def _enqueue_scene_bounce[
     integrator: Integrator,
     kind: GpuRtSceneKind,
@@ -65,12 +86,11 @@ def _enqueue_scene_bounce[
     blas_format: GpuRtBvhFormat,
     MAX_BLOCKS: Int,
     SHADOW_MAX_BLOCKS: Int,
+    accelerator: CompilationTarget,
 ](
-    ctx: DeviceContext,
+    ctx: DeviceContext[accelerator],
     arena: GpuWavefrontArena,
-    world: GpuRtScene[
-        kind, sphere_format, triangle_format, tlas_format, blas_format
-    ],
+    world: _GpuRtSubmissionScene,
     src_path_ids: DeviceBuffer[.uint32],
     src_path_fields: DeviceBuffer[.float32],
     dst_path_ids: DeviceBuffer[.uint32],
@@ -91,9 +111,9 @@ def _enqueue_scene_bounce[
     ](
         ctx,
         arena,
-        world.view(),
-        world.materials,
-        world.lights.uniform_sampling_kind,
+        world.view,
+        world.materials[],
+        world.uniform_sampling_kind,
         src_path_ids,
         src_path_fields,
         dst_path_ids,
@@ -113,13 +133,12 @@ def _enqueue_scene_primary_bounce[
     blas_format: GpuRtBvhFormat,
     MAX_BLOCKS: Int,
     SHADOW_MAX_BLOCKS: Int,
+    accelerator: CompilationTarget,
 ](
-    ctx: DeviceContext,
+    ctx: DeviceContext[accelerator],
     arena: GpuWavefrontArena,
     camera: DeviceBuffer[.float32],
-    world: GpuRtScene[
-        kind, sphere_format, triangle_format, tlas_format, blas_format
-    ],
+    world: _GpuRtSubmissionScene,
     src_path_ids: DeviceBuffer[.uint32],
     src_path_fields: DeviceBuffer[.float32],
     dst_path_ids: DeviceBuffer[.uint32],
@@ -142,9 +161,9 @@ def _enqueue_scene_primary_bounce[
     ](
         ctx,
         arena,
-        world.view(),
-        world.materials,
-        world.lights.uniform_sampling_kind,
+        world.view,
+        world.materials[],
+        world.uniform_sampling_kind,
         camera,
         src_path_ids,
         src_path_fields,
@@ -165,12 +184,11 @@ def _enqueue_scene_spectral_chunk[
     triangle_format: GpuRtBvhFormat,
     tlas_format: GpuRtBvhFormat,
     blas_format: GpuRtBvhFormat,
+    accelerator: CompilationTarget,
 ](
-    ctx: DeviceContext,
+    ctx: DeviceContext[accelerator],
     mut target: GpuRtRenderTarget,
-    world: GpuRtScene[
-        kind, sphere_format, triangle_format, tlas_format, blas_format
-    ],
+    submission: _GpuRtSubmission[accelerator],
     settings: RenderSettings,
     sampling: GpuRtSamplingConfig,
     film: FilmResponse,
@@ -182,7 +200,8 @@ def _enqueue_scene_spectral_chunk[
     ]
     _enqueue_gpu_primary[integrator](ctx, target, sampling, sample_begin, count)
     var state = target.spectral.value().view(UInt32(sample_begin))
-    ctx.enqueue_function[spectral_initialize_kernel](
+    enqueue_rt_function[spectral_initialize_kernel](
+        ctx,
         state,
         sampling,
         Int32(count),
@@ -191,14 +210,15 @@ def _enqueue_scene_spectral_chunk[
     )
     for bounce in range(settings.max_depth + 1):
         var queues = gpu_rt_bounce_queue_view(target.arena, bounce)
-        ctx.enqueue_function[
+        enqueue_rt_function[
             spectral_bounce_kernel[
                 integrator,
                 kind,
                 Formats,
             ]
         ](
-            world.view(),
+            ctx,
+            submission.scene.view,
             queues,
             state,
             sampling,
@@ -208,7 +228,8 @@ def _enqueue_scene_spectral_chunk[
             block_dim=128,
         )
         enqueue_wavefront_advance(ctx, target.arena)
-    ctx.enqueue_function[spectral_resolve_kernel](
+    enqueue_rt_function[spectral_resolve_kernel](
+        ctx,
         state,
         target.arena.sample_radiance.unsafe_ptr()
         .unsafe_mut_cast[False]()
@@ -223,7 +244,8 @@ def _enqueue_scene_spectral_chunk[
         block_dim=128,
     )
     if target.denoise_samples:
-        ctx.enqueue_function[spectral_capture_samples_kernel](
+        enqueue_rt_function[spectral_capture_samples_kernel](
+            ctx,
             state,
             target.arena.sample_radiance.unsafe_ptr()
             .unsafe_mut_cast[False]()
@@ -235,6 +257,122 @@ def _enqueue_scene_spectral_chunk[
             grid_dim=ceildiv(count, 128),
             block_dim=128,
         )
+
+
+def _unused_primary_queue[
+    accelerator: CompilationTarget
+](
+    _ctx: DeviceContext[accelerator],
+    mut _target: GpuRtRenderTarget,
+    _sampling: GpuRtSamplingConfig,
+    _sample_begin: Int,
+    _count: Int,
+) raises:
+    raise Error("GPU scheduler selected an unused primary queue stage")
+
+
+def _unused_primary_bounce[
+    accelerator: CompilationTarget
+](
+    _ctx: DeviceContext[accelerator],
+    _arena: GpuWavefrontArena,
+    _camera: DeviceBuffer[.float32],
+    _world: _GpuRtSubmissionScene,
+    _src_ids: DeviceBuffer[.uint32],
+    _src_fields: DeviceBuffer[.float32],
+    _dst_ids: DeviceBuffer[.uint32],
+    _dst_fields: DeviceBuffer[.float32],
+    _count: Int,
+    _width: Int,
+    _height: Int,
+    _spp: Int,
+    _sampling: GpuRtSamplingConfig,
+) raises:
+    raise Error("GPU scheduler selected an unused fused primary stage")
+
+
+def _unused_bounce[
+    accelerator: CompilationTarget
+](
+    _ctx: DeviceContext[accelerator],
+    _arena: GpuWavefrontArena,
+    _world: _GpuRtSubmissionScene,
+    _src_ids: DeviceBuffer[.uint32],
+    _src_fields: DeviceBuffer[.float32],
+    _dst_ids: DeviceBuffer[.uint32],
+    _dst_fields: DeviceBuffer[.float32],
+    _sampling: GpuRtSamplingConfig,
+    _bounce: UInt32,
+    _scatter: Bool,
+) raises:
+    raise Error("GPU scheduler selected an unused secondary stage")
+
+
+def _gpu_rt_submission[
+    integrator: Integrator,
+    kind: GpuRtSceneKind,
+    sphere_format: GpuRtBvhFormat,
+    triangle_format: GpuRtBvhFormat,
+    tlas_format: GpuRtBvhFormat,
+    blas_format: GpuRtBvhFormat,
+    MAX_BLOCKS: Int,
+    SHADOW_MAX_BLOCKS: Int,
+    accelerator: CompilationTarget,
+](
+    world: GpuRtScene[
+        kind, sphere_format, triangle_format, tlas_format, blas_format
+    ],
+) -> _GpuRtSubmission[accelerator]:
+    var primary_queue: _PrimaryQueueCallback[
+        accelerator
+    ] = _unused_primary_queue[accelerator]
+    comptime if integrator == .PATH or Integrator.uses_direct_lighting[
+        integrator
+    ]:
+        primary_queue = _enqueue_primary_queue_callback[integrator, accelerator]
+    var primary_bounce: _PrimaryBounceCallback[
+        accelerator
+    ] = _unused_primary_bounce[accelerator]
+    comptime if integrator != .PATH:
+        primary_bounce = _enqueue_scene_primary_bounce[
+            integrator,
+            kind,
+            sphere_format,
+            triangle_format,
+            tlas_format,
+            blas_format,
+            MAX_BLOCKS,
+            SHADOW_MAX_BLOCKS,
+            accelerator=accelerator,
+        ]
+    var bounce: _BounceCallback[accelerator] = _unused_bounce[accelerator]
+    comptime if Integrator.is_path_tracing[integrator]:
+        bounce = _enqueue_scene_bounce[
+            integrator,
+            kind,
+            sphere_format,
+            triangle_format,
+            tlas_format,
+            blas_format,
+            MAX_BLOCKS,
+            SHADOW_MAX_BLOCKS,
+            accelerator=accelerator,
+        ]
+    return _GpuRtSubmission[accelerator](
+        _GpuRtSubmissionScene(
+            world.view(),
+            Pointer(to=world.materials).unsafe_origin_cast[
+                ImmUntrackedOrigin
+            ](),
+            world.lights.uniform_sampling_kind,
+        ),
+        primary_queue,
+        primary_bounce,
+        bounce,
+        Integrator.is_path_tracing[integrator],
+        Integrator.uses_direct_lighting[integrator],
+        integrator == .PATH,
+    )
 
 
 def enqueue_render_gpu[
@@ -264,7 +402,22 @@ def enqueue_render_gpu[
                     "spectral GPU rendering requires scene.enable_spectral(ctx)"
                 )
             target.ensure_spectral(ctx)
-            enqueue_gpu_chunks[
+            var submission = _gpu_rt_submission[
+                integrator,
+                kind,
+                sphere_format,
+                triangle_format,
+                tlas_format,
+                blas_format,
+                MAX_BLOCKS,
+                SHADOW_MAX_BLOCKS,
+                accelerator=ctx.target,
+            ](world)
+            enqueue_gpu_chunks(
+                ctx,
+                target,
+                submission,
+                settings,
                 _enqueue_scene_spectral_chunk[
                     integrator,
                     kind,
@@ -272,9 +425,11 @@ def enqueue_render_gpu[
                     triangle_format,
                     tlas_format,
                     blas_format,
+                    accelerator=ctx.target,
                 ],
+                sample_offset,
                 spectral=True,
-            ](ctx, target, world, settings, sample_offset)
+            )
             return
     _enqueue_render_gpu_rgb[
         integrator,
@@ -307,31 +462,25 @@ def _enqueue_render_gpu_rgb[
     sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
 ) raises:
     """Shared RGB scheduler; mode-aware entry points also use this path."""
-    enqueue_gpu_chunks[
-        _enqueue_gpu_rgb_chunk[
-            integrator,
-            _enqueue_scene_primary_bounce[
-                integrator,
-                kind,
-                sphere_format,
-                triangle_format,
-                tlas_format,
-                blas_format,
-                MAX_BLOCKS,
-                SHADOW_MAX_BLOCKS,
-            ],
-            _enqueue_scene_bounce[
-                integrator,
-                kind,
-                sphere_format,
-                triangle_format,
-                tlas_format,
-                blas_format,
-                MAX_BLOCKS,
-                SHADOW_MAX_BLOCKS,
-            ],
-        ]
-    ](ctx, target, world, settings, sample_offset)
+    var submission = _gpu_rt_submission[
+        integrator,
+        kind,
+        sphere_format,
+        triangle_format,
+        tlas_format,
+        blas_format,
+        MAX_BLOCKS,
+        SHADOW_MAX_BLOCKS,
+        accelerator=ctx.target,
+    ](world)
+    enqueue_gpu_chunks(
+        ctx,
+        target,
+        submission,
+        settings,
+        _enqueue_gpu_rgb_chunk[ctx.target],
+        sample_offset,
+    )
 
 
 def render_gpu_configured[

@@ -1,5 +1,8 @@
 """GPU arena and executable probe for the shared wavefront ABI."""
 
+from .launch import enqueue_rt_function
+
+
 from std.memory import bitcast
 from bajo.rt.path_values import PathValues
 from bajo.rt.path_store import store_path_values
@@ -364,7 +367,8 @@ def enqueue_wavefront_contract_probe(
     debug_assert["safe", _use_compiler_assume=True](
         len(subsequences) >= arena.capacity
     )
-    ctx.enqueue_function[_init_wavefront_contract_counters_kernel](
+    enqueue_rt_function[_init_wavefront_contract_counters_kernel](
+        ctx,
         arena.counters,
         UInt32(active_count),
         grid_dim=1,
@@ -372,7 +376,8 @@ def enqueue_wavefront_contract_probe(
     )
     if active_count == 0:
         return
-    ctx.enqueue_function[wavefront_contract_probe_kernel](
+    enqueue_rt_function[wavefront_contract_probe_kernel](
+        ctx,
         arena.path_a.path_ids,
         arena.path_a.fields,
         arena.path_b.path_ids,
@@ -397,7 +402,8 @@ def enqueue_wavefront_begin(
     debug_assert["safe", _use_compiler_assume=True](
         active_count >= 0 and active_count <= arena.capacity
     )
-    ctx.enqueue_function[_init_wavefront_contract_counters_kernel](
+    enqueue_rt_function[_init_wavefront_contract_counters_kernel](
+        ctx,
         arena.counters,
         UInt32(active_count),
         grid_dim=1,
@@ -409,7 +415,8 @@ def enqueue_wavefront_advance(
     ctx: DeviceContext, mut arena: GpuWavefrontArena
 ) raises:
     """Advance queue counters entirely on-device after all shade stages."""
-    ctx.enqueue_function[_advance_wavefront_contract_counters_kernel](
+    enqueue_rt_function[_advance_wavefront_contract_counters_kernel](
+        ctx,
         arena.counters,
         grid_dim=1,
         block_dim=1,

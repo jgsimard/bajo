@@ -16,7 +16,12 @@ from bajo.rt.cpu.rgb import render_wavefront
 from bajo.rt import CpuScene, SceneBuilder
 from bajo.rt.scene_description import SceneDescription
 from bajo.rt.emission import AreaEmitter
-from bajo.rt.material_types import MaterialKind, PrimitiveId, Integrator
+from bajo.rt.material_types import (
+    MaterialKind,
+    PrimitiveId,
+    Integrator,
+    SurfaceId,
+)
 from bajo.rt.shading_types import ShadingPoint
 from bajo.rt.cpu.lighting import (
     _sample_direct_light_candidate,
@@ -191,6 +196,14 @@ AttributeEnd
             )
         var parsed = parse_pbrt(source)
         assert_equal(len(parsed.data.emission().records), 3)
+        assert_equal(len(parsed.data.lights().spectrum_ids), 3)
+        # Light records group primitive kinds rather than declaration order.
+        for index in range(3):
+            var key = parsed.data.lights().records[index].primitive.value
+            assert_equal(
+                parsed.data.lights().spectrum_ids[index],
+                parsed.data.emission().records[key].spectrum,
+            )
         var world = CpuScene[4, 4](parsed^.take_data())
         var rays = Ray[.float32, .WORLD, 4](
             Point3[.float32, .WORLD, 4](
@@ -275,6 +288,74 @@ def test_depth_limits_preserve_terminal_emission_without_scattering() raises:
                             assert_almost_equal(
                                 pixel[channel], expected[channel], atol=1e-6
                             )
+
+
+def _check_packet_emission[
+    width: SIMDLength
+](world: CpuScene[16, 16], back: Bool) raises:
+    var rays = Ray[.float32, .WORLD, width](
+        Point3[.float32, .WORLD, width](0),
+        Vec3[.float32, .WORLD, width](0, 0, Float32(1 if back else -1)),
+    )
+    var active = SIMD[.bool, width](fill=True)
+    for lane in range(width):
+        rays.o.x[lane] = Float32(lane % 4) * 3
+        rays.o.z[lane] = Float32(0 if back else 2)
+        active[lane] = lane % 5 != 4
+    var hits = world.trace_surface(rays, active)
+    ref data = world.scene_data()
+    for lane in range(width):
+        assert_equal(hits.hit[lane], active[lane])
+        var expected = Color(0)
+        var two_sided = False
+        var spectrum = UInt32.MAX
+        if active[lane]:
+            assert_equal(hits.front_face[lane], not back)
+            var emitter = data.emitter(
+                PrimitiveId(.SPHERE, UInt32(lane % 4)).value,
+                SurfaceId.from_raw(hits.surface.value[lane]),
+            )
+            two_sided = emitter.two_sided
+            spectrum = emitter.spectrum
+            if not back or two_sided:
+                expected = emitter.radiance
+        assert_equal(hits.emission_two_sided[lane], two_sided)
+        assert_equal(hits.emission_spectrum[lane], spectrum)
+        for channel in range(3):
+            assert_equal(
+                bitcast[.uint32](hits.emission[channel][lane]),
+                bitcast[.uint32](expected[channel]),
+            )
+
+
+def test_packet_emission_matches_scalar_for_faces_masks_and_overrides() raises:
+    for overrides in [False, True]:
+        var builder = SceneBuilder()
+        var matte = builder.add_lambertian(Color(0.5))
+        var first = builder.add_emissive(Color(4, 2, 1))
+        var second = builder.add_emissive(
+            Color(bitcast[.float32](UInt32(0x80000000)), 0.5, 8)
+        )
+        var metal = builder.add_metal(Color(0.8), 0.1)
+        for index in range(4):
+            var surface = matte.copy()
+            if index == 1:
+                surface = first.copy()
+            elif index == 2:
+                surface = second.copy()
+            elif index == 3:
+                surface = metal.copy()
+            builder.add_sphere(
+                Point3f32[.WORLD](Float32(index) * 3, 0, 0), 0.5, surface
+            )
+        if overrides:
+            builder.emission.records[
+                PrimitiveId(.SPHERE, UInt32(0)).value
+            ] = AreaEmitter(Color(2, 3, 4), True)
+        var world = CpuScene[16, 16](builder^.finish())
+        for back in [False, True]:
+            comptime for width in [1, 4, 16]:
+                _check_packet_emission[width](world, back)
 
 
 def run_tests[_discovery: Bool = True]() raises:

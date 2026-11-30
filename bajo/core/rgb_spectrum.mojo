@@ -11,6 +11,7 @@ from std.os import getenv
 from std.ffi import external_call
 from std.os.path import dirname, join, exists
 from std.sys.arg import argv
+from std.sys.info import is_gpu
 from std.sys.intrinsics import masked_load
 from bajo.core.vec import Vec3
 from bajo.core.cie_data import CIE_XYZ, D65
@@ -89,7 +90,7 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
     def get_type_name() -> String:
         return "RgbSpectrumView"
 
-    @inline(.always)
+    @inline(InlineLevel.always if is_gpu() else InlineLevel.automatic)
     def coefficients[
         width: SIMDLength
     ](self, rgb: Vec3[.float32, .WORLD, width]) -> SigmoidPolynomial[width]:
@@ -103,7 +104,9 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
             result.c[lane] = polynomial.c[0]
         return result
 
-    @inline(.always)
+    # CPU SIMD lanes share the scalar table lookup instead of expanding its
+    # search and interpolation into every lane of every spectral material.
+    @inline(InlineLevel.always if is_gpu() else InlineLevel.automatic)
     def _color_coefficients(
         self, rgb: Vec3[.float32, .WORLD]
     ) -> SigmoidPolynomial[1]:

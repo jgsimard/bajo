@@ -17,31 +17,32 @@ from bajo.core.utils import fmin, fmax
 comptime CPU_PACKET_STACK_SIZE = 256
 
 
-def _intersect_packet_child_fma[
+@inline(.always)
+def _intersect_packet_child_fma_runtime[
     frame: Frame,
     length: SIMDLength,
-    positive_x: Bool,
-    positive_y: Bool,
-    positive_z: Bool,
 ](
     bounds_min: Point3[.float32, frame],
     bounds_max: Point3[.float32, frame],
     reciprocal_direction: Vec3[.float32, frame, length],
     origin_rcp_direction: Vec3[.float32, frame, length],
     max_dist: SIMD[.float32, length],
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
 ) -> RayDistanceHit[.float32, length]:
-    """Intersect one child against rays sharing a compile-time octant."""
+    """Intersect one child against rays sharing one direction octant."""
     var near_x = bounds_min.x[0]
     var far_x = bounds_max.x[0]
     var near_y = bounds_min.y[0]
     var far_y = bounds_max.y[0]
     var near_z = bounds_min.z[0]
     var far_z = bounds_max.z[0]
-    comptime if not positive_x:
+    if not positive_x:
         near_x, far_x = far_x, near_x
-    comptime if not positive_y:
+    if not positive_y:
         near_y, far_y = far_y, near_y
-    comptime if not positive_z:
+    if not positive_z:
         near_z, far_z = far_z, near_z
 
     var tx_near = fma(
@@ -89,16 +90,17 @@ struct CoherentPacketFrustum[frame: Frame](TrivialRegisterPassable):
     var far_org_rdir: Vec3[.float32, Self.frame]
 
 
-def _coherent_packet_frustum[
+@inline(.always)
+def _coherent_packet_frustum_runtime[
     frame: Frame,
     length: SIMDLength,
-    positive_x: Bool,
-    positive_y: Bool,
-    positive_z: Bool,
 ](
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length],
     reciprocal_direction: Vec3[.float32, frame, length],
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
 ) -> CoherentPacketFrustum[frame]:
     var positive_fill = SIMD[.float32, length](f32_max)
     var negative_fill = SIMD[.float32, length](f32_min)
@@ -127,17 +129,17 @@ def _coherent_packet_frustum[
     var far_rdir = max_rdir
     var near_origin = max_origin
     var far_origin = min_origin
-    comptime if not positive_x:
+    if not positive_x:
         near_rdir.x = max_rdir.x
         far_rdir.x = min_rdir.x
         near_origin.x = min_origin.x
         far_origin.x = max_origin.x
-    comptime if not positive_y:
+    if not positive_y:
         near_rdir.y = max_rdir.y
         far_rdir.y = min_rdir.y
         near_origin.y = min_origin.y
         far_origin.y = max_origin.y
-    comptime if not positive_z:
+    if not positive_z:
         near_rdir.z = max_rdir.z
         far_rdir.z = min_rdir.z
         near_origin.z = min_origin.z
@@ -151,17 +153,18 @@ def _coherent_packet_frustum[
     )
 
 
-def _intersect_coherent_packet_frustum[
+@inline(.always)
+def _intersect_coherent_packet_frustum_runtime[
     frame: Frame,
     bounds_width: SIMDLength,
-    positive_x: Bool,
-    positive_y: Bool,
-    positive_z: Bool,
 ](
     bounds_min: Point3[.float32, frame, bounds_width],
     bounds_max: Point3[.float32, frame, bounds_width],
     frustum: CoherentPacketFrustum[frame],
     max_dist: Float32,
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
 ) -> SIMD[.bool, bounds_width]:
     var near_x = bounds_min.x
     var far_x = bounds_max.x
@@ -169,11 +172,11 @@ def _intersect_coherent_packet_frustum[
     var far_y = bounds_max.y
     var near_z = bounds_min.z
     var far_z = bounds_max.z
-    comptime if not positive_x:
+    if not positive_x:
         near_x, far_x = far_x, near_x
-    comptime if not positive_y:
+    if not positive_y:
         near_y, far_y = far_y, near_y
-    comptime if not positive_z:
+    if not positive_z:
         near_z, far_z = far_z, near_z
 
     var frustum_near = fmax(
@@ -223,6 +226,73 @@ def _intersect_coherent_packet_frustum[
     return frustum_near.le(frustum_far)
 
 
+@inline(.always)
+def _intersect_packet_child_fma[
+    frame: Frame,
+    length: SIMDLength,
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
+](
+    bounds_min: Point3[.float32, frame],
+    bounds_max: Point3[.float32, frame],
+    reciprocal_direction: Vec3[.float32, frame, length],
+    origin_rcp_direction: Vec3[.float32, frame, length],
+    max_dist: SIMD[.float32, length],
+) -> RayDistanceHit[.float32, length]:
+    return _intersect_packet_child_fma_runtime[frame, length](
+        bounds_min,
+        bounds_max,
+        reciprocal_direction,
+        origin_rcp_direction,
+        max_dist,
+        positive_x,
+        positive_y,
+        positive_z,
+    )
+
+
+@inline(.always)
+def _coherent_packet_frustum[
+    frame: Frame,
+    length: SIMDLength,
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
+](
+    rays: Ray[.float32, frame, length],
+    valid: SIMD[.bool, length],
+    reciprocal_direction: Vec3[.float32, frame, length],
+) -> CoherentPacketFrustum[frame]:
+    return _coherent_packet_frustum_runtime[frame, length](
+        rays, valid, reciprocal_direction, positive_x, positive_y, positive_z
+    )
+
+
+@inline(.always)
+def _intersect_coherent_packet_frustum[
+    frame: Frame,
+    bounds_width: SIMDLength,
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
+](
+    bounds_min: Point3[.float32, frame, bounds_width],
+    bounds_max: Point3[.float32, frame, bounds_width],
+    frustum: CoherentPacketFrustum[frame],
+    max_dist: Float32,
+) -> SIMD[.bool, bounds_width]:
+    return _intersect_coherent_packet_frustum_runtime[frame, bounds_width](
+        bounds_min,
+        bounds_max,
+        frustum,
+        max_dist,
+        positive_x,
+        positive_y,
+        positive_z,
+    )
+
+
 def trace_packet_stack_bounds_bvh[
     frame: Frame,
     bounds_width: SIMDLength,
@@ -262,6 +332,76 @@ def trace_packet_stack_bounds_bvh[
     ref hybrid_fn: HybridFn,
     ref prefetch_fn: PrefetchFn,
 ):
+    """Keep the fixed-octant API while sharing the traversal implementation."""
+    _trace_packet_stack_bounds_bvh_runtime[
+        frame=frame,
+        bounds_width=bounds_width,
+        length=length,
+        hybrid_threshold=hybrid_threshold,
+        hybrid_min_stack_tasks=hybrid_min_stack_tasks,
+        root_scalar_max_tasks=root_scalar_max_tasks,
+        common_octant_fma=common_octant_fma,
+        hybrid_internals=hybrid_internals,
+        hybrid_leaves=hybrid_leaves,
+        coherent_frustum=coherent_frustum,
+        prefetch_tasks=prefetch_tasks,
+        packed_meta=packed_meta,
+        any_hit=any_hit,
+        ordered_tasks=ordered_tasks,
+    ](
+        nodes,
+        rays,
+        reciprocal_direction,
+        valid,
+        hit,
+        leaf_fn,
+        hybrid_fn,
+        prefetch_fn,
+        positive_x,
+        positive_y,
+        positive_z,
+    )
+
+
+def _trace_packet_stack_bounds_bvh_runtime[
+    frame: Frame,
+    bounds_width: SIMDLength,
+    length: SIMDLength,
+    LeafFn: def(
+        SIMD[.bool, length],
+        UInt32,
+        mut Hit[frame, length],
+    ),
+    HybridFn: def(
+        SIMD[.bool, length],
+        UInt32,
+        mut Hit[frame, length],
+    ),
+    PrefetchFn: def(UInt32),
+    hybrid_threshold: Int = 0,
+    hybrid_min_stack_tasks: Int = 4,
+    root_scalar_max_tasks: Int = 0,
+    common_octant_fma: Bool = False,
+    hybrid_internals: Bool = True,
+    hybrid_leaves: Bool = False,
+    coherent_frustum: Bool = False,
+    prefetch_tasks: Bool = False,
+    packed_meta: Bool = False,
+    any_hit: Bool = False,
+    ordered_tasks: Bool = True,
+](
+    nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],
+    rays: Ray[.float32, frame, length],
+    reciprocal_direction: Vec3[.float32, frame, length],
+    valid: SIMD[.bool, length],
+    mut hit: Hit[frame, length],
+    ref leaf_fn: LeafFn,
+    ref hybrid_fn: HybridFn,
+    ref prefetch_fn: PrefetchFn,
+    positive_x: Bool,
+    positive_y: Bool,
+    positive_z: Bool,
+):
     """Traverse one wide hierarchy with a shared stack and per-task ray mask.
 
     ``ordered_tasks=False`` is for callers that defer all hit work until this
@@ -290,9 +430,14 @@ def trace_packet_stack_bounds_bvh[
     var frustum_max_dist = Float32(f32_max)
     comptime if coherent_frustum:
         comptime assert common_octant_fma
-        frustum = _coherent_packet_frustum[
-            frame, length, positive_x, positive_y, positive_z
-        ](rays, valid, reciprocal_direction)
+        frustum = _coherent_packet_frustum_runtime[frame, length](
+            rays,
+            valid,
+            reciprocal_direction,
+            positive_x,
+            positive_y,
+            positive_z,
+        )
         frustum_max_dist = valid.select(
             rays.t_max, SIMD[.float32, length](f32_min)
         ).reduce_max()
@@ -387,17 +532,17 @@ def trace_packet_stack_bounds_bvh[
         ref node = nodes.unsafe_get(Int(child_ref))
         comptime if coherent_frustum:
             comptime assert common_octant_fma
-            var frustum_mask = _intersect_coherent_packet_frustum[
+            var frustum_mask = _intersect_coherent_packet_frustum_runtime[
                 frame,
                 bounds_width,
-                positive_x,
-                positive_y,
-                positive_z,
             ](
                 node.aabb._min,
                 node.aabb._max,
                 frustum,
                 frustum_max_dist,
+                positive_x,
+                positive_y,
+                positive_z,
             )
             var child_bits = UInt32(pack_bits(frustum_mask))
             while child_bits != 0:
@@ -407,8 +552,8 @@ def trace_packet_stack_bounds_bvh[
                 if data == EMPTY_LANE:
                     continue
                 var next_ref = _cpu_traversal_ref[packed_meta](data)
-                var bounds_hit = _intersect_packet_child_fma[
-                    frame, length, positive_x, positive_y, positive_z
+                var bounds_hit = _intersect_packet_child_fma_runtime[
+                    frame, length
                 ](
                     Point3[.float32, frame](
                         node.aabb._min.x[child_lane],
@@ -423,48 +568,74 @@ def trace_packet_stack_bounds_bvh[
                     reciprocal_direction,
                     origin_rcp_direction,
                     hit.t,
+                    positive_x,
+                    positive_y,
+                    positive_z,
                 )
                 var bounds_t = bounds_hit.t
                 var next_mask = active & bounds_hit.mask
                 if next_mask.reduce_or():
                     push_task(next_ref, next_mask, bounds_t)
         else:
-            comptime for child_lane in range(bounds_width):
-                var data = node.data[child_lane]
-                if data != EMPTY_LANE:
+            # Iterate occupied children in lane order. Unrolling this body
+            # duplicates traversal and stack insertion for every node lane in
+            # every packet specialization, including unused child slots.
+            var min_x = Pointer(to=node.aabb._min.x).unsafe_bitcast[Float32]()
+            var min_y = Pointer(to=node.aabb._min.y).unsafe_bitcast[Float32]()
+            var min_z = Pointer(to=node.aabb._min.z).unsafe_bitcast[Float32]()
+            var max_x = Pointer(to=node.aabb._max.x).unsafe_bitcast[Float32]()
+            var max_y = Pointer(to=node.aabb._max.y).unsafe_bitcast[Float32]()
+            var max_z = Pointer(to=node.aabb._max.z).unsafe_bitcast[Float32]()
+            var refs = Pointer(to=node.data).unsafe_bitcast[UInt32]()
+            comptime mask_width = min(Int(bounds_width), 64)
+            comptime for group in range(Int(bounds_width) // mask_width):
+                var child_bits = pack_bits(
+                    node.data.slice[mask_width, offset=group * mask_width]().ne(
+                        EMPTY_LANE
+                    )
+                )
+                while child_bits != 0:
+                    var child_lane = group * mask_width + Int(
+                        count_trailing_zeros(child_bits)
+                    )
+                    child_bits &= child_bits - 1
+                    var data = refs[unsafe_offset=child_lane]
                     var next_ref = _cpu_traversal_ref[packed_meta](data)
                     var bounds_mask: SIMD[.bool, length]
                     var bounds_t: SIMD[.float32, length]
                     comptime if common_octant_fma:
-                        var bounds_hit = _intersect_packet_child_fma[
-                            frame, length, positive_x, positive_y, positive_z
+                        var bounds_hit = _intersect_packet_child_fma_runtime[
+                            frame, length
                         ](
                             Point3[.float32, frame](
-                                node.aabb._min.x[child_lane],
-                                node.aabb._min.y[child_lane],
-                                node.aabb._min.z[child_lane],
+                                min_x[unsafe_offset=child_lane],
+                                min_y[unsafe_offset=child_lane],
+                                min_z[unsafe_offset=child_lane],
                             ),
                             Point3[.float32, frame](
-                                node.aabb._max.x[child_lane],
-                                node.aabb._max.y[child_lane],
-                                node.aabb._max.z[child_lane],
+                                max_x[unsafe_offset=child_lane],
+                                max_y[unsafe_offset=child_lane],
+                                max_z[unsafe_offset=child_lane],
                             ),
                             reciprocal_direction,
                             origin_rcp_direction,
                             hit.t,
+                            positive_x,
+                            positive_y,
+                            positive_z,
                         )
                         bounds_t = bounds_hit.t
                         bounds_mask = bounds_hit.mask
                     else:
                         var bmin = Point3[.float32, frame, length](
-                            node.aabb._min.x[child_lane],
-                            node.aabb._min.y[child_lane],
-                            node.aabb._min.z[child_lane],
+                            min_x[unsafe_offset=child_lane],
+                            min_y[unsafe_offset=child_lane],
+                            min_z[unsafe_offset=child_lane],
                         )
                         var bmax = Point3[.float32, frame, length](
-                            node.aabb._max.x[child_lane],
-                            node.aabb._max.y[child_lane],
-                            node.aabb._max.z[child_lane],
+                            max_x[unsafe_offset=child_lane],
+                            max_y[unsafe_offset=child_lane],
+                            max_z[unsafe_offset=child_lane],
                         )
                         var bounds_hit = intersect_ray_aabb_rcp(
                             rays.o, reciprocal_direction, bmin, bmax, hit.t

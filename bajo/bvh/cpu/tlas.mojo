@@ -4,6 +4,7 @@ from bajo.bvh.cpu.parallel import _worker_count
 from std.bit import count_trailing_zeros
 from std.math import fma
 from std.memory import pack_bits
+from std.sys.info import size_of
 
 from bajo.core import (
     AABB,
@@ -57,11 +58,19 @@ comptime CpuBlasTraceFn[
 ]
 
 
-__extension SIMD:
-    def to_array(self) -> Array[Scalar[Self.dtype], Self.length]:
-        return Array[Scalar[Self.dtype], Self.length](
-            fill_with=lambda (i: Int) -> Scalar[Self.dtype]: self[i]
+def _packet_lane_array[
+    dtype: DType, length: SIMDLength
+](values: SIMD[dtype, length]) -> Array[Scalar[dtype], length]:
+    comptime if size_of[SIMD[dtype, length]]() != Int(length) * size_of[
+        Scalar[dtype]
+    ]():
+        # Packed register masks do not share scalar array storage layout.
+        return Array[Scalar[dtype], length](
+            fill_with=lambda (i: Int) -> Scalar[dtype]: values[i]
         )
+    var result = Array[Scalar[dtype], length](uninitialized=True)
+    result.unsafe_ptr().unsafe_store(0, values)
+    return result^
 
 
 @fieldwise_init
@@ -884,18 +893,18 @@ struct CpuTlas[
         if candidate_count == 0:
             return hit
 
-        var closest_t = hit.t.to_array()
+        var closest_t = _packet_lane_array(hit.t)
         var scalar_rays = _packet_scalar_rays(rays, reciprocal_direction)
         var scalar_ray_fields = TileTensor(
             scalar_rays, row_major[10, Int(length)]()
         )
-        var result_u = hit.u.to_array()
-        var result_v = hit.v.to_array()
-        var result_prim = hit.prim.to_array()
-        var result_inst = hit.inst.to_array()
-        var result_nx = hit.normal.x.to_array()
-        var result_ny = hit.normal.y.to_array()
-        var result_nz = hit.normal.z.to_array()
+        var result_u = _packet_lane_array(hit.u)
+        var result_v = _packet_lane_array(hit.v)
+        var result_prim = _packet_lane_array(hit.prim)
+        var result_inst = _packet_lane_array(hit.inst)
+        var result_nx = _packet_lane_array(hit.normal.x)
+        var result_ny = _packet_lane_array(hit.normal.y)
+        var result_nz = _packet_lane_array(hit.normal.z)
 
         @inline(.always)
         def consume_candidates() {
@@ -1038,48 +1047,62 @@ struct CpuTlas[
             consume_candidates()
             overflow_offset += candidate_count
 
-        comptime for lane in range(length):
-            hit.t[lane] = closest_t.unsafe_get(lane)
-            hit.u[lane] = result_u.unsafe_get(lane)
-            hit.v[lane] = result_v.unsafe_get(lane)
-            hit.prim[lane] = result_prim.unsafe_get(lane)
-            hit.inst[lane] = result_inst.unsafe_get(lane)
-            hit.normal.x[lane] = result_nx.unsafe_get(lane)
-            hit.normal.y[lane] = result_ny.unsafe_get(lane)
-            hit.normal.z[lane] = result_nz.unsafe_get(lane)
+        # Every lane starts as a fully initialized miss and only hit lanes
+        # are overwritten. These arrays have exactly one packet's storage.
+        hit.t = closest_t.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.u = result_u.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.v = result_v.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.prim = result_prim.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.inst = result_inst.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.normal.x = result_nx.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.normal.y = result_ny.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.normal.z = result_nz.unsafe_ptr().unsafe_load[width=Int(length)]()
 
         comptime if simd_normal_transforms:
             comptime if not translations_only:
                 var hit_mask = hit.is_hit()
-                var local_x = SIMD[.float32, length](0.0)
-                var local_y = SIMD[.float32, length](0.0)
-                var local_z = SIMD[.float32, length](1.0)
-                var m00 = SIMD[.float32, length](1.0)
-                var m01 = SIMD[.float32, length](0.0)
-                var m02 = SIMD[.float32, length](0.0)
-                var m10 = SIMD[.float32, length](0.0)
-                var m11 = SIMD[.float32, length](1.0)
-                var m12 = SIMD[.float32, length](0.0)
-                var m20 = SIMD[.float32, length](0.0)
-                var m21 = SIMD[.float32, length](0.0)
-                var m22 = SIMD[.float32, length](1.0)
-                comptime for lane in range(length):
-                    if hit_mask[lane]:
-                        local_x[lane] = hit.normal.x[lane]
-                        local_y[lane] = hit.normal.y[lane]
-                        local_z[lane] = hit.normal.z[lane]
-                        ref inverse = self.hot_instances.unsafe_get(
-                            Int(hit.inst[lane])
-                        ).inv_transform
-                        m00[lane] = inverse.m00
-                        m01[lane] = inverse.m01
-                        m02[lane] = inverse.m02
-                        m10[lane] = inverse.m10
-                        m11[lane] = inverse.m11
-                        m12[lane] = inverse.m12
-                        m20[lane] = inverse.m20
-                        m21[lane] = inverse.m21
-                        m22[lane] = inverse.m22
+                var local_x = hit_mask.select(hit.normal.x, 0.0)
+                var local_y = hit_mask.select(hit.normal.y, 0.0)
+                var local_z = hit_mask.select(hit.normal.z, 1.0)
+                comptime stride = size_of[TlasHotInstance]() // size_of[
+                    Float32
+                ]()
+                comptime assert (
+                    size_of[TlasHotInstance]() % size_of[Float32]() == 0
+                )
+                var offsets = hit.inst.cast[.int64]() * Int64(stride)
+                # Candidate collection guarantees nonempty instance storage.
+                # Miss lanes retain NO_INSTANCE; the mask prevents those
+                # addresses from being read. Defaults keep their math finite.
+                ref inverse = self.hot_instances.unsafe_get(0).inv_transform
+                var one = SIMD[.float32, length](1.0)
+                var m00 = Pointer(to=inverse.m00).unsafe_gather(
+                    offsets, hit_mask, one
+                )
+                var m01 = Pointer(to=inverse.m01).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m02 = Pointer(to=inverse.m02).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m10 = Pointer(to=inverse.m10).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m11 = Pointer(to=inverse.m11).unsafe_gather(
+                    offsets, hit_mask, one
+                )
+                var m12 = Pointer(to=inverse.m12).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m20 = Pointer(to=inverse.m20).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m21 = Pointer(to=inverse.m21).unsafe_gather(
+                    offsets, hit_mask
+                )
+                var m22 = Pointer(to=inverse.m22).unsafe_gather(
+                    offsets, hit_mask, one
+                )
                 var world_normal = normalize(
                     Vec3[.float32, .WORLD, length](
                         fma(m00, local_x, fma(m10, local_y, m20 * local_z)),

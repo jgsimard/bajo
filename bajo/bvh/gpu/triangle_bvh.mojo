@@ -182,18 +182,10 @@ def _flatten_triangle_sets[
 
 @fieldwise_init
 struct _SegmentedTriangleWideBuild[
-    frame: Frame,
-    node_width: SIMDLength,
-    leaf_width: SIMDLength,
-    build_method: GpuBvhBuildMethod,
+    frame: Frame, node_width: SIMDLength, leaf_width: SIMDLength
 ]:
     var hierarchy: GpuSegmentedWideBuildTicket[
-        Self.node_width,
-        Self.leaf_width,
-        Int(Self.leaf_width),
-        Self.build_method,
-        True,
-        False,
+        Self.node_width, Self.leaf_width, Int(Self.leaf_width), True
     ]
     var leaf_vertices: DeviceBuffer[.float32]
     var bounds_pack_ns: Int
@@ -211,7 +203,6 @@ struct _SegmentedTriangleWideBuild[
         return finalize_ordinary_wide_blas_set[
             Self.node_width,
             Self.leaf_width,
-            Self.build_method,
             .TRIANGLE,
             layout,
             TRI_LEAF_PACKED_STRIDE,
@@ -260,9 +251,7 @@ def _enqueue_segmented_triangle_wide[
     vertices: DeviceBuffer[.float32],
     segments: SegmentOffsets,
     measure_build: Bool = False,
-) raises -> _SegmentedTriangleWideBuild[
-    frame, node_width, leaf_width, build_method
-]:
+) raises -> _SegmentedTriangleWideBuild[frame, node_width, leaf_width]:
     """Run the one ordinary-wide triangle adapter for any segment count."""
     var triangle_count = segments.item_count()
     debug_assert["safe", _use_compiler_assume=True](
@@ -325,9 +314,7 @@ def _enqueue_segmented_triangle_wide[
         grid_dim=ceildiv(leaf_lane_capacity, GPU_BOUNDS_BVH_BLOCK_SIZE),
         block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
     )
-    return _SegmentedTriangleWideBuild[
-        frame, node_width, leaf_width, build_method
-    ](
+    return _SegmentedTriangleWideBuild[frame, node_width, leaf_width](
         hierarchy^,
         leaf_vertices^,
         bounds_pack_ns,

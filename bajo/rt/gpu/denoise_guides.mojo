@@ -1,5 +1,8 @@
 """Deterministic GPU surface guides with no radiance transport or readback."""
 
+from .launch import enqueue_rt_function
+
+
 from layout import TileTensor, Coord, Idx, row_major
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
@@ -136,7 +139,8 @@ def enqueue_gpu_denoise_guides[
     metal_textures: DeviceBuffer[.uint32],
     mut guides: GpuDenoiseGuides,
 ) raises:
-    ctx.enqueue_function[_guide_kernel[kind, Formats]](
+    enqueue_rt_function[_guide_kernel[kind, Formats]](
+        ctx,
         scene,
         camera,
         guides.fields,

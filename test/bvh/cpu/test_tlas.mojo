@@ -1,10 +1,11 @@
 from std.testing import TestSuite, assert_true, assert_almost_equal
+from std.memory import bitcast
 
 from bajo.bvh.constants import PrimitiveKind
 from bajo.bvh.types import Instance, Hit
 from bajo.core.geometry import Sphere
 from bajo.bvh.cpu import build_cpu_sphere_blas_set, build_cpu_triangle_blas_set
-from bajo.bvh.cpu.tlas import CpuTlas
+from bajo.bvh.cpu.tlas import CpuTlas, _packet_lane_array
 from bajo.core import (
     AABB,
     Affine3f32,
@@ -31,6 +32,16 @@ def test_instance_derives_inverse_from_transform() raises:
     )
     for axis in range(3):
         assert_almost_equal(round_trip[axis], local_point[axis])
+
+
+def test_packet_lane_storage_preserves_float_bits_and_boolean_values() raises:
+    var patterns = SIMD[.uint32, 4](0, 0x80000000, 0x7FC12345, 0x3FA00000)
+    var values = _packet_lane_array(bitcast[.float32](patterns))
+    var mask = SIMD[.bool, 4](True, False, False, True)
+    var flags = _packet_lane_array(mask)
+    for lane in range(4):
+        assert_true(bitcast[.uint32](values[lane]) == patterns[lane])
+        assert_true(flags[lane] == mask[lane])
 
 
 def _triangle_vertices() -> List[Point3f32[.LOCAL]]:
@@ -230,6 +241,89 @@ def test_tlas_triangle_packet_skips_empty_blas() raises:
     for lane in range(4):
         assert_true(not packet_hit.is_hit()[lane])
         assert_true(not packet_occluded[lane])
+
+
+def _check_masked_normal_gather[length: SIMDLength](all_misses: Bool) raises:
+    var vertices = _triangle_vertices()
+    var bounds = _triangle_bounds(vertices)
+    var blases = build_cpu_triangle_blas_set[4]([vertices^])
+    var first = Affine3f32[.LOCAL, .WORLD].from_scale(
+        Vec3f32[.LOCAL](1.5, 2.0, 0.8)
+    )
+    first.m01 = 0.1
+    first.m02 = 0.25
+    first.m10 = 0.2
+    first.m12 = -0.3
+    first.m20 = 0.4
+    first.m21 = -0.2
+    first.tx = -3
+    var second = Affine3f32[.LOCAL, .WORLD].from_scale(
+        Vec3f32[.LOCAL](-1.2, 1.1, 1.7)
+    )
+    second.m12 = 0.2
+    second.m20 = -0.3
+    second.tx = 3
+    var tlas = CpuTlas[4, 1](
+        [
+            Instance(first, 0, bounds, .TRIANGLE),
+            Instance(second, 0, bounds, .TRIANGLE),
+        ]
+    )
+    var origins = Point3[.float32, .WORLD, length](0)
+    var directions = Vec3[.float32, .WORLD, length](0)
+    var valid = SIMD[.bool, length](fill=True)
+    var limits = SIMD[.float32, length](0)
+    for lane in range(Int(length)):
+        var transform = first.copy() if lane % 2 == 0 else second.copy()
+        var missed = all_misses or lane % 4 == 2
+        var local_origin = Point3f32[.LOCAL](
+            Float32(0.9) if missed else Float32(0.0),
+            Float32(0.9) if missed else Float32(0.0),
+            -1,
+        )
+        var origin = transform.point(local_origin)
+        var direction = transform.vector(Vec3f32[.LOCAL](0, 0, 1))
+        for axis in range(3):
+            origins[axis][lane] = origin[axis]
+            directions[axis][lane] = direction[axis]
+        valid[lane] = all_misses or lane % 4 != 3
+        limits[lane] = Float32(10 + lane)
+    var rays = Ray[.float32, .WORLD, length](origins, directions, 0.0, limits)
+    var actual = tlas.trace_blases_packet[4, 4, length, True](
+        rays, blases, valid
+    )
+    for lane in range(Int(length)):
+        var expected = Hit[.WORLD].miss(limits[lane])
+        if valid[lane]:
+            expected = tlas.trace_blases[4, 4, .CLOSEST_HIT](
+                Rayf32[.WORLD](
+                    Point3W(origins.x[lane], origins.y[lane], origins.z[lane]),
+                    Vec3W(
+                        directions.x[lane],
+                        directions.y[lane],
+                        directions.z[lane],
+                    ),
+                    0.0,
+                    limits[lane],
+                ),
+                blases,
+            )
+        assert_true(expected.is_hit() == (not all_misses and lane % 4 < 2))
+        assert_true(actual.inst[lane] == expected.inst)
+        assert_true(actual.prim[lane] == expected.prim)
+        assert_almost_equal(actual.t[lane], expected.t)
+        assert_almost_equal(actual.u[lane], expected.u)
+        assert_almost_equal(actual.v[lane], expected.v)
+        for axis in range(3):
+            assert_almost_equal(
+                actual.normal[axis][lane], expected.normal[axis], atol=1e-6
+            )
+
+
+def test_tlas_masked_normal_gathers_preserve_misses_and_inactive_lanes() raises:
+    _check_masked_normal_gather[4](False)
+    _check_masked_normal_gather[16](False)
+    _check_masked_normal_gather[16](True)
 
 
 def test_tlas_packet_candidate_queue_overflow_matches_scalar() raises:

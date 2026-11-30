@@ -1,5 +1,8 @@
 """Persistent render resources and asynchronous GPU RT submission helpers."""
 
+from .launch import enqueue_rt_function
+
+
 from bajo.rt.gpu.spectral_state import GpuSpectralState
 from bajo.postprocess.gpu import GpuDenoiseSampleBatch
 
@@ -164,7 +167,8 @@ def _enqueue_gpu_primary[
     )
     target.arena.sample_base = UInt32(sample_begin)
     enqueue_wavefront_begin(ctx, target.arena, active_count)
-    ctx.enqueue_function[gpu_rt_primary_kernel[integrator]](
+    enqueue_rt_function[gpu_rt_primary_kernel[integrator]](
+        ctx,
         target.camera,
         target.arena.path_a.path_ids,
         target.arena.path_a.fields,
@@ -200,7 +204,8 @@ def _enqueue_gpu_resolve(
     var pixel_begin = sample_begin / target.samples_per_pixel
     var chunk_pixel_count = active_count / target.samples_per_pixel
     if film.is_identity():
-        ctx.enqueue_function[gpu_rt_resolve_kernel](
+        enqueue_rt_function[gpu_rt_resolve_kernel](
+            ctx,
             target.arena.sample_radiance,
             target.pixels,
             Int32(target.arena.capacity),
@@ -211,7 +216,8 @@ def _enqueue_gpu_resolve(
             block_dim=GPU_RT_BLOCK_SIZE,
         )
     else:
-        ctx.enqueue_function[gpu_rt_resolve_film_kernel](
+        enqueue_rt_function[gpu_rt_resolve_film_kernel](
+            ctx,
             target.arena.sample_radiance,
             target.pixels,
             Int32(target.arena.capacity),
@@ -224,7 +230,8 @@ def _enqueue_gpu_resolve(
         )
 
     if target.denoise_samples:
-        ctx.enqueue_function[gpu_rt_capture_samples_kernel](
+        enqueue_rt_function[gpu_rt_capture_samples_kernel](
+            ctx,
             target.arena.sample_radiance,
             target.denoise_samples.value().colors,
             target.denoise_samples.value().weights,

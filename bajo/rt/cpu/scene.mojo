@@ -2,6 +2,7 @@
 
 from layout import TileTensor, Coord, Idx, row_major
 from std.utils.numerics import max_finite
+from std.sys.info import size_of
 
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits
@@ -41,11 +42,17 @@ from bajo.core import (
     dot,
 )
 
-from bajo.rt.material_types import PrimitiveId, SurfaceId, NO_TEXTURE
+from bajo.rt.material_types import (
+    PrimitiveId,
+    SurfaceId,
+    NO_TEXTURE,
+    PRIMITIVE_INDEX_BITS,
+)
 from bajo.rt.shading_types import HitRecord, SurfaceHit
 from bajo.rt.scene_data import SceneData
 from bajo.rt.media import SceneMedia
 from bajo.rt.cpu.opacity import (
+    point_opacity_visibility,
     trace_opacity_triangles,
     trace_opacity_instances,
     trace_opacity_spheres,
@@ -55,8 +62,6 @@ from bajo.rt.cpu.opacity import (
 from bajo.rt.material_storage import pack_coated_materials
 from bajo.rt.opacity import (
     opacity_sphere_uv,
-    opacity_point_sample,
-    opacity_accepts,
 )
 
 
@@ -583,7 +588,7 @@ struct CpuScene[
             return rebind[SurfaceHit[length]](hit.surface).copy()
         else:
             return self._trace_surface_shared_stack[
-                length, CpuTraversalMode.AUTO_COHERENT, 16, 8, 4
+                length, CpuTraversalMode.AUTO_COHERENT
             ](rays, valid)
 
     def trace_surface_configured[
@@ -598,10 +603,15 @@ struct CpuScene[
         """Trace using an explicit compile-time traversal configuration."""
         comptime if length == 1:
             return self.trace_surface(rays, valid)
-        else:
+        elif traversal_mode == .ADAPTIVE:
             return self._trace_surface_shared_stack[
                 length, traversal_mode, *adaptive_packet_sizes
             ](rays, valid)
+        else:
+            # Adaptive sizes do not affect fixed or automatic traversal.
+            return self._trace_surface_shared_stack[length, traversal_mode](
+                rays, valid
+            )
 
     def _trace_world_triangle_packet[
         length: SIMDLength,
@@ -633,6 +643,7 @@ struct CpuScene[
                     .WORLD,
                 ](blases, UInt32(0), rays, valid)
 
+    @inline(.always)
     def _surface_from_hit[
         kind: PrimitiveKind, length: SIMDLength
     ](
@@ -641,167 +652,8 @@ struct CpuScene[
         hits: Hit[.WORLD, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     ) -> SurfaceHit[length]:
-        """Assemble shading attributes at every width, including one."""
-        var mask = active & hits.is_hit()
-        comptime if kind == .TRIANGLE_INSTANCE:
-            mask &= hits.inst.ne(EMPTY_LANE)
-        if not mask.reduce_or():
-            return SurfaceHit[length](rays.t_max)
-
-        var surfaces = SIMD[.uint32, length](0)
-        var boundaries = SIMD[.uint32, length](0)
-        var emission = Vec3[.float32, .WORLD, length](0.0)
-        var emission_two_sided = SIMD[.bool, length](fill=False)
-        var emission_spectrum = SIMD[.uint32, length](UInt32.MAX)
-        var center = Point3[.float32, .WORLD, length](0.0)
-        var radius = SIMD[.float32, length](1.0)
-        for lane in range(length):
-            if mask[lane]:
-                comptime if kind == .SPHERE:
-                    var index = Int(hits.prim[lane])
-                    ref sphere = self._scene.spheres()[index]
-                    center.x[lane] = sphere.center.x
-                    center.y[lane] = sphere.center.y
-                    center.z[lane] = sphere.center.z
-                    radius[lane] = sphere.radius
-                    surfaces[lane] = self._scene.sphere_surfaces()[index].value
-                    boundaries[lane] = SceneMedia.boundary(
-                        self._scene.media().spheres, index
-                    )
-                elif kind == .TRIANGLE:
-                    var index = Int(hits.prim[lane])
-                    surfaces[lane] = self._scene.triangle_surfaces()[
-                        index
-                    ].value
-                    boundaries[lane] = SceneMedia.boundary(
-                        self._scene.media().triangles, index
-                    )
-                else:
-                    comptime assert kind == .TRIANGLE_INSTANCE
-                    var index = Int(hits.inst[lane])
-                    surfaces[lane] = self._scene.triangle_instance_surfaces()[
-                        index
-                    ].value
-                    boundaries[lane] = SceneMedia.boundary(
-                        self._scene.media().instances, index
-                    )
-
-        var geometric_normal = hits.normal.unsafe_convert[
-            new_kind=GeoKind.VECTOR
-        ]()
-        comptime if kind == .SPHERE:
-            geometric_normal = (rays.at(hits.t) - center) * (
-                Float32(1.0) / radius
-            )
-        var normal = geometric_normal
-        var u: SIMD[.float32, length]
-        var v: SIMD[.float32, length]
-        comptime if kind == .SPHERE:
-            var uv = opacity_sphere_uv(geometric_normal)
-            u = uv[0]
-            v = uv[1]
-        else:
-            u = hits.u + hits.v
-            v = hits.v
-        var dpdu = Vec3[.float32, .WORLD, length](0.0)
-        comptime if kind == .TRIANGLE_INSTANCE:
-            if self._has_instance_attributes:
-                var shading = _triangle_instance_shading(
-                    self._scene,
-                    hits.inst,
-                    hits.prim,
-                    hits.u,
-                    hits.v,
-                    geometric_normal,
-                    mask,
-                )
-                normal = shading[0]
-                u = shading[1]
-                v = shading[2]
-                for lane in range(Int(length)):
-                    if mask[lane]:
-                        ref instance = self._scene.triangle_instances()[
-                            Int(hits.inst[lane])
-                        ]
-                        var mesh = Int(instance.blas_idx)
-                        ref positions = self._scene.triangle_meshes()[mesh]
-                        ref uvs = self._scene.triangle_mesh_texcoords()[mesh]
-                        if len(uvs):
-                            var triangle = Int(hits.prim[lane])
-                            var vertex = 3 * triangle
-                            var texcoords = TileTensor(
-                                uvs,
-                                row_major(Coord(len(uvs) // 6, Idx[3], Idx[2])),
-                            )
-                            var tangent = triangle_uv_tangent(
-                                positions[vertex],
-                                positions[vertex + 1],
-                                positions[vertex + 2],
-                                texcoords[triangle, :, :],
-                            )
-                            var world = instance.transform.vector(tangent)
-                            dpdu.x[lane] = world.x
-                            dpdu.y[lane] = world.y
-                            dpdu.z[lane] = world.z
-        var oriented = orient_surface_normal(rays.d, normal)
-        var geometric = orient_surface_normal(rays.d, geometric_normal)
-        for lane in range(Int(length)):
-            if mask[lane]:
-                var index = (
-                    hits.inst[lane] if kind
-                    == .TRIANGLE_INSTANCE else hits.prim[lane]
-                )
-                var emitter = self._scene.emitter(
-                    PrimitiveId(kind, index).value,
-                    SurfaceId.from_raw(surfaces[lane]),
-                )
-                emission_two_sided[lane] = emitter.two_sided
-                emission_spectrum[lane] = emitter.spectrum
-                if geometric.front_face[lane] or emitter.two_sided:
-                    emission.x[lane] = emitter.radiance.x
-                    emission.y[lane] = emitter.radiance.y
-                    emission.z[lane] = emitter.radiance.z
-        var zero = Vec3[.float32, .WORLD, length](0.0)
-        var emission_visible = SIMD[.bool, length](fill=True)
-        if len(self._scene.opacity().records):
-            var points = rays.at(hits.t)
-            for lane in range(Int(length)):
-                if mask[lane]:
-                    var index = (
-                        hits.inst[lane] if kind
-                        == .TRIANGLE_INSTANCE else hits.prim[lane]
-                    )
-                    var key = PrimitiveId(kind, index).value
-                    if case .Some(opacity) = self._scene.opacity().records.get(
-                        key
-                    ):
-                        emission_visible[lane] = opacity_accepts(
-                            opacity.evaluate(
-                                self._scene.surfaces(), u[lane], v[lane]
-                            ),
-                            opacity_point_sample(
-                                Point3f32[.WORLD](
-                                    points.x[lane],
-                                    points.y[lane],
-                                    points.z[lane],
-                                )
-                            ),
-                        )
-        return SurfaceHit[length](
-            Vec3.select(mask, oriented.normal, zero),
-            SurfaceId[length](surfaces),
-            u,
-            v,
-            mask.select(hits.t, rays.t_max),
-            mask.select(geometric.front_face, SIMD[.bool, length](fill=True)),
-            mask,
-            boundaries,
-            Vec3.select(mask, geometric.normal, zero),
-            dpdu,
-            emission_visible,
-            emission,
-            emission_two_sided,
-            emission_spectrum,
+        return _assemble_surface_hit[kind, length](
+            self._scene, self._has_instance_attributes, rays, hits, active
         )
 
     def _trace_surface_shared_stack[
@@ -951,3 +803,185 @@ struct CpuScene[
             return _WorldHit.miss(ray.t_max)
         var index = hits.inst if kind == .TRIANGLE_INSTANCE else hits.prim
         return _WorldHit(PrimitiveId(kind, index), surface^)
+
+
+@inline(.always)
+def _assemble_surface_hit[
+    kind: PrimitiveKind, length: SIMDLength
+](
+    scene: SceneData,
+    has_instance_attributes: Bool,
+    rays: Ray[.float32, .WORLD, length],
+    hits: Hit[.WORLD, length],
+    active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+) -> SurfaceHit[length]:
+    """Assemble shading attributes at every width, including one."""
+    var mask = active & hits.is_hit()
+    comptime if kind == .TRIANGLE_INSTANCE:
+        mask &= hits.inst.ne(EMPTY_LANE)
+    if not mask.reduce_or():
+        return SurfaceHit[length](rays.t_max)
+
+    var emission = Vec3[.float32, .WORLD, length](0.0)
+    var emission_two_sided = SIMD[.bool, length](fill=False)
+    var emission_spectrum = SIMD[.uint32, length](UInt32.MAX)
+    var center = Point3[.float32, .WORLD, length](0.0)
+    var radius = SIMD[.float32, length](1.0)
+    var labels: Tuple[SIMD[.uint32, length], SIMD[.uint32, length]]
+    comptime if kind == .SPHERE:
+        labels = _surface_labels(
+            scene.sphere_surfaces(), scene.media().spheres, hits.prim, mask
+        )
+        comptime assert size_of[Sphere[.WORLD]]() == 4 * size_of[Float32]()
+        var fields = scene.spheres().unsafe_ptr().unsafe_bitcast[Float32]()
+        var offsets = hits.prim.cast[.int64]() * 4
+        center = Point3[.float32, .WORLD, length](
+            fields.unsafe_gather(offsets, mask),
+            fields.unsafe_gather(offsets + 1, mask),
+            fields.unsafe_gather(offsets + 2, mask),
+        )
+        radius = fields.unsafe_gather(
+            offsets + 3, mask, SIMD[.float32, length](1)
+        )
+    elif kind == .TRIANGLE:
+        labels = _surface_labels(
+            scene.triangle_surfaces(), scene.media().triangles, hits.prim, mask
+        )
+    else:
+        comptime assert kind == .TRIANGLE_INSTANCE
+        labels = _surface_labels(
+            scene.triangle_instance_surfaces(),
+            scene.media().instances,
+            hits.inst,
+            mask,
+        )
+    var surfaces = labels[0]
+    var boundaries = labels[1]
+
+    var geometric_normal = hits.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
+    comptime if kind == .SPHERE:
+        geometric_normal = (rays.at(hits.t) - center) * (Float32(1.0) / radius)
+    var normal = geometric_normal
+    var u: SIMD[.float32, length]
+    var v: SIMD[.float32, length]
+    comptime if kind == .SPHERE:
+        var uv = opacity_sphere_uv(geometric_normal)
+        u = uv[0]
+        v = uv[1]
+    else:
+        u = hits.u + hits.v
+        v = hits.v
+    var dpdu = Vec3[.float32, .WORLD, length](0.0)
+    comptime if kind == .TRIANGLE_INSTANCE:
+        if has_instance_attributes:
+            var shading = _triangle_instance_shading(
+                scene,
+                hits.inst,
+                hits.prim,
+                hits.u,
+                hits.v,
+                geometric_normal,
+                mask,
+            )
+            normal = shading[0]
+            u = shading[1]
+            v = shading[2]
+            for lane in range(Int(length)):
+                if mask[lane]:
+                    ref instance = scene.triangle_instances()[
+                        Int(hits.inst[lane])
+                    ]
+                    var mesh = Int(instance.blas_idx)
+                    ref positions = scene.triangle_meshes()[mesh]
+                    ref uvs = scene.triangle_mesh_texcoords()[mesh]
+                    if len(uvs):
+                        var triangle = Int(hits.prim[lane])
+                        var vertex = 3 * triangle
+                        var texcoords = TileTensor(
+                            uvs,
+                            row_major(Coord(len(uvs) // 6, Idx[3], Idx[2])),
+                        )
+                        var tangent = triangle_uv_tangent(
+                            positions[vertex],
+                            positions[vertex + 1],
+                            positions[vertex + 2],
+                            texcoords[triangle, :, :],
+                        )
+                        var world = instance.transform.vector(tangent)
+                        dpdu.x[lane] = world.x
+                        dpdu.y[lane] = world.y
+                        dpdu.z[lane] = world.z
+    var oriented = orient_surface_normal(rays.d, normal)
+    var geometric = orient_surface_normal(rays.d, geometric_normal)
+    if not len(scene.emission().records):
+        emission = scene.surfaces().emitted_radiance(
+            SurfaceId[length](surfaces), geometric.front_face, mask
+        )
+    else:
+        for lane in range(Int(length)):
+            if mask[lane]:
+                var index = (
+                    hits.inst[lane] if kind
+                    == .TRIANGLE_INSTANCE else hits.prim[lane]
+                )
+                var emitter = scene.emitter(
+                    PrimitiveId(kind, index).value,
+                    SurfaceId.from_raw(surfaces[lane]),
+                )
+                emission_two_sided[lane] = emitter.two_sided
+                emission_spectrum[lane] = emitter.spectrum
+                if geometric.front_face[lane] or emitter.two_sided:
+                    emission.x[lane] = emitter.radiance.x
+                    emission.y[lane] = emitter.radiance.y
+                    emission.z[lane] = emitter.radiance.z
+    var zero = Vec3[.float32, .WORLD, length](0.0)
+    var emission_visible = SIMD[.bool, length](fill=True)
+    if len(scene.opacity().records):
+        var indices = hits.inst if kind == .TRIANGLE_INSTANCE else hits.prim
+        debug_assert["safe", _use_compiler_assume=True](
+            (
+                ~mask | indices.lt(UInt32(1) << PRIMITIVE_INDEX_BITS)
+            ).reduce_and(),
+            "opacity primitive index is out of range",
+        )
+        var keys = indices | PrimitiveId(kind, UInt32(0)).value
+        emission_visible = point_opacity_visibility(
+            scene, keys, u, v, rays.at(hits.t), mask
+        )
+    return SurfaceHit[length](
+        Vec3.select(mask, oriented.normal, zero),
+        SurfaceId[length](surfaces),
+        u,
+        v,
+        mask.select(hits.t, rays.t_max),
+        mask.select(geometric.front_face, SIMD[.bool, length](fill=True)),
+        mask,
+        boundaries,
+        Vec3.select(mask, geometric.normal, zero),
+        dpdu,
+        emission_visible,
+        emission,
+        emission_two_sided,
+        emission_spectrum,
+    )
+
+
+@inline(.always)
+def _surface_labels[
+    length: SIMDLength
+](
+    surfaces: ImmSpan[SurfaceId[1], _],
+    boundaries: ImmSpan[UInt32, _],
+    indices: SIMD[.uint32, length],
+    active: SIMD[.bool, length],
+) -> Tuple[SIMD[.uint32, length], SIMD[.uint32, length]]:
+    comptime assert size_of[SurfaceId[1]]() == size_of[UInt32]()
+    var ids = indices.cast[.int64]()
+    return (
+        surfaces.unsafe_ptr()
+        .unsafe_bitcast[UInt32]()
+        .unsafe_gather(ids, active),
+        boundaries.unsafe_ptr().unsafe_gather(
+            ids, active & ids.lt(Int64(len(boundaries)))
+        ),
+    )

@@ -767,25 +767,41 @@ struct SurfaceStore(Defaultable):
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     ) -> SIMD[.float32, length]:
-        var roughness = SIMD[.float32, length](0.0)
-        var textures = SIMD[.uint32, length](NO_TEXTURE)
-        var scale = SIMD[.float32, length](1.0)
-        var us = scale
-        var vs = scale
-        var remap = SIMD[.bool, length](fill=False)
-        comptime for lane in range(Int(length)):
-            if active[lane]:
-                ref material = self.coated_diffuses[
-                    Int(surface.get(lane).index())
-                ]
-                roughness[lane] = material.conductor_roughness
-                textures[lane] = material.roughness_texture_index
-                scale[lane] = material.roughness_scale
-                us[lane] = material.roughness_u_scale
-                vs[lane] = material.roughness_v_scale
-                remap[lane] = material.remap_roughness
+        # An empty packet must not form pointers into an empty material list.
+        if not active.reduce_or():
+            return SIMD[.float32, length](0)
+        comptime assert size_of[CoatedDiffuse]() % size_of[Float32]() == 0
+        # Typed field pointers keep their actual offsets; the stride advances
+        # between records. Inactive lanes read record zero and retain defaults.
+        var ids = active.select(surface.value & SURFACE_INDEX_MASK, 0).cast[
+            .int64
+        ]()
+        var offsets = ids * Int64(
+            size_of[CoatedDiffuse]() // size_of[Float32]()
+        )
+        ref first = self.coated_diffuses[0]
+        var roughness = active.select(
+            Pointer(to=first.conductor_roughness).unsafe_gather(offsets), 0
+        )
+        var textures = active.select(
+            Pointer(to=first.roughness_texture_index).unsafe_gather(offsets),
+            NO_TEXTURE,
+        )
         if not textures.ne(NO_TEXTURE).reduce_or():
             return roughness
+        var scale = active.select(
+            Pointer(to=first.roughness_scale).unsafe_gather(offsets), 1
+        )
+        var us = active.select(
+            Pointer(to=first.roughness_u_scale).unsafe_gather(offsets), 1
+        )
+        var vs = active.select(
+            Pointer(to=first.roughness_v_scale).unsafe_gather(offsets), 1
+        )
+        comptime assert size_of[Bool]() == size_of[UInt8]()
+        var remap = active & Pointer(to=first.remap_roughness).unsafe_bitcast[
+            UInt8
+        ]().unsafe_gather(ids * Int64(size_of[CoatedDiffuse]())).ne(0)
         var mapped = roughness_from_texture(
             self.sample_image_textures(textures, u * us, v * vs), scale, remap
         )
@@ -826,7 +842,6 @@ struct SurfaceStore(Defaultable):
         self.image_textures.append(texture^)
         return index
 
-    @inline(.always)
     def sample_image_textures[
         length: SIMDLength, bilinear: Bool = False
     ](

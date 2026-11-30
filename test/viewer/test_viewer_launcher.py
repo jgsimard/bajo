@@ -37,6 +37,13 @@ class ViewerLauncherTests(unittest.TestCase):
                     log.write(json.dumps(args) + '\\n')
                 if args == ['--version']:
                     print('test Mojo compiler')
+                elif '--print-effective-target' in args:
+                    print('  --target-cpu ' + os.environ.get('MOCK_CPU', 'test'))
+                    accelerator = os.environ.get('MOCK_ACCELERATOR', '')
+                    if '--target-accelerator' in args:
+                        accelerator = args[args.index('--target-accelerator') + 1]
+                    if accelerator:
+                        print('  --target-accelerator ' + accelerator)
                 elif args[0] == 'build':
                     output = pathlib.Path(args[args.index('-o') + 1])
                     output.write_text({executable!r})
@@ -61,7 +68,7 @@ class ViewerLauncherTests(unittest.TestCase):
 
     def builds(self):
         calls = map(json.loads, self.log.read_text().splitlines())
-        return [args for args in calls if args[0] == "build"]
+        return [args for args in calls if args[0] == "build" and "--print-effective-target" not in args]
 
     def test_executes_compiled_viewer_and_forwards_arguments(self):
         args = ["--scene", "cornell", "--hidden"]
@@ -106,6 +113,22 @@ class ViewerLauncherTests(unittest.TestCase):
         args = self.builds()[-1]
         self.assertEqual(args[args.index("--target-accelerator") + 1], "sm_89")
         self.launch("--gpu", "--help")
+        self.assertEqual(len(self.builds()), 2)
+
+    def test_detected_gpu_is_explicit_and_invalidates_cpu_cache(self):
+        self.launch("--help")
+        self.env["MOCK_ACCELERATOR"] = "nvidia:sm_120a"
+        self.launch("--help")
+        self.assertEqual(len(self.builds()), 2)
+        args = self.builds()[-1]
+        self.assertEqual(args[args.index("--target-accelerator") + 1], "nvidia:sm_120a")
+        self.launch("--help")
+        self.assertEqual(len(self.builds()), 2)
+
+    def test_effective_cpu_target_invalidates_cache(self):
+        self.launch("--help")
+        self.env["MOCK_CPU"] = "different"
+        self.launch("--help")
         self.assertEqual(len(self.builds()), 2)
 
 

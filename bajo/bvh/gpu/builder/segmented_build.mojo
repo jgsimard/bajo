@@ -42,9 +42,7 @@ struct GpuSegmentedWideBuildTicket[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     max_leaf_size: Int,
-    build_method: GpuBvhBuildMethod,
     fat_leaves: Bool,
-    spatial_slots: Bool,
 ]:
     """Own one queued segmented binary build and packed wide collapse.
 
@@ -293,12 +291,7 @@ def _enqueue_segmented_wide_build[
     var leaf_payloads: DeviceBuffer[.uint32],
     measure_stages: Bool = False,
 ) raises -> GpuSegmentedWideBuildTicket[
-    node_width,
-    leaf_width,
-    max_leaf_size,
-    build_method,
-    fat_leaves,
-    spatial_slots,
+    node_width, leaf_width, max_leaf_size, fat_leaves
 ]:
     """Queue the common segmented bounds → binary → packed-wide pipeline."""
     comptime assert max_leaf_size > 0 and max_leaf_size <= Int(leaf_width)
@@ -338,12 +331,7 @@ def _enqueue_segmented_wide_build[
         leaf_data_fn,
     ](ctx, binary, wide)
     return GpuSegmentedWideBuildTicket[
-        node_width,
-        leaf_width,
-        max_leaf_size,
-        build_method,
-        fat_leaves,
-        spatial_slots,
+        node_width, leaf_width, max_leaf_size, fat_leaves
     ](
         workspace^,
         binary^,
@@ -369,12 +357,7 @@ def enqueue_segmented_wide_build[
     var leaf_payloads: DeviceBuffer[.uint32],
     measure_stages: Bool = False,
 ) raises -> GpuSegmentedWideBuildTicket[
-    node_width,
-    leaf_width,
-    max_leaf_size,
-    build_method,
-    fat_leaves,
-    spatial_slots,
+    node_width, leaf_width, max_leaf_size, fat_leaves
 ]:
     return _enqueue_segmented_wide_build[
         node_width,
@@ -407,12 +390,7 @@ def enqueue_segmented_wide_build_embedded_leaf1[
     var leaf_payloads: DeviceBuffer[.uint32],
     measure_stages: Bool = False,
 ) raises -> GpuSegmentedWideBuildTicket[
-    node_width,
-    leaf_width,
-    max_leaf_size,
-    build_method,
-    fat_leaves,
-    spatial_slots,
+    node_width, leaf_width, max_leaf_size, fat_leaves
 ]:
     """Queue a leaf1 build whose payload is the leaf metadata data field."""
     comptime assert leaf_width == 1 and max_leaf_size == 1

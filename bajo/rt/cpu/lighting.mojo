@@ -8,7 +8,7 @@ from std.sys.info import size_of
 from bajo.rt.lighting_types import LightRecord
 from bajo.core import Point3, Ray, Vec3, dot, normalize
 from bajo.core import Point3f32
-from bajo.rt.opacity import opacity_accepts, opacity_point_sample
+from .opacity import point_opacity_visibility
 from bajo.core.random import Rng, unit_vector_from_samples
 from bajo.bvh.constants import PrimitiveKind
 from bajo.rt.common import (
@@ -83,8 +83,36 @@ def _emissive_hit_weight[
     previous_delta: SIMD[.bool, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> SIMD[.float32, length]:
+    return _emissive_hit_weight(
+        integrator,
+        world,
+        ray,
+        hit,
+        emission,
+        bounce,
+        previous_bsdf_pdf,
+        previous_delta,
+        active,
+    )
+
+
+def _emissive_hit_weight[
+    world_bvh_width: SIMDLength,
+    instance_bvh_width: SIMDLength,
+    length: SIMDLength = 1,
+](
+    integrator: Integrator,
+    world: CpuScene[world_bvh_width, instance_bvh_width],
+    ray: Ray[.float32, .WORLD, length],
+    hit: SurfaceHit[length],
+    emission: Vec3[.float32, .WORLD, length],
+    bounce: Int,
+    previous_bsdf_pdf: SIMD[.float32, length],
+    previous_delta: SIMD[.bool, length],
+    active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+) -> SIMD[.float32, length]:
     var light_pdf = SIMD[.float32, length](0.0)
-    comptime if integrator == .MIS:
+    if integrator == .MIS:
         if bounce > 0 and (active & ~previous_delta).reduce_or():
             light_pdf = _emissive_hit_light_pdf(
                 ray.d,
@@ -94,8 +122,8 @@ def _emissive_hit_weight[
                 world.scene_data().total_light_weight(),
                 hit.emission_two_sided,
             )
-    return _emissive_hit_weight_from_pdf[integrator](
-        UInt32(bounce), previous_delta, previous_bsdf_pdf, light_pdf
+    return _emissive_hit_weight_from_pdf[length](
+        integrator, UInt32(bounce), previous_delta, previous_bsdf_pdf, light_pdf
     )
 
 
@@ -172,8 +200,25 @@ def _environment_miss_weight[
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
 ) -> SIMD[.float32, length]:
+    return _environment_miss_weight(
+        integrator, world, emission, bounce, previous_bsdf_pdf, previous_delta
+    )
+
+
+def _environment_miss_weight[
+    world_bvh_width: SIMDLength,
+    instance_bvh_width: SIMDLength,
+    length: SIMDLength = 1,
+](
+    integrator: Integrator,
+    world: CpuScene[world_bvh_width, instance_bvh_width],
+    emission: Vec3[.float32, .WORLD, length],
+    bounce: Int,
+    previous_bsdf_pdf: SIMD[.float32, length],
+    previous_delta: SIMD[.bool, length],
+) -> SIMD[.float32, length]:
     var light_pdf = SIMD[.float32, length](0.0)
-    comptime if integrator == .MIS:
+    if integrator == .MIS:
         if bounce > 0 and (~previous_delta).reduce_or():
             ref data = world.scene_data()
             light_pdf = environment_pdf_from_radiance(
@@ -182,8 +227,8 @@ def _environment_miss_weight[
                 data.total_light_weight(),
                 emission,
             )
-    return _emissive_hit_weight_from_pdf[integrator](
-        UInt32(bounce), previous_delta, previous_bsdf_pdf, light_pdf
+    return _emissive_hit_weight_from_pdf[length](
+        integrator, UInt32(bounce), previous_delta, previous_bsdf_pdf, light_pdf
     )
 
 
@@ -427,20 +472,14 @@ def _sample_direct_light_candidate[
         )
         var texture_u = spheres.select(surface_sample.u, uv[0])
         var texture_v = spheres.select(surface_sample.v, uv[1])
-        for lane in range(Int(length)):
-            if finite_lanes[lane]:
-                if case .Some(opacity) = data.opacity().records.get(
-                    primitives[lane]
-                ):
-                    var p = surface_sample.point
-                    surface_sample.valid[lane] &= opacity_accepts(
-                        opacity.evaluate(
-                            data.surfaces(), texture_u[lane], texture_v[lane]
-                        ),
-                        opacity_point_sample(
-                            Point3f32[.WORLD](p.x[lane], p.y[lane], p.z[lane])
-                        ),
-                    )
+        surface_sample.valid &= point_opacity_visibility(
+            data,
+            primitives,
+            texture_u,
+            texture_v,
+            surface_sample.point,
+            finite_lanes,
+        )
     var sampling_emission = emission
     if case .Some(ref spectral) = lighting:
         var importance = spectral.weights.unsafe_gather(selected)
@@ -456,12 +495,9 @@ def _sample_direct_light_candidate[
         allow_transmission,
         two_sided,
     )
-    for lane in range(Int(length)):
-        if finite_lanes[lane]:
-            ref light = lights.records[Int(selected[lane])]
-            result.spectrum_ids[lane] = data.emitter(
-                light.primitive.value, light.surface
-            ).spectrum
+    result.spectrum_ids = lights.spectrum_ids.unsafe_ptr().unsafe_gather(
+        selected, finite_lanes, result.spectrum_ids
+    )
     result.is_environment = environment_lanes
     result.valid |= finite_lanes & geometry.valid
     result.direction = Vec3.select(

@@ -7,7 +7,7 @@ from std.testing import (
     assert_true,
 )
 from std.memory import bitcast
-from std.math import ceil, clamp, floor, fma
+from std.math import ceil, clamp, floor, fma, iota
 from bajo.bvh.constants import EMPTY_LANE, f32_max
 from bajo.bvh.wide_meta import _pack_wide_meta
 from bajo.bvh.gpu.compressed_bounds_bvh import (
@@ -168,6 +168,39 @@ def test_cwbvh_reciprocal_quantization_preserves_conservative_bounds() raises:
                 assert_true(fma(Float32(upper), scale, Float32(0)) >= edge)
 
 
+def _assert_simd_quantization_integer_reference[
+    reciprocal: Bool
+](
+    values: SIMD[.float32, 8], start: Float32, scale: Float32, inverse: Float32
+) raises:
+    # Keep the 64-bit integer reference independent of SIMD byte conversion.
+    var expected_lower = SIMD[.uint32, 8](0)
+    var expected_upper = SIMD[.uint32, 8](0)
+    for lane in range(8):
+        var value = values[lane]
+        var scaled: Float32
+        comptime if reciprocal:
+            scaled = (value - start) * inverse
+        else:
+            scaled = (value - start) / scale
+        var lower = clamp(Int(floor(scaled)), 0, 255)
+        var upper = clamp(Int(ceil(scaled)), 0, 255)
+        if fma(Float32(lower), scale, start) > value and lower > 0:
+            lower -= 1
+        if fma(Float32(upper), scale, start) < value and upper < 255:
+            upper += 1
+        expected_lower[lane] = UInt32(lower)
+        expected_upper[lane] = UInt32(upper)
+    assert_equal(
+        _quantize_lower[reciprocal](values, start, scale, inverse),
+        expected_lower,
+    )
+    assert_equal(
+        _quantize_upper[reciprocal](values, start, scale, inverse),
+        expected_upper,
+    )
+
+
 def test_cwbvh_quantization_matches_integer_reference_at_byte_boundaries() raises:
     # Exercise every byte boundary, adjacent floats, translations, and both
     # saturation limits against the previous 64-bit integer implementation.
@@ -184,6 +217,19 @@ def test_cwbvh_quantization_matches_integer_reference_at_byte_boundaries() raise
                     if (bits & UInt32(0x7FFFFFFF)) == 0 and delta < 0:
                         continue
                     var edge = bitcast[.float32](UInt32(Int(bits) + delta))
+                    # Every lane crosses a different byte boundary; include
+                    # saturation, translated grids, and adjacent source floats.
+                    var lanes = fma(
+                        iota[.int32, 8]().cast[.float32](),
+                        SIMD[.float32, 8](scale),
+                        SIMD[.float32, 8](edge),
+                    )
+                    _assert_simd_quantization_integer_reference[False](
+                        lanes, start, scale, inverse
+                    )
+                    _assert_simd_quantization_integer_reference[True](
+                        lanes, start, scale, inverse
+                    )
                     for reciprocal in [False, True]:
                         var scaled = (
                             (edge - start)

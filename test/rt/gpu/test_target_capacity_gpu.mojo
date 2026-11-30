@@ -258,18 +258,21 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
             assert_equal(actual, expected)
         assert_true(Bool(renderer._render_graph))
     # Estimator switches must invalidate graphs even when tracing is shared.
-    comptime for direct_integrator in [
-        Integrator.NEE,
-        Integrator.MIS,
-        Integrator.NEE,
-        Integrator.MIS,
-    ]:
-        enqueue_render_gpu[direct_integrator](
-            renderer.ctx, expected_target, renderer.scene, settings
-        )
+    for switch_index in range(4):
+        if switch_index % 2 == 0:
+            enqueue_render_gpu[.NEE](
+                renderer.ctx, expected_target, renderer.scene, settings
+            )
+        else:
+            enqueue_render_gpu[.MIS](
+                renderer.ctx, expected_target, renderer.scene, settings
+            )
         var direct_expected = download_gpu_pixels(renderer.ctx, expected_target)
         for repeat in range(3):
-            renderer.enqueue[direct_integrator](settings)
+            if switch_index % 2 == 0:
+                renderer.enqueue[.NEE](settings)
+            else:
+                renderer.enqueue[.MIS](settings)
             if repeat == 0:
                 assert_false(Bool(renderer._render_graph))
             assert_equal(

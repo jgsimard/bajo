@@ -1,3 +1,6 @@
+from std.math import iota
+from std.sys.intrinsics import masked_load
+from std.sys import size_of
 from layout import Coord, Idx, TileTensor, row_major
 from max.algorithm import parallelize
 from std.atomic import Atomic, Ordering
@@ -378,6 +381,40 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
 
         return (pool^, p_size)
 
+    @staticmethod
+    def _frontier_bounds(
+        bvh: BinaryBoundsBvh, pool: ImmPointer[UInt32, _], p_size: Int
+    ) -> AxisAlignedBoundingBox[.float32, Self.frame, Self.width]:
+        var bounds = AxisAlignedBoundingBox[
+            .float32, Self.frame, Self.width
+        ].invalid()
+        # Mask frontier IDs before gathering: unused pool lanes are uninitialized.
+        # Each field pointer advances by one binary-node stride per ID.
+        var live = iota[.int64, Self.width]().lt(Int64(p_size))
+        var ids = masked_load(pool, live, SIMD[.uint32, Self.width](0))
+        comptime stride = size_of[type_of(bvh.nodes[0])]() // size_of[Float32]()
+        var offsets = ids.cast[.int64]() * Int64(stride)
+        bounds._min.x = Pointer(to=bvh.nodes[0].aabb._min.x).unsafe_gather(
+            offsets, live, bounds._min.x
+        )
+        bounds._min.y = Pointer(to=bvh.nodes[0].aabb._min.y).unsafe_gather(
+            offsets, live, bounds._min.y
+        )
+        bounds._min.z = Pointer(to=bvh.nodes[0].aabb._min.z).unsafe_gather(
+            offsets, live, bounds._min.z
+        )
+        bounds._max.x = Pointer(to=bvh.nodes[0].aabb._max.x).unsafe_gather(
+            offsets, live, bounds._max.x
+        )
+        bounds._max.y = Pointer(to=bvh.nodes[0].aabb._max.y).unsafe_gather(
+            offsets, live, bounds._max.y
+        )
+        bounds._max.z = Pointer(to=bvh.nodes[0].aabb._max.z).unsafe_gather(
+            offsets, live, bounds._max.z
+        )
+
+        return bounds
+
     def _collapse[
         FrontierFn: def(UInt32) -> Tuple[Array[UInt32, Self.width], Int],
         PackLeafFn: def(UInt32, UInt32) -> UInt32,
@@ -397,35 +434,24 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
 
         var node = WideBvhNode[Self.frame, Self.width]()
 
-        comptime for i in range(Self.width):
-            if i < p_size:
-                ref n = bvh.nodes[Int(pool[i])]
+        node.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
 
-                node.aabb._min.x[i] = n.aabb._min.x
-                node.aabb._min.y[i] = n.aabb._min.y
-                node.aabb._min.z[i] = n.aabb._min.z
+        # Leaf storage precedes recursive children, preserving packed offsets.
+        var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
+        for i in range(p_size):
+            ref n = bvh.nodes[Int(pool[i])]
+            if n.is_leaf():
+                packed_data[i] = encode_leaf_ref(
+                    pack_leaf_fn(n.first_item(), n.item_count)
+                )
 
-                node.aabb._max.x[i] = n.aabb._max.x
-                node.aabb._max.y[i] = n.aabb._max.y
-                node.aabb._max.z[i] = n.aabb._max.z
-
-        # Pack every leaf in this node before descending, preserving node-order
-        # leaf-block indices for field-major payload storage.
-        comptime for i in range(Self.width):
-            if i < p_size:
-                ref n = bvh.nodes[Int(pool[i])]
-                if n.is_leaf():
-                    node.data[i] = encode_leaf_ref(
-                        pack_leaf_fn(n.first_item(), n.item_count)
-                    )
-
-        comptime for i in range(Self.width):
-            if i < p_size:
-                ref n = bvh.nodes[Int(pool[i])]
-                if not n.is_leaf():
-                    node.data[i] = encode_internal_ref(
-                        self._collapse(bvh, pool[i], frontier_fn, pack_leaf_fn)
-                    )
+        for i in range(p_size):
+            ref n = bvh.nodes[Int(pool[i])]
+            if not n.is_leaf():
+                packed_data[i] = encode_internal_ref(
+                    self._collapse(bvh, pool[i], frontier_fn, pack_leaf_fn)
+                )
+        node.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
 
         self.nodes[wide_idx] = node^
         return UInt32(wide_idx)
@@ -452,23 +478,19 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
         var root = WideBvhNode[Self.frame, Self.width]()
         var task_bins = List[UInt32](capacity=Int(Self.width))
 
-        comptime for lane in range(Self.width):
-            if lane < p_size:
-                ref node = bvh.nodes[Int(pool[lane])]
-                root.aabb._min.x[lane] = node.aabb._min.x
-                root.aabb._min.y[lane] = node.aabb._min.y
-                root.aabb._min.z[lane] = node.aabb._min.z
-                root.aabb._max.x[lane] = node.aabb._max.x
-                root.aabb._max.y[lane] = node.aabb._max.y
-                root.aabb._max.z[lane] = node.aabb._max.z
-                if node.is_leaf():
-                    root.data[lane] = encode_leaf_ref(
-                        pack_leaf_fn(node.first_item(), node.item_count)
-                    )
-                else:
-                    var child_wide_idx = UInt32(len(task_bins) + 1)
-                    root.data[lane] = encode_internal_ref(child_wide_idx)
-                    task_bins.append(pool[lane])
+        root.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
+        var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
+        for lane in range(p_size):
+            ref node = bvh.nodes[Int(pool[lane])]
+            if node.is_leaf():
+                packed_data[lane] = encode_leaf_ref(
+                    pack_leaf_fn(node.first_item(), node.item_count)
+                )
+            else:
+                var child_wide_idx = UInt32(len(task_bins) + 1)
+                packed_data[lane] = encode_internal_ref(child_wide_idx)
+                task_bins.append(pool[lane])
+        root.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
 
         self.nodes[0] = root^
         var next_node = [UInt32(len(task_bins) + 1)]
@@ -504,38 +526,33 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
         var p_size = frontier[1]
         var node = WideBvhNode[Self.frame, Self.width]()
 
-        comptime for lane in range(Self.width):
-            if lane < p_size:
-                ref binary_node = bvh.nodes[Int(pool[lane])]
-                node.aabb._min.x[lane] = binary_node.aabb._min.x
-                node.aabb._min.y[lane] = binary_node.aabb._min.y
-                node.aabb._min.z[lane] = binary_node.aabb._min.z
-                node.aabb._max.x[lane] = binary_node.aabb._max.x
-                node.aabb._max.y[lane] = binary_node.aabb._max.y
-                node.aabb._max.z[lane] = binary_node.aabb._max.z
-                if binary_node.is_leaf():
-                    node.data[lane] = encode_leaf_ref(
-                        pack_leaf_fn(
-                            binary_node.first_item(), binary_node.item_count
-                        )
+        node.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
+        var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
+        for lane in range(p_size):
+            ref binary_node = bvh.nodes[Int(pool[lane])]
+            if binary_node.is_leaf():
+                packed_data[lane] = encode_leaf_ref(
+                    pack_leaf_fn(
+                        binary_node.first_item(), binary_node.item_count
                     )
+                )
 
-        comptime for lane in range(Self.width):
-            if lane < p_size:
-                ref binary_node = bvh.nodes[Int(pool[lane])]
-                if not binary_node.is_leaf():
-                    var child_wide_idx = Atomic.fetch_add[
-                        ordering=Ordering.relaxed
-                    ](next_node, UInt32(1))
-                    node.data[lane] = encode_internal_ref(child_wide_idx)
-                    self._collapse_parallel_subtree(
-                        bvh,
-                        pool[lane],
-                        child_wide_idx,
-                        frontier_fn,
-                        next_node,
-                        pack_leaf_fn,
-                    )
+        for lane in range(p_size):
+            ref binary_node = bvh.nodes[Int(pool[lane])]
+            if not binary_node.is_leaf():
+                var child_wide_idx = Atomic.fetch_add[
+                    ordering=Ordering.relaxed
+                ](next_node, UInt32(1))
+                packed_data[lane] = encode_internal_ref(child_wide_idx)
+                self._collapse_parallel_subtree(
+                    bvh,
+                    pool[lane],
+                    child_wide_idx,
+                    frontier_fn,
+                    next_node,
+                    pack_leaf_fn,
+                )
+        node.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
 
         self.nodes[Int(wide_idx)] = node^
 

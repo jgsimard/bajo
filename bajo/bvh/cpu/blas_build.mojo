@@ -2,6 +2,7 @@
 
 from max.algorithm import parallelize
 from std.memory import bitcast
+from std.sys.info import size_of, align_of
 
 from bajo.bvh.constants import (
     EMPTY_LANE,
@@ -24,10 +25,15 @@ from bajo.bvh.cpu.triangle_bvh import (
     _TriangleBuild,
 )
 from bajo.bvh.cpu.parallel import _worker_count
-from bajo.bvh.tagged_ref import decode_ref_index, is_leaf_ref
+from bajo.bvh.tagged_ref import (
+    decode_ref_index,
+    is_leaf_ref,
+    _BVH_LEAF_FLAG,
+    _BVH_INDEX_MASK,
+)
 from bajo.bvh.types import BlasDesc, BlasDescLayout, SphereLeafBlock
 from bajo.core.geometry import Sphere
-from bajo.bvh.wide_meta import _pack_wide_meta, wide_node_tile
+from bajo.bvh.wide_meta import _pack_wide_meta_lanes, wide_node_tile
 from bajo.core import Frame, Point3f32
 
 comptime CPU_BLAS_OUTER_PARALLEL_MIN_PRIMITIVES = 4096
@@ -54,16 +60,12 @@ def _store_wide_blas_node[
     fields.store[width=width]((WideNode.MAX_X, 0), node.aabb._max.x)
     fields.store[width=width]((WideNode.MAX_Y, 0), node.aabb._max.y)
     fields.store[width=width]((WideNode.MAX_Z, 0), node.aabb._max.z)
-    var packed_meta = SIMD[.uint32, width](EMPTY_LANE)
-    comptime for lane in range(width):
-        var data = node.data[lane]
-        if data != EMPTY_LANE:
-            if is_leaf_ref(data):
-                packed_meta[lane] = _pack_wide_meta(
-                    decode_ref_index(data), leaf_counts[lane]
-                )
-            else:
-                packed_meta[lane] = _pack_wide_meta(data, UInt32(0))
+    var leaf = (node.data & _BVH_LEAF_FLAG).ne(0)
+    var data = leaf.select(node.data & _BVH_INDEX_MASK, node.data)
+    var counts = node.data.eq(EMPTY_LANE).select(
+        SIMD[.uint32, width](EMPTY_LANE), leaf.select(leaf_counts, 0)
+    )
+    var packed_meta = _pack_wide_meta_lanes(data, counts)
     fields.store[width=width](
         (WideNode.META, 0), bitcast[.float32](packed_meta)
     )
@@ -94,12 +96,12 @@ def _pack_built_triangle_blas[
     def pack_node(node_idx: Int) {imm}:
         ref node = bvh.tree.nodes[node_idx]
         var leaf_counts = SIMD[.uint32, node_width](0)
-        comptime for lane in range(node_width):
-            var data = node.data[lane]
-            if data != EMPTY_LANE and is_leaf_ref(data):
-                leaf_counts[lane] = bvh.leaf_primitive_count(
-                    Int(decode_ref_index(data))
-                )
+        var leaf = node.data.ne(EMPTY_LANE) & (node.data & _BVH_LEAF_FLAG).ne(0)
+        if leaf.reduce_or():
+            var ids = leaf.select(node.data & _BVH_INDEX_MASK, 0).cast[.int64]()
+            leaf_counts = bvh.packed_leaf_counts.unsafe_ptr().unsafe_gather(
+                ids, leaf, leaf_counts
+            )
         _store_wide_blas_node(
             node, leaf_counts, nodes, UInt32(node_idx), node_f32_base
         )
@@ -316,14 +318,18 @@ def build_cpu_triangle_blas_set[
     .TRIANGLE, node_width, leaf_width
 ]:
     """Build one borrowed triangle mesh without an owning batch wrapper."""
+    var local_vertices = ImmSpan(
+        unsafe_ptr=vertices.unsafe_ptr().unsafe_bitcast[Point3f32[.LOCAL]](),
+        length=len(vertices),
+    )
     return _build_single_triangle_blas[
         node_width,
         leaf_width,
         method,
-        frame,
+        Frame.LOCAL,
         hploc_microleaf_size,
         use_dp_collapse,
-    ](vertices)
+    ](local_vertices)
 
 
 def build_cpu_triangle_blas_set[
@@ -338,6 +344,42 @@ def build_cpu_triangle_blas_set[
 ) -> CpuBlasSet[
     .TRIANGLE, node_width, leaf_width
 ]:
+    # Lists are only borrowed here: their headers and trivial geometry values
+    # have the same layout for every frame label. No owner is copied or moved.
+    comptime assert size_of[Point3f32[frame]]() == size_of[Point3f32[.LOCAL]]()
+    comptime assert (
+        align_of[Point3f32[frame]]() == align_of[Point3f32[.LOCAL]]()
+    )
+    comptime assert (
+        size_of[List[Point3f32[frame]]]() == size_of[List[Point3f32[.LOCAL]]]()
+    )
+    comptime assert (
+        align_of[List[Point3f32[frame]]]()
+        == align_of[List[Point3f32[.LOCAL]]]()
+    )
+    var local_sets = ImmSpan(
+        unsafe_ptr=vertex_sets.unsafe_ptr().unsafe_bitcast[
+            List[Point3f32[.LOCAL]]
+        ](),
+        length=len(vertex_sets),
+    )
+    return _build_triangle_blas_set_local[
+        node_width, leaf_width, method, hploc_microleaf_size, use_dp_collapse
+    ](local_sets)
+
+
+def _build_triangle_blas_set_local[
+    node_width: SIMDLength,
+    leaf_width: SIMDLength = node_width,
+    method: CpuBvhBuildMethod = .SAH,
+    hploc_microleaf_size: Int = 0,
+    use_dp_collapse: Bool = method != .LBVH,
+](
+    vertex_sets: ImmSpan[List[Point3f32[.LOCAL]], _],
+) -> CpuBlasSet[
+    .TRIANGLE, node_width, leaf_width
+]:
+    comptime frame = Frame.LOCAL
     debug_assert["safe", _use_compiler_assume=True](
         len(vertex_sets) > 0, "CPU BLAS batch must be nonempty"
     )
@@ -423,11 +465,7 @@ def _sphere_leaf_count[
     frame: Frame,
     width: SIMDLength,
 ](block: SphereLeafBlock[frame, width]) -> UInt32:
-    var count = UInt32(0)
-    comptime for lane in range(width):
-        if block.prim_indices[lane] != EMPTY_LANE:
-            count += 1
-    return count
+    return block.prim_indices.ne(EMPTY_LANE).cast[.uint32]().reduce_add()
 
 
 def _pack_built_sphere_blas[
@@ -555,6 +593,30 @@ def build_cpu_sphere_blas_set[
     method: CpuBvhBuildMethod = .SAH,
     frame: Frame = .LOCAL,
 ](sphere_sets: ImmSpan[List[Sphere[frame]], _],) -> CpuBlasSet[.SPHERE, width]:
+    # Lists are only borrowed here: their headers and trivial geometry values
+    # have the same layout for every frame label. No owner is copied or moved.
+    comptime assert size_of[Sphere[frame]]() == size_of[Sphere[.LOCAL]]()
+    comptime assert align_of[Sphere[frame]]() == align_of[Sphere[.LOCAL]]()
+    comptime assert (
+        size_of[List[Sphere[frame]]]() == size_of[List[Sphere[.LOCAL]]]()
+    )
+    comptime assert (
+        align_of[List[Sphere[frame]]]() == align_of[List[Sphere[.LOCAL]]]()
+    )
+    var local_sets = ImmSpan(
+        unsafe_ptr=sphere_sets.unsafe_ptr().unsafe_bitcast[
+            List[Sphere[.LOCAL]]
+        ](),
+        length=len(sphere_sets),
+    )
+    return _build_sphere_blas_set_local[width, method](local_sets)
+
+
+def _build_sphere_blas_set_local[
+    width: SIMDLength,
+    method: CpuBvhBuildMethod = .SAH,
+](sphere_sets: ImmSpan[List[Sphere[.LOCAL]], _],) -> CpuBlasSet[.SPHERE, width]:
+    comptime frame = Frame.LOCAL
     debug_assert["safe", _use_compiler_assume=True](
         len(sphere_sets) > 0, "CPU BLAS batch must be nonempty"
     )

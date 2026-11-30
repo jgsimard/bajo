@@ -5,7 +5,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from bajo.bvh.constants import PrimitiveKind, WideNode
 from bajo.bvh.gpu.blas_desc import enqueue_segmented_blas_descriptors
 from bajo.bvh.gpu.blas_storage import GpuBlasSet, GpuBvhLayout
-from bajo.bvh.gpu.builder.binary_builder import GpuBvhBuildMethod
 from bajo.bvh.gpu.builder.segmented_build import GpuSegmentedWideBuildTicket
 from bajo.bvh.gpu.wide_layout import (
     enqueue_compact_segmented_buffer,
@@ -15,19 +14,13 @@ from bajo.bvh.gpu.wide_layout import (
 def finalize_ordinary_wide_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
-    build_method: GpuBvhBuildMethod,
     kind: PrimitiveKind,
     layout: GpuBvhLayout,
     leaf_record_stride: Int,
 ](
     mut ctx: DeviceContext,
     var hierarchy: GpuSegmentedWideBuildTicket[
-        node_width,
-        leaf_width,
-        Int(leaf_width),
-        build_method,
-        True,
-        False,
+        node_width, leaf_width, Int(leaf_width), True
     ],
     var leaf_workspace: DeviceBuffer[.float32],
 ) raises -> GpuBlasSet[kind, layout, node_width, leaf_width]:

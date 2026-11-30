@@ -26,7 +26,6 @@ struct GpuBinaryDiagnosticBuild[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     max_leaf_size: Int,
-    method: GpuBvhBuildMethod,
     pack_subtrees: Bool,
 ]:
     """Completed segmented build retained for validation."""
@@ -35,12 +34,7 @@ struct GpuBinaryDiagnosticBuild[
         Self.node_width, Self.leaf_width, Self.max_leaf_size
     ]
     var build: GpuSegmentedWideBuildTicket[
-        Self.node_width,
-        Self.leaf_width,
-        Self.max_leaf_size,
-        Self.method,
-        Self.pack_subtrees,
-        False,
+        Self.node_width, Self.leaf_width, Self.max_leaf_size, Self.pack_subtrees
     ]
 
 
@@ -55,7 +49,7 @@ def build_bounds_bvh_for_diagnostics[
     leaf_bounds: DeviceBuffer[.float32],
     leaf_payloads: DeviceBuffer[.uint32],
 ) raises -> GpuBinaryDiagnosticBuild[
-    node_width, leaf_width, max_leaf_size, method, pack_subtrees
+    node_width, leaf_width, max_leaf_size, pack_subtrees
 ]:
     """Build both final wide data and the diagnostic binary intermediate."""
     var leaf_count = len(leaf_payloads)
@@ -73,7 +67,7 @@ def build_bounds_bvh_for_diagnostics[
     build.wait(ctx)
     var wide = build.wide.single_segment_view()
     return GpuBinaryDiagnosticBuild[
-        node_width, leaf_width, max_leaf_size, method, pack_subtrees
+        node_width, leaf_width, max_leaf_size, pack_subtrees
     ](wide^, build^)
 
 

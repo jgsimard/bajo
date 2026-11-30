@@ -1,7 +1,7 @@
 from layout import Coord, TileTensor, row_major
 from std.atomic import Atomic, Ordering
 from max.gpu import global_idx
-from std.math import ceil, ceildiv, floor, fma, clamp, max, min
+from std.math import ceil, ceildiv, floor, fma, clamp, max, min, iota
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -104,36 +104,48 @@ def _inverse_scale_from_exponent(exponent: UInt32) -> Float32:
 
 
 def _quantize_lower[
-    use_inverse: Bool = False
+    use_inverse: Bool = False, width: SIMDLength = 1
 ](
-    value: Float32, start: Float32, scale: Float32, inverse_scale: Float32 = 0
-) -> UInt32:
-    var scaled: Float32
+    value: SIMD[.float32, width],
+    start: Float32,
+    scale: Float32,
+    inverse_scale: Float32 = 0,
+) -> SIMD[.uint32, width]:
+    var scaled: SIMD[.float32, width]
     comptime if use_inverse:
         scaled = (value - start) * inverse_scale
     else:
         scaled = (value - start) / scale
-    # Clamp before conversion: the byte range only needs a 32-bit integer.
-    var q = UInt32(clamp(floor(scaled), Float32(0), Float32(255)))
-    if fma(Float32(q), scale, start) > value and q > 0:
-        q -= 1
-    return UInt32(q)
+    # Clamp before conversion, then correct decoded bounds conservatively.
+    var q = clamp(floor(scaled), Float32(0), Float32(255)).cast[.uint32]()
+    var decoded = fma(
+        q.cast[.float32](),
+        SIMD[.float32, width](scale),
+        SIMD[.float32, width](start),
+    )
+    return q - (decoded.gt(value) & q.gt(0)).cast[.uint32]()
 
 
 def _quantize_upper[
-    use_inverse: Bool = False
+    use_inverse: Bool = False, width: SIMDLength = 1
 ](
-    value: Float32, start: Float32, scale: Float32, inverse_scale: Float32 = 0
-) -> UInt32:
-    var scaled: Float32
+    value: SIMD[.float32, width],
+    start: Float32,
+    scale: Float32,
+    inverse_scale: Float32 = 0,
+) -> SIMD[.uint32, width]:
+    var scaled: SIMD[.float32, width]
     comptime if use_inverse:
         scaled = (value - start) * inverse_scale
     else:
         scaled = (value - start) / scale
-    var q = UInt32(clamp(ceil(scaled), Float32(0), Float32(255)))
-    if fma(Float32(q), scale, start) < value and q < 255:
-        q += 1
-    return UInt32(q)
+    var q = clamp(ceil(scaled), Float32(0), Float32(255)).cast[.uint32]()
+    var decoded = fma(
+        q.cast[.float32](),
+        SIMD[.float32, width](scale),
+        SIMD[.float32, width](start),
+    )
+    return q + (decoded.lt(value) & q.lt(255)).cast[.uint32]()
 
 
 def _unary_triangle_count(count: UInt32) -> UInt32:
@@ -275,24 +287,21 @@ def _encode_cwbvh8_node[
         layout=CWBVH_QUANTIZED_LAYOUT,
     )
     comptime for plane in range(6):
-        var quantized = SIMD[.uint8, CWBVH_WIDTH](0)
-        comptime for lane in range(CWBVH_WIDTH):
-            var q = UInt32(0)
-            if _wide_meta_count(metadata[lane]) != EMPTY_LANE:
-                comptime match plane:
-                    case 0:
-                        q = _quantize_lower(min_x[lane], lo_x, scale_x)
-                    case 1:
-                        q = _quantize_lower(min_y[lane], lo_y, scale_y)
-                    case 2:
-                        q = _quantize_lower(min_z[lane], lo_z, scale_z)
-                    case 3:
-                        q = _quantize_upper(max_x[lane], lo_x, scale_x)
-                    case 4:
-                        q = _quantize_upper(max_y[lane], lo_y, scale_y)
-                    case _:
-                        q = _quantize_upper(max_z[lane], lo_z, scale_z)
-            quantized[lane] = UInt8(q)
+        var q: SIMD[.uint32, CWBVH_WIDTH]
+        comptime match plane:
+            case 0:
+                q = _quantize_lower(valid.select(min_x, lo_x), lo_x, scale_x)
+            case 1:
+                q = _quantize_lower(valid.select(min_y, lo_y), lo_y, scale_y)
+            case 2:
+                q = _quantize_lower(valid.select(min_z, lo_z), lo_z, scale_z)
+            case 3:
+                q = _quantize_upper(valid.select(max_x, lo_x), lo_x, scale_x)
+            case 4:
+                q = _quantize_upper(valid.select(max_y, lo_y), lo_y, scale_y)
+            case _:
+                q = _quantize_upper(valid.select(max_z, lo_z), lo_z, scale_z)
+        var quantized = valid.select(q, 0).cast[.uint8]()
         var packed = bitcast[.uint32, 2](quantized)
         quantized_planes.store[width=2, alignment=4](Coord(plane, 0), packed)
 
@@ -600,53 +609,56 @@ def _intersect_cwbvh8_node_tasks[
             near_z4 = qhi_z4
             far_z4 = qlo_z4
 
-        comptime for packed_lane in range(4):
-            comptime lane = group * 4 + packed_lane
-            var meta_byte = _packed_byte(meta4, packed_lane)
-            var tnear_x = fma(
-                Float32(_packed_byte(near_x4, packed_lane)),
-                idir_x,
-                origin_x,
-            )
-            var tnear_y = fma(
-                Float32(_packed_byte(near_y4, packed_lane)),
-                idir_y,
-                origin_y,
-            )
-            var tnear_z = fma(
-                Float32(_packed_byte(near_z4, packed_lane)),
-                idir_z,
-                origin_z,
-            )
-            var tfar_x = fma(
-                Float32(_packed_byte(far_x4, packed_lane)),
-                idir_x,
-                origin_x,
-            )
-            var tfar_y = fma(
-                Float32(_packed_byte(far_y4, packed_lane)),
-                idir_y,
-                origin_y,
-            )
-            var tfar_z = fma(
-                Float32(_packed_byte(far_z4, packed_lane)),
-                idir_z,
-                origin_z,
-            )
-            # Native min/max lowers to GPU min/max instructions, avoiding
-            # compare/select pairs for each finite decoded slab endpoint.
-            var tnear = max(max(tnear_x, tnear_y), max(tnear_z, t_min))
-            var tfar = min(min(tfar_x, tfar_y), min(tfar_z, t_max))
-            # Compute every slot's slab endpoints and predicate only its task
-            # mask. Empty metadata contributes zero, even if its bounds hit.
-            var bit_index = meta_byte & UInt32(0x1F)
-            var internal = (imask & (UInt32(1) << UInt32(lane))) != 0
-            bit_index ^= octant_inverse if internal else UInt32(0)
-            var unary_mask = meta_byte >> UInt32(5)
-            comptime if max_leaf_size == 1:
-                unary_mask = UInt32(meta_byte != 0)
-            var child_mask = unary_mask << bit_index
-            hitmask |= child_mask if tnear <= tfar else UInt32(0)
+        # Intersect the four bytes of each packed word together. Keeping two
+        # groups preserves the original packed loads and limits live vectors.
+        var meta = bitcast[.uint8, 4](meta4).cast[.uint32]()
+        var tnear_x = fma(
+            bitcast[.uint8, 4](near_x4).cast[.float32](),
+            SIMD[.float32, 4](idir_x),
+            SIMD[.float32, 4](origin_x),
+        )
+        var tnear_y = fma(
+            bitcast[.uint8, 4](near_y4).cast[.float32](),
+            SIMD[.float32, 4](idir_y),
+            SIMD[.float32, 4](origin_y),
+        )
+        var tnear_z = fma(
+            bitcast[.uint8, 4](near_z4).cast[.float32](),
+            SIMD[.float32, 4](idir_z),
+            SIMD[.float32, 4](origin_z),
+        )
+        var tfar_x = fma(
+            bitcast[.uint8, 4](far_x4).cast[.float32](),
+            SIMD[.float32, 4](idir_x),
+            SIMD[.float32, 4](origin_x),
+        )
+        var tfar_y = fma(
+            bitcast[.uint8, 4](far_y4).cast[.float32](),
+            SIMD[.float32, 4](idir_y),
+            SIMD[.float32, 4](origin_y),
+        )
+        var tfar_z = fma(
+            bitcast[.uint8, 4](far_z4).cast[.float32](),
+            SIMD[.float32, 4](idir_z),
+            SIMD[.float32, 4](origin_z),
+        )
+        var tnear = max(
+            max(tnear_x, tnear_y), max(tnear_z, SIMD[.float32, 4](t_min))
+        )
+        var tfar = min(
+            min(tfar_x, tfar_y), min(tfar_z, SIMD[.float32, 4](t_max))
+        )
+        var lanes = iota[.uint32, 4]() + UInt32(group * 4)
+        var internal = (
+            SIMD[.uint32, 4](imask) & (SIMD[.uint32, 4](1) << lanes)
+        ).ne(0)
+        var bit_index = (meta & UInt32(0x1F)) ^ internal.select(
+            SIMD[.uint32, 4](octant_inverse), 0
+        )
+        var unary_mask = meta >> UInt32(5)
+        comptime if max_leaf_size == 1:
+            unary_mask = meta.ne(0).cast[.uint32]()
+        hitmask |= tnear.le(tfar).select(unary_mask << bit_index, 0).reduce_or()
 
     return Cwbvh8NodeTasks(
         child_tri_meta_u32[0],

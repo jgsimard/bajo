@@ -1,7 +1,8 @@
 from std.bit import bit_reverse
 from std.builtin.globals import global_constant
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
-from std.math import cos, floor, pi, sin, sqrt, cbrt
+from std.math import cos, floor, pi, sin, sqrt, cbrt, iota
+from std.sys.info import is_gpu
 
 from bajo.core import Vec3, dot, Frame
 from bajo.core.zsobol import (
@@ -117,6 +118,78 @@ def _u32_to_unit_float[
     return (value >> UInt32(8)).cast[.float32]() * Float32(5.960464477539063e-8)
 
 
+# Direction columns for the degree-two and degree-three Sobol polynomials.
+comptime _SOBOL_COLUMNS_2 = SIMD[.uint32, 32](
+    0x80000000,
+    0xC0000000,
+    0x60000000,
+    0x90000000,
+    0xE8000000,
+    0x5C000000,
+    0x8E000000,
+    0xC5000000,
+    0x68800000,
+    0x9CC00000,
+    0xEE600000,
+    0x55900000,
+    0x80680000,
+    0xC09C0000,
+    0x60EE0000,
+    0x90550000,
+    0xE8808000,
+    0x5CC0C000,
+    0x8E606000,
+    0xC5909000,
+    0x6868E800,
+    0x9C9C5C00,
+    0xEEEE8E00,
+    0x5555C500,
+    0x8000E880,
+    0xC0005CC0,
+    0x60008E60,
+    0x9000C590,
+    0xE8006868,
+    0x5C009C9C,
+    0x8E00EEEE,
+    0xC5005555,
+)
+
+comptime _SOBOL_COLUMNS_3 = SIMD[.uint32, 32](
+    0x80000000,
+    0xC0000000,
+    0x20000000,
+    0x50000000,
+    0xF8000000,
+    0x74000000,
+    0xA2000000,
+    0x93000000,
+    0xD8800000,
+    0x25400000,
+    0x59E00000,
+    0xE6D00000,
+    0x78080000,
+    0xB40C0000,
+    0x82020000,
+    0xC3050000,
+    0x208F8000,
+    0x51474000,
+    0xFBEA2000,
+    0x75D93000,
+    0xA0858800,
+    0x914E5400,
+    0xDBE79E00,
+    0x25DB6D00,
+    0x58800080,
+    0xE54000C0,
+    0x79E00020,
+    0xB6D00050,
+    0x800800F8,
+    0xC00C0074,
+    0x200200A2,
+    0x50050093,
+)
+
+
 @inline(.always)
 def _sobol_bits[
     length: SIMDLength = 1
@@ -128,26 +201,73 @@ def _sobol_bits[
         return bit_reverse(index)
 
     if dim == 1:
-        var direction = UInt32(0x80000000)
-        comptime for bit in range(32):
-            result ^= (
-                (index & (UInt32(1) << UInt32(bit)))
-                .ne(0)
-                .select(direction, UInt32(0))
+        # Apply the binary Pascal transform to all 32 index bits in parallel.
+        # Each stage folds upper subset bits into lower subset bits; reversing
+        # the result gives the same XOR of direction numbers as 32 iterations.
+        var bits = index
+        bits ^= (bits >> UInt32(1)) & UInt32(0x55555555)
+        bits ^= (bits >> UInt32(2)) & UInt32(0x33333333)
+        bits ^= (bits >> UInt32(4)) & UInt32(0x0F0F0F0F)
+        bits ^= (bits >> UInt32(8)) & UInt32(0x00FF00FF)
+        bits ^= (bits >> UInt32(16)) & UInt32(0x0000FFFF)
+        return bit_reverse(bits)
+
+    comptime if length == 1:
+        # Fold groups of direction columns in parallel, limiting live vectors
+        # on scalar GPU threads while avoiding 32 separate scalar expansions.
+        comptime for group in range(4):
+            var selected = (
+                SIMD[.uint32, 8](index[0])
+                & (
+                    SIMD[.uint32, 8](1)
+                    << (iota[.uint32, 8]() + UInt32(group * 8))
+                )
+            ).ne(0)
+            var columns = (
+                _SOBOL_COLUMNS_2.slice[8, offset=group * 8]() if dim
+                == 2 else _SOBOL_COLUMNS_3.slice[8, offset=group * 8]()
             )
-            direction ^= direction >> UInt32(1)
+            var values = selected.select(columns, 0)
+            var x4 = values.slice[4]() ^ values.slice[4, offset=4]()
+            var x2 = x4.slice[2]() ^ x4.slice[2, offset=2]()
+            result ^= x2[0] ^ x2[1]
         return result
 
-    if dim == 2:
-        # Primitive polynomial x^2 + x + 1, initial values (1, 3).
-        var previous_2 = UInt32(0x80000000)
-        var previous_1 = UInt32(0xC0000000)
+    else:
+        if dim == 2:
+            # Primitive polynomial x^2 + x + 1, initial values (1, 3).
+            var previous_2 = UInt32(0x80000000)
+            var previous_1 = UInt32(0xC0000000)
+            comptime for bit in range(32):
+                var direction = previous_2
+                if bit == 1:
+                    direction = previous_1
+                elif bit >= 2:
+                    direction = (
+                        previous_2 ^ (previous_2 >> UInt32(2)) ^ previous_1
+                    )
+                    previous_2 = previous_1
+                    previous_1 = direction
+                result ^= (
+                    (index & (UInt32(1) << UInt32(bit)))
+                    .ne(0)
+                    .select(direction, UInt32(0))
+                )
+            return result
+
+        # Primitive polynomial x^3 + x + 1, initial values (1, 3, 1).
+        var previous_3 = UInt32(0x80000000)
+        var previous_2 = UInt32(0xC0000000)
+        var previous_1 = UInt32(0x20000000)
         comptime for bit in range(32):
-            var direction = previous_2
+            var direction = previous_3
             if bit == 1:
+                direction = previous_2
+            elif bit == 2:
                 direction = previous_1
-            elif bit >= 2:
-                direction = previous_2 ^ (previous_2 >> UInt32(2)) ^ previous_1
+            elif bit >= 3:
+                direction = previous_3 ^ (previous_3 >> UInt32(3)) ^ previous_2
+                previous_3 = previous_2
                 previous_2 = previous_1
                 previous_1 = direction
             result ^= (
@@ -156,28 +276,6 @@ def _sobol_bits[
                 .select(direction, UInt32(0))
             )
         return result
-
-    # Primitive polynomial x^3 + x + 1, initial values (1, 3, 1).
-    var previous_3 = UInt32(0x80000000)
-    var previous_2 = UInt32(0xC0000000)
-    var previous_1 = UInt32(0x20000000)
-    comptime for bit in range(32):
-        var direction = previous_3
-        if bit == 1:
-            direction = previous_2
-        elif bit == 2:
-            direction = previous_1
-        elif bit >= 3:
-            direction = previous_3 ^ (previous_3 >> UInt32(3)) ^ previous_2
-            previous_3 = previous_2
-            previous_2 = previous_1
-            previous_1 = direction
-        result ^= (
-            (index & (UInt32(1) << UInt32(bit)))
-            .ne(0)
-            .select(direction, UInt32(0))
-        )
-    return result
 
 
 @inline(.always)
@@ -477,31 +575,56 @@ struct Rng[length: SIMDLength = 1]:
 
     @inline(.always)
     def _step_uniform(mut self) -> Array[SIMD[.float32, Self.length], 4]:
-        var words = self._counter.copy()
-        var key = self._key
+        # Philox multiplies words 0 and 2 independently. Keep that pair, and
+        # the complementary words 1 and 3, in two wide SIMD values.
+        var even = self._counter[0].join(self._counter[2])
+        var odd = self._counter[1].join(self._counter[3])
+        var key = SIMD[.uint32, Self.length](self._key[0]).join(
+            SIMD[.uint32, Self.length](self._key[1])
+        )
+        var multipliers = SIMD[.uint64, Self.length](0xD2511F53).join(
+            SIMD[.uint64, Self.length](0xCD9E8D57)
+        )
+        var increments = SIMD[.uint32, Self.length](0x9E3779B9).join(
+            SIMD[.uint32, Self.length](0xBB67AE85)
+        )
         comptime for round in range(10):
-            var a = words[0].cast[.uint64]() * UInt64(0xD2511F53)
-            var b = words[2].cast[.uint64]() * UInt64(0xCD9E8D57)
-            words = [
-                (b >> UInt64(32)).cast[.uint32]() ^ words[1] ^ key[0],
-                b.cast[.uint32](),
-                (a >> UInt64(32)).cast[.uint32]() ^ words[3] ^ key[1],
-                a.cast[.uint32](),
-            ]
-            key += SIMD[.uint32, 2](0x9E3779B9, 0xBB67AE85)
+            var product = even.cast[.uint64]() * multipliers
+            var high = (product >> UInt64(32)).cast[.uint32]()
+            var low = product.cast[.uint32]()
+            var next_even = (
+                high.slice[Int(Self.length), offset=Int(Self.length)]().join(
+                    high.slice[Int(Self.length)]()
+                )
+                ^ odd
+                ^ key
+            )
+            odd = low.slice[Int(Self.length), offset=Int(Self.length)]().join(
+                low.slice[Int(Self.length)]()
+            )
+            even = next_even
+            key += increments
         self._counter[0] += UInt32(1)
         var carry = self._counter[0].eq(0)
         comptime for word in range(1, 4):
             self._counter[word] += carry.cast[.uint32]()
             carry &= self._counter[word].eq(0)
-        return Array[SIMD[.float32, Self.length], 4](
-            fill_with=lambda (word: Int) -> SIMD[.float32, Self.length]: (
-                (words[word] & UInt32(0x7FFFFFFF)).cast[.float32]()
-                * Float32(4.6566127342e-10)
-            )
+        var a = (even & UInt32(0x7FFFFFFF)).cast[.float32]() * Float32(
+            4.6566127342e-10
         )
+        var b = (odd & UInt32(0x7FFFFFFF)).cast[.float32]() * Float32(
+            4.6566127342e-10
+        )
+        return [
+            a.slice[Int(Self.length)](),
+            b.slice[Int(Self.length)](),
+            a.slice[Int(Self.length), offset=Int(Self.length)](),
+            b.slice[Int(Self.length), offset=Int(Self.length)](),
+        ]
 
-    @inline(.always)
+    # CPU callers can share this large dispatcher. GPU kernels retain forced
+    # inlining to avoid device calls and their register/stack overhead.
+    @inline(InlineLevel.always if is_gpu() else InlineLevel.automatic)
     def f32(
         mut self, lower_bound: Float32 = 0, upper_bound: Float32 = 1
     ) -> SIMD[.float32, Self.length]:

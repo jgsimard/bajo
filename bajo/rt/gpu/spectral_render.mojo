@@ -188,7 +188,7 @@ def _shade[
     var stage = wavefront_rng_stage(bounce)
     var seed = path_stage_seed(sampling, path.path_id, stage)
     comptime if Integrator.uses_direct_lighting[integrator]:
-        var light = sample_spectral_light[integrator](
+        var light = sample_spectral_light(
             path,
             ray,
             hit.t,

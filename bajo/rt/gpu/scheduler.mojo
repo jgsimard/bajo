@@ -1,13 +1,15 @@
 """Shared GPU render submission, chunking, and ping-pong queue selection."""
 
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.sys.info import CompilationTarget
 from bajo.rt.render_types import RenderSettings, SamplingConfig
-from bajo.rt.material_types import Integrator
+from bajo.bvh.constants import PrimitiveKind
+from bajo.rt.gpu.materials import GpuRtMaterials
+from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.film import FilmResponse
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.gpu.resources import (
     GpuRtRenderTarget,
-    _enqueue_gpu_primary,
     _enqueue_gpu_resolve,
 )
 from bajo.rt.gpu.wavefront_contract import (
@@ -47,26 +49,91 @@ def gpu_rt_bounce_queue_view(
     )
 
 
+@fieldwise_init
+struct _GpuRtSubmissionScene(Copyable):
+    """Borrow geometry-independent host inputs during synchronous submission.
+
+    Callbacks finish before submission returns. The caller retains the scene
+    and its device allocations while the enqueued GPU work is in flight.
+    """
+
+    var view: GpuRtSceneView
+    var materials: Pointer[GpuRtMaterials, ImmUntrackedOrigin]
+    var uniform_sampling_kind: PrimitiveKind
+
+
+comptime _PrimaryQueueCallback[accelerator: CompilationTarget] = def(
+    DeviceContext[accelerator],
+    mut GpuRtRenderTarget,
+    GpuRtSamplingConfig,
+    Int,
+    Int,
+) raises thin -> None
+
+comptime _PrimaryBounceCallback[accelerator: CompilationTarget] = def(
+    DeviceContext[accelerator],
+    GpuWavefrontArena,
+    DeviceBuffer[.float32],
+    _GpuRtSubmissionScene,
+    DeviceBuffer[.uint32],
+    DeviceBuffer[.float32],
+    DeviceBuffer[.uint32],
+    DeviceBuffer[.float32],
+    Int,
+    Int,
+    Int,
+    Int,
+    GpuRtSamplingConfig,
+) raises thin -> None
+
+comptime _BounceCallback[accelerator: CompilationTarget] = def(
+    DeviceContext[accelerator],
+    GpuWavefrontArena,
+    _GpuRtSubmissionScene,
+    DeviceBuffer[.uint32],
+    DeviceBuffer[.float32],
+    DeviceBuffer[.uint32],
+    DeviceBuffer[.float32],
+    GpuRtSamplingConfig,
+    UInt32,
+    Bool,
+) raises thin -> None
+
+
+@fieldwise_init
+struct _GpuRtSubmission[accelerator: CompilationTarget](Copyable):
+    var scene: _GpuRtSubmissionScene
+    var primary_queue: _PrimaryQueueCallback[Self.accelerator]
+    var primary_bounce: _PrimaryBounceCallback[Self.accelerator]
+    var bounce: _BounceCallback[Self.accelerator]
+    var path_tracing: Bool
+    var direct_lighting: Bool
+    var lean_primary: Bool
+
+
+comptime _ChunkCallback[accelerator: CompilationTarget] = def(
+    DeviceContext[accelerator],
+    mut GpuRtRenderTarget,
+    _GpuRtSubmission[accelerator],
+    RenderSettings,
+    GpuRtSamplingConfig,
+    FilmResponse,
+    Int,
+    Int,
+) raises thin -> None
+
+
+@inline(.never)
 def enqueue_gpu_chunks[
-    Scene: AnyType,
-    //,
-    chunk_fn: def(
-        DeviceContext,
-        mut GpuRtRenderTarget,
-        Scene,
-        RenderSettings,
-        GpuRtSamplingConfig,
-        FilmResponse,
-        Int,
-        Int,
-    ) raises thin -> None,
-    spectral: Bool = False,
+    accelerator: CompilationTarget
 ](
-    ctx: DeviceContext,
+    ctx: DeviceContext[accelerator],
     mut target: GpuRtRenderTarget,
-    scene: Scene,
+    submission: _GpuRtSubmission[accelerator],
     settings: RenderSettings,
+    chunk_callback: _ChunkCallback[accelerator],
     sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
+    spectral: Bool = False,
 ) raises:
     """Validate and submit complete-pixel chunks through one transport callback.
     """
@@ -76,80 +143,56 @@ def enqueue_gpu_chunks[
     fixed_sampling.filter = target.filter.view()
     var sampling = GpuRtSamplingConfig(fixed_sampling, sample_offset)
     var film = settings.film.copy()
-    comptime if spectral:
+    if spectral:
         film = film.prepared_spectral()
     for sample_begin in range(0, target.sample_count, target.arena.capacity):
         var count = min(
             target.arena.capacity, target.sample_count - sample_begin
         )
-        chunk_fn(
-            ctx, target, scene, settings, sampling, film, sample_begin, count
+        chunk_callback(
+            ctx,
+            target,
+            submission,
+            settings,
+            sampling,
+            film,
+            sample_begin,
+            count,
         )
 
 
+@inline(.never)
 def _enqueue_gpu_rgb_chunk[
-    Scene: AnyType,
-    //,
-    integrator: Integrator,
-    primary_bounce_fn: def(
-        DeviceContext,
-        GpuWavefrontArena,
-        DeviceBuffer[.float32],
-        Scene,
-        DeviceBuffer[.uint32],
-        DeviceBuffer[.float32],
-        DeviceBuffer[.uint32],
-        DeviceBuffer[.float32],
-        Int,
-        Int,
-        Int,
-        Int,
-        GpuRtSamplingConfig,
-    ) raises thin -> None,
-    bounce_fn: def(
-        DeviceContext,
-        GpuWavefrontArena,
-        Scene,
-        DeviceBuffer[.uint32],
-        DeviceBuffer[.float32],
-        DeviceBuffer[.uint32],
-        DeviceBuffer[.float32],
-        GpuRtSamplingConfig,
-        UInt32,
-        Bool,
-    ) raises thin -> None,
+    accelerator: CompilationTarget
 ](
-    ctx: DeviceContext,
+    ctx: DeviceContext[accelerator],
     mut target: GpuRtRenderTarget,
-    scene: Scene,
+    submission: _GpuRtSubmission[accelerator],
     settings: RenderSettings,
     sampling: GpuRtSamplingConfig,
     film: FilmResponse,
     sample_begin: Int,
     chunk_sample_count: Int,
 ) raises:
-    comptime if integrator == Integrator.PATH:
+    if submission.lean_primary:
         # The register-heavier fused primary traversal loses on PATH.
         # Keep its lean primary queue producer and start tracing at zero.
-        _enqueue_gpu_primary[integrator](
+        submission.primary_queue(
             ctx, target, sampling, sample_begin, chunk_sample_count
         )
     else:
-        if (
-            Integrator.uses_direct_lighting[integrator]
-            and settings.max_depth == 0
-        ):
-            _enqueue_gpu_primary[integrator](
+        if submission.direct_lighting and settings.max_depth == 0:
+            submission.primary_queue(
                 ctx, target, sampling, sample_begin, chunk_sample_count
             )
         else:
             target.arena.sample_base = UInt32(sample_begin)
             enqueue_wavefront_begin(ctx, target.arena, chunk_sample_count)
-            primary_bounce_fn(
+            submission.primary_bounce(
                 ctx,
                 target.arena,
                 target.camera,
-                scene,
+                submission.scene,
                 target.arena.path_a.path_ids,
                 target.arena.path_a.fields,
                 target.arena.path_b.path_ids,
@@ -161,17 +204,17 @@ def _enqueue_gpu_rgb_chunk[
                 sampling,
             )
             enqueue_wavefront_advance(ctx, target.arena)
-    comptime if Integrator.is_path_tracing[integrator]:
-        var first_bounce = 0 if integrator == .PATH else 1
+    if submission.path_tracing:
+        var first_bounce = 0 if submission.lean_primary else 1
         if settings.max_depth == 0:
             first_bounce = 0
         for bounce in range(first_bounce, settings.max_depth + 1):
             ref source = gpu_rt_source_queue(target.arena, bounce)
             ref destination = gpu_rt_destination_queue(target.arena, bounce)
-            bounce_fn(
+            submission.bounce(
                 ctx,
                 target.arena,
-                scene,
+                submission.scene,
                 source.path_ids,
                 source.fields,
                 destination.path_ids,

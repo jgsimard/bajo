@@ -274,35 +274,42 @@ def _write_direct_cwbvh8_node[
     var inverse_x = _inverse_scale_from_exponent(exponent_x)
     var inverse_y = _inverse_scale_from_exponent(exponent_y)
     var inverse_z = _inverse_scale_from_exponent(exponent_z)
-    # Quantize all six coordinates while one child's bounds are live. This
-    # shares the occupied-child guard across planes and shortens bounds use.
-    var q_lx = SIMD[.uint8, 8](0)
-    var q_ly = SIMD[.uint8, 8](0)
-    var q_lz = SIMD[.uint8, 8](0)
-    var q_ux = SIMD[.uint8, 8](0)
-    var q_uy = SIMD[.uint8, 8](0)
-    var q_uz = SIMD[.uint8, 8](0)
+    # Quantize each plane as one masked SIMD operation across child slots.
+    var min_x = SIMD[.float32, 8](lo_x)
+    var min_y = SIMD[.float32, 8](lo_y)
+    var min_z = SIMD[.float32, 8](lo_z)
+    var max_x = SIMD[.float32, 8](lo_x)
+    var max_y = SIMD[.float32, 8](lo_y)
+    var max_z = SIMD[.float32, 8](lo_z)
+    var valid = SIMD[.bool, 8](fill=False)
     comptime for lane in range(8):
-        if child_counts[lane] != EMPTY_LANE:
-            var bounds = child_bounds[lane]
-            q_lx[lane] = UInt8(
-                _quantize_lower[True](bounds._min.x, lo_x, scale_x, inverse_x)
-            )
-            q_ly[lane] = UInt8(
-                _quantize_lower[True](bounds._min.y, lo_y, scale_y, inverse_y)
-            )
-            q_lz[lane] = UInt8(
-                _quantize_lower[True](bounds._min.z, lo_z, scale_z, inverse_z)
-            )
-            q_ux[lane] = UInt8(
-                _quantize_upper[True](bounds._max.x, lo_x, scale_x, inverse_x)
-            )
-            q_uy[lane] = UInt8(
-                _quantize_upper[True](bounds._max.y, lo_y, scale_y, inverse_y)
-            )
-            q_uz[lane] = UInt8(
-                _quantize_upper[True](bounds._max.z, lo_z, scale_z, inverse_z)
-            )
+        var bounds = child_bounds[lane]
+        var occupied = child_counts[lane] != EMPTY_LANE
+        valid[lane] = occupied
+        min_x[lane] = bounds._min.x if occupied else lo_x
+        min_y[lane] = bounds._min.y if occupied else lo_y
+        min_z[lane] = bounds._min.z if occupied else lo_z
+        max_x[lane] = bounds._max.x if occupied else lo_x
+        max_y[lane] = bounds._max.y if occupied else lo_y
+        max_z[lane] = bounds._max.z if occupied else lo_z
+    var q_lx = valid.select(
+        _quantize_lower[True](min_x, lo_x, scale_x, inverse_x), 0
+    ).cast[.uint8]()
+    var q_ly = valid.select(
+        _quantize_lower[True](min_y, lo_y, scale_y, inverse_y), 0
+    ).cast[.uint8]()
+    var q_lz = valid.select(
+        _quantize_lower[True](min_z, lo_z, scale_z, inverse_z), 0
+    ).cast[.uint8]()
+    var q_ux = valid.select(
+        _quantize_upper[True](max_x, lo_x, scale_x, inverse_x), 0
+    ).cast[.uint8]()
+    var q_uy = valid.select(
+        _quantize_upper[True](max_y, lo_y, scale_y, inverse_y), 0
+    ).cast[.uint8]()
+    var q_uz = valid.select(
+        _quantize_upper[True](max_z, lo_z, scale_z, inverse_z), 0
+    ).cast[.uint8]()
     var quantized_planes = TileTensor(
         ptr=words.unsafe_offset(base + CWBVH_QUANTIZED_BASE),
         layout=CWBVH_QUANTIZED_LAYOUT,

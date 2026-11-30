@@ -72,20 +72,19 @@ struct PiecewiseSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
                     )
                 result.set(lane, value)
             return result
-        # Search all four wavelengths together, sharing loop control across
-        # channels as well as paths. Packing is resolved to shuffles at compile time.
-        var packed_nm = SIMD[.float32, 4 * width](0)
-        var packed_offsets = SIMD[.int64, 4 * width](0)
-        var packed_counts = SIMD[.int64, 4 * width](0)
-        var packed_valid = SIMD[.bool, 4 * width](fill=False)
-        comptime for channel in range(4):
-            comptime for lane in range(Int(width)):
-                packed_nm[channel * Int(width) + lane] = wavelengths.lambda_nm[
-                    channel
-                ][lane]
-                packed_offsets[channel * Int(width) + lane] = offsets[lane]
-                packed_counts[channel * Int(width) + lane] = counts[lane]
-                packed_valid[channel * Int(width) + lane] = valid[lane]
+        # Join whole channel vectors instead of expanding per-lane insertion
+        # code into every specialization of the shared wavelength search.
+        var packed_nm = (
+            wavelengths.lambda_nm[0]
+            .join(wavelengths.lambda_nm[1])
+            .join(wavelengths.lambda_nm[2].join(wavelengths.lambda_nm[3]))
+        )
+        var offsets_twice = offsets.join(offsets)
+        var packed_offsets = offsets_twice.join(offsets_twice)
+        var counts_twice = counts.join(counts)
+        var packed_counts = counts_twice.join(counts_twice)
+        var valid_twice = valid.join(valid)
+        var packed_valid = valid_twice.join(valid_twice)
         var values = _evaluate_piecewise_spectrum(
             self.samples, packed_offsets, packed_counts, packed_nm, packed_valid
         )

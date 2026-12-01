@@ -32,8 +32,6 @@ test_gpu = { cmd = "bash scripts/run_tests.sh test/sort/gpu test/bvh/gpu test/rt
 test_build = "bash scripts/run_tests.sh --build-only test"
 test_host_build = "bash scripts/run_tests.sh --build-only test/core test/parser test/rt/cpu test/bvh/cpu test/sort/cpu test/viewer test/postprocess/cpu"
 
-test_python_host = "python test/viewer/test_viewer_launcher.py"
-
 ############
 # benchmarks
 ############
@@ -82,8 +80,8 @@ bench_bvh_smoke = { depends-on = ["bench_bvh_cpu_grid"] }
 [dependencies]
 raylib = { git = "https://github.com/jgsimard/raylib.git", branch = "dev" }
 libpng = ">=1.6.59,<2"
-mojo = ">=1.3.0.dev2026113005,<2"
-max = ">=26.8.0.dev2026113005,<27"
+mojo = ">=1.3.0.dev2026120105,<2"
+max = ">=26.8.0.dev2026120105,<27"
 python = ">=3.15.2,<3.16"
 
 [feature.plotting.dependencies]

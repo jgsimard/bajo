@@ -423,9 +423,63 @@ def build_suite(compiler, common_flags, source_key, label, group, files, weighte
     return label, executable, log, True
 
 
+TEST_SUMMARY = re.compile(
+    r"Summary\s+\[\s*[\d.]+\s*\]\s+(\d+) tests run:\s*"
+    r"(\d+) passed\s*,\s*(\d+) failed\s*,\s*(\d+) skipped\s*"
+)
+PASS_LINE = re.compile(r"\s*pass\s+\[\s*[\d.]+\s*\]\s+.*")
+
+
+def print_test_output(lines):
+    summary = TEST_SUMMARY.fullmatch(lines[-1].strip()) if lines else None
+    all_passed = False
+    if summary:
+        total, passed, failed, skipped = map(int, summary.groups())
+        all_passed = total == passed and failed == skipped == 0
+    for line in lines:
+        if all_passed and (
+            not line.strip()
+            or re.fullmatch(r"Running \d+ tests for .+", line.strip())
+            or PASS_LINE.fullmatch(line.rstrip())
+            or re.fullmatch(r"-+", line.strip())
+            or TEST_SUMMARY.fullmatch(line.strip())
+        ):
+            continue
+        print(line, end="", flush=True)
+
+
+def run_mojo_tests(executable, verbose=False):
+    if verbose:
+        return subprocess.run([str(executable)], cwd=ROOT).returncode
+    # Keep progress visible and buffer each module until its result is known.
+    # Incomplete output (including crashes) is always printed in full.
+    pending = None
+    with subprocess.Popen(
+        [str(executable)], cwd=ROOT, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True,
+    ) as process:
+        for line in process.stdout:
+            if line.startswith("Running: "):
+                if pending is not None:
+                    print_test_output(pending)
+                print(line, end="", flush=True)
+                pending = []
+            elif pending is not None:
+                pending.append(line)
+                if TEST_SUMMARY.fullmatch(line.strip()):
+                    print_test_output(pending)
+                    pending = None
+            elif line.strip():
+                print(line, end="", flush=True)
+        if pending is not None:
+            print_test_output(pending)
+        return process.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-only", action="store_true", help="compile without running tests")
+    parser.add_argument("--verbose", action="store_true", help="show individual passing Mojo tests and summaries")
     parser.add_argument("--jobs", type=int, default=int(os.environ.get("BAJO_TEST_JOBS", str(default_jobs()))))
     parser.add_argument("paths", nargs="*", default=[str(ROOT / "test")])
     args = parser.parse_args()
@@ -485,7 +539,7 @@ def main():
             # or fixtures, and rendering tests should have the machine to themselves.
             for group, executable in sorted(built):
                 print(f"Running Mojo tests in: test/{group}", flush=True)
-                failed |= subprocess.run([str(executable)], cwd=ROOT).returncode != 0
+                failed |= run_mojo_tests(executable, verbose=args.verbose) != 0
             for file in files:
                 if file.suffix == ".py":
                     print(f"Running: {file.relative_to(ROOT)}", flush=True)

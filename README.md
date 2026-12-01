@@ -101,12 +101,16 @@ Most examples write PPM images in the repository root. Sources are in
 
 ## Benchmarks
 
+[CPU BVH benchmark results: Bajo vs Embree and TinyBVH](bench/bvh_cpu/bvh_cpu.md).
+
 ```bash
 pixi run bench_smoke       # CPU BVH and MIS; no assets or GPU needed
 pixi run bench_rt_cpu
 pixi run bench_rt_gpu
 pixi run bench_rt_cpu_gpu
 pixi run bench_bvh_cpu_dragon
+pixi run bench_bvh_cpu_compare  # Bajo vs Embree 4 and TinyBVH
+pixi run bench_bvh_cpu_report   # comparison plus CSV and Markdown report
 pixi run bench_bvh_gpu_sweep
 pixi run bench_sort_mojo
 ```
@@ -120,6 +124,21 @@ pixi run mojo -I . bench/parser/bench_loaders.mojo png path/to/image.png
 
 Parser benchmarks support `obj`, `ply`, `png`, `exr`, and `pbrt`.
 Results under `bench/results/` are ignored by Git.
+
+The CPU BVH comparison runs grid, Dragon camera/shuffled-ray, and instance
+benchmarks with one CPU and all available CPUs. It requires C++20 compilers
+(`g++` and `clang++`), Embree 4 headers and `libembree4`, and a TinyBVH checkout:
+
+```bash
+git clone https://github.com/jbikker/tinybvh.git external/tinybvh
+pixi run bench_bvh_cpu_compare
+```
+
+Set `TINYBVH_DIR` to use another checkout. `bench_bvh_cpu_embree` and
+`bench_bvh_cpu_tinybvh` run the competitors separately. The report task uses
+Polars from the plotting environment and writes `bench/bvh_cpu/latest.md`,
+`latest.csv`, and `latest.txt`. `BVH_BENCH_SINGLE_CPU` and `BVH_BENCH_CPU_LIST`
+override CPU affinity.
 
 ## Code layout
 

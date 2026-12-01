@@ -34,6 +34,9 @@ rtiaw
 /external/
 
 # Generated benchmark data
+bench/bvh_cpu/*.csv
+bench/bvh_cpu/*.txt
+bench/bvh_cpu/latest.md
 /bench/results/
 /bench/sort/cub_sort_benchmark_results.csv
 /bench/sort/gpu_sort_benchmark_results.csv

@@ -1,13 +1,10 @@
 """Emission and next-event estimation for CPU path integrators."""
 
-from std.utils.numerics import max_finite
-from std.math import abs
 
 from std.memory import Pointer
 from std.sys.info import size_of
 from bajo.rt.lighting_types import LightRecord
-from bajo.core import Point3, Ray, Vec3, dot, normalize
-from bajo.core import Point3f32
+from bajo.core import Point3, Ray, Vec3, normalize
 from .opacity import point_opacity_visibility
 from bajo.core.random import Rng, unit_vector_from_samples
 from bajo.bvh.constants import PrimitiveKind
@@ -16,12 +13,13 @@ from bajo.rt.common import (
     environment_pdf_from_radiance,
     environment_radiance,
 )
-from bajo.core.mappings import (
-    equal_area_square_to_sphere,
-    equal_area_sphere_to_square,
-)
+from bajo.core.mappings import equal_area_sphere_to_square
 from bajo.core.sampling import draw_alias_column, resolve_alias_draw
 from bajo.rt.lighting import (
+    DirectLightCandidate,
+    environment_pixel_direction,
+    finite_light_sample,
+    finish_environment_light_geometry,
     _emissive_hit_light_pdf,
     _emissive_hit_weight_from_pdf,
     _finish_direct_light_geometry,
@@ -29,7 +27,6 @@ from bajo.rt.lighting import (
     _sample_triangle_light_surface,
     light_sample_uv,
 )
-
 from bajo.rt.material_types import (
     Integrator,
     MaterialKind,
@@ -39,33 +36,6 @@ from bajo.rt.material_types import (
 from bajo.rt.shading_types import ShadingPoint, SurfaceHit
 from .scene import CpuScene
 from bajo.rt.spectral_light_distribution import SpectralLightDistributionView
-
-
-@fieldwise_init
-struct _DirectLightSample[length: SIMDLength = 1](Copyable):
-    """Visible light sample before applying the surface BSDF."""
-
-    var valid: SIMD[.bool, Self.length]
-    var direction: Vec3[.float32, .WORLD, Self.length]
-    var emission: Vec3[.float32, .WORLD, Self.length]
-    var surface_cosine: SIMD[.float32, Self.length]
-    var light_pdf: SIMD[.float32, Self.length]
-    var shadow_t_max: SIMD[.float32, Self.length]
-    var spectrum_ids: SIMD[.uint32, Self.length]
-    var is_environment: SIMD[.bool, Self.length]
-
-    @staticmethod
-    def make_empty() -> Self:
-        return Self(
-            SIMD[.bool, Self.length](fill=False),
-            Vec3[.float32, .WORLD, Self.length](0.0),
-            Vec3[.float32, .WORLD, Self.length](0.0),
-            0.0,
-            0.0,
-            0.0,
-            UInt32.max,
-            SIMD[.bool, Self.length](fill=False),
-        )
 
 
 def _emissive_hit_weight[
@@ -246,7 +216,7 @@ def _sample_environment_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
-) -> _DirectLightSample[length]:
+) -> DirectLightCandidate[length]:
     ref data = world.scene_data()
     var alias_count = len(data.environment_alias_probabilities())
     if case .some(ref spectral) = lighting:
@@ -278,11 +248,13 @@ def _sample_environment_candidate[
         ref texture = data.surfaces().image_textures[
             Int(data.environment().texture_index)
         ]
-        var pixel_x = pixel_idx % SIMD[.int64, length](texture.width)
-        var pixel_y = pixel_idx / SIMD[.int64, length](texture.width)
-        var u = (pixel_x.cast[.float32]() + random_v) / Float32(texture.width)
-        var v = (pixel_y.cast[.float32]() + jitter_v) / Float32(texture.height)
-        local_direction = equal_area_square_to_sphere[.LOCAL, length](u, v)
+        local_direction = environment_pixel_direction(
+            pixel_idx.cast[.int64](),
+            texture.width,
+            texture.height,
+            random_v,
+            jitter_v,
+        )
     else:
         local_direction = unit_vector_from_samples[.LOCAL, length](
             random_u, random_v
@@ -300,10 +272,6 @@ def _sample_environment_candidate[
             + transform.m21 * local_direction.y
             + transform.m22 * local_direction.z,
         )
-    )
-    var cosine = dot(point.normal, direction)
-    var surface_cosine = allow_transmission.select(
-        abs(cosine), max(cosine, 0.0)
     )
     var emission = environment_radiance(
         data.environment(), data.surfaces(), direction
@@ -323,15 +291,19 @@ def _sample_environment_candidate[
                 .sample_environment(uv.u, uv.v)
             )
         light_pdf = spectral.environment_pdf(data.environment().kind, emission)
-    return _DirectLightSample[length](
-        surface_cosine.gt(0.0) & light_pdf.gt(0.0),
+    var geometry = finish_environment_light_geometry(
+        point.normal, direction, light_pdf, allow_transmission
+    )
+    return DirectLightCandidate[length](
+        geometry.valid,
         direction,
         emission,
-        surface_cosine,
+        geometry.surface_cosine,
         light_pdf,
-        max_finite[.float32](),
+        geometry.shadow_t_max,
         UInt32.max,
         SIMD[.bool, length](fill=True),
+        light_id=UInt32(len(data.lights().records)),
     )
 
 
@@ -348,7 +320,7 @@ def _sample_direct_light_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
-) -> _DirectLightSample[length]:
+) -> DirectLightCandidate[length]:
     """Select and sample emitters across a packet; scalar is width one."""
     ref data = world.scene_data()
     ref lights = data.lights()
@@ -360,11 +332,11 @@ def _sample_direct_light_candidate[
         environment_weight = spectral.environment_weight
         environment_count = Int(spectral.environment_count)
     if total_weight <= 0.0 or not active.reduce_or():
-        return _DirectLightSample[length].make_empty()
+        return DirectLightCandidate[length].make_empty()
     var selection_u = rng.f32()
     var environment_probability = environment_weight / total_weight
     var environment_lanes = active & selection_u.lt(environment_probability)
-    var result = _DirectLightSample[length].make_empty()
+    var result = DirectLightCandidate[length].make_empty()
     var u = rng.f32()
     var v = rng.f32()
     var jitter_v = SIMD[.float32, length](0.0)
@@ -377,18 +349,10 @@ def _sample_direct_light_candidate[
         result.valid &= environment_lanes
     var finite_lanes = active & ~environment_lanes
     if len(lights.records) == 0 or not finite_lanes.reduce_or():
-        return result^
-    var finite_probability = 1.0 - environment_probability
-    var finite_u = (
-        selection_u - environment_probability
-    ) / finite_probability if finite_probability > 0.0 else SIMD[
-        .float32, length
-    ](
-        0.0
-    )
+        return result
+    var finite_u = finite_light_sample(selection_u, environment_probability)
     var draw = draw_alias_column(
-        finite_lanes.select(finite_u.clamp(0.0, 0.99999994), 0.0),
-        len(lights.records),
+        finite_lanes.select(finite_u, 0), len(lights.records)
     )
     var probability: SIMD[.float32, length]
     var alias_index: SIMD[.uint32, length]
@@ -495,6 +459,10 @@ def _sample_direct_light_candidate[
         allow_transmission,
         two_sided,
     )
+    result.light_id = finite_lanes.select(
+        selected.cast[.uint32](), result.light_id
+    )
+    result.primitive = finite_lanes.select(primitives, result.primitive)
     result.spectrum_ids = lights.spectrum_ids.unsafe_ptr().unsafe_gather(
         selected, finite_lanes, result.spectrum_ids
     )
@@ -511,4 +479,4 @@ def _sample_direct_light_candidate[
     result.shadow_t_max = finite_lanes.select(
         geometry.shadow_t_max, result.shadow_t_max
     )
-    return result^
+    return result

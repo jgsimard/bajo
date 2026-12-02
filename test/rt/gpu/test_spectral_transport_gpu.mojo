@@ -24,7 +24,9 @@ from bajo.rt.gpu.prepared_renderer import GpuRtPreparedRenderer
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.gpu.spectral_bsdf import load_spectral_material
 from bajo.rt.gpu.scene import prepare_gpu_scene
-from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+from bajo.rt.cpu.spectral_bsdf import (
+    load_spectral_material as load_cpu_spectral_material,
+)
 from bajo.rt.cpu.spectral_resources import CpuSpectralResources
 from bajo.rt.material_storage import pack_coated_materials
 from test.rt.reflectance_fixtures import make_reflectance_scene
@@ -71,8 +73,9 @@ def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raise
                 for index in range(16):
                     var u = Float32(index) / 16
                     var wavelengths = SampledWavelengths[1].uniform(u)
-                    var expected = SpectralMaterialParameters[1]()
-                    expected.load[.COATED_DIFFUSE](
+                    var expected = load_cpu_spectral_material[
+                        .COATED_DIFFUSE, 1
+                    ](
                         surfaces,
                         resources.view(),
                         SIMD[.uint32, 1](0),

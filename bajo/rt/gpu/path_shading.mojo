@@ -1,8 +1,6 @@
 """GPU surface routing, BSDF shading, and path continuation."""
 
 from .launch import enqueue_rt_function
-
-
 from layout import TileTensor, row_major
 from std.memory import bitcast
 from max.gpu import block_dim, global_idx, grid_dim
@@ -15,14 +13,10 @@ from bajo.rt.lighting import (
     _emissive_hit_light_pdf,
     _emissive_hit_weight_from_pdf,
 )
-from bajo.rt.shading import (
-    METAL_DELTA_FUZZ_THRESHOLD,
-    _sample_coated_diffuse,
-    _sample_material,
-    dielectric_geometry,
-)
+from bajo.rt.shading import _sample_coated_diffuse, _sample_material
 from bajo.core.color import Color
 from bajo.rt.render_types import SamplingConfig
+from bajo.rt.bsdf_sampling import draw_bsdf_samples
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.rays import spawn_surface_ray
 from bajo.core.optics import medium_transmittance
@@ -255,16 +249,22 @@ def _shade_lambertian_inline[
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
     )
-    var random_u = rng.f32()
-    var random_v = rng.f32()
+    var draws = draw_bsdf_samples[.LAMBERTIAN, 1](
+        ray_direction,
+        normal,
+        SIMD[.float32, 1](1),
+        SIMD[.float32, 1](0),
+        SIMD[.bool, 1](True),
+        rng,
+    )
     var sampled = _sample_material[.LAMBERTIAN, 1](
         ray_direction,
         normal,
         albedo,
         1.0,
         True,
-        random_u,
-        random_v,
+        draws.u,
+        draws.v,
     )
     _continue_gpu_path[integrator](
         path,
@@ -322,13 +322,21 @@ def _shade_coated_diffuse_inline[
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
     )
+    var draws = draw_bsdf_samples[.COATED_DIFFUSE, 1](
+        ray_direction,
+        normal,
+        SIMD[.float32, 1](1),
+        SIMD[.float32, 1](0),
+        SIMD[.bool, 1](True),
+        rng,
+    )
     var sampled = _sample_coated_diffuse(
         ray_direction,
         normal,
         albedo,
         coated,
-        rng.f32(),
-        rng.f32(),
+        draws.u,
+        draws.v,
         estimator_seed=path_stage_seed(
             sampling, path.path_id, wavefront_rng_stage(bounce)
         ),
@@ -526,9 +534,6 @@ def _gpu_rt_shade_one[
     var albedo = Color(0.0)
     var parameter = Float32(1.0)
     var roughness = Float32(0.0)
-    var random_u = Float32(0.0)
-    var random_v = Float32(0.0)
-    var random_w = Float32(0.0)
     var material_idx = Int(SurfaceId.index_from_raw(work.surface_value))
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
@@ -541,8 +546,6 @@ def _gpu_rt_shade_one[
                 layout=row_major(material_idx + 1, GpuRgbMaterialLayout.STRIDE),
             )
             albedo = Color(records.ptr_at_offset((material_idx, 0)))
-            random_u = rng.f32()
-            random_v = rng.f32()
         case .METAL:
             var records = TileTensor(
                 ptr=material_data,
@@ -552,35 +555,27 @@ def _gpu_rt_shade_one[
                 records.ptr_at_offset((material_idx, GpuMetalLayout.ALBEDO))
             )
             parameter = records[material_idx, GpuMetalLayout.FUZZ]
-            if parameter > METAL_DELTA_FUZZ_THRESHOLD:
-                random_u = rng.f32()
-                random_v = rng.f32()
         case _:
             var records = TileTensor(
                 ptr=material_data,
                 layout=row_major(material_idx + 1, GpuDielectricLayout.STRIDE),
             )
             parameter = records[material_idx, GpuDielectricLayout.ETA]
-            var ri = Float32(1.0) / parameter if work.front_face else parameter
-            var geometry = dielectric_geometry(ray_direction, normal, ri)
             roughness = records[material_idx, GpuDielectricLayout.ROUGHNESS]
-            var rough = roughness >= 1.0e-3 and parameter != 1.0
-            if geometry.transmitted_sine <= 1.0 or rough:
-                random_u = rng.f32()
-            if rough:
-                random_v = rng.f32()
-                random_w = rng.f32()
 
+    var draws = draw_bsdf_samples[MATERIAL_KIND, 1](
+        ray_direction, normal, parameter, roughness, work.front_face, rng
+    )
     var sampled = _sample_material[MATERIAL_KIND, 1](
         ray_direction,
         normal,
         albedo,
         parameter,
         work.front_face,
-        random_u,
-        random_v,
+        draws.u,
+        draws.v,
         roughness,
-        random_w,
+        draws.w,
     )
     var boundary = bitcast[.uint32](shade_tile[(GPU_SHADE_BOUNDARY, idx)])
     var geometric = Vec3f32[.WORLD](

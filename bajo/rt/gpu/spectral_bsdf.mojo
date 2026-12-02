@@ -1,11 +1,16 @@
 """GPU setup of the shared four-wavelength BSDF register values."""
 
 from layout import TileTensor, Coord, Idx, row_major
-from std.math import sqrt
 from bajo.core.color import Color
-from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
+from bajo.core.sampled_spectrum import SampledWavelengths
 from bajo.core.rgb_spectrum import RgbSpectrumView
-from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+from bajo.rt.spectral_material import (
+    SpectralMaterialParameters,
+    sample_bound_spectrum,
+    modulate_spectral_albedo,
+    reconstruct_spectral_coating,
+)
+from bajo.rt.material_parameters import CoatedParameters
 from bajo.rt.material_types import MaterialKind, NO_TEXTURE
 from bajo.rt.spectrum_sources import NO_SPECTRUM
 from bajo.rt.material_storage import (
@@ -35,6 +40,7 @@ def load_spectral_material[
     var rgb: Color
     var texture = NO_TEXTURE
     var source: UInt32
+    var base = CoatedParameters[1]()
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
     comptime if kind == .LAMBERTIAN:
@@ -81,7 +87,7 @@ def load_spectral_material[
         return result^
     else:
         comptime assert kind == .COATED_DIFFUSE
-        var base = _sample_gpu_coated_parameters(
+        base = _sample_gpu_coated_parameters(
             scene.coated_diffuses,
             index,
             u,
@@ -101,66 +107,34 @@ def load_spectral_material[
         )
         texture = textures.load[invariant=False]((index, 0))
         source = spectral.coated[unsafe_offset=index]
-        result.coated.roughness = base.roughness
-        result.coated.eta = base.eta
-        result.coated.thickness = base.thickness
-        result.coated.g = base.g
-        result.coated.max_depth = base.max_depth
-        result.coated.n_samples = base.n_samples
-        result.coated.conductor_roughness = base.conductor_roughness
-        result.coated.layer_albedo = spectra.rgb.sample(
-            base.layer_albedo, wavelengths, RgbSpectrumView.ALBEDO
-        )
-        var layer = spectral.layers[unsafe_offset=index]
-        if layer != NO_SPECTRUM:
-            result.coated.layer_albedo = spectra.sample(
-                layer, wavelengths, RgbSpectrumView.ALBEDO
-            )
-        result.coated.conductor_eta = spectra.rgb.sample(
-            base.conductor_eta, wavelengths, RgbSpectrumView.UNBOUNDED
-        )
-        result.coated.conductor_k = spectra.rgb.sample(
-            base.conductor_k, wavelengths, RgbSpectrumView.UNBOUNDED
-        )
-        var optics = TileTensor(
-            ptr=scene.spectra.coated_eta_k,
-            layout=row_major(Coord(index + 1, Idx[2])),
-        )
-        var eta = optics.load[invariant=False]((index, 0))
-        var k = optics.load[invariant=False]((index, 1))
-        if eta != NO_SPECTRUM:
-            result.coated.conductor_eta = (
-                spectra.curves.sample(SIMD[.uint32, 1](eta), wavelengths)
-                / base.eta
-            )
-        if k != NO_SPECTRUM:
-            result.coated.conductor_k = (
-                spectra.curves.sample(SIMD[.uint32, 1](k), wavelengths)
-                / base.eta
-            )
-    result.albedo = spectra.rgb.sample(
-        rgb.clamp(0, 1), wavelengths, RgbSpectrumView.ALBEDO
+    result.albedo = sample_bound_spectrum(
+        spectra,
+        SIMD[.uint32, 1](source),
+        rgb.clamp(0, 1),
+        wavelengths,
+        RgbSpectrumView.ALBEDO,
     )
-    if source != NO_SPECTRUM:
-        result.albedo = spectra.sample(
-            source, wavelengths, RgbSpectrumView.ALBEDO
-        )
     if texture != NO_TEXTURE:
         var texel = _sample_gpu_image_texture(
             texture, u, v, texture_descs, texture_pixels
         )
-        result.albedo = result.albedo * spectra.rgb.sample(
-            texel.clamp(0, 1), wavelengths, RgbSpectrumView.ALBEDO
+        result.albedo = modulate_spectral_albedo(
+            result.albedo, texel, spectra.rgb, wavelengths
         )
     result.albedo = result.albedo.clamp(0, 1)
     comptime if kind == .COATED_DIFFUSE:
-        result.coated.layer_albedo = result.coated.layer_albedo.clamp(0, 1)
-        if spectral.reflectance[unsafe_offset=index] != 0:
-            result.coated.conductor_eta = SampledSpectrum[1](
-                1 / result.coated.eta
-            )
-            var r = result.albedo.packed().clamp(0, 0.9999)
-            result.coated.conductor_k = SampledSpectrum[1].from_packed(
-                2 * sqrt(r / (1 - r)) / SIMD[.float32, 4](result.coated.eta)
-            )
+        var optics = TileTensor(
+            ptr=scene.spectra.coated_eta_k,
+            layout=row_major(Coord(index + 1, Idx[2])),
+        )
+        result.coated = reconstruct_spectral_coating(
+            base,
+            spectra,
+            SIMD[.uint32, 1](spectral.layers[unsafe_offset=index]),
+            SIMD[.uint32, 1](optics.load[invariant=False]((index, 0))),
+            SIMD[.uint32, 1](optics.load[invariant=False]((index, 1))),
+            SIMD[.bool, 1](spectral.reflectance[unsafe_offset=index] != 0),
+            result.albedo,
+            wavelengths,
+        )
     return result^

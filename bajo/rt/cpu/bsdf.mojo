@@ -10,14 +10,13 @@ from bajo.core.optics import conductor_k_from_reflectance
 from bajo.rt.material_parameters import CoatedParameters
 from bajo.rt.material_storage import load_coated_parameters, CoatedDiffuseLayout
 from bajo.rt.shading import (
-    METAL_DELTA_FUZZ_THRESHOLD,
-    dielectric_geometry,
     _evaluate_coated_diffuse,
     _evaluate_material,
     _sample_coated_diffuse,
     _sample_material,
 )
 from bajo.core.color import Color
+from bajo.rt.bsdf_sampling import draw_bsdf_samples
 from bajo.rt.material_types import (
     MaterialKind,
     Metal,
@@ -235,39 +234,15 @@ struct _MaterialParameters[length: SIMDLength]:
     ) -> BsdfSample[Self.length]:
         """Consume the same draws for scalar and packet material sampling."""
         comptime assert MaterialKind.has_bsdf[kind]
-        var random_u = SIMD[.float32, Self.length](0.0)
-        var random_v = SIMD[.float32, Self.length](0.0)
-        var random_w = SIMD[.float32, Self.length](0.0)
-        var eligible = active
-        comptime if kind == .DIELECTRIC:
-            debug_assert["safe", _use_compiler_assume=True](
-                (~active | self.parameter.gt(0.0)).reduce_and()
-            )
-            var ri = front_face.select(
-                Float32(1.0) / self.parameter, self.parameter
-            )
-            var geometry = dielectric_geometry(direction, normal, ri)
-            var rough = (
-                active & self.roughness.ge(1.0e-3) & self.parameter.ne(1.0)
-            )
-            eligible &= geometry.transmitted_sine.le(1.0) | rough
-            if eligible.reduce_or():
-                random_u = eligible.select(rng.f32(), 0.0)
-            if rough.reduce_or():
-                random_v = rough.select(rng.f32(), 0.0)
-                random_w = rough.select(rng.f32(), 0.0)
-        else:
-            comptime if kind == .METAL:
-                debug_assert["safe", _use_compiler_assume=True](
-                    (
-                        ~active
-                        | (self.parameter.ge(0.0) & self.parameter.le(1.0))
-                    ).reduce_and()
-                )
-                eligible &= self.parameter.gt(METAL_DELTA_FUZZ_THRESHOLD)
-            if eligible.reduce_or():
-                random_u = eligible.select(rng.f32(), 0.0)
-                random_v = eligible.select(rng.f32(), 0.0)
+        var draws = draw_bsdf_samples[kind, Self.length](
+            direction,
+            normal,
+            self.parameter,
+            self.roughness,
+            front_face,
+            rng,
+            active,
+        )
         var sampled: BsdfSample[Self.length]
         comptime if kind == .COATED_DIFFUSE:
             sampled = _sample_coated_diffuse(
@@ -275,8 +250,8 @@ struct _MaterialParameters[length: SIMDLength]:
                 normal,
                 self.albedo,
                 self.coated,
-                random_u,
-                random_v,
+                draws.u,
+                draws.v,
                 active=active,
                 estimator_seed=estimator_seed,
             )
@@ -287,10 +262,10 @@ struct _MaterialParameters[length: SIMDLength]:
                 self.albedo,
                 self.parameter,
                 front_face,
-                random_u,
-                random_v,
+                draws.u,
+                draws.v,
                 self.roughness,
-                random_w,
+                draws.w,
             )
         sampled.ok &= active
         return sampled^

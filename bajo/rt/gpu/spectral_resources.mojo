@@ -180,17 +180,7 @@ struct GpuSpectralResources:
             var dispersive = False
             if source != NO_SPECTRUM:
                 ref descriptor = self.host.sources[Int(source)]
-                dispersive = (
-                    descriptor.kind == descriptor.CURVE
-                    or descriptor.kind == descriptor.PRODUCT
-                    or (
-                        descriptor.kind == descriptor.RGB
-                        and (
-                            descriptor.value.x != descriptor.value.y
-                            or descriptor.value.y != descriptor.value.z
-                        )
-                    )
-                )
+                dispersive = descriptor.is_dispersive_eta()
             self.bindings.append(UInt32(dispersive))
 
     def enable(mut self, mut ctx: DeviceContext) raises:

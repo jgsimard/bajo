@@ -1,10 +1,9 @@
 """Four-wavelength GPU wavefront transport and complete-sample film reduction."""
 
 from layout import TileTensor, Coord, Idx, row_major
-from std.math import exp
 from bajo.rt.denoise_guides import denoise_component
 from max.gpu import global_idx, block_dim, grid_dim
-from bajo.core import Point3f32, Vec3f32, Rayf32, dot, length
+from bajo.core import Point3f32, Vec3f32, Rayf32, length
 from bajo.core.color import Color
 from bajo.core.sampled_spectrum import (
     SampledSpectrum,
@@ -13,19 +12,16 @@ from bajo.core.sampled_spectrum import (
 )
 from bajo.core.rgb_spectrum import RgbSpectrumView
 from bajo.core.mappings import equal_area_sphere_to_square
-from bajo.rt.common import (
-    path_stage_rng,
-    path_stage_seed,
-    RUSSIAN_ROULETTE_START_DEPTH,
-    RUSSIAN_ROULETTE_MIN_SURVIVAL,
-    RUSSIAN_ROULETTE_MAX_SURVIVAL,
-)
+from bajo.rt.common import path_stage_rng, path_stage_seed
 from bajo.rt.continuation import continuation_medium
-from bajo.rt.path_values import PathContinuation
-from bajo.rt.material_types import (
-    MaterialKind,
-    Integrator,
+from bajo.rt.spectral_continuation import finish_spectral_continuation
+from bajo.rt.spectral_material import sample_bound_spectrum
+from bajo.rt.spectral_radiometry import (
+    spectral_environment_radiance,
+    spectral_medium_transmittance,
 )
+from bajo.rt.path_values import PathContinuation
+from bajo.rt.material_types import MaterialKind, Integrator
 from bajo.rt.spectrum_sources import NO_SPECTRUM
 from bajo.rt.shading_types import SurfaceHit
 from bajo.rt.film import FilmResponse
@@ -41,20 +37,13 @@ from bajo.rt.wavefront_contract import (
     WAVE_COUNTER,
     WAVE_STATUS,
     wavefront_rng_stage,
-    wavefront_rng_roulette_stage,
 )
-from bajo.rt.gpu.views import (
-    GpuRtSceneView,
-    GpuRtTraceQueueView,
-)
-from bajo.rt.gpu.config import (
-    _GpuRtKernelFormats,
-    GpuRtSceneKind,
-)
+from bajo.rt.gpu.views import GpuRtSceneView, GpuRtTraceQueueView
+from bajo.rt.gpu.config import _GpuRtKernelFormats, GpuRtSceneKind
 from bajo.rt.gpu.spectral_state import GpuSpectralStateView
 from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.spectral_bsdf import load_spectral_material
-from bajo.rt.gpu.spectral_lighting import sample_spectral_light
+from bajo.rt.gpu.light_sampling import sample_gpu_light
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.gpu.scene_trace import _trace_scene_any, _gpu_environment_radiance
 from bajo.rt.gpu.emission import gpu_emitter
@@ -97,36 +86,29 @@ def _environment(
     var pixels = scene.texture_pixels
     if scene.environment_kind == .BLACK:
         return {}
-    var result: SampledSpectrum[1]
-    if spectral.environment == NO_SPECTRUM:
-        var rgb = _gpu_environment_radiance(scene, descs, pixels, direction)
-        if scene.environment_kind == .IMAGE:
-            rgb = Color(
-                scene.environment_scale_x,
-                scene.environment_scale_y,
-                scene.environment_scale_z,
-            )
-        result = (
-            spectral.sources.rgb.sample(
-                rgb,
-                wavelengths,
-                RgbSpectrumView.ILLUMINANT,
-            )
-            / CIE_Y_INTEGRAL
-        )
-    else:
-        result = spectral.sources.emission(spectral.environment, wavelengths)
+    var rgb = Color(
+        scene.environment_scale_x,
+        scene.environment_scale_y,
+        scene.environment_scale_z,
+    )
+    if spectral.environment == NO_SPECTRUM and scene.environment_kind != .IMAGE:
+        rgb = _gpu_environment_radiance(scene, descs, pixels, direction)
+    var texel = Color(1)
     if scene.environment_kind == .IMAGE:
         var uv = equal_area_sphere_to_square(
             scene.environment_world_to_light.vector(direction)
         )
-        var texel = _GpuImageTextureView.load(
+        texel = _GpuImageTextureView.load(
             scene.environment_texture_index, descs, pixels
         ).sample_environment(uv.u, uv.v)
-        result = result * spectral.sources.rgb.sample(
-            texel, wavelengths, RgbSpectrumView.UNBOUNDED
-        )
-    return result
+    return spectral_environment_radiance(
+        scene.environment_kind,
+        spectral.environment,
+        spectral.sources,
+        rgb,
+        texel,
+        wavelengths,
+    )
 
 
 def _absorption(
@@ -142,23 +124,14 @@ def _absorption(
         ptr=scene.medium_absorption, layout=row_major(Int(medium) + 1, 3)
     )
     var source = spectral.media[unsafe_offset=Int(medium)]
-    var sigma = spectral.sources.rgb.sample(
+    var sigma = sample_bound_spectrum(
+        spectral.sources,
+        SIMD[.uint32, 1](source),
         Color(absorption.ptr_at_offset((Int(medium), 0))),
         wavelengths,
         RgbSpectrumView.UNBOUNDED,
     )
-    if source != NO_SPECTRUM:
-        sigma = spectral.sources.sample(
-            source, wavelengths, RgbSpectrumView.UNBOUNDED
-        )
-    var sigma4 = sigma.packed()
-    var positive = sigma4.gt(0)
-    var depth = positive.select(sigma4, 0) * positive.select(
-        SIMD[.float32, 4](distance), 0
-    )
-    return SampledSpectrum[1].from_packed(
-        positive.select(depth.lt(80).select(exp(-min(depth, 80)), 0), 1)
-    )
+    return spectral_medium_transmittance(sigma, SIMD[.float32, 1](distance))
 
 
 def _shade[
@@ -190,7 +163,7 @@ def _shade[
     var stage = wavefront_rng_stage(bounce)
     var seed = path_stage_seed(sampling, path.path_id, stage)
     comptime if Integrator.uses_direct_lighting[integrator]:
-        var light = sample_spectral_light(
+        var light = sample_gpu_light[spectral=True](
             path,
             ray,
             hit.t,
@@ -202,7 +175,7 @@ def _shade[
         )
         if light.valid:
             var shadow = spawn_surface_ray(
-                ray.at(hit.t), light.direction, light.distance
+                ray.at(hit.t), light.direction, light.shadow_t_max
             )
             if not _trace_scene_any[
                 scene_kind,
@@ -235,7 +208,7 @@ def _shade[
                     hit.front_face,
                 )
                 var scale = _direct_light_scale[integrator, 1](
-                    light.cosine, light.pdf, evaluated.pdf, True
+                    light.surface_cosine, light.light_pdf, evaluated.pdf, True
                 )
                 var medium = continuation_medium(
                     SIMD[.uint32, 1](path.medium_id),
@@ -249,7 +222,9 @@ def _shade[
                     throughput
                     * evaluated.value
                     * emission
-                    * _absorption(scene, medium, light.distance, wavelengths)
+                    * _absorption(
+                        scene, medium, light.shadow_t_max, wavelengths
+                    )
                     * scale,
                 )
     var rng = path_stage_rng(sampling, path.path_id, bounce + 1)
@@ -264,7 +239,6 @@ def _shade[
     state.store(4, index, wavelengths.pdf)
     if not sampled.ok:
         return
-    var continued = throughput * sampled.weight
     var fields = TileTensor(
         ptr=state.fields,
         layout=row_major(
@@ -272,28 +246,23 @@ def _shade[
         ),
     )
     var eta_scale = fields[16, index]
-    comptime if kind == .DIELECTRIC:
-        if dot(sampled.direction, hit.geometric_normal) < 0:
-            var eta = material.parameter
-            eta_scale *= eta * eta if hit.front_face else 1 / (eta * eta)
-    fields[16, index] = eta_scale
-    if bounce + 1 >= RUSSIAN_ROULETTE_START_DEPTH:
-        var importance = wavelengths.pdf.s0.gt(0).select(continued.s0, 0)
-        comptime for channel in range(1, 4):
-            importance = max(
-                importance,
-                wavelengths.pdf[channel].gt(0).select(continued[channel], 0),
-            )
-        importance *= eta_scale
-        var survival = importance.clamp(
-            RUSSIAN_ROULETTE_MIN_SURVIVAL, RUSSIAN_ROULETTE_MAX_SURVIVAL
-        )
-        var roulette = path_stage_rng(
-            sampling, path.path_id, wavefront_rng_roulette_stage(bounce)
-        )
-        if importance <= 0 or roulette.f32() >= survival:
-            return
-        continued = continued / survival
+    var finished = finish_spectral_continuation[kind, 1](
+        sampling,
+        SIMD[.uint32, 1](path.path_id),
+        bounce + 1,
+        throughput,
+        wavelengths,
+        sampled,
+        eta_scale,
+        material.parameter,
+        hit.front_face,
+        hit.geometric_normal,
+        True,
+    )
+    fields[16, index] = finished.eta_scale
+    if not finished.active:
+        return
+    var continued = finished.throughput
     state.store(8, index, continued)
     var medium = continuation_medium(
         SIMD[.uint32, 1](path.medium_id),

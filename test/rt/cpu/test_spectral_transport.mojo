@@ -483,3 +483,196 @@ def test_spectral_nee_and_mis_keep_distinct_weights_across_packet_widths() raise
     # The estimators use different weights for this finite sample sequence.
     # Accidentally routing both policies through MIS must not pass this test.
     assert_true(difference > 1e-4)
+
+
+def _spectral_continuation_contract[width: SIMDLength]() raises:
+    from bajo.rt.spectral_continuation import finish_spectral_continuation
+    from bajo.rt.spectral_shading_types import SpectralBsdfSample
+    from bajo.rt.common import path_stage_rng
+    from bajo.rt.render_types import SamplingConfig
+    from bajo.rt.wavefront_contract import wavefront_rng_roulette_stage
+
+    var sampling = SamplingConfig(2026, .INDEPENDENT, 1, 0, 1, 32)
+    var ids = SIMD[.uint32, width](0)
+    var active = SIMD[.bool, width](fill=True)
+    for lane in range(Int(width)):
+        ids[lane] = UInt32(lane + 3)
+        active[lane] = lane % 3 != 2
+    var wavelengths = SampledWavelengths[width](
+        SampledSpectrum[width](550), SampledSpectrum[width](0.25, 0, 0, 0)
+    )
+    # Terminated secondary channels must not influence roulette importance.
+    var beta = SampledSpectrum[width](0.2, 1000, 2000, 3000)
+    var normal = Vec3[.float32, .WORLD, width](0, 0, 1)
+    var yes = SIMD[.bool, width](fill=True)
+    var sample = SpectralBsdfSample[width](
+        -normal, SampledSpectrum[width](1), 1, yes, yes
+    )
+    var early = finish_spectral_continuation[.DIELECTRIC, width](
+        sampling,
+        ids,
+        4,
+        beta,
+        wavelengths,
+        sample,
+        1,
+        1.5,
+        yes,
+        normal,
+        active,
+    )
+    var late = finish_spectral_continuation[.DIELECTRIC, width](
+        sampling,
+        ids,
+        5,
+        beta,
+        wavelengths,
+        sample,
+        1,
+        1.5,
+        yes,
+        normal,
+        active,
+    )
+    var roulette = path_stage_rng(
+        sampling, ids, wavefront_rng_roulette_stage(4)
+    )
+    var draw = roulette.f32()
+    var returned = finish_spectral_continuation[.DIELECTRIC, width](
+        sampling,
+        ids,
+        4,
+        beta,
+        wavelengths,
+        sample,
+        early.eta_scale,
+        1.5,
+        SIMD[.bool, width](fill=False),
+        normal,
+        active,
+    )
+    for lane in range(Int(width)):
+        assert_equal(early.active[lane], active[lane])
+        assert_almost_equal(
+            early.eta_scale[lane],
+            Float32(2.25 if active[lane] else 1.0),
+            atol=1e-6,
+        )
+        assert_almost_equal(returned.eta_scale[lane], Float32(1), atol=1e-6)
+        var survived = active[lane] and draw[lane] < Float32(0.45)
+        assert_equal(late.active[lane], survived)
+        assert_almost_equal(
+            late.throughput.s0[lane],
+            Float32(0.2 / 0.45 if survived else 0.2),
+            atol=1e-6,
+        )
+
+
+def test_spectral_continuation_preserves_eta_and_uses_only_live_wavelengths() raises:
+    comptime for width in [1, 4, 16]:
+        _spectral_continuation_contract[width]()
+
+
+def _spectral_attenuation_contract[width: SIMDLength]() raises:
+    from std.math import exp
+    from std.memory import bitcast
+    from bajo.rt.spectral_radiometry import spectral_medium_transmittance
+
+    var distance = SIMD[.float32, width](2)
+    var active = SIMD[.bool, width](fill=True)
+    for lane in range(Int(width)):
+        if lane % 4 == 1:
+            distance[lane] = bitcast[.float32](UInt32(0x7F800000))
+        elif lane % 4 == 2:
+            distance[lane] = 0
+        elif lane % 4 == 3:
+            distance[lane] = bitcast[.float32](UInt32(0x7FC00000))
+            active[lane] = False
+    var sigma = SampledSpectrum[width](0, 0.25, 40, -1)
+    var value = spectral_medium_transmittance(sigma, distance, active)
+    for lane in range(Int(width)):
+        assert_equal(value.s0[lane], Float32(1))
+        assert_equal(value.s3[lane], Float32(1))
+        var expected = Float32(1)
+        if lane % 4 == 0:
+            expected = Float32(exp(Float64(-0.5)))
+        elif lane % 4 == 1:
+            expected = 0
+        assert_almost_equal(value.s1[lane], expected, atol=1e-6)
+        assert_equal(value.s2[lane], Float32(0 if lane % 4 < 2 else 1))
+
+
+def test_spectral_attenuation_handles_vacuum_infinity_cutoff_and_masks() raises:
+    comptime for width in [1, 4, 16]:
+        _spectral_attenuation_contract[width]()
+
+
+def test_spectral_eta_bindings_preserve_source_precedence_and_dispersion() raises:
+    from bajo.core.spectrum import PiecewiseLinearSpectrum
+    from bajo.rt.material_types import SurfaceStore
+    from bajo.rt.cpu.spectral_bsdf import load_spectral_material
+
+    var surfaces = SurfaceStore()
+    surfaces.optical_spectra.append(
+        PiecewiseLinearSpectrum([360, 1.9, 830, 1.9])
+    )
+    surfaces.optical_spectra.append(
+        PiecewiseLinearSpectrum([360, 1.3, 830, 1.3])
+    )
+    surfaces.spectrum_sources.append(SpectrumSource.constant(1.7))
+    surfaces.spectrum_sources.append(SpectrumSource.curve(1))
+    for index in range(3):
+        var surface = surfaces.add_dielectric(1.5)
+        surfaces.dielectrics[index].eta_spectrum = 0
+        if index != 1:
+            surfaces.dielectric_eta_sources[surface.value[0]] = UInt32(
+                0 if index == 0 else 1
+            )
+    var resources = CpuSpectralResources(surfaces)
+    var fields = List[Float32]()
+    comptime for width in [1, 4, 16]:
+        for pattern in range(3):
+            var indices = SIMD[.uint32, width](UInt32.max)
+            var active = SIMD[.bool, width](fill=True)
+            for lane in range(Int(width)):
+                active[lane] = lane % 4 != 3
+                if active[lane]:
+                    indices[lane] = UInt32((lane + pattern) % 3)
+            var wavelengths = SampledWavelengths[width].uniform(
+                SIMD[.float32, width](0.37)
+            )
+            var original_pdf = wavelengths.pdf
+            var material = load_spectral_material[.DIELECTRIC, width](
+                surfaces,
+                resources.view(),
+                indices,
+                0,
+                0,
+                active,
+                wavelengths,
+                fields,
+            )
+            for lane in range(Int(width)):
+                var expected = Float32(1)
+                if active[lane]:
+                    expected = Float32(
+                        1.7 if indices[lane]
+                        == 0 else 1.9 if indices[lane]
+                        == 1 else 1.3
+                    )
+                assert_almost_equal(
+                    material.parameter[lane], expected, atol=1e-6
+                )
+                var terminated = active[lane] and indices[lane] != 0
+                assert_almost_equal(
+                    wavelengths.pdf.s0[lane],
+                    original_pdf.s0[lane] / Float32(4 if terminated else 1),
+                    atol=1e-7,
+                )
+                for channel in range(1, 4):
+                    assert_equal(
+                        wavelengths.pdf[channel][lane],
+                        Float32(0) if terminated else original_pdf[channel][
+                            lane
+                        ],
+                    )

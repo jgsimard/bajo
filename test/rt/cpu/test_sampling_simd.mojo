@@ -369,6 +369,11 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
                     sampled.valid[lane], expected.valid[0] and active[lane]
                 )
                 if sampled.valid[lane]:
+                    assert_equal(
+                        sampled.is_environment[lane], expected.is_environment[0]
+                    )
+                    assert_equal(sampled.light_id[lane], expected.light_id[0])
+                    assert_equal(sampled.primitive[lane], expected.primitive[0])
                     assert_almost_equal(
                         sampled.direction.x[lane],
                         expected.direction.x[0],

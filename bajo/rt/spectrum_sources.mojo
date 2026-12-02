@@ -19,7 +19,7 @@ from bajo.core.sampled_spectrum import (
     cie_xyz,
 )
 from bajo.core.spectrum_tables import PiecewiseSpectrumView
-from bajo.core.vec import Vec3
+
 
 comptime NO_SPECTRUM = UInt32.max
 
@@ -36,6 +36,19 @@ struct SpectrumSource(Copyable, Writable):
     var value: Color
     var first: UInt32
     var second: UInt32
+
+    def is_dispersive_eta(self) -> Bool:
+        """Whether an authored eta source requires hero-wavelength transport."""
+        return (
+            self.kind == Self.CURVE
+            or self.kind == Self.PRODUCT
+            or (
+                self.kind == Self.RGB
+                and (
+                    self.value.x != self.value.y or self.value.y != self.value.z
+                )
+            )
+        )
 
     @staticmethod
     def rgb(value: Color) -> Self:

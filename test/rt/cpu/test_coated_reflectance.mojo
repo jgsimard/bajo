@@ -176,7 +176,7 @@ def test_matching_interface_ignores_roughness_in_layered_value_and_pdf() raises:
 
 
 def test_spectral_reflectance_material_preserves_active_paths_and_channels() raises:
-    from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+    from bajo.rt.cpu.spectral_bsdf import load_spectral_material
     from bajo.rt.cpu.spectral_resources import CpuSpectralResources
     from bajo.core.sampled_spectrum import SampledWavelengths
 
@@ -191,8 +191,7 @@ def test_spectral_reflectance_material_preserves_active_paths_and_channels() rai
             u[lane] = Float32(lane % 5) / 5
             active[lane] = lane % 3 != 2
         var wavelengths = SampledWavelengths[width].uniform(u)
-        var actual = SpectralMaterialParameters[width]()
-        actual.load[.COATED_DIFFUSE](
+        var actual = load_spectral_material[.COATED_DIFFUSE, width](
             surfaces,
             resources.view(),
             SIMD[.uint32, width](0),
@@ -204,8 +203,7 @@ def test_spectral_reflectance_material_preserves_active_paths_and_channels() rai
         )
         for lane in range(width):
             var scalar_wavelengths = SampledWavelengths[1].uniform(u[lane])
-            var scalar = SpectralMaterialParameters[1]()
-            scalar.load[.COATED_DIFFUSE](
+            var scalar = load_spectral_material[.COATED_DIFFUSE, 1](
                 surfaces,
                 resources.view(),
                 SIMD[.uint32, 1](0),

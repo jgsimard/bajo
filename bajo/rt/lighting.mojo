@@ -1,15 +1,75 @@
 """Host/device-safe light selection, surface sampling, PDFs, and weighting."""
 
 from bajo.core.sampling import power_heuristic
-
+from bajo.core.mappings import equal_area_square_to_sphere
+from std.utils.numerics import max_finite
 from std.math import abs, sqrt
 from bajo.core.geometry import sample_triangle_surface, sample_sphere_surface
-
 from bajo.core import Point3, Vec3, dot, length2, normalize
 from bajo.rt.rays import RT_RAY_T_MIN, RT_SHADOW_END_OFFSET
 from bajo.rt.material_types import Integrator
 from bajo.rt.lighting_types import _light_importance
 from bajo.rt.opacity import opacity_sphere_uv
+
+
+struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
+    """Light candidate before visibility, BSDF evaluation and MIS weighting.
+
+    Finite light IDs index the prepared distribution; environment IDs equal
+    its finite light count. Primitive IDs retain geometry ownership, with
+    UInt32.max for environments. Spectrum IDs may be resolved by the backend.
+    """
+
+    var valid: SIMD[.bool, Self.length]
+    var direction: Vec3[.float32, .WORLD, Self.length]
+    var emission: Vec3[.float32, .WORLD, Self.length]
+    var surface_cosine: SIMD[.float32, Self.length]
+    var light_pdf: SIMD[.float32, Self.length]
+    var shadow_t_max: SIMD[.float32, Self.length]
+    var spectrum_ids: SIMD[.uint32, Self.length]
+    var is_environment: SIMD[.bool, Self.length]
+
+    var light_id: SIMD[.uint32, Self.length]
+    var primitive: SIMD[.uint32, Self.length]
+
+    def __init__(
+        out self,
+        valid: SIMD[.bool, Self.length],
+        direction: Vec3[.float32, .WORLD, Self.length],
+        emission: Vec3[.float32, .WORLD, Self.length],
+        surface_cosine: SIMD[.float32, Self.length],
+        light_pdf: SIMD[.float32, Self.length],
+        shadow_t_max: SIMD[.float32, Self.length],
+        spectrum_ids: SIMD[.uint32, Self.length] = UInt32.max,
+        is_environment: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
+            fill=False
+        ),
+        light_id: SIMD[.uint32, Self.length] = UInt32.max,
+        primitive: SIMD[.uint32, Self.length] = UInt32.max,
+    ):
+        self.valid = valid
+        self.direction = direction
+        self.emission = emission
+        self.surface_cosine = surface_cosine
+        self.light_pdf = light_pdf
+        self.shadow_t_max = shadow_t_max
+        self.spectrum_ids = spectrum_ids
+        self.is_environment = is_environment
+        self.light_id = light_id
+        self.primitive = primitive
+
+    @staticmethod
+    def make_empty() -> Self:
+        return Self(
+            SIMD[.bool, Self.length](fill=False),
+            Vec3[.float32, .WORLD, Self.length](0.0),
+            Vec3[.float32, .WORLD, Self.length](0.0),
+            0.0,
+            0.0,
+            0.0,
+            UInt32.max,
+            SIMD[.bool, Self.length](fill=False),
+        )
 
 
 @fieldwise_init
@@ -82,6 +142,57 @@ struct _DirectLightGeometrySample[length: SIMDLength = 1](
     var surface_cosine: SIMD[.float32, Self.length]
     var light_pdf: SIMD[.float32, Self.length]
     var shadow_t_max: SIMD[.float32, Self.length]
+
+
+def environment_pixel_direction[
+    length: SIMDLength
+](
+    pixel: SIMD[.int64, length],
+    width: Int,
+    height: Int,
+    jitter_u: SIMD[.float32, length],
+    jitter_v: SIMD[.float32, length],
+) -> Vec3[.float32, .LOCAL, length]:
+    var x = pixel % SIMD[.int64, length](width)
+    var y = pixel / SIMD[.int64, length](width)
+    var u = (x.cast[.float32]() + jitter_u) / Float32(width)
+    var v = (y.cast[.float32]() + jitter_v) / Float32(height)
+    return equal_area_square_to_sphere[.LOCAL, length](u, v)
+
+
+def finite_light_sample[
+    length: SIMDLength
+](selection: SIMD[.float32, length], environment_probability: Float32) -> SIMD[
+    .float32, length
+]:
+    var finite_probability = 1 - environment_probability
+    var u = (
+        selection - environment_probability
+    ) / finite_probability if finite_probability > 0 else SIMD[
+        .float32, length
+    ](
+        0
+    )
+    return u.clamp(0, 0.99999994)
+
+
+def finish_environment_light_geometry[
+    length: SIMDLength
+](
+    normal: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .WORLD, length],
+    pdf: SIMD[.float32, length],
+    allow_transmission: SIMD[.bool, length],
+) -> _DirectLightGeometrySample[length]:
+    var cosine = dot(normal, direction)
+    var surface_cosine = allow_transmission.select(abs(cosine), max(cosine, 0))
+    return _DirectLightGeometrySample[length](
+        surface_cosine.gt(0) & pdf.gt(0),
+        direction,
+        surface_cosine,
+        pdf,
+        max_finite[.float32](),
+    )
 
 
 def _empty_direct_light_geometry[

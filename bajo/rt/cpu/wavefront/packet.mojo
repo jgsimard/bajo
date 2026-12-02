@@ -3,14 +3,8 @@
 from bajo.rt.denoise_guides import denoise_component
 from std.math import iota
 from bajo.rt.continuation import finish_continuation, continuation_medium
-
 from bajo.bvh.cpu.traversal_mode import CpuTraversalMode
-from bajo.core import (
-    Point3,
-    Ray,
-    Vec3,
-    length as vector_length,
-)
+from bajo.core import Point3, Ray, Vec3, length as vector_length
 from bajo.core.color import Color
 from bajo.rt.render_types import RenderSettings, SamplingConfig
 from bajo.rt.material_types import (
@@ -21,23 +15,13 @@ from bajo.rt.material_types import (
     SurfaceStore,
     SURFACE_INDEX_BITS,
 )
-from bajo.rt.shading_types import (
-    BsdfSample,
-    ShadingPoint,
-)
+from bajo.rt.shading_types import BsdfSample, ShadingPoint
 from ..scene import CpuScene
 from ..bsdf import _MaterialParameters
-from bajo.rt.common import (
-    environment_radiance,
-    path_stage_rng,
-    path_stage_seed,
-)
-from bajo.rt.lighting import _direct_light_scale
+from bajo.rt.common import environment_radiance, path_stage_rng, path_stage_seed
+from bajo.rt.lighting import DirectLightCandidate, _direct_light_scale
 from bajo.rt.rays import make_ao_ray, spawn_surface_ray
-from bajo.rt.shading import (
-    _evaluate_coated_diffuse,
-    _evaluate_material,
-)
+from bajo.rt.shading import _evaluate_coated_diffuse, _evaluate_material
 from bajo.rt.wavefront_queue import (
     PacketPathQueue,
     PacketShadeQueue,
@@ -49,10 +33,7 @@ from bajo.rt.wavefront_contract import (
     wavefront_rng_stage,
     wavefront_rng_material_stage,
 )
-
-
 from ..lighting import (
-    _DirectLightSample,
     _environment_miss_weight,
     _sample_direct_light_candidate,
     _emissive_hit_weight,
@@ -60,13 +41,13 @@ from ..lighting import (
 
 
 struct _DirectLightBatch[length: SIMDLength]:
-    var sample: _DirectLightSample[Self.length]
+    var sample: DirectLightCandidate[Self.length]
     var point: ShadingPoint[Self.length]
     var surface_kinds: SIMD[.uint32, Self.length]
     var surface_indices: SIMD[.uint32, Self.length]
 
     def __init__(out self):
-        self.sample = _DirectLightSample[Self.length].make_empty()
+        self.sample = DirectLightCandidate[Self.length].make_empty()
         self.point = ShadingPoint[Self.length](
             Point3[.float32, .WORLD, Self.length](0.0),
             Vec3[.float32, .WORLD, Self.length](0.0),

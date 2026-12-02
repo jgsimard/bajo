@@ -1,16 +1,17 @@
-"""Prepared GPU light tables and device-safe direct-light sampling."""
+"""GPU light candidates for RGB and spectral transport, before BSDF weighting."""
 
 from layout import TileTensor, Coord, Idx, row_major
-from std.utils.numerics import max_finite
-
-from std.math import abs, pi
+from std.math import pi
 from std.memory import bitcast
 from bajo.bvh.constants import PrimitiveKind
-from bajo.core import Point3f32, Rayf32, Vec3f32, dot, normalize
+from bajo.core import Point3f32, Rayf32, Vec3f32, normalize
 from bajo.core.random import random_unit_vector
-from bajo.core.mappings import equal_area_square_to_sphere
 from bajo.rt.common import path_stage_rng, sky_color
 from bajo.rt.lighting import (
+    DirectLightCandidate,
+    environment_pixel_direction,
+    finite_light_sample,
+    finish_environment_light_geometry,
     _finish_direct_light_geometry,
     _DirectLightGeometrySample,
     _LightSurfaceSample,
@@ -19,14 +20,11 @@ from bajo.rt.lighting import (
     light_sample_uv,
 )
 from bajo.core.sampling import draw_alias_column, resolve_alias_draw
-
 from bajo.core.color import Color
 from bajo.rt.render_types import SamplingConfig
 from bajo.rt.material_types import SurfaceId
-from bajo.rt.wavefront_contract import (
-    DeviceWavePath,
-    wavefront_rng_light_stage,
-)
+from bajo.rt.lighting_types import _light_importance
+from bajo.rt.wavefront_contract import DeviceWavePath, wavefront_rng_light_stage
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.gpu.opacity import gpu_opacity_value
 from bajo.rt.opacity import opacity_accepts, opacity_point_sample
@@ -35,22 +33,9 @@ from bajo.rt.gpu.textures import _GpuImageTextureView
 from bajo.rt.gpu.light_layout import GPU_RT_LIGHT
 
 
-@fieldwise_init
-struct SpectralLightCandidate(TrivialRegisterPassable):
-    var valid: Bool
-    var direction: Vec3f32[.WORLD]
-    var emission: Color
-    var cosine: Float32
-    var pdf: Float32
-    var distance: Float32
-    var primitive: UInt32
-
-    @staticmethod
-    def make_empty() -> Self:
-        return Self(False, Vec3f32[.WORLD](0), Color(0), 0, 0, 0, UInt32.max)
-
-
-def sample_spectral_light[
+@inline(.always)
+def sample_gpu_light[
+    spectral: Bool,
     light_kind: PrimitiveKind = .UNKNOWN,
 ](
     path: DeviceWavePath,
@@ -61,36 +46,46 @@ def sample_spectral_light[
     scene: GpuRtSceneView,
     sampling: SamplingConfig,
     bounce: UInt32,
-) -> SpectralLightCandidate:
-    var lighting = scene.spectral.value().lighting
-    if lighting.total_weight <= 0:
-        return SpectralLightCandidate.make_empty()
+) -> DirectLightCandidate[1]:
+    comptime assert light_kind in (
+        PrimitiveKind.UNKNOWN,
+        PrimitiveKind.SPHERE,
+        PrimitiveKind.TRIANGLE,
+    )
+    var total_weight = scene.total_light_weight
+    var environment_weight = scene.environment_weight
+    var environment_count = Int(scene.environment_alias_count)
+    var environment_probabilities = scene.environment_alias_probabilities
+    var environment_aliases = scene.environment_alias_indices
+    comptime if spectral:
+        var lighting = scene.spectral.value().lighting
+        total_weight = lighting.total_weight
+        environment_weight = lighting.environment_weight
+        environment_count = Int(lighting.environment_count)
+        environment_probabilities = lighting.environment_probabilities
+        environment_aliases = lighting.environment_aliases
+    if total_weight <= 0:
+        return DirectLightCandidate[1].make_empty()
     var surface_kind = SurfaceId.kind_from_raw(surface_value)
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_light_stage(bounce)
     )
     var selection_u = rng.f32()
-    var environment_probability = (
-        lighting.environment_weight / lighting.total_weight
-    )
-    var light_id: UInt32
+    var environment_probability = environment_weight / total_weight
+    var light_id = UInt32(scene.light_count)
     var emission: Color
     var primitive = UInt32.max
     var geometry: _DirectLightGeometrySample[1]
     if selection_u < environment_probability:
         var selected_pixel = 0
         var local_direction: Vec3f32[.LOCAL]
-        if Int(lighting.environment_count) > 0:
-            var draw = draw_alias_column(
-                rng.f32(), Int(lighting.environment_count)
-            )
+        if environment_count > 0:
+            var draw = draw_alias_column(rng.f32(), environment_count)
             selected_pixel = Int(
                 resolve_alias_draw(
                     draw,
-                    lighting.environment_probabilities[
-                        unsafe_offset=draw.column
-                    ],
-                    lighting.environment_aliases[unsafe_offset=draw.column],
+                    environment_probabilities[unsafe_offset=draw.column],
+                    environment_aliases[unsafe_offset=draw.column],
                 )
             )
             var texture_index = Int(scene.environment_texture_index)
@@ -110,12 +105,12 @@ def sample_spectral_light[
                     Coord(texture_index, GpuTextureDescLayout.HEIGHT)
                 )
             )
-            var pixel_x = selected_pixel % width
-            var pixel_y = selected_pixel / width
-            var sample_u = (Float32(pixel_x) + rng.f32()) / Float32(width)
-            var sample_v = (Float32(pixel_y) + rng.f32()) / Float32(height)
-            local_direction = equal_area_square_to_sphere[.LOCAL, 1](
-                sample_u, sample_v
+            local_direction = environment_pixel_direction(
+                SIMD[.int64, 1](selected_pixel),
+                width,
+                height,
+                rng.f32(),
+                rng.f32(),
             )
         else:
             local_direction = random_unit_vector[.LOCAL](rng)
@@ -143,45 +138,50 @@ def sample_spectral_light[
                     scene.environment_scale_y,
                     scene.environment_scale_z,
                 )
-        var cosine = dot(normal, direction)
-        var surface_cosine = abs(
-            cosine
-        ) if surface_kind == .DIELECTRIC else max(cosine, 0.0)
-        var light_pdf = lighting.environment_weight / (
-            4.0 * pi * lighting.total_weight
-        )
+        var light_pdf = environment_weight / (4.0 * pi * total_weight)
         match scene.environment_kind:
             case .IMAGE:
-                var texel = _GpuImageTextureView.load(
-                    scene.environment_texture_index,
-                    scene.texture_descs,
-                    scene.texture_pixels,
-                ).environment_texel(selected_pixel)
-                light_pdf = lighting.environment_pdf(.IMAGE, texel)
+                comptime if spectral:
+                    var texel = _GpuImageTextureView.load(
+                        scene.environment_texture_index,
+                        scene.texture_descs,
+                        scene.texture_pixels,
+                    ).environment_texel(selected_pixel)
+                    light_pdf = scene.spectral.value().lighting.environment_pdf(
+                        .IMAGE, texel
+                    )
+                else:
+                    light_pdf = _light_importance(emission) / total_weight
             case .BLACK | .PROCEDURAL | .UNIFORM:
                 pass
-        geometry = _DirectLightGeometrySample(
-            surface_cosine > 0.0 and light_pdf > 0.0,
+        geometry = finish_environment_light_geometry(
+            normal,
             direction,
-            surface_cosine,
-            light_pdf,
-            max_finite[.float32](),
+            SIMD[.float32, 1](light_pdf),
+            SIMD[.bool, 1](surface_kind == .DIELECTRIC),
         )
     else:
         if Int(scene.light_count) <= 0:
-            return SpectralLightCandidate.make_empty()
-        var finite_probability = 1.0 - environment_probability
-        var finite_u = (
-            selection_u - environment_probability
-        ) / finite_probability if finite_probability > 0.0 else 0.0
-        var draw = draw_alias_column(
-            min(finite_u, Float32(0.99999994)), Int(scene.light_count)
+            return DirectLightCandidate[1].make_empty()
+        var finite_u = finite_light_sample(
+            SIMD[.float32, 1](selection_u), environment_probability
         )
-        var alias_probability = lighting.probabilities[
-            unsafe_offset=draw.column
-        ]
+        var draw = draw_alias_column(finite_u[0], Int(scene.light_count))
+        var alias_probability: Float32
+        var alias_index: UInt32
+        comptime if spectral:
+            var lighting = scene.spectral.value().lighting
+            alias_probability = lighting.probabilities[
+                unsafe_offset=draw.column
+            ]
+            alias_index = lighting.aliases[unsafe_offset=draw.column]
+        else:
+            alias_probability = scene.light_fields[unsafe_offset=draw.column]
+            alias_index = scene.light_kinds[
+                unsafe_offset=draw.column
+            ] >> UInt32(4)
         var selected_idx = resolve_alias_draw(
-            draw, alias_probability, lighting.aliases[unsafe_offset=draw.column]
+            draw, alias_probability, alias_index
         )
         light_id = UInt32(selected_idx)
         var lights = TileTensor(
@@ -263,12 +263,19 @@ def sample_spectral_light[
                 ),
                 opacity_point_sample(surface_sample.point),
             )
+        var sampling_emission = emission
+        comptime if spectral:
+            sampling_emission = Color(
+                scene.spectral.value().lighting.weights[
+                    unsafe_offset=Int(light_id)
+                ]
+            )
         geometry = _finish_direct_light_geometry(
             incoming_ray.at(hit_t),
             normal,
             surface_sample,
-            Color(lighting.weights[unsafe_offset=Int(light_id)]),
-            lighting.total_weight,
+            sampling_emission,
+            total_weight,
             surface_kind == .DIELECTRIC,
             bitcast[.uint32](
                 record.load[invariant=False](Coord(GPU_RT_LIGHT.FLAGS))
@@ -278,12 +285,14 @@ def sample_spectral_light[
         primitive = bitcast[.uint32](
             record.load[invariant=False](Coord(GPU_RT_LIGHT.PRIMITIVE))
         )
-    return SpectralLightCandidate(
+    return DirectLightCandidate[1](
         geometry.valid,
         geometry.direction,
         emission,
         geometry.surface_cosine,
         geometry.light_pdf,
         geometry.shadow_t_max,
-        primitive,
+        is_environment=primitive == UInt32.max,
+        light_id=light_id,
+        primitive=primitive,
     )

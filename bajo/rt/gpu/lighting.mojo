@@ -1,59 +1,36 @@
 """Prepared GPU light tables and device-safe direct-light sampling."""
 
 from layout import TileTensor, Coord, Idx, row_major
-from std.utils.numerics import max_finite
-
-from std.math import abs, pi
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from bajo.bvh.constants import PrimitiveKind
-from bajo.core import Point3f32, Rayf32, Vec3f32, dot, normalize
-from bajo.core.random import random_unit_vector
-from bajo.core.mappings import equal_area_square_to_sphere
-from bajo.rt.common import path_stage_rng, path_stage_seed, sky_color
+from bajo.core import Rayf32, Vec3f32
+from bajo.rt.common import path_stage_seed
 from bajo.rt.lighting import (
     _direct_light_scale,
     _emissive_hit_weight_from_pdf,
-    _finish_direct_light_geometry,
     _DirectLightGeometrySample,
-    _LightSurfaceSample,
-    _sample_sphere_light_surface,
-    _sample_triangle_light_surface,
-    light_sample_uv,
 )
-from bajo.core.sampling import draw_alias_column, resolve_alias_draw
 from bajo.rt.shading import (
     METAL_DELTA_FUZZ_THRESHOLD,
     _evaluate_coated_diffuse,
     _evaluate_material,
 )
-
 from bajo.core.color import Color
 from bajo.rt.render_types import SamplingConfig
 from bajo.rt.material_types import Integrator, SurfaceId
-from bajo.rt.lighting_types import _light_importance
 from bajo.rt.scene_data import SceneData
-from bajo.rt.wavefront_contract import (
-    DeviceWavePath,
-    wavefront_rng_light_stage,
-    wavefront_rng_stage,
-)
+from bajo.rt.wavefront_contract import DeviceWavePath, wavefront_rng_stage
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.gpu.upload import _upload_nonempty
-from bajo.rt.gpu.opacity import gpu_opacity_value
-from bajo.rt.opacity import opacity_accepts, opacity_point_sample
-from bajo.rt.gpu.material_layout import (
-    GpuMetalLayout,
-    GpuTextureDescLayout,
-    GpuDielectricLayout,
-)
+from bajo.rt.gpu.material_layout import GpuMetalLayout, GpuDielectricLayout
 from bajo.rt.gpu.textures import (
-    _GpuImageTextureView,
     _sample_gpu_lambertian,
     _sample_gpu_coated_albedo,
     _sample_gpu_coated_parameters,
 )
 from bajo.rt.gpu.light_layout import GPU_RT_LIGHT
+from bajo.rt.gpu.light_sampling import sample_gpu_light
 
 
 struct GpuRtLights:
@@ -232,210 +209,25 @@ def _sample_direct_light_candidate[
             ):
                 return GpuDirectLightSample.make_empty()
 
-    var rng = path_stage_rng(
-        sampling, path.path_id, wavefront_rng_light_stage(bounce)
+    var candidate = sample_gpu_light[spectral=False, light_kind=light_kind](
+        path,
+        incoming_ray,
+        hit_t,
+        normal,
+        surface_value,
+        scene,
+        sampling,
+        bounce,
     )
-    var selection_u = rng.f32()
-    var environment_probability = (
-        scene.environment_weight / scene.total_light_weight
+    var geometry = _DirectLightGeometrySample[1](
+        candidate.valid,
+        candidate.direction,
+        candidate.surface_cosine,
+        candidate.light_pdf,
+        candidate.shadow_t_max,
     )
-    var light_id = UInt32(Int(scene.light_count))
-    var emission: Color
-    var geometry: _DirectLightGeometrySample[1]
-    if selection_u < environment_probability:
-        var selected_pixel = 0
-        var local_direction: Vec3f32[.LOCAL]
-        if Int(scene.environment_alias_count) > 0:
-            var draw = draw_alias_column(
-                rng.f32(), Int(scene.environment_alias_count)
-            )
-            selected_pixel = Int(
-                resolve_alias_draw(
-                    draw,
-                    scene.environment_alias_probabilities[
-                        unsafe_offset=draw.column
-                    ],
-                    scene.environment_alias_indices[unsafe_offset=draw.column],
-                )
-            )
-            var texture_index = Int(scene.environment_texture_index)
-            var descriptors = TileTensor(
-                ptr=scene.texture_descs,
-                layout=row_major(
-                    Coord(texture_index + 1, Idx[GpuTextureDescLayout.STRIDE])
-                ),
-            )
-            var width = Int(
-                descriptors.load[invariant=False](
-                    Coord(texture_index, GpuTextureDescLayout.WIDTH)
-                )
-            )
-            var height = Int(
-                descriptors.load[invariant=False](
-                    Coord(texture_index, GpuTextureDescLayout.HEIGHT)
-                )
-            )
-            var pixel_x = selected_pixel % width
-            var pixel_y = selected_pixel / width
-            var sample_u = (Float32(pixel_x) + rng.f32()) / Float32(width)
-            var sample_v = (Float32(pixel_y) + rng.f32()) / Float32(height)
-            local_direction = equal_area_square_to_sphere[.LOCAL, 1](
-                sample_u, sample_v
-            )
-        else:
-            local_direction = random_unit_vector[.LOCAL](rng)
-        var direction = normalize(
-            scene.environment_light_to_world.vector(local_direction)
-        )
-        match scene.environment_kind:
-            case .IMAGE:
-                emission = Color(
-                    scene.environment_scale_x,
-                    scene.environment_scale_y,
-                    scene.environment_scale_z,
-                ) * _GpuImageTextureView.load(
-                    scene.environment_texture_index,
-                    scene.texture_descs,
-                    scene.texture_pixels,
-                ).environment_texel(
-                    selected_pixel
-                )
-            case .PROCEDURAL:
-                emission = sky_color(direction)
-            case .BLACK | .UNIFORM:
-                emission = Color(
-                    scene.environment_scale_x,
-                    scene.environment_scale_y,
-                    scene.environment_scale_z,
-                )
-        var cosine = dot(normal, direction)
-        var surface_cosine = abs(
-            cosine
-        ) if surface_kind == .DIELECTRIC else max(cosine, 0.0)
-        var light_pdf = scene.environment_weight / (
-            4.0 * pi * scene.total_light_weight
-        )
-        match scene.environment_kind:
-            case .IMAGE:
-                light_pdf = (
-                    _light_importance(emission) / scene.total_light_weight
-                )
-            case .BLACK | .PROCEDURAL | .UNIFORM:
-                pass
-        geometry = _DirectLightGeometrySample(
-            surface_cosine > 0.0 and light_pdf > 0.0,
-            direction,
-            surface_cosine,
-            light_pdf,
-            max_finite[.float32](),
-        )
-    else:
-        if Int(scene.light_count) <= 0:
-            return GpuDirectLightSample.make_empty()
-        var finite_probability = 1.0 - environment_probability
-        var finite_u = (
-            selection_u - environment_probability
-        ) / finite_probability if finite_probability > 0.0 else 0.0
-        var draw = draw_alias_column(
-            min(finite_u, Float32(0.99999994)), Int(scene.light_count)
-        )
-        var packed_column = scene.light_kinds[unsafe_offset=draw.column]
-        var alias_probability = scene.light_fields[unsafe_offset=draw.column]
-        var selected_idx = resolve_alias_draw(
-            draw, alias_probability, packed_column >> UInt32(4)
-        )
-        light_id = UInt32(selected_idx)
-        var lights = TileTensor(
-            ptr=scene.light_fields.unsafe_offset(Int(scene.light_count)),
-            layout=row_major(
-                Coord(Int(scene.light_count), Idx[GPU_RT_LIGHT.STRIDE])
-            ),
-        )
-        var record = lights[Int(selected_idx), :]
-        var p0 = Point3f32[.WORLD](
-            record.ptr_at_offset(Coord(GPU_RT_LIGHT.P0_X))
-        )
-        var surface_sample: _LightSurfaceSample[1]
-        comptime match light_kind:
-            case .SPHERE:
-                var radius = record.load[invariant=False](
-                    Coord(GPU_RT_LIGHT.RADIUS)
-                )
-                surface_sample = _sample_sphere_light_surface(
-                    p0, radius, random_unit_vector[.WORLD](rng)
-                )
-            case .TRIANGLE:
-                var p1 = Point3f32[.WORLD](
-                    record.ptr_at_offset(Coord(GPU_RT_LIGHT.P1_X))
-                )
-                var p2 = Point3f32[.WORLD](
-                    record.ptr_at_offset(Coord(GPU_RT_LIGHT.P2_X))
-                )
-                surface_sample = _sample_triangle_light_surface(
-                    p0, p1, p2, rng.f32(), rng.f32()
-                )
-            case _:
-                var kind = PrimitiveKind(
-                    scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
-                )
-                if kind == PrimitiveKind.SPHERE:
-                    var radius = record.load[invariant=False](
-                        Coord(GPU_RT_LIGHT.RADIUS)
-                    )
-                    surface_sample = _sample_sphere_light_surface(
-                        p0, radius, random_unit_vector[.WORLD](rng)
-                    )
-                else:
-                    var p1 = Point3f32[.WORLD](
-                        record.ptr_at_offset(Coord(GPU_RT_LIGHT.P1_X))
-                    )
-                    var p2 = Point3f32[.WORLD](
-                        record.ptr_at_offset(Coord(GPU_RT_LIGHT.P2_X))
-                    )
-                    surface_sample = _sample_triangle_light_surface(
-                        p0, p1, p2, rng.f32(), rng.f32()
-                    )
-        emission = Color(record.ptr_at_offset(Coord(GPU_RT_LIGHT.E_X)))
-        if scene.opacity.count > 0:
-            var texture_u = surface_sample.u
-            var texture_v = surface_sample.v
-            var kind = PrimitiveKind(
-                scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
-            )
-            if kind != PrimitiveKind.SPHERE:
-                var uv = light_sample_uv(
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0)),
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 1)),
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 2)),
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 3)),
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 4)),
-                    record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 5)),
-                    surface_sample.u,
-                    surface_sample.v,
-                )
-                texture_u = uv[0]
-                texture_v = uv[1]
-            var primitive = bitcast[.uint32](
-                record.load[invariant=False](Coord(GPU_RT_LIGHT.PRIMITIVE))
-            )
-            surface_sample.valid &= opacity_accepts(
-                gpu_opacity_value(
-                    scene.opacity, primitive, texture_u, texture_v
-                ),
-                opacity_point_sample(surface_sample.point),
-            )
-        geometry = _finish_direct_light_geometry(
-            incoming_ray.at(hit_t),
-            normal,
-            surface_sample,
-            emission,
-            scene.total_light_weight,
-            surface_kind == .DIELECTRIC,
-            bitcast[.uint32](
-                record.load[invariant=False](Coord(GPU_RT_LIGHT.FLAGS))
-            )
-            != 0,
-        )
+    var emission = candidate.emission
+    var light_id = candidate.light_id
     if not geometry.valid:
         return GpuDirectLightSample.make_empty()
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))

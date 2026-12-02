@@ -2,39 +2,33 @@
 
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.rt.denoise_guides import denoise_component
-from std.math import iota, exp
+from std.math import iota
 from bajo.bvh.cpu.traversal_mode import CpuTraversalMode
-from bajo.core import Point3, Vec3, Ray, dot, length as vector_length
-from bajo.core.color import Color
+from bajo.core import Point3, Vec3, Ray, length as vector_length
 from bajo.core.sampled_spectrum import (
     SampledSpectrum,
     SampledWavelengths,
     CIE_Y_INTEGRAL,
 )
 from bajo.core.rgb_spectrum import RgbSpectrumView
-from bajo.rt.material_types import (
-    MaterialKind,
-    Integrator,
-)
+from bajo.rt.material_types import MaterialKind, Integrator
 from bajo.rt.render_types import RenderSettings, SamplingConfig
 from bajo.rt.spectrum_sources import SpectrumSourcesView, NO_SPECTRUM
 from bajo.rt.shading_types import SurfaceHit, ShadingPoint
 from bajo.rt.wavefront_queue import PacketPathQueue, PathPacket
 from bajo.rt.path_values import PathContinuation
 from bajo.rt.continuation import continuation_medium
-from bajo.rt.common import (
-    path_stage_rng,
-    path_stage_seed,
-    environment_radiance,
-    RUSSIAN_ROULETTE_START_DEPTH,
-    RUSSIAN_ROULETTE_MIN_SURVIVAL,
-    RUSSIAN_ROULETTE_MAX_SURVIVAL,
+from bajo.rt.spectral_continuation import finish_spectral_continuation
+from bajo.rt.spectral_material import sample_bound_spectrum
+from bajo.rt.spectral_radiometry import (
+    spectral_environment_radiance,
+    spectral_medium_transmittance,
 )
+from bajo.rt.common import path_stage_rng, path_stage_seed, environment_radiance
 from bajo.rt.wavefront_contract import (
     wavefront_rng_stage,
     wavefront_rng_light_stage,
     wavefront_rng_material_stage,
-    wavefront_rng_roulette_stage,
 )
 from bajo.rt.rays import spawn_surface_ray
 from bajo.rt.lighting import (
@@ -44,7 +38,7 @@ from bajo.rt.lighting import (
 )
 from bajo.rt.spectral_light_distribution import SpectralLightDistributionView
 from bajo.rt.cpu.scene import CpuScene
-from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
+from bajo.rt.cpu.spectral_bsdf import load_spectral_material
 from bajo.rt.cpu.lighting import _sample_direct_light_candidate
 from bajo.core.mappings import equal_area_sphere_to_square
 from bajo.core.tensor_gather import gather_record_vec3
@@ -94,21 +88,12 @@ def _environment[
 ) -> SampledSpectrum[width]:
     ref data = world.scene_data()
     ref environment = data.environment()
-    var result = SampledSpectrum[width]()
     if environment.kind == .BLACK:
-        return result
-    if environment.spectrum != NO_SPECTRUM:
-        result = spectra.emission(environment.spectrum, wavelengths)
-    else:
-        var rgb = environment.scale.broadcast[
-            width
-        ]() if environment.kind == .IMAGE else environment_radiance(
-            environment, data.surfaces(), direction
-        )
-        result = (
-            spectra.rgb.sample(rgb, wavelengths, RgbSpectrumView.ILLUMINANT)
-            / CIE_Y_INTEGRAL
-        )
+        return {}
+    var rgb = environment.scale.broadcast[width]()
+    if environment.spectrum == NO_SPECTRUM and environment.kind != .IMAGE:
+        rgb = environment_radiance(environment, data.surfaces(), direction)
+    var texel = Vec3[.float32, .WORLD, width](1)
     if environment.kind == .IMAGE:
         ref transform = environment.world_to_light
         var local = Vec3[.float32, .LOCAL, width](
@@ -123,15 +108,14 @@ def _environment[
             + transform.m22 * direction.z,
         )
         var uv = equal_area_sphere_to_square(local)
-        var texel = (
+        texel = (
             data.surfaces()
             .image_textures[Int(environment.texture_index)]
             .sample_environment(uv.u, uv.v)
         )
-        result = result * spectra.rgb.sample(
-            texel, wavelengths, RgbSpectrumView.UNBOUNDED
-        )
-    return result
+    return spectral_environment_radiance(
+        environment.kind, environment.spectrum, spectra, rgb, texel, wavelengths
+    )
 
 
 def _absorption[
@@ -154,23 +138,16 @@ def _absorption[
         ptr=media.absorption.unsafe_ptr().unsafe_bitcast[Float32](),
         layout=row_major(Coord(len(media.absorption), Idx[3])),
     )
-    var sigma = spectra.rgb.sample(
+    var sources = media.spectra.unsafe_ptr().unsafe_gather(safe_ids)
+    var sigma = sample_bound_spectrum(
+        spectra,
+        sources,
         gather_record_vec3(colors, safe_ids),
         wavelengths,
         RgbSpectrumView.UNBOUNDED,
+        present,
     )
-    var sources = media.spectra.unsafe_ptr().unsafe_gather(safe_ids)
-    sigma = spectra.sample_packet(
-        sources, wavelengths, RgbSpectrumView.UNBOUNDED, present, sigma
-    )
-    var sigma4 = sigma.packed()
-    var present4 = present.join(present).join(present.join(present))
-    var distance4 = distance.join(distance).join(distance.join(distance))
-    var absorbing = present4 & sigma4.gt(0)
-    var depth = absorbing.select(sigma4, 0) * absorbing.select(distance4, 0)
-    return SampledSpectrum[width].from_packed(
-        absorbing.select(depth.lt(80).select(exp(-min(depth, 80)), 0), 1)
-    )
+    return spectral_medium_transmittance(sigma, distance, present)
 
 
 def _shade[
@@ -202,8 +179,7 @@ def _shade[
     if not mask.reduce_or():
         return
     var stage = wavefront_rng_stage(UInt32(bounce))
-    var material = SpectralMaterialParameters[width]()
-    material.load[kind](
+    var material = load_spectral_material[kind, width](
         world.scene_data().surfaces(),
         spectra,
         hit.surface.value & UInt32(0x0FFFFFFF),
@@ -312,8 +288,6 @@ def _shade[
         path_stage_seed(sampling, packet.path_ids, UInt32(bounce + 1)),
         mask,
     )
-    var continued = beta * sampled.weight
-    var survived = mask & sampled.ok
     var media = continuation_medium(
         packet.medium_ids,
         hit.medium_boundary,
@@ -327,37 +301,27 @@ def _shade[
     var eta_scales = mask.select(
         state.eta_scale.unsafe_ptr().unsafe_gather(state_ids), 1
     )
-    comptime if kind == .DIELECTRIC:
-        var transmitted = mask & dot(
-            sampled.direction, hit.geometric_normal
-        ).lt(0)
-        var eta2 = material.parameter * material.parameter
-        eta_scales *= transmitted.select(
-            hit.front_face.select(eta2, 1 / eta2), 1
-        )
+    var finished = finish_spectral_continuation[kind, width](
+        sampling,
+        packet.path_ids,
+        UInt32(bounce + 1),
+        beta,
+        wavelengths,
+        sampled,
+        eta_scales,
+        material.parameter,
+        hit.front_face,
+        hit.geometric_normal,
+        mask,
+    )
+    eta_scales = finished.eta_scale
+    var continued = finished.throughput
+    var survived = finished.active
     for lane in range(lane_count):
         if mask[lane]:
             var id = Int(packet.path_ids[lane]) - sample_base
             state.wavelengths[id] = wavelengths.get(lane)
             state.eta_scale[id] = eta_scales[lane]
-    if UInt32(bounce + 1) >= RUSSIAN_ROULETTE_START_DEPTH:
-        var importance = wavelengths.pdf.s0.gt(0).select(continued.s0, 0)
-        comptime for channel in range(1, 4):
-            importance = max(
-                importance,
-                wavelengths.pdf[channel].gt(0).select(continued[channel], 0),
-            )
-        importance *= eta_scales
-        var probability = importance.clamp(
-            RUSSIAN_ROULETTE_MIN_SURVIVAL, RUSSIAN_ROULETTE_MAX_SURVIVAL
-        )
-        var roulette = path_stage_rng(
-            sampling,
-            packet.path_ids,
-            wavefront_rng_roulette_stage(UInt32(bounce)),
-        )
-        survived &= importance.gt(0) & roulette.f32().lt(probability)
-        continued = continued / survived.select(probability, 1)
     for lane in range(lane_count):
         if mask[lane]:
             state.throughput[

@@ -14,7 +14,13 @@ from std.testing import (
 
 from bajo.core.camera import Camera
 from bajo.parser import MemoryAssetLoader
-from bajo.parser.pbrt import parse_pbrt, read_pbrt, read_pbrt_camera
+from bajo.parser.pbrt import (
+    parse_pbrt,
+    read_pbrt,
+    read_pbrt_camera,
+    PbrtError,
+    PbrtErrorKind,
+)
 from bajo.parser.number import parse_f32_at, parse_int_f32
 from bajo.parser.pbrt.parser import _Lexer
 from bajo.parser.pbrt.parser import _parse_params
@@ -63,6 +69,282 @@ struct _CountingAssetLoader[origin: MutOrigin](AssetLoader):
                 1, 1, [Float32(0.8), Float32(0.6), Float32(0.4)]
             )
         raise Error("unexpected test image: " + path)
+
+
+def _assert_unsupported(
+    source: String, directive: String, parameter: String = ""
+) raises:
+    var caught = False
+    try:
+        _ = parse_pbrt(source, "scene.pbrt")
+    except PbrtError __as error:
+        caught = True
+        assert_true(
+            error.kind == PbrtErrorKind.unsupported_feature, String(error)
+        )
+        assert_equal(error.path, "scene.pbrt")
+        assert_equal(error.directive, directive)
+        assert_equal(error.parameter, parameter)
+        assert_true(error.line > 0)
+    assert_true(caught, "expected typed unsupported-feature error")
+
+
+def test_unsupported_implementations_raise_typed_errors() raises:
+    for source, directive in [
+        (String('Sampler "stratified"'), String("Sampler")),
+        ('Sampler "paddedsobol"', "Sampler"),
+        ('Sampler "typo"', "Sampler"),
+        ('Film "spectral"', "Film"),
+        ('Film "gbuffer"', "Film"),
+        ('Camera "orthographic"', "Camera"),
+        ('Integrator "bdpt"', "Integrator"),
+        ('PixelFilter "mitchell"', "PixelFilter"),
+        ('Accelerator "bvh"', "Accelerator"),
+        ('WorldBegin\nMaterial "hair"', "Material"),
+        ('WorldBegin\nShape "curve"', "Shape"),
+        ('WorldBegin\nLightSource "point"', "LightSource"),
+        ('WorldBegin\nObjectBegin "tree"', "ObjectBegin"),
+        ('WorldBegin\nTexture "t" "float" "checkerboard"', "Texture"),
+    ]:
+        _assert_unsupported(source, directive)
+
+
+def test_unused_parameters_are_rejected_before_asset_loading() raises:
+    for source, directive, parameter in [
+        (
+            String('Film "rgb" "string filename" "render.exr"'),
+            String("Film"),
+            String("string filename"),
+        ),
+        ('Film "rgb" "float cropwindow" [0 1 0 1]', "Film", "float cropwindow"),
+        (
+            'Camera "perspective" "float shutterclose" 2',
+            "Camera",
+            "float shutterclose",
+        ),
+        ('Sampler "independent" "integer seed" 4', "Sampler", "integer seed"),
+        (
+            'Integrator "path" "bool regularize" true',
+            "Integrator",
+            "bool regularize",
+        ),
+        ('PixelFilter "box" "float sigma" 1', "PixelFilter", "float sigma"),
+        (
+            'Option "bool disablepixeljitter" true',
+            "Option",
+            "bool disablepixeljitter",
+        ),
+        (
+            'WorldBegin\nMaterial "diffuse" "float rougness" 0.5',
+            "Material",
+            "float rougness",
+        ),
+        (
+            'WorldBegin\nMaterial "dielectric" "texture roughness" "missing"',
+            "Material",
+            "texture roughness",
+        ),
+        (
+            'WorldBegin\nMaterial "diffuse" "texture displacement" "missing"',
+            "Material",
+            "texture displacement",
+        ),
+        ('WorldBegin\nShape "sphere" "float zmin" 0', "Shape", "float zmin"),
+        (
+            (
+                'WorldBegin\nShape "plymesh" "string filename" "missing.ply"'
+                ' "integer levels" 2'
+            ),
+            "Shape",
+            "integer levels",
+        ),
+        (
+            (
+                'WorldBegin\nTexture "t" "spectrum" "imagemap" "string'
+                ' filename" "missing.png" "string filter" "ewa"'
+            ),
+            "Texture",
+            "string filter",
+        ),
+        (
+            'WorldBegin\nLightSource "infinite" "float illuminance" 1',
+            "LightSource",
+            "float illuminance",
+        ),
+        (
+            (
+                'WorldBegin\nAreaLightSource "diffuse" "string filename"'
+                ' "missing.png"'
+            ),
+            "AreaLightSource",
+            "string filename",
+        ),
+        (
+            (
+                'WorldBegin\nMakeNamedMedium "fog" "string type" "homogeneous"'
+                ' "rgb Le" [1 1 1]'
+            ),
+            "MakeNamedMedium",
+            "rgb Le",
+        ),
+    ]:
+        _assert_unsupported(source, directive, parameter)
+
+
+def test_unsupported_spectrum_sources_have_explicit_diagnostics() raises:
+    _assert_unsupported(
+        'WorldBegin Material "diffuse" "spectrum reflectance" "paint.spd"',
+        "Material",
+        "spectrum reflectance",
+    )
+    _assert_unsupported(
+        'WorldBegin Material "dielectric" "spectrum eta" "glass.spd"',
+        "Material",
+        "spectrum eta",
+    )
+    _assert_unsupported(
+        'WorldBegin Material "conductor" "spectrum eta" "metal-MgO-eta"',
+        "Material",
+    )
+
+
+def test_anisotropic_roughness_is_not_silently_averaged() raises:
+    for material in [
+        String("dielectric"),
+        "conductor",
+        "coateddiffuse",
+        "coatedconductor",
+    ]:
+        var prefix = String(
+            "interface."
+        ) if material == "coatedconductor" else String("")
+        var source = 'WorldBegin\nMaterial "' + material + '" '
+        if material == "conductor":
+            source += '"rgb eta" [1 1 1] '
+        source += (
+            '"float '
+            + prefix
+            + 'uroughness" .1 "float '
+            + prefix
+            + 'vroughness" .3'
+        )
+        _assert_unsupported(
+            source, "Material", "float " + prefix + "uroughness"
+        )
+
+
+def test_unsupported_include_retains_parameter_line_and_file() raises:
+    var loader = MemoryAssetLoader()
+    loader.add_file(
+        "scene/main.pbrt", 'WorldBegin\nInclude "parts/material.pbrt"'
+    )
+    loader.add_file(
+        "scene/parts/material.pbrt",
+        '# material\nMaterial "diffuse"\n    "float roughness" .2',
+    )
+    var caught = False
+    try:
+        _ = read_pbrt("scene/main.pbrt", loader)
+    except PbrtError __as error:
+        caught = True
+        assert_true(error.kind == .unsupported_feature)
+        assert_equal(error.path, "scene/parts/material.pbrt")
+        assert_equal(error.line, 3)
+        assert_equal(error.directive, "Material")
+        assert_equal(error.parameter, "float roughness")
+        assert_true(
+            String(error).startswith("scene/parts/material.pbrt:3: Material:")
+        )
+    assert_true(caught)
+
+
+def test_nested_invalid_input_keeps_its_source_at_construction() raises:
+    var loader = MemoryAssetLoader()
+    loader.add_file(
+        "scene/main.pbrt", 'WorldBegin\nInclude "parts/parent.pbrt"'
+    )
+    loader.add_file("scene/parts/parent.pbrt", 'Include "child.pbrt"')
+    loader.add_file(
+        "scene/parts/child.pbrt",
+        '# child\nShape "sphere"\n    "float radius" bad',
+    )
+    var caught = False
+    try:
+        _ = read_pbrt("scene/main.pbrt", loader)
+    except PbrtError __as error:
+        caught = True
+        assert_true(error.kind == .invalid_input)
+        assert_equal(error.path, "scene/parts/child.pbrt")
+        assert_equal(error.line, 3)
+        assert_equal(error.directive, "Shape")
+        assert_true(
+            String(error).startswith("scene/parts/child.pbrt:3: Shape:")
+        )
+    assert_true(caught)
+
+
+def test_read_failure_has_complete_source_for_both_entrypoints() raises:
+    var loader = MemoryAssetLoader()
+    for camera_only in [False, True]:
+        var caught = False
+        try:
+            if camera_only:
+                _ = read_pbrt_camera("missing.pbrt", loader)
+            else:
+                _ = read_pbrt("missing.pbrt", loader)
+        except PbrtError __as error:
+            caught = True
+            assert_true(error.kind == .invalid_input)
+            assert_equal(error.path, "missing.pbrt")
+            assert_equal(error.line, 0)
+            assert_equal(error.directive, "read")
+        assert_true(caught)
+
+
+def test_scene_finalization_failure_has_root_source() raises:
+    var caught = False
+    try:
+        _ = parse_pbrt("WorldBegin", "empty.pbrt")
+    except PbrtError __as error:
+        caught = True
+        assert_true(error.kind == .invalid_input)
+        assert_equal(error.path, "empty.pbrt")
+        assert_equal(error.directive, "scene")
+    assert_true(caught)
+
+
+def test_invalid_input_is_distinct_from_unsupported_features() raises:
+    for source in [
+        String('WorldBegin\nShape "sphere" "float radius" bad'),
+        'WorldBegin\nShape "sphere" "float radius" [1 2]',
+        'WorldBegin\nShape "sphere" "float radius" 1 "float radius" 2',
+        'WorldBegin\nAreaLightSource "diffuse" "bool twosided" maybe',
+        'WorldBegin\nShape "plymesh" "string filename" "missing.ply"',
+    ]:
+        var caught = False
+        try:
+            _ = parse_pbrt(source)
+        except PbrtError __as error:
+            caught = True
+            assert_true(error.kind == .invalid_input, String(error))
+        assert_true(caught)
+
+
+def test_camera_only_unsupported_camera_retains_typed_error() raises:
+    var loader = MemoryAssetLoader()
+    loader.add_file(
+        "camera.pbrt", '# camera\nCamera "perspective" "float shutteropen" 1'
+    )
+    var caught = False
+    try:
+        _ = read_pbrt_camera("camera.pbrt", loader)
+    except PbrtError __as error:
+        caught = True
+        assert_true(error.kind == .unsupported_feature)
+        assert_equal(error.path, "camera.pbrt")
+        assert_equal(error.line, 2)
+        assert_equal(error.parameter, "float shutteropen")
+    assert_true(caught)
 
 
 def test_images_shared_across_include_color_scalar_and_environment() raises:
@@ -259,7 +541,6 @@ def test_camera_only_matches_full_scene_camera() raises:
             'Sampler "independent" "integer pixelsamples" [1]\n'
             'Integrator "path" "integer maxdepth" [2]\n'
             'PixelFilter "box" "float xradius" [0.5]\n'
-            'Accelerator "bvh" "integer maxnodeprims" [4]\n'
         ),
     ]:
         var loader = MemoryAssetLoader()
@@ -330,7 +611,6 @@ def test_transform_and_named_material() raises:
     comptime source = """Film "rgb" "integer xresolution" [4] "integer yresolution" [3]
 ColorSpace "srgb"
 PixelFilter "gaussian" "float xradius" [1.5]
-Accelerator "bvh" "integer maxnodeprims" [4]
 WorldBegin
 MakeNamedMaterial "blue" "string type" "diffuse" "rgb reflectance" [0.1 0.2 0.8]
 AttributeBegin
@@ -504,20 +784,14 @@ AttributeEnd
     assert_almost_equal(second_material.displacement_scale, 0.1)
 
 
-def test_loopsubdiv_loads_control_cage() raises:
-    comptime source = """WorldBegin
-Shape "loopsubdiv" "integer levels" [1]
-    "point3 P" [0 0 0  1 0 0  0 1 0]
-    "integer indices" [0 1 2]
-"""
-    var scene = parse_pbrt(source)
-    ref vertices = scene.data.triangle_vertices()
-    assert_equal(len(vertices), 3)
-    assert_equal(len(scene.data.triangle_surfaces()), 1)
-    for i in range(3):
-        assert_equal(vertices[i].x, Float32(1 if i == 1 else 0))
-        assert_equal(vertices[i].y, Float32(1 if i == 2 else 0))
-        assert_equal(vertices[i].z, Float32(0))
+def test_loopsubdiv_is_rejected_instead_of_loading_control_cage() raises:
+    _assert_unsupported(
+        (
+            'WorldBegin\nShape "loopsubdiv" "integer levels" [1] '
+            '"point3 P" [0 0 0 1 0 0 0 1 0] "integer indices" [0 1 2]'
+        ),
+        "Shape",
+    )
 
 
 def test_plymesh_resource_transform_orientation_and_area_light() raises:

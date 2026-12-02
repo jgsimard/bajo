@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.parser.pbrt.errors import PbrtSource
 from test.rt.reflectance_fixtures import make_reflectance_scene
 
 from std.testing import (
@@ -56,8 +57,18 @@ def test_coated_conductor_defaults_retain_original_copper_spectra() raises:
     assert_equal(len(surfaces.optical_spectra), 2)
     assert_true(material.conductor_eta_spectrum != NO_TEXTURE)
     assert_true(material.conductor_k_spectrum != NO_TEXTURE)
-    var eta = _named_optical_constant("metal-Cu-eta") / 1.5
-    var k = _named_optical_constant("metal-Cu-k") / 1.5
+    var eta = (
+        _named_optical_constant(
+            "metal-Cu-eta", source=PbrtSource("", 0, "spectrum")
+        )
+        / 1.5
+    )
+    var k = (
+        _named_optical_constant(
+            "metal-Cu-k", source=PbrtSource("", 0, "spectrum")
+        )
+        / 1.5
+    )
     for channel in range(3):
         assert_almost_equal(
             material.conductor_eta[channel], eta[channel], atol=1e-6
@@ -69,7 +80,9 @@ def test_coated_conductor_defaults_retain_original_copper_spectra() raises:
         surfaces.optical_spectra[Int(material.conductor_eta_spectrum)].evaluate(
             Float32(550.0)
         ),
-        _named_optical_constant("metal-Cu-eta").y,
+        _named_optical_constant(
+            "metal-Cu-eta", source=PbrtSource("", 0, "spectrum")
+        ).y,
         atol=1e-6,
     )
 

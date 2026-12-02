@@ -1,17 +1,24 @@
 """PBRT-v4 text scene loading for Bajo.
 
-The loader currently maps perspective cameras, film/sampler settings, static
-affine transforms, attribute/transform scopes, diffuse/conductor/dielectric
-materials, diffuse area lights, spheres, and triangle meshes. Unsupported
-directives fail explicitly instead of being silently dropped. Loop subdivision
-control meshes are accepted as their unsmoothed triangle control cages, and
-binary little-endian PLY meshes are loaded relative to their declaring file.
-PBRT constant/scale texture graphs and PNG spectrum image maps are loaded.
-PLY vertex UVs and normals are retained for CPU and GPU shading.
-Homogeneous absorption media are tracked across geometry boundaries on both
-backends. Scalar image maps support material mixing, conductor roughness and
-bump mapping. Optical spectra and Canon sensor response use RGB approximations;
-dielectric IOR curves use their 550 nm value, without spectral dispersion.
+The full-scene loader rejects unsupported implementations and parameters with
+`PbrtErrorKind.unsupported_feature`. Errors carry path, line, directive and,
+for unsupported parameters, the declaration. Invalid input and asset failures
+use `invalid_input`. All public entrypoints declare `raises PbrtError`.
+Error factories require `PbrtSource`; every error is created with its complete
+source location and propagates without later context mutation.
+
+Supported inputs include perspective/thin-lens cameras, RGB film response,
+static affine transforms, scopes, diffuse/conductor/dielectric/coated/mix
+materials, diffuse area and single environment lights, spheres and triangle/PLY
+meshes with vertex attributes. Constant/image/restricted-scale textures and
+homogeneous absorption media are supported. Opt-in spectral rendering retains
+authored spectra and dispersion; RGB remains the rendering default.
+
+Loop subdivision, anisotropic roughness, declared output filenames and other
+unused settings fail explicitly. `volpath` declarations are accepted for the
+supported surface/absorption subset; scattering media are rejected.
+The camera-only reader intentionally ignores unrelated rendering declarations
+and stops at WorldBegin without loading scene assets.
 """
 
 from bajo.parser.asset_loader import (
@@ -19,34 +26,37 @@ from bajo.parser.asset_loader import (
     PathAssetLoader,
     AssetLoader,
 )
-from .parser import _parse_pbrt, _parse_pbrt_camera
+from .errors import PbrtError, PbrtErrorKind, PbrtSource
+from .parser import _parse_pbrt, _parse_pbrt_camera, _read_pbrt_text
 from bajo.core.camera import Camera
 from bajo.rt.scene_description import SceneDescription
 
 
-def read_pbrt(path: String) raises -> SceneDescription:
+def read_pbrt(path: String) raises PbrtError -> SceneDescription:
     var loader = PathAssetLoader()
-    return _parse_pbrt(loader.read_text(path), path, loader)
+    return _parse_pbrt(_read_pbrt_text(path, loader), path, loader)
 
 
-def read_pbrt_camera(path: String) raises -> Camera:
+def read_pbrt_camera(path: String) raises PbrtError -> Camera:
     """Read the camera without parsing geometry, materials, or image assets."""
     var loader = PathAssetLoader()
-    return _parse_pbrt_camera(loader.read_text(path), path, loader)
+    return _parse_pbrt_camera(_read_pbrt_text(path, loader), path, loader)
 
 
 def read_pbrt_camera[
     Loader: AssetLoader
-](path: String, loader: Loader) raises -> Camera:
-    return _parse_pbrt_camera(loader.read_text(path), path, loader)
+](path: String, loader: Loader) raises PbrtError -> Camera:
+    return _parse_pbrt_camera(_read_pbrt_text(path, loader), path, loader)
 
 
 def read_pbrt[
     Loader: AssetLoader
-](path: String, loader: Loader) raises -> SceneDescription:
-    return _parse_pbrt(loader.read_text(path), path, loader)
+](path: String, loader: Loader) raises PbrtError -> SceneDescription:
+    return _parse_pbrt(_read_pbrt_text(path, loader), path, loader)
 
 
-def parse_pbrt(text: String, path: String = "") raises -> SceneDescription:
+def parse_pbrt(
+    text: String, path: String = ""
+) raises PbrtError -> SceneDescription:
     var loader = MemoryAssetLoader()
     return _parse_pbrt(text, path, loader)

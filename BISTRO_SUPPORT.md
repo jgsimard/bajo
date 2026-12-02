@@ -19,7 +19,7 @@ regressions does not establish complete-scene fidelity.
 | Missing behavior | Evidence and required change |
 | --- | --- |
 | Texture footprints and filtering | Normal and opacity maps use repeating bilinear lookups; general material/environment lookups still use the existing sampling paths. There is no complete mipmap/footprint pipeline. Propagate derivatives or ray differentials, build mip levels, and implement the required filtering on CPU and GPU. Verify scalar-channel and color/data decoding semantics across every consumer. |
-| Declared EXR output | Film filenames are `bistro_cafe.exr`, `bistro_boulangerie.exr`, and `bistro_vespa.exr`. The parser does not retain the filename, and `image_output.mojo` provides raw Float32 RGB and PPM output, not an EXR writer. Retain output settings and write the requested linear HDR image. |
+| Declared EXR output | Film filenames are `bistro_cafe.exr`, `bistro_boulangerie.exr`, and `bistro_vespa.exr`, retained in `SceneDescription.output_filename`. `image_output.mojo` provides raw Float32 RGB and PPM output; implement an EXR writer to write the requested linear HDR image. |
 | Complete-scene verification | All three entrypoints load with 243 opacity bindings and 102 independent emission bindings each. Full-asset RGB diagnostics render all three cameras on GPU at 192×108, 32 spp, depth 8; an earlier Café diagnostic also rendered on CPU. Authored-resolution/settings renders, a complete parameter audit, converged image inspection, and PBRT comparison remain unverified. |
 
 Film ISO is already read and applied through `FilmResponse`: Café and Vespa use
@@ -68,7 +68,8 @@ and [path integrators](https://github.com/mmp/pbrt-v4/blob/master/src/pbrt/cpu/i
 - [x] Independent emission and scattering properties on the same surface.
 - [ ] Filtered texture sampling, mipmaps, derivatives, and data-image semantics.
 - [x] Z-Sobol sampling with the authored 256 samples per pixel on CPU/GPU.
-- [ ] Retain declared film filenames and implement linear HDR EXR output.
+- [x] Retain declared film filenames in `SceneDescription.output_filename`.
+- [ ] Implement linear HDR EXR output.
 - [x] Complete spectral film sample clamping.
   - [x] Retain the authored limit and implement complete-sample CPU/GPU clamping before averaging.
   - [x] Retain full original CIE/D65 tables and use CIE XYZ sensor coordinates for the RGB transport diagnostic.
@@ -176,7 +177,8 @@ callers must enable scene resources with `scene.enable_spectral(ctx)` before
 this automatically. Retain GPU owners until asynchronous work completes.
 Changing color mode resets prepared progressive accumulation and graph capture.
 
-`settings.film.sensor_kind` selects `.CIE1931` or `.CANON_EOS_5D_MKIV`.
+`settings.film.sensor_kind` selects `.cie1931`, `.canon_eos_5d_mkiv`, or
+`.canon_eos_100d`.
 PBRT sensor and white-balance declarations are retained. Use
 `film.set_output_transform(red, green, blue)` for user output transforms,
 independently of Canon calibration. Output remains linear RGB, including
@@ -593,7 +595,7 @@ establish agreement with PBRT at the full authored settings.
 
 1. Add texture footprints, mipmaps, and the required material/environment
    filtering; verify color versus scalar/data semantics for each consumer.
-2. Retain film filenames and write the declared EXR outputs.
+2. Write the declared EXR outputs using the retained film filenames.
 3. Audit every authored parameter and implicit default, then render all three
    cameras on CPU/GPU at 1920×1080 and 256 spp with the implicit depth of 5 and
    Gaussian radius 1.5 / sigma 0.5. Preserve each camera's lens settings, ISO,

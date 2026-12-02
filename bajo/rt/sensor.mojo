@@ -11,18 +11,20 @@ from bajo.core.tensor_gather import gather_record_vec3
 from bajo.core.cie_data import CIE_XYZ, D65
 from bajo.core.sensor_data import (
     CANON_RESPONSE,
+    canon_eos_100d_response,
     DAYLIGHT_BASIS,
     SENSOR_SWATCHES,
 )
 from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 from bajo.core.mat import Mat, inverse
-from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX
+from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX, XYZ_TO_SRGB_MATRIX
 from bajo.rt.spectrum_sources import blackbody_spectrum
 
 
 __enum FilmSensorKind(DevicePassable, Equatable, ImplicitlyCopyable, Writable):
-    case CIE1931
-    case CANON_EOS_5D_MKIV
+    case cie1931
+    case canon_eos_5d_mkiv
+    case canon_eos_100d
 
     comptime device_type: AnyType = Self
 
@@ -41,14 +43,17 @@ def canon_sensor_sample[
 ](
     radiance: SampledSpectrum[width],
     wavelengths: SampledWavelengths[width],
+    kind: FilmSensorKind = .canon_eos_5d_mkiv,
 ) -> Vec3[.float32, .WORLD, width]:
-    ref responses = global_constant[CANON_RESPONSE]()
+    var responses = global_constant[CANON_RESPONSE]().unsafe_ptr()
+    if kind == .canon_eos_100d:
+        responses = global_constant[canon_eos_100d_response]().unsafe_ptr()
     comptime if is_gpu() or width == 1:
         var result = Vec3[.float32, .WORLD, width](0)
         var weighted = radiance.safe_divide(wavelengths.pdf)
         var records = TileTensor(
-            ptr=responses.unsafe_ptr().unsafe_bitcast[Float32](),
-            layout=row_major(Coord(len(responses), Idx[3])),
+            ptr=responses.unsafe_bitcast[Float32](),
+            layout=row_major(Coord(471, Idx[3])),
         )
         comptime for channel in range(4):
             var nm = wavelengths.lambda_nm[channel]
@@ -62,8 +67,8 @@ def canon_sensor_sample[
         return result
     var weighted = radiance.safe_divide(wavelengths.pdf)
     var records = TileTensor(
-        ptr=responses.unsafe_ptr().unsafe_bitcast[Float32](),
-        layout=row_major(Coord(len(responses), Idx[3])),
+        ptr=responses.unsafe_bitcast[Float32](),
+        layout=row_major(Coord(471, Idx[3])),
     )
     var nm = wavelengths.lambda_nm.packed()
     var valid = nm.ge(360) & nm.le(830)
@@ -120,13 +125,33 @@ def daylight(temperature: Float32, nm: Int) -> Color:
 def sensor_to_xyz(
     kind: FilmSensorKind, temperature: Float32
 ) raises -> Mat[.float64, 3, 3, .WORLD]:
+    return _sensor_transform(kind, temperature, False)
+
+
+def sensor_from_rgb(
+    kind: FilmSensorKind, temperature: Float32
+) raises -> Mat[.float64, 3, 3, .WORLD]:
+    """Fit RGB transport to measured sensor channels using the same swatches.
+
+    Spectral transport integrates the measured response directly. RGB transport
+    uses this least-squares projection for sensor clamping and output response.
+    """
+    debug_assert(kind != .cie1931)
+    return _sensor_transform(kind, temperature, True)
+
+
+def _sensor_transform(
+    kind: FilmSensorKind, temperature: Float32, rgb_to_sensor: Bool
+) raises -> Mat[.float64, 3, 3, .WORLD]:
     comptime Matrix = Mat[.float64, 3, 3, .WORLD]
     var identity = Matrix.identity()
-    if kind == .CIE1931 and temperature == 0:
+    if kind == .cie1931 and temperature == 0:
         return identity^
     var t = temperature if temperature != 0 else 6500
     ref observer = global_constant[CIE_XYZ]()
-    ref response = global_constant[CANON_RESPONSE]()
+    var response = global_constant[CANON_RESPONSE]().unsafe_ptr()
+    if kind == .canon_eos_100d:
+        response = global_constant[canon_eos_100d_response]().unsafe_ptr()
     ref chart = global_constant[SENSOR_SWATCHES]()
     ref d65 = global_constant[D65]()
     var illumination = List[Float64](length=471, fill=0)
@@ -145,14 +170,16 @@ def sensor_to_xyz(
             == 0 else Float64(d65[offset + 1]) * (1 - fraction)
             + Float64(d65[offset + 3]) * fraction
         )
-        sensor_white_g += illumination[index] * Float64(response[index].y)
+        sensor_white_g += illumination[index] * Float64(
+            response[unsafe_offset=index].y
+        )
         sensor_white_y += illumination[index] * Float64(observer[index].y)
         output_white_y += reference[index] * Float64(observer[index].y)
         for channel in range(3):
             source_white[channel] += illumination[index] * Float64(
                 observer[index][channel]
             )
-    if kind == .CIE1931:
+    if kind == .cie1931:
         # Bradford adaptation, matching PBRT's WhiteBalance transform.
         var bradford = Matrix(
             0.8951,
@@ -191,6 +218,7 @@ def sensor_to_xyz(
         return result^
     var ata = Matrix(0)
     var atb = Matrix(0)
+    var xyz_to_rgb = materialize[XYZ_TO_SRGB_MATRIX]()
     for swatch in range(24):
         var a = Array[Float64, 3](fill=0)
         var b = Array[Float64, 3](fill=0)
@@ -208,7 +236,7 @@ def sensor_to_xyz(
                 a[channel] += (
                     reflectance
                     * illumination[index]
-                    * Float64(response[index][channel])
+                    * Float64(response[unsafe_offset=index][channel])
                     / sensor_white_g
                 )
                 b[channel] += (
@@ -218,6 +246,13 @@ def sensor_to_xyz(
                     / output_white_y
                     * (sensor_white_y / sensor_white_g)
                 )
+        if rgb_to_sensor:
+            var rgb = Array[Float64, 3](fill=0)
+            for row in range(3):
+                for column in range(3):
+                    rgb[row] += xyz_to_rgb[row][column] * b[column]
+            b = a^
+            a = rgb^
         for row in range(3):
             for column in range(3):
                 ata[row][column] += a[row] * a[column]

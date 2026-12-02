@@ -14,8 +14,12 @@ meshes with vertex attributes. Constant/image/restricted-scale textures and
 homogeneous absorption media are supported. Opt-in spectral rendering retains
 authored spectra and dispersion; RGB remains the rendering default.
 
-Loop subdivision, anisotropic roughness, declared output filenames and other
-unused settings fail explicitly. `volpath` declarations are accepted for the
+Film output filenames are retained as `SceneDescription.output_filename`;
+loading a scene does not write the declared output. CIE 1931, Canon EOS 5D Mark IV,
+and Canon EOS 100D sensors are supported, with measured response integration in
+spectral mode and RGB approximations in RGB mode.
+Loop subdivision, anisotropic roughness and other unused settings fail
+explicitly. `volpath` declarations are accepted for the
 supported surface/absorption subset; scattering media are rejected.
 The camera-only reader intentionally ignores unrelated rendering declarations
 and stops at WorldBegin without loading scene assets.

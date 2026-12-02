@@ -18,6 +18,8 @@ struct SceneDescription:
     var camera: Camera
     var settings: RenderSettings
     var integrator: Integrator
+    # Authored output name; interactive frontends need not write an image.
+    var output_filename: String
 
     def __init__(
         out self,
@@ -25,11 +27,13 @@ struct SceneDescription:
         camera: Camera,
         settings: RenderSettings,
         integrator: Integrator,
+        output_filename: String = "",
     ):
         self.data = data^
         self.camera = camera
         self.settings = settings.copy()
         self.integrator = integrator
+        self.output_filename = output_filename
 
     def take_data(deinit self) -> SceneData:
         """Consume the description and return its neutral authoring data."""

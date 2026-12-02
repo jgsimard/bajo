@@ -12,6 +12,7 @@ from bajo.core.camera import Camera
 from bajo.core.image import ImageTexture
 from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 from bajo.parser.pbrt import parse_pbrt
+from bajo.rt.sensor import FilmSensorKind
 from bajo.rt.film import FilmResponse
 from bajo.rt.scene_data import SceneBuilder
 from bajo.rt.material_types import Environment
@@ -129,27 +130,31 @@ def _canon_kernel[
 
 
 def test_gpu_canon_measured_response_and_complete_sample_clamp() raises:
-    var film = FilmResponse(3, max_component_value=2)
-    film.sensor_kind = .CANON_EOS_5D_MKIV
-    film.white_balance_temperature = 3200
-    film = film.prepared_spectral()
-    var wavelengths = SampledWavelengths[1](
-        SampledSpectrum[1](360, 460.3, 550.7, 830),
-        SampledSpectrum[1](0.1, 0.2, 0.3, 0.4),
-    )
-    var expected = film.apply_spectral_sample(
-        SampledSpectrum[1](2, 3, 5, 7), wavelengths
-    )
-    with DeviceContext() as ctx:
-        var output = ctx.enqueue_create_buffer[.float32](3)
-        ctx.enqueue_function[_canon_kernel[True]](
-            film, output, grid_dim=1, block_dim=1
+    for kind in [
+        FilmSensorKind.canon_eos_5d_mkiv,
+        FilmSensorKind.canon_eos_100d,
+    ]:
+        var film = FilmResponse(3, max_component_value=2)
+        film.sensor_kind = kind
+        film.white_balance_temperature = 3200
+        film = film.prepared_spectral()
+        var wavelengths = SampledWavelengths[1](
+            SampledSpectrum[1](360, 460.3, 550.7, 830),
+            SampledSpectrum[1](0.1, 0.2, 0.3, 0.4),
         )
-        with output.map_to_host() as actual:
-            for channel in range(3):
-                assert_almost_equal(
-                    actual[channel], expected[channel], atol=2e-5
-                )
+        var expected = film.apply_spectral_sample(
+            SampledSpectrum[1](2, 3, 5, 7), wavelengths
+        )
+        with DeviceContext() as ctx:
+            var output = ctx.enqueue_create_buffer[.float32](3)
+            ctx.enqueue_function[_canon_kernel[True]](
+                film, output, grid_dim=1, block_dim=1
+            )
+            with output.map_to_host() as actual:
+                for channel in range(3):
+                    assert_almost_equal(
+                        actual[channel], expected[channel], atol=2e-5
+                    )
 
 
 def test_gpu_spectral_primary_tail_chunking_graph_and_mode_changes() raises:

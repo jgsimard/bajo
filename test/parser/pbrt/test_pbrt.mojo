@@ -112,11 +112,10 @@ def test_unsupported_implementations_raise_typed_errors() raises:
 def test_unused_parameters_are_rejected_before_asset_loading() raises:
     for source, directive, parameter in [
         (
-            String('Film "rgb" "string filename" "render.exr"'),
+            String('Film "rgb" "float cropwindow" [0 1 0 1]'),
             String("Film"),
-            String("string filename"),
+            String("float cropwindow"),
         ),
-        ('Film "rgb" "float cropwindow" [0 1 0 1]', "Film", "float cropwindow"),
         (
             'Camera "perspective" "float shutterclose" 2',
             "Camera",
@@ -316,6 +315,12 @@ def test_scene_finalization_failure_has_root_source() raises:
 def test_invalid_input_is_distinct_from_unsupported_features() raises:
     for source in [
         String('WorldBegin\nShape "sphere" "float radius" bad'),
+        'Film "rgb" "string filename" []',
+        'Film "rgb" "string filename" ["first.exr" "second.exr"]',
+        (
+            'Film "rgb" "string filename" "first.exr" "string filename"'
+            ' "second.exr"'
+        ),
         'WorldBegin\nShape "sphere" "float radius" [1 2]',
         'WorldBegin\nShape "sphere" "float radius" 1 "float radius" 2',
         'WorldBegin\nAreaLightSource "diffuse" "bool twosided" maybe',
@@ -605,6 +610,39 @@ def test_camera_only_preserves_options_validation() raises:
         loader.add_file("camera.pbrt", source)
         with assert_raises():
             _ = read_pbrt_camera("camera.pbrt", loader)
+
+
+def test_film_output_filename_is_retained_without_loading_an_output_asset() raises:
+    for declaration in [
+        String('"string filename" "output/book.exr"'),
+        '"string filename" ["output/book.exr"]',
+    ]:
+        var scene = parse_pbrt(
+            String(t'Film "rgb" {declaration}\nWorldBegin\nShape "sphere"'),
+            "scene/main.pbrt",
+        )
+        assert_equal(scene.output_filename, "output/book.exr")
+        assert_equal(len(scene.data.spheres()), 1)
+    var default_scene = parse_pbrt('WorldBegin\nShape "sphere"')
+    assert_equal(default_scene.output_filename, "")
+
+
+def test_book_film_sensor_and_exposure_are_retained() raises:
+    var scene = parse_pbrt(
+        'Film "rgb" "string filename" "book.exr"'
+        ' "string sensor" "canon_eos_100d" "float iso" 150'
+        ' "integer xresolution" 1920 "integer yresolution" 1080'
+        '\nWorldBegin\nShape "sphere"'
+    )
+    assert_equal(scene.output_filename, "book.exr")
+    assert_true(scene.settings.film.sensor_kind == .canon_eos_100d)
+    assert_equal(scene.settings.film.exposure, Float32(1.5))
+    assert_equal(scene.settings.image_width, 1920)
+    assert_equal(scene.settings.image_height, 1080)
+    var spectral = scene.settings.film.prepared_spectral()
+    assert_true(spectral.sensor_kind == .canon_eos_100d)
+    assert_equal(spectral.cie_sensor, UInt32(2))
+    _assert_unsupported('Film "rgb" "string sensor" "unknown"', "Film")
 
 
 def test_transform_and_named_material() raises:

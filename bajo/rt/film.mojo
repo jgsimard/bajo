@@ -10,7 +10,12 @@ from std.memory import bitcast
 from bajo.core import dot, Vec3
 from bajo.core import Vec3f32
 from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX, XYZ_TO_SRGB_MATRIX
-from bajo.rt.sensor import FilmSensorKind, canon_sensor_sample, sensor_to_xyz
+from bajo.rt.sensor import (
+    FilmSensorKind,
+    canon_sensor_sample,
+    sensor_to_xyz,
+    sensor_from_rgb,
+)
 from bajo.core.sampled_spectrum import (
     SampledSpectrum,
     SampledWavelengths,
@@ -93,7 +98,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         self.xyz_green = Color(0)
         self.xyz_blue = Color(0)
         self.cie_sensor = 0
-        self.sensor_kind = .CIE1931
+        self.sensor_kind = .cie1931
         self.white_balance_temperature = 0
         self.output_red = red
         self.output_green = green
@@ -121,7 +126,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
             Float32(rgb[2][0]), Float32(rgb[2][1]), Float32(rgb[2][2])
         )
         self.cie_sensor = 1
-        self.sensor_kind = .CIE1931
+        self.sensor_kind = .cie1931
 
     def set_output_transform(mut self, red: Color, green: Color, blue: Color):
         """Set the user transform independently of measured sensor calibration.
@@ -149,11 +154,44 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         result.xyz_red = rows[0]
         result.xyz_green = rows[1]
         result.xyz_blue = rows[2]
-        result.cie_sensor = 2 if self.sensor_kind == .CANON_EOS_5D_MKIV else 1
-        if self.sensor_kind == .CIE1931:
+        result.cie_sensor = 1 if self.sensor_kind == .cie1931 else 2
+        if self.sensor_kind == .cie1931:
             result.output_red = self.red
             result.output_green = self.green
             result.output_blue = self.blue
+        return result^
+
+    def prepared_rgb_sensor(self) raises -> Self:
+        """Project RGB transport to measured sensor channels for clamping."""
+        var result = self.copy()
+        var projection = sensor_from_rgb(
+            self.sensor_kind, self.white_balance_temperature
+        )
+        var calibration = sensor_to_xyz(
+            self.sensor_kind, self.white_balance_temperature
+        )
+        var output = materialize[XYZ_TO_SRGB_MATRIX]()
+        var sensor_rows = Array[Color, 3](fill=Color(0))
+        var output_rows = Array[Color, 3](fill=Color(0))
+        for row in range(3):
+            for column in range(3):
+                sensor_rows[row][column] = Float32(projection[row][column])
+                var value = Float64(0)
+                for j in range(3):
+                    for k in range(3):
+                        value += (
+                            output[row][j]
+                            * calibration[j][k]
+                            * projection[k][column]
+                        )
+                output_rows[row][column] = Float32(value)
+        result.sensor_red = sensor_rows[0]
+        result.sensor_green = sensor_rows[1]
+        result.sensor_blue = sensor_rows[2]
+        result.red = output_rows[0]
+        result.green = output_rows[1]
+        result.blue = output_rows[2]
+        result.cie_sensor = 2
         return result^
 
     def apply_spectral_sample[
@@ -174,8 +212,10 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
             "spectral film requires a prepared sensor",
         )
         var sensor = sampled_sensor_xyz(radiance, wavelengths)
-        if self.sensor_kind == .CANON_EOS_5D_MKIV:
-            sensor = canon_sensor_sample(radiance, wavelengths)
+        if self.sensor_kind != .cie1931:
+            sensor = canon_sensor_sample(
+                radiance, wavelengths, self.sensor_kind
+            )
         sensor = sensor * self.exposure
         var maximum = sensor.max_component()
         var limit = SIMD[.float32, width](self.max_component_value)

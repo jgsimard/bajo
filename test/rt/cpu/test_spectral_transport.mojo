@@ -107,7 +107,7 @@ def test_measured_canon_sensor_and_calibration_match_original_source_references(
     ref temperatures = global_constant[SENSOR_REFERENCE_TEMPERATURES]()
     ref matrices = global_constant[SENSOR_REFERENCE_MATRICES]()
     for index in range(3):
-        var matrix = sensor_to_xyz(.CANON_EOS_5D_MKIV, temperatures[index])
+        var matrix = sensor_to_xyz(.canon_eos_5d_mkiv, temperatures[index])
         for row in range(3):
             for column in range(3):
                 assert_almost_equal(
@@ -137,6 +137,46 @@ def test_measured_canon_sensor_and_calibration_match_original_source_references(
             ).max_component()[0],
             Float32(0),
         )
+
+
+def test_eos_100d_uses_its_measured_response_and_extends_endpoints() raises:
+    # Original PBRT measurements, including the interpolated 385 nm midpoint.
+    # fmt: off
+    comptime wavelengths_nm: Array[Float32, 6] = [359, 360, 385, 520, 830, 831]
+    comptime responses: Array[Color, 6] = [
+        Color(0),
+        Color(0.0010345341, 0.0013633471, 0.0011342563),
+        Color(0.00101388115, 0.0012130233, 0.00160826935),
+        Color(0.1005428337, 1, 0.2620715353),
+        Color(0.0014271278),
+        Color(0),
+    ]
+    # fmt: on
+    var nm = materialize[wavelengths_nm]()
+    var expected = materialize[responses]()
+    comptime for width in [1, 4, 16]:
+        for index in range(len(nm)):
+            var wavelengths = SampledWavelengths[width](
+                SampledSpectrum[width](nm[index], 0, 0, 0),
+                SampledSpectrum[width](1),
+            )
+            var response = canon_sensor_sample(
+                SampledSpectrum[width](4, 0, 0, 0), wavelengths, .canon_eos_100d
+            )
+            for lane in range(width):
+                for channel in range(3):
+                    assert_almost_equal(
+                        response[channel][lane],
+                        expected[index][channel],
+                        atol=1e-7,
+                    )
+            wavelengths.pdf = SampledSpectrum[width]()
+            assert_equal(
+                canon_sensor_sample(
+                    SampledSpectrum[width](1), wavelengths, .canon_eos_100d
+                ).max_component()[0],
+                Float32(0),
+            )
 
 
 def test_complete_sample_uses_final_hero_pdf_before_sensor_clamping() raises:

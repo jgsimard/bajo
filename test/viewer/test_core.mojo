@@ -66,12 +66,12 @@ def test_pbrt_loading_preserves_authored_camera_and_settings() raises:
     loader.add_file(
         "scene/native.pbrt",
         (
-            "LookAt 2 3 4  2 3 0  0 1 0\n"
-            'Camera "perspective" "float fov" [40]\n'
-            'Film "rgb" "integer xresolution" [24] "integer yresolution" [16]\n'
-            'Sampler "halton" "integer pixelsamples" [7]\n'
-            'Integrator "path" "integer maxdepth" [4]\n'
-            'WorldBegin\nShape "sphere"\nWorldEnd\n'
+            'LookAt 2 3 4  2 3 0  0 1 0\nCamera "perspective" "float fov"'
+            ' [40]\nFilm "rgb" "integer xresolution" [24] "integer yresolution"'
+            ' [16]\n "string filename" ["native.exr"] "string sensor"'
+            ' "canon_eos_100d"\nSampler "halton" "integer pixelsamples"'
+            ' [7]\nIntegrator "path" "integer maxdepth" [4]\nWorldBegin\nShape'
+            ' "sphere"\nWorldEnd\n'
         ),
     )
     var scene = ViewerScene(load_viewer_scene(9, "scene/native.pbrt", loader))
@@ -86,6 +86,7 @@ def test_pbrt_loading_preserves_authored_camera_and_settings() raises:
     assert_equal(scene.state.settings.samples_per_pixel, 7)
     assert_equal(scene.state.settings.max_depth, 4)
     assert_true(scene.state.settings.sampler == Sampler.HALTON)
+    assert_true(scene.state.settings.film.sensor_kind == .canon_eos_100d)
     scene.state.settings.validate()
 
 

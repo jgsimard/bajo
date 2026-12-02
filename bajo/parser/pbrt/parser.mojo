@@ -604,6 +604,7 @@ struct _Builder(
     var max_depth: Int
     var integrator: Integrator
     var film: FilmResponse
+    var output_filename: String
     var film_uses_cie1931: Bool
     var filter: ReconstructionFilter
     var environment: Environment
@@ -647,6 +648,7 @@ struct _Builder(
         self.integrator = .MIS
         self.environment = Environment.black()
         self.film = {}
+        self.output_filename = ""
         self.film_uses_cie1931 = True
         self.filter = ReconstructionFilter.gaussian()
         self.has_environment = False
@@ -943,6 +945,7 @@ struct _Builder(
             prepared[0],
             prepared[1],
             self.integrator,
+            self.output_filename,
         )
 
     def abort(deinit self):
@@ -2229,6 +2232,7 @@ def _parse_scene_directives[
                 params.require_supported(
                     "rgb film",
                     [
+                        "string filename",
                         "integer xresolution",
                         "integer yresolution",
                         "float iso",
@@ -2236,6 +2240,9 @@ def _parse_scene_directives[
                         "string sensor",
                         "float maxcomponentvalue",
                     ],
+                )
+                builder.output_filename = String(
+                    params.string_or_empty("string filename")
                 )
                 var iso = params.f32("float iso", 100.0)
                 if not isfinite(iso) or iso <= 0.0:
@@ -2249,10 +2256,10 @@ def _parse_scene_directives[
                     "float whitebalance", 0
                 )
                 if sensor == StringSpan("canon_eos_5d_mkiv"):
-                    builder.film.sensor_kind = .CANON_EOS_5D_MKIV
-                builder.film_uses_cie1931 = sensor != StringSpan(
-                    "canon_eos_5d_mkiv"
-                )
+                    builder.film.sensor_kind = .canon_eos_5d_mkiv
+                elif sensor == StringSpan("canon_eos_100d"):
+                    builder.film.sensor_kind = .canon_eos_100d
+                builder.film_uses_cie1931 = builder.film.sensor_kind == .cie1931
                 builder.film.max_component_value = params.f32(
                     "float maxcomponentvalue",
                     builder.film.max_component_value,
@@ -2270,14 +2277,18 @@ def _parse_scene_directives[
                     builder.film.blue = Color(
                         0.000892690, -0.001314436, 0.999711980
                     )
-                elif sensor.byte_length() != 0 and sensor != StringSpan(
-                    "cie1931"
+                elif (
+                    sensor.byte_length() != 0
+                    and sensor != StringSpan("cie1931")
+                    and sensor != StringSpan("canon_eos_100d")
                 ):
                     raise PbrtError.unsupported(
                         t"unsupported PBRT sensor: {sensor}",
                         source=lexer.source,
                     )
                 try:
+                    if builder.film.sensor_kind == .canon_eos_100d:
+                        builder.film = builder.film.prepared_rgb_sensor()
                     builder.film.validate()
                 except error:
                     raise PbrtError.invalid_input(error, source=lexer.source)

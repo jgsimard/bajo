@@ -157,8 +157,7 @@ curves at the camera sample's actual wavelengths on CPU and GPU. Dielectric
 IOR curves select a primary-wavelength direction and terminate secondary
 wavelengths exactly once.
 Sources: [spectral values](bajo/core/spectrum.mojo),
-[original optical tables](bajo/parser/pbrt/optical_data.mojo),
-[table generator](scripts/generate_optical_spectra.py), and
+[original optical tables](bajo/parser/pbrt/optical_data.mojo), and
 [PBRT license](bajo/parser/pbrt/LICENSE-pbrt.txt).
 
 ### End-to-end spectral rendering
@@ -426,7 +425,6 @@ implemented separately below; texture-footprint filtering remains unfinished.
 Sources: [film response](bajo/rt/film.mojo),
 [original CIE/D65 tables](bajo/core/cie_data.mojo),
 [colorimetry](bajo/core/colorimetry.mojo),
-[table generator](scripts/generate_cie_tables.py),
 [CPU film tests](test/rt/cpu/test_film.mojo), and
 [GPU film tests](test/rt/gpu/test_film_gpu.mojo).
 Reference order: [PBRT RGBFilm::AddSample](https://github.com/mmp/pbrt-v4/blob/master/src/pbrt/film.h).
@@ -547,7 +545,7 @@ partial batches, rendered-image agreement, and sample-batch invariance.
 
 Sources: [Z-Sobol permutation](bajo/core/zsobol.mojo),
 [shared sampler integration](bajo/core/random.mojo),
-[independent C++ reference generator](scripts/generate_zsobol_references.py),
+[independent C++ reference values](test/core/zsobol_reference.mojo),
 [CPU references and stratification](test/core/test_sampler.mojo), and
 [GPU references and streams](test/rt/gpu/test_zsobol_gpu.mojo).
 

@@ -33,17 +33,13 @@ def _derive_srgb_transforms() -> Tuple[_ColorMatrix, _ColorMatrix]:
     var y = white[1]
     for channel in range(3):
         white[channel] /= y
+    # fmt: off
     var primaries = _ColorMatrix(
-        0.64 / 0.33,
-        0.30 / 0.60,
-        0.15 / 0.06,
-        1.0,
-        1.0,
-        1.0,
-        (1.0 - 0.64 - 0.33) / 0.33,
-        (1.0 - 0.30 - 0.60) / 0.60,
-        (1.0 - 0.15 - 0.06) / 0.06,
+        0.64 / 0.33,                  0.30 / 0.60,                  0.15 / 0.06,
+        1.0,                          1.0,                          1.0,
+        (1.0 - 0.64 - 0.33) / 0.33,  (1.0 - 0.30 - 0.60) / 0.60,  (1.0 - 0.15 - 0.06) / 0.06,
     )
+    # fmt: on
     try:
         var inv = inverse(primaries)
         var result = primaries.copy()

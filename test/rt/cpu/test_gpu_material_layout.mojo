@@ -69,23 +69,13 @@ def test_scene_kind_masks_preserve_external_ids() raises:
 def test_texture_view_offsets_wrapping_and_bump_gradients() raises:
     # A second 2x2 texture follows an unrelated 1x1 texture in packed storage.
     var descs: List[UInt32] = [0, 1, 1, 0, 3, 2, 2, 0]
+    # fmt: off
     var pixels: List[Float32] = [
-        10,
-        11,
-        12,
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        2,
-        2,
-        2,
-        3,
-        3,
-        3,
+        10, 11, 12,  # 1x1 prefix texture
+        0, 0, 0,   1, 1, 1,  # 2x2 texture, row 0
+        2, 2, 2,   3, 3, 3,  # 2x2 texture, row 1
     ]
+    # fmt: on
     var desc_ptr = descs.unsafe_ptr().unsafe_mut_cast[False]()
     var pixel_ptr = pixels.unsafe_ptr().unsafe_mut_cast[False]()
     var texture = _GpuImageTextureView.load(1, desc_ptr, pixel_ptr)
@@ -155,62 +145,31 @@ def test_material_upload_keeps_packed_abi() raises:
     var coated = pack_coated_materials[False](world.surfaces())
     # Fixed records intentionally do not use layout constants: changing the
     # schema must not silently change the established upload representation.
+    # fmt: off
     var expected: List[Float32] = [
-        0.5,
-        0.75,
-        0.25,
-        0.125,
-        1.5,
-        0.0625,
-        0.125,
-        0.25,
-        0.5,
-        -0.25,
-        7.0,
-        2.0,
-        0.25,
-        2.0,
-        3.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        0.0,
-        0.25,
-        0.5,
-        0.75,
-        0.25,
-        1.25,
-        0.125,
-        0.5,
-        0.25,
-        0.125,
-        0.5,
-        9.0,
-        3.0,
-        0.5,
-        4.0,
-        5.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        0.0,
+        # First coated material.
+        0.5, 0.75, 0.25,     # albedo RGB
+        0.125, 1.5, 0.0625,  # roughness, eta, thickness
+        0.125, 0.25, 0.5,    # layer albedo RGB
+        -0.25, 7.0, 2.0,     # g, max depth, sample count
+        0.25, 2.0, 3.0,      # displacement scale, U scale, V scale
+        0.0, 0.0, 0.0,       # conductor eta RGB
+        0.0, 0.0, 0.0,       # conductor k RGB
+        0.0, 1.0, 1.0, 1.0,  # conductor roughness, roughness scale, U scale, V scale
+        1.0, 0.0,            # remap roughness, conductor reflectance
+
+        # Second coated material.
+        0.25, 0.5, 0.75,     # albedo RGB
+        0.25, 1.25, 0.125,   # roughness, eta, thickness
+        0.5, 0.25, 0.125,    # layer albedo RGB
+        0.5, 9.0, 3.0,       # g, max depth, sample count
+        0.5, 4.0, 5.0,       # displacement scale, U scale, V scale
+        0.0, 0.0, 0.0,       # conductor eta RGB
+        0.0, 0.0, 0.0,       # conductor k RGB
+        0.0, 1.0, 1.0, 1.0,  # conductor roughness, roughness scale, U scale, V scale
+        1.0, 0.0,            # remap roughness, conductor reflectance
     ]
+    # fmt: on
     assert_equal(len(coated), len(expected))
     for index in range(len(expected)):
         assert_equal(

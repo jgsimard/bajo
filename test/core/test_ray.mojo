@@ -8,24 +8,13 @@ from bajo.core import Rayf32, Point3W, Vec3W
 
 
 def test_load_packed_ray_span() raises:
+    # fmt: off
     var data: List[Float32] = [
-        -1.0,
-        -2.0,
-        -3.0,
-        0.1,
-        1.0,
-        0.0,
-        0.0,
-        4.0,
-        2.0,
-        3.0,
-        4.0,
-        0.25,
-        0.0,
-        1.0,
-        0.0,
-        8.0,
+        # origin xyz       t_min  direction xyz  t_max
+        -1.0, -2.0, -3.0,   0.1,   1.0, 0.0, 0.0, 4.0,
+         2.0,  3.0,  4.0,  0.25,   0.0, 1.0, 0.0, 8.0,
     ]
+    # fmt: on
 
     var ray = Rayf32[.WORLD](data, 1)
 

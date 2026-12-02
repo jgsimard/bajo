@@ -34,32 +34,12 @@ def make_varying_film_world() raises -> CpuScene[16, 16]:
     var builder = SceneBuilder()
     var black = builder.add_lambertian(Color(0))
     builder.add_sphere(Point3f32[.WORLD](1000, 0, 0), 1, black)
+    # fmt: off
     var texels: List[Float32] = [
-        100,
-        2,
-        1,
-        1,
-        2,
-        3,
-        50,
-        20,
-        5,
-        0.1,
-        0.2,
-        0.3,
-        1,
-        2,
-        3,
-        200,
-        10,
-        30,
-        0.1,
-        0.2,
-        0.3,
-        100,
-        30,
-        2,
+        100, 2, 1,   1, 2, 3,      50, 20, 5,       0.1, 0.2, 0.3,  # four RGB pixels, row 0
+        1, 2, 3,     200, 10, 30,  0.1, 0.2, 0.3,  100, 30, 2,  # four RGB pixels, row 1
     ]
+    # fmt: on
     var image = builder.surfaces.add_image_texture(ImageTexture(4, 2, texels^))
     builder.set_environment(
         Environment.image(

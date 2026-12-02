@@ -160,12 +160,6 @@ def _check[width: SIMDLength](mut ctx: DeviceContext) raises:
             assert_equal(actual[base], UInt32(len(expected)))
             for index in range(len(expected)):
                 assert_equal(actual[base + index + 1], expected[index])
-    print(
-        "Child visitation order matches scalar reference; width",
-        Int(width),
-        "cases",
-        cases,
-    )
 
 
 def test_gpu_wide_child_masks_and_ties_preserve_scalar_visitation_order() raises:

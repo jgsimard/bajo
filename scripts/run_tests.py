@@ -368,8 +368,8 @@ def selected_runner_source(registered_runner, files):
 
 
 def partition_suites(groups):
-    # Keep backend tests together: mixing them across size-balanced shards
-    # recompiles CPU renderers, GPU kernels and BVH builders in every binary.
+    # Keep large backend suites separate to compile CPU renderers, GPU kernels
+    # and BVH builders independently. Other suites use a single binary.
     suites = []
     for group, files in groups.items():
         size = sum(file.stat().st_size for file in files)
@@ -382,16 +382,7 @@ def partition_suites(groups):
             for backend, selected in backends.items():
                 suites.append((f"{group}/{backend}", group, sorted(selected)))
             continue
-        count = min(len(files), max(1, math.ceil(sum(file.stat().st_size for file in files) / 131072)))
-        partitions = [[] for _ in range(count)]
-        sizes = [0] * count
-        for file in sorted(files, key=lambda file: -file.stat().st_size):
-            index = min(range(count), key=sizes.__getitem__)
-            partitions[index].append(file)
-            sizes[index] += file.stat().st_size
-        for index, selected in enumerate(partitions):
-            label = group if count == 1 else f"{group} ({index + 1}/{count})"
-            suites.append((label, group, sorted(selected)))
+        suites.append((group, group, sorted(files)))
     return sorted(suites, key=lambda item: -sum(file.stat().st_size for file in item[2]))
 
 

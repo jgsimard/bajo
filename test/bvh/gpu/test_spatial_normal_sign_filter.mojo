@@ -148,7 +148,6 @@ def test_normal_sign_certifications_match_float64_across_extremes() raises:
         assert_true(result != 2)
         certified += Int(result == 1)
     assert_true(certified > 1000)
-    print(t"CPU_SIGN_FILTER_PASS\t{CASES}\t{certified}")
     with DeviceContext() as ctx:
         var input = upload_list(ctx, data)
         var output = ctx.enqueue_create_buffer[.uint32](CASES)
@@ -167,7 +166,6 @@ def test_normal_sign_certifications_match_float64_across_extremes() raises:
                 assert_true(flags[i] != 2)
                 certified += Int(flags[i] == 1)
         assert_true(certified > 1000)
-        print(t"GPU_SIGN_FILTER_PASS\t{CASES}\t{certified}")
 
 
 def run_tests[_discovery: Bool = True]() raises:

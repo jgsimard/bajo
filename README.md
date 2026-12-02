@@ -71,14 +71,17 @@ pixi run viewer_scene --scene cornell --prepare-cpu
 pixi run test_host                 # CPU and Python tests
 pixi run test_gpu                  # GPU tests
 pixi run test                      # all tests; requires an accelerator
+pixi run test --cold               # cold compile, then run all tests
 pixi run test core                 # one subsystem
 pixi run test core/test_aabb.mojo   # one module
 pixi run test_host_build           # compile host tests only
-BAJO_GPU_ARCH=sm_120 pixi run test_build  # compile all tests only
+BAJO_GPU_ARCH=sm_120 pixi run test_build --cold  # cold compile all tests only
 ```
 
 Viewer and test executables are cached. `pixi run clean` clears the caches.
-Build-only commands report compilation times; clear the cache first for fresh builds.
+Build-only commands report compilation times. Add `--cold` to any test command
+to bypass executable reuse and compile with a fresh temporary Mojo cache.
+Cold builds cache the new executables for subsequent runs.
 Use `BAJO_TEST_JOBS` and `BAJO_TEST_THREADS` to limit compiler parallelism.
 `BAJO_GPU_ARCH` selects the GPU target.
 

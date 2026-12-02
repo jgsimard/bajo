@@ -23,9 +23,7 @@ viewer_gpu = "bash scripts/run_viewer.sh --gpu"
 viewer_scene = "mojo run -I . examples/viewer_scene.mojo"
 
 # tests
-test = { cmd = "bash scripts/run_tests.sh test/{{suite}}", args = [
-  { arg = "suite", default = "."}
-], env = { BAJO_TEST_GPU = "1" } }
+test = { cmd = "bash scripts/run_tests.sh", env = { BAJO_TEST_GPU = "1" } }
 
 test_host = "bash scripts/run_tests.sh test/core test/parser test/rt/cpu test/bvh/cpu test/sort/cpu test/viewer test/postprocess/cpu"
 test_gpu = { cmd = "bash scripts/run_tests.sh test/sort/gpu test/bvh/gpu test/rt/gpu test/gpu test/postprocess/gpu", env = { BAJO_TEST_GPU = "1" } }

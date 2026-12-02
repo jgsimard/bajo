@@ -190,7 +190,10 @@ def suite_fingerprint(source_key, flags, main_source, files):
 def select_tests(paths):
     selected = set()
     for name in paths:
-        path = Path(name).resolve()
+        path = Path(name)
+        if not path.is_absolute() and (ROOT / "test" / path).exists():
+            path = ROOT / "test" / path
+        path = path.resolve()
         if not path.exists():
             raise ValueError(f"Test path does not exist: {name}")
         for file in ([path] if path.is_file() else path.rglob("test_*")):
@@ -386,7 +389,7 @@ def partition_suites(groups):
     return sorted(suites, key=lambda item: -sum(file.stat().st_size for file in item[2]))
 
 
-def build_suite(compiler, common_flags, source_key, label, group, files, weighted=False):
+def build_suite(compiler, common_flags, source_key, label, group, files, weighted=False, cold=False):
     start = time.monotonic()
     common_flags, prefix = suite_build_options(label, common_flags, weighted)
     runner, flags = suite_flags(group, files)
@@ -395,16 +398,21 @@ def build_suite(compiler, common_flags, source_key, label, group, files, weighte
     cache = ROOT / "__mojocache__" / "tests" / group
     cache.mkdir(parents=True, exist_ok=True)
     executable = cache / key
-    if os.access(executable, os.X_OK):
+    if not cold and os.access(executable, os.X_OK):
         return label, executable, f"Reusing test/{label}\n", True
     with tempfile.TemporaryDirectory(prefix="build.", dir=cache) as temporary:
         output = Path(temporary) / "run"
         selected_runner = Path(temporary) / "selected.mojo"
         selected_runner.write_text(main_source)
+        env = None
+        if cold:
+            # Bypass both executable reuse and Mojo's persistent compiler cache.
+            # Keep the new executable for subsequent ordinary test runs.
+            env = dict(os.environ, MODULAR_CACHE_DIR=str(Path(temporary) / "compiler-cache"))
         result = subprocess.run(
             [*prefix, compiler, "build", "-I", str(ROOT), *common_flags, *flags,
              str(selected_runner), "-o", str(output)],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         log = f"Building test/{label}: {time.monotonic() - start:.2f}s\n" + result.stdout
         if result.returncode:
@@ -470,6 +478,7 @@ def run_mojo_tests(executable, verbose=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-only", action="store_true", help="compile without running tests")
+    parser.add_argument("--cold", action="store_true", help="rebuild using fresh executable and compiler caches")
     parser.add_argument("--verbose", action="store_true", help="show individual passing Mojo tests and summaries")
     parser.add_argument("--jobs", type=int, default=int(os.environ.get("BAJO_TEST_JOBS", str(default_jobs()))))
     parser.add_argument("paths", nargs="*", default=[str(ROOT / "test")])
@@ -513,9 +522,11 @@ def main():
             key = fingerprint(compiler, flags)
             start = time.monotonic()
             thread_description = "2–16 threads by suite" if weighted else f"{threads} threads each"
+            if args.cold:
+                print("Cold build: bypassing executable and compiler caches", flush=True)
             print(f"Building {len(suites)} Mojo test binaries with {jobs} compilers, {thread_description}", flush=True)
             with ThreadPoolExecutor(max_workers=jobs) as pool:
-                futures = [pool.submit(build_suite, compiler, flags, key, label, group, selected, weighted)
+                futures = [pool.submit(build_suite, compiler, flags, key, label, group, selected, weighted, args.cold)
                            for label, group, selected in suites]
                 for future in as_completed(futures):
                     group, executable, log, success = future.result()

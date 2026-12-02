@@ -128,7 +128,7 @@ def _transformed_triangles[
     if reverse:
         swap(p1, p2)
     var weight = (
-        Float32(0.5) * sqrt(length2(cross(p1 - p0, p2 - p0)))
+        0.5 * sqrt(length2(cross(p1 - p0, p2 - p0)))
     ) * _light_importance(radiance)
     return (p0, p1, p2, weight)
 

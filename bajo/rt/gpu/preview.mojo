@@ -31,7 +31,7 @@ def gpu_rt_accumulate_preview_kernel(
         or counters[unsafe_offset=WAVE_COUNTER.STATUS] != WAVE_STATUS.OK
     ):
         return
-    var prior = Float32(0) if reset != 0 else summed[unsafe_offset=channel]
+    var prior = 0.0 if reset != 0 else summed[unsafe_offset=channel]
     summed[unsafe_offset=channel] = fma(
         incoming[unsafe_offset=channel], batch, prior
     )
@@ -187,7 +187,7 @@ struct GpuRtPreviewAccumulator:
                 self.workspace.value().ping,
                 self.rgba,
                 Int32(self.pixel_count),
-                1,
+                Float32(1),
                 grid_dim=blocks,
                 block_dim=128,
             )

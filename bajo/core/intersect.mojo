@@ -1361,9 +1361,7 @@ def triangle_normal_f32[
     ):
         comptime unit2 = Float32(1.0 / sqrt(Float64(2.0)))
         comptime unit3 = Float32(1.0 / sqrt(Float64(3.0)))
-        var unit = (
-            Float32(1.0) if nonzero == 1 else unit2 if nonzero == 2 else unit3
-        )
+        var unit = 1.0 if nonzero == 1 else unit2 if nonzero == 2 else unit3
         var result = Vec3[.float32, frame](0.0)
         comptime for axis in range(3):
             result[axis] = (

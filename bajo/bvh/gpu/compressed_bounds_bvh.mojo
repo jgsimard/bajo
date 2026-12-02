@@ -65,7 +65,7 @@ def _cwbvh_axis_scale(lower: Float32, upper: Float32) -> Tuple[UInt32, Float32]:
     """
     var exponent = _power_of_two_scale_exponent(upper - lower)
     var scale = _scale_from_exponent(exponent)
-    if fma(Float32(255), scale, lower) < upper and exponent < UInt32(254):
+    if fma(scale, 255, lower) < upper and exponent < UInt32(254):
         exponent += 1
         scale = _scale_from_exponent(exponent)
     return (exponent, scale)

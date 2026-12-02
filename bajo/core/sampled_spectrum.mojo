@@ -243,7 +243,7 @@ def visible_wavelength_pdf[
 ](wavelength: SIMD[.float32, width]) -> SIMD[.float32, width]:
     var c = cosh(0.0072 * (wavelength - 538))
     return (wavelength.ge(LAMBDA_MIN) & wavelength.le(LAMBDA_MAX)).select(
-        Float32(0.0039398042) / (c * c), 0
+        0.0039398042 / (c * c), 0
     )
 
 

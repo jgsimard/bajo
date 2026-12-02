@@ -100,7 +100,7 @@ def blackbody_xyz(temperature: Float32, peak_normalization: Float32) -> Color:
         var ratio2 = ratio * ratio
         var intensity = ratio2 * ratio2 * ratio * peak_normalization
         intensity /= exp(min(exponent, 80.0)) - 1.0
-        xyz += matching[i] * intensity * Float32(10.0 / 106.856895)
+        xyz += matching[i] * intensity * (10.0 / 106.856895)
     return xyz
 
 

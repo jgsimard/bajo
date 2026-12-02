@@ -94,7 +94,7 @@ def _extract_blas_root_children[
     for axis in range(3):
         children[index, axis] = bounds._min[axis]
         children[index, axis + 3] = bounds._max[axis]
-    children[index, 6] = Float32(1 if active else 0)
+    children[index, 6] = 1.0 if active else 0.0
 
 
 def refine_gpu_instance_bounds[

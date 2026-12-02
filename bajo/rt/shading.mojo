@@ -72,8 +72,8 @@ def _evaluate_metal[
     var lobe_valid = lobe_cosine.gt(0.0)
     var lobe = pow(lobe_cosine, exponent)
     var valid = (~smooth) & surface_valid & lobe_valid
-    var value_scale = (exponent + 2.0) * lobe / Float32(2.0 * pi)
-    var pdf = (exponent + 1.0) * lobe / Float32(2.0 * pi)
+    var value_scale = (exponent + 2.0) * lobe / (2.0 * pi)
+    var pdf = (exponent + 1.0) * lobe / (2.0 * pi)
     var zero = SIMD[.float32, length](0.0)
     var zero_value = Vec3[.float32, .WORLD, length](0.0)
     return BsdfEvaluation[length](
@@ -175,7 +175,7 @@ def _sample_metal[
     var smooth, exponent = _metal_lobe_parameters(fuzz)
     var cos_theta = pow(random_u, 1.0 / (exponent + 1.0))
     var sin_theta = sqrt(max(1.0 - cos_theta * cos_theta, 0.0))
-    var phi = Float32(2.0 * pi) * random_v
+    var phi = (2.0 * pi) * random_v
     var tangent, bitangent = orthonormal_basis(reflected)
     var rough_direction = normalize(
         tangent * (cos(phi) * sin_theta)

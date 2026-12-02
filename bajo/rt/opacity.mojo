@@ -76,10 +76,10 @@ def opacity_sphere_uv[
     SIMD[.float32, length], SIMD[.float32, length]
 ]:
     var phi = atan2(normal.y, normal.x)
-    phi = phi.lt(0.0).select(phi + Float32(2.0 * pi), phi)
+    phi = phi.lt(0.0).select(phi + (2.0 * pi), phi)
     return (
-        phi / Float32(2.0 * pi),
-        acos(normal.z.clamp(-1.0, 1.0)) / Float32(pi),
+        phi / (2.0 * pi),
+        acos(normal.z.clamp(-1.0, 1.0)) / pi,
     )
 
 

@@ -36,7 +36,7 @@ def draw_bsdf_samples[
         debug_assert["safe", _use_compiler_assume=True](
             (~active | parameter.gt(0)).reduce_and()
         )
-        var ri = front_face.select(Float32(1) / parameter, parameter)
+        var ri = front_face.select(1 / parameter, parameter)
         var geometry = dielectric_geometry(incident, normal, ri)
         var rough = active & roughness.ge(1e-3) & parameter.ne(1)
         eligible &= geometry.transmitted_sine.le(1) | rough

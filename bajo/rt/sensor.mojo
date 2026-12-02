@@ -83,7 +83,7 @@ def canon_sensor_sample[
 
 def daylight(temperature: Float32, nm: Int) -> Color:
     """Illuminant plus original observer packed separately by the caller."""
-    var cct = temperature * Float32(1.4388 / 1.4380)
+    var cct = temperature * (1.4388 / 1.4380)
     if cct < 4000:
         var wavelengths = SampledWavelengths[1](
             SampledSpectrum[1](Float32(nm)), SampledSpectrum[1](1)

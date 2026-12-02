@@ -163,7 +163,7 @@ struct SpectralLightDistributionView[origin: ImmOrigin = ImmUntrackedOrigin](
                 )
                 / self.total_weight
             )
-        return self.environment_weight / (Float32(4 * pi) * self.total_weight)
+        return self.environment_weight / ((4 * pi) * self.total_weight)
 
 
 struct SpectralLightDistribution:
@@ -251,7 +251,7 @@ struct SpectralLightDistribution:
             var importance = self._rgb_importance(environment.scale)
             if environment.kind == .PROCEDURAL:
                 importance = self._rgb_importance(Color(0.75, 0.85, 1))
-            self.environment_weight = Float32(4 * pi) * importance
+            self.environment_weight = (4 * pi) * importance
         if not self.weights:
             self.weights.append(0)
         if not self.probabilities:
@@ -359,10 +359,9 @@ struct SpectralLightDistribution:
             self.environment_source != NO_SPECTRUM
             and self.environment_kind != .BLACK
         ):
-            self.environment_weight = (
-                Float32(4 * pi)
-                * self.source_power[Int(self.environment_source)]
-            )
+            self.environment_weight = (4 * pi) * self.source_power[
+                Int(self.environment_source)
+            ]
         self.total_weight = Float32(finite_total) + self.environment_weight
         if not self.probabilities:
             self.probabilities.append(1)

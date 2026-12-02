@@ -1816,7 +1816,7 @@ struct MeshQueryView[
             var weight = (
                 result.u if corner
                 == 0 else result.v if corner
-                == 1 else Float32(1.0 - result.u - result.v)
+                == 1 else 1.0 - result.u - result.v
             )
             if weight >= 1.0 - epsilon:
                 vertex_corner = corner

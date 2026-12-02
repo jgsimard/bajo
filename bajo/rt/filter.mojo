@@ -86,8 +86,9 @@ struct ReconstructionFilter(
 
     def evaluate(self, x: Float32, y: Float32) -> Float32:
         if self.kind == Self.BOX:
-            return Float32(
-                1 if abs(x) <= self.x_radius and abs(y) <= self.y_radius else 0
+            return (
+                1.0 if abs(x) <= self.x_radius
+                and abs(y) <= self.y_radius else 0.0
             )
         if self.kind == Self.TRIANGLE:
             return max(self.x_radius - abs(x), 0) * max(

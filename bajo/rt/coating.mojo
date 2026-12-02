@@ -79,7 +79,7 @@ def _ggx_d[
     var valid = z2.gt(1.0e-16)
     z2 = valid.select(z2, 1.0)
     var tan2 = (wm.x * wm.x + wm.y * wm.y) / z2
-    var denominator = Float32(pi) * alpha * alpha * z2 * z2
+    var denominator = pi * alpha * alpha * z2 * z2
     var e = tan2 / (alpha * alpha)
     return valid.select(1.0 / (denominator * (1.0 + e) * (1.0 + e)), 0.0)
 
@@ -132,7 +132,7 @@ def _sample_ggx_visible_normal[
     )
     var t2 = cross(wh, t1)
     var radius = sqrt(u1)
-    var phi = Float32(2.0 * pi) * u2
+    var phi = (2.0 * pi) * u2
     var px = radius * cos(phi)
     var py = radius * sin(phi)
     var h = sqrt(max(SIMD[.float32, length](0.0), 1.0 - px * px))
@@ -418,7 +418,7 @@ def _sample_phase_hg[
     var sine = sqrt(max(SIMD[.float32, length](0.0), 1.0 - cosine * cosine))
     var axis = -wo
     var tangent, bitangent = orthonormal_basis(axis)
-    var phi = Float32(2.0 * pi) * u2
+    var phi = (2.0 * pi) * u2
     return normalize(
         tangent * (sine * cos(phi))
         + bitangent * (sine * sin(phi))
@@ -539,7 +539,7 @@ def _sample_substrate[
     )
     if (~conductor).reduce_or():
         var radius = sqrt(u)
-        var phi = Float32(2.0 * pi) * v
+        var phi = (2.0 * pi) * v
         var z = sqrt(max(SIMD[.float32, length](0.0), 1.0 - u))
         z = wo.z.lt(0.0).select(-z, z)
         result.direction = Vec3[.float32, .WORLD, length](

@@ -74,8 +74,7 @@ def interpolate_triangle_attribute[
 ) -> SIMD[.float32, length]:
     """Interpolate one attribute component from triangle-ordered records."""
     return (
-        (Float32(1.0) - u - v)
-        * gather_record_field[component](attributes, triangles)
+        (1.0 - u - v) * gather_record_field[component](attributes, triangles)
         + u * gather_record_field[components + component](attributes, triangles)
         + v
         * gather_record_field[2 * components + component](attributes, triangles)

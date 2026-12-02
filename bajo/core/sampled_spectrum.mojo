@@ -241,7 +241,7 @@ struct SampledSpectrum[width: SIMDLength = 1](
 def visible_wavelength_pdf[
     width: SIMDLength
 ](wavelength: SIMD[.float32, width]) -> SIMD[.float32, width]:
-    var c = cosh(Float32(0.0072) * (wavelength - 538))
+    var c = cosh(0.0072 * (wavelength - 538))
     return (wavelength.ge(LAMBDA_MIN) & wavelength.le(LAMBDA_MAX)).select(
         Float32(0.0039398042) / (c * c), 0
     )
@@ -290,9 +290,7 @@ struct SampledWavelengths[width: SIMDLength = 1](
             + SampledSpectrum[Self.width](0, 0.25, 0.5, 0.75).packed()
         )
         sample = sample.gt(1).select(sample - 1, sample)
-        var nm = 538 - Float32(138.888889) * atanh(
-            Float32(0.85691062) - Float32(1.82750197) * sample
-        )
+        var nm = 538 - 138.888889 * atanh(0.85691062 - 1.82750197 * sample)
         return Self(
             SampledSpectrum[Self.width].from_packed(nm),
             SampledSpectrum[Self.width].from_packed(visible_wavelength_pdf(nm)),
@@ -315,7 +313,7 @@ struct SampledWavelengths[width: SIMDLength = 1](
         wavelengths.s0 = first
         return Self(
             wavelengths,
-            SampledSpectrum[Self.width](Float32(1) / (LAMBDA_MAX - LAMBDA_MIN)),
+            SampledSpectrum[Self.width](1 / (LAMBDA_MAX - LAMBDA_MIN)),
         )
 
     @inline(.always)
@@ -368,17 +366,20 @@ def sampled_sensor_xyz[
         var result = Vec3[.float32, .WORLD, width](0)
         comptime for i in range(4):
             result += cie_xyz(wavelengths.lambda_nm[i]) * weighted[i]
-        return result * Float32(0.25)
+        return result * 0.25
     var weighted = spectrum.safe_divide(wavelengths.pdf)
     var response = cie_xyz(wavelengths.lambda_nm.packed()) * weighted.packed()
     var x = SampledSpectrum[width].from_packed(response.x)
     var y = SampledSpectrum[width].from_packed(response.y)
     var z = SampledSpectrum[width].from_packed(response.z)
-    return Vec3[.float32, .WORLD, width](
-        ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
-        ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
-        ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
-    ) * Float32(0.25)
+    return (
+        Vec3[.float32, .WORLD, width](
+            ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
+            ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
+            ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
+        )
+        * 0.25
+    )
 
 
 @inline(.always)

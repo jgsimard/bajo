@@ -330,7 +330,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
     var max_depth = settings.max_depth
     var window_width = 960
     var window_height = max(
-        240, window_width * settings.image_height // settings.image_width
+        window_width * settings.image_height // settings.image_width, 240
     )
     window.resize(window_width, window_height)
     var font = TextFont(
@@ -368,10 +368,10 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
     while not window.should_close():
         var changed = False
         var camera_moved = False
-        var width = max(1, window.width())
+        var width = max(window.width(), 1)
         var batch_x = 10 if width < 840 else width - 260
         var batch_y = 112 if width < 840 else 32
-        var dt = min(window.frame_time(), Float32(0.1))
+        var dt = min(window.frame_time(), 0.1)
         if not picker.active:
             if window.is_key_pressed(256):
                 break
@@ -464,20 +464,20 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             if window.is_key_pressed(66):
                 bounds = (bounds + 1) % 4
             if window.is_key_pressed(91):
-                depth = max(0, depth - 1)
+                depth = max(depth - 1, 0)
             if window.is_key_pressed(93):
-                depth = min(64, depth + 1)
+                depth = min(depth + 1, 64)
             if window.is_key_pressed(61):
                 max_samples *= 2
                 changed = True
             if window.is_key_pressed(45):
-                max_samples = max(1, max_samples // 2)
+                max_samples = max(max_samples // 2, 1)
                 changed = True
             if window.is_key_pressed(44):
-                max_depth = max(0, max_depth - 1)
+                max_depth = max(max_depth - 1, 0)
                 changed = True
             if window.is_key_pressed(46):
-                max_depth = min(32, max_depth + 1)
+                max_depth = min(max_depth + 1, 32)
                 changed = True
             if window.is_key_pressed(67):
                 next_scene = True
@@ -525,12 +525,12 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                     picker.error = String(error)
                 else:
                     load_error = "Scene load failed: " + String(error)
-        width = max(1, window.width())
+        width = max(window.width(), 1)
         batch_x = 10 if width < 840 else width - 260
         batch_y = 112 if width < 840 else 32
-        var height = max(1, window.height())
+        var height = max(window.height(), 1)
         # Keep the render and raster projection at the same current aspect.
-        var render_height = max(1, settings.image_width * height // width)
+        var render_height = max(settings.image_width * height // width, 1)
         if render_height != settings.image_height:
             settings.image_height = render_height
             changed = True
@@ -541,7 +541,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             moving_time = 0.25 if camera_moved else 0
             error_text = ""
         else:
-            moving_time = max(Float32(0), moving_time - dt)
+            moving_time = max(moving_time - dt, 0)
         if view.worker.ready():
             if view.worker.state[].error != "":
                 var obsolete_postprocess_error = (

@@ -315,10 +315,10 @@ def _gpu_bump_normal(
     var height = Float32(texture.height)
     var texture_u = u * u_scale
     var texture_v = v * v_scale
-    var color_u0 = texture.sample(texture_u - Float32(0.5) / width, texture_v)
-    var color_u1 = texture.sample(texture_u + Float32(0.5) / width, texture_v)
-    var color_v0 = texture.sample(texture_u, texture_v - Float32(0.5) / height)
-    var color_v1 = texture.sample(texture_u, texture_v + Float32(0.5) / height)
+    var color_u0 = texture.sample(texture_u - 0.5 / width, texture_v)
+    var color_u1 = texture.sample(texture_u + 0.5 / width, texture_v)
+    var color_v0 = texture.sample(texture_u, texture_v - 0.5 / height)
+    var color_v1 = texture.sample(texture_u, texture_v + 0.5 / height)
     var slope_u = bump_slope(color_u0, color_u1, width, u_scale, scale)
     var slope_v = bump_slope(color_v0, color_v1, height, v_scale, scale)
     return bump_normal(normal, slope_u, slope_v)

@@ -39,9 +39,9 @@ def gpu_rt_spatial_order_rays_kernel[
     var paths = gpu_rt_path_tile(queues.src_path_fields, capacity)
     var scratch = GpuRtQueueOrderScratch.from_queues(queues)
     var low, high = gpu_rt_order_bounds[kind, Formats](scene)
-    var inv_x = 4.0 / max(high.x - low.x, Float32(1e-10))
-    var inv_y = 4.0 / max(high.y - low.y, Float32(1e-10))
-    var inv_z = 4.0 / max(high.z - low.z, Float32(1e-10))
+    var inv_x = 4.0 / max(high.x - low.x, 1e-10)
+    var inv_y = 4.0 / max(high.y - low.y, 1e-10)
+    var inv_z = 4.0 / max(high.z - low.z, 1e-10)
 
     def key(idx: Int) {imm} -> UInt32:
         var dx = paths[(WavePathFloatAbi.DX, idx)]
@@ -53,9 +53,9 @@ def gpu_rt_spatial_order_rays_kernel[
         var ox = paths[(WavePathFloatAbi.OX, idx)]
         var oy = paths[(WavePathFloatAbi.OY, idx)]
         var oz = paths[(WavePathFloatAbi.OZ, idx)]
-        var x = UInt32(clamp((ox - low.x) * inv_x, Float32(0), Float32(3)))
-        var y = UInt32(clamp((oy - low.y) * inv_y, Float32(0), Float32(3)))
-        var z = UInt32(clamp((oz - low.z) * inv_z, Float32(0), Float32(3)))
+        var x = UInt32(clamp((ox - low.x) * inv_x, 0, 3))
+        var y = UInt32(clamp((oy - low.y) * inv_y, 0, 3))
+        var z = UInt32(clamp((oz - low.z) * inv_z, 0, 3))
         var position = (
             expand_bits_3d[1](x)
             | (expand_bits_3d[1](y) << 1)

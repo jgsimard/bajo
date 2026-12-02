@@ -143,12 +143,12 @@ def _svgf_weight[
     var z = gather_record_field[GuideLayout.DEPTH](fields, p)
     var qz = gather_record_field[GuideLayout.DEPTH](fields, q)
     var derivative = gather_record_field[GuideLayout.DEPTH_FWIDTH](fields, p)
-    var phi_depth = max(derivative, Float32(1e-8)) * step * distance
+    var phi_depth = max(derivative, 1e-8) * step * distance
     var n = gather_record_vec3[.WORLD, GuideLayout.NORMAL](fields, p)
     var qn = gather_record_vec3[.WORLD, GuideLayout.NORMAL](fields, q)
     return pow(dot(n, qn).clamp(0, 1), phi_normal) * exp(
-        -abs(z - qz) / max(phi_depth, Float32(1e-8))
-        - abs(lp - lq) / max(phi_color, Float32(1e-10))
+        -abs(z - qz) / max(phi_depth, 1e-8)
+        - abs(lp - lq) / max(phi_color, 1e-10)
     )
 
 
@@ -215,11 +215,9 @@ def _bootstrap_pixel[
             sum_color += w * color
             first += w * lq
             second += w * (valid.select(variance.unsafe_gather(q), 0) + lq * lq)
-    sum_w = max(sum_w, Float32(1e-6))
+    sum_w = max(sum_w, 1e-6)
     var mean = first / sum_w
-    var v = max(second / sum_w - mean * mean, Float32(0)) * (
-        4 / Float32(samples)
-    )
+    var v = max(second / sum_w - mean * mean, 0) * (4 / Float32(samples))
     return Vec3.select(filtering, sum_color / sum_w, center), filtering.select(
         v, center_variance
     )
@@ -257,7 +255,7 @@ def _atrous_pixel[
             var w = Float32((2 if dx == 0 else 1) * (2 if dy == 0 else 1)) / 16
             blurred += w * inside.select(variance.unsafe_gather(q), 0)
             norm += inside.select(w, 0)
-    var phi_l = phi_color * sqrt(max(blurred / norm, Float32(0)) + 1e-10)
+    var phi_l = phi_color * sqrt(max(blurred / norm, 0) + 1e-10)
     var lp = luminance(center)
     var sum_w = SIMD[.float32, length](1)
     var result = center
@@ -319,7 +317,7 @@ def _albedo[
 ]:
     var a = gather_record_vec3[.WORLD, GuideLayout.ALBEDO](fields, i)
     return Vec3[.float32, .WORLD, length](
-        max(a.x, Float32(0.001)),
-        max(a.y, Float32(0.001)),
-        max(a.z, Float32(0.001)),
+        max(a.x, 0.001),
+        max(a.y, 0.001),
+        max(a.z, 0.001),
     )

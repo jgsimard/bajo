@@ -439,6 +439,6 @@ def sample_bsdf(
                     sampled.pdf = evaluated.pdf
                     sampled.weight = evaluated.value * (
                         max(dot(hit.normal, sampled.direction), 0.0)
-                        / max(evaluated.pdf, Float32(1.0e-20))
+                        / max(evaluated.pdf, 1.0e-20)
                     )
             return sampled^

@@ -28,9 +28,9 @@ def _ray_order_keys(
     var ray = _load_packed_ray[.WORLD](rays, Int(count), index)
     # Clamp before converting to unsigned Morton coordinates. Origins outside
     # the scene bounds and degenerate axes still produce valid sorting keys.
-    var x = clamp((ray.o.x - min_x) * inv_x, Float32(0), Float32(1))
-    var y = clamp((ray.o.y - min_y) * inv_y, Float32(0), Float32(1))
-    var z = clamp((ray.o.z - min_z) * inv_z, Float32(0), Float32(1))
+    var x = clamp((ray.o.x - min_x) * inv_x, 0, 1)
+    var y = clamp((ray.o.y - min_y) * inv_y, 0, 1)
+    var z = clamp((ray.o.z - min_z) * inv_z, 0, 1)
     var origin_key = morton3[1, 256](x, y, z)
     var octant = (
         UInt32(ray.d.x < 0)
@@ -119,9 +119,9 @@ struct GpuRayOrderWorkspace:
             bounds._min.x,
             bounds._min.y,
             bounds._min.z,
-            Float32(1) / max(extent.x, Float32(1.0e-10)),
-            Float32(1) / max(extent.y, Float32(1.0e-10)),
-            Float32(1) / max(extent.z, Float32(1.0e-10)),
+            1 / max(extent.x, 1.0e-10),
+            1 / max(extent.y, 1.0e-10),
+            1 / max(extent.z, 1.0e-10),
             grid_dim=ceildiv(count, 256),
             block_dim=256,
         )

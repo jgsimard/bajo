@@ -658,7 +658,7 @@ struct SurfaceStore(Defaultable):
                     material.displacement_v_scale,
                 )
             case _:
-                return NO_TEXTURE, Float32(0.0), Float32(1.0), Float32(1.0)
+                return NO_TEXTURE, 0.0, 1.0, 1.0
 
     def sample_mix_amount(self, index: Int, u: Float32, v: Float32) -> Float32:
         var amount = self.mix_amounts[index]
@@ -995,8 +995,8 @@ struct SurfaceStore(Defaultable):
             return base_normal
         var tu = u * u_scale
         var tv = v * v_scale
-        var du = Float32(0.5) / widths
-        var dv = Float32(0.5) / heights
+        var du = 0.5 / widths
+        var dv = 0.5 / heights
         var slope_u = bump_slope(
             self.sample_image_textures(textures, tu - du, tv),
             self.sample_image_textures(textures, tu + du, tv),

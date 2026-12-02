@@ -90,11 +90,11 @@ struct ReconstructionFilter(
                 1 if abs(x) <= self.x_radius and abs(y) <= self.y_radius else 0
             )
         if self.kind == Self.TRIANGLE:
-            return max(Float32(0), self.x_radius - abs(x)) * max(
-                Float32(0), self.y_radius - abs(y)
+            return max(self.x_radius - abs(x), 0) * max(
+                self.y_radius - abs(y), 0
             )
-        var norm = Float32(1) / (self.sigma * sqrt(Float32(2 * pi)))
-        var denominator = Float32(2) * self.sigma * self.sigma
+        var norm = 1 / (self.sigma * sqrt(Float32(2 * pi)))
+        var denominator = 2 * self.sigma * self.sigma
         var gx = norm * (
             exp(-x * x / denominator)
             - exp(-self.x_radius * self.x_radius / denominator)
@@ -103,7 +103,7 @@ struct ReconstructionFilter(
             exp(-y * y / denominator)
             - exp(-self.y_radius * self.y_radius / denominator)
         )
-        return max(Float32(0), gx) * max(Float32(0), gy)
+        return max(gx, 0) * max(gy, 0)
 
 
 @fieldwise_init
@@ -167,7 +167,7 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         var low = cdf[cell]
         var delta = cdf[cell + 1] - low
         var t = (
-            Float32(cell) + (u - low) / (delta if delta > 0 else Float32(1))
+            Float32(cell) + (u - low) / (delta if delta > 0 else 1)
         ) / Float32(count)
         return 0.5 + (1 - t) * (-radius) + t * radius
 
@@ -289,10 +289,8 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             result.pixel_v[lane] = self._position(marginal, y, ny, v[lane], ry)
             var f = weights[y, x]
             var row = data[unsafe_offset=rows + y]
-            var pdf = (f / row) * (
-                row / total
-            ) if row > 0 and total > 0 else Float32(0)
-            result.weight[lane] = f / pdf if pdf > 0 else Float32(0)
+            var pdf = (f / row) * (row / total) if row > 0 and total > 0 else 0
+            result.weight[lane] = f / pdf if pdf > 0 else 0
         return result
 
 

@@ -204,7 +204,7 @@ def _gpu_rt_resolve_pixel[
             green += sample.y * weight
             blue += sample.z * weight
             weight_sum += weight
-    var scale = Float32(1.0) / weight_sum if weight_sum != 0 else Float32(0.0)
+    var scale = 1.0 / weight_sum if weight_sum != 0 else 0.0
     var output_idx = pixel_base + pixel_idx
     var color = Color(red * scale, green * scale, blue * scale)
     var output = TileTensor(

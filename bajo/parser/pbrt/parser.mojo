@@ -93,7 +93,7 @@ struct _Lexer[origin: ImmOrigin]:
     def _refill(mut self) -> Bool:
         # Each byte block is classified once, then its masks serve several
         # short tokens. The final partial block uses the scalar scanner.
-        comptime width = min(64, simd_width_of[UInt8]())
+        comptime width = min(simd_width_of[UInt8](), 64)
         if len(self.bytes) - self.pos < width:
             return False
         var block = (
@@ -726,7 +726,7 @@ struct _Builder(
             packed = _pack_ply_mesh(
                 mesh,
                 self.state.reverse_orientation,
-                min(8, num_logical_cores()),
+                min(num_logical_cores(), 8),
             )
         except error:
             raise PbrtError.invalid_input(error, source=self.source)
@@ -801,13 +801,13 @@ struct _Builder(
                 loaded[index] = _pack_ply_mesh(
                     mesh,
                     assets[index].reverse_orientation,
-                    min(8, num_logical_cores()) if count == 1 else 1,
+                    min(num_logical_cores(), 8) if count == 1 else 1,
                 )
             except error:
                 errors[index] = String(error)
 
         if count > 1:
-            parallelize(load, count, min(8, count))
+            parallelize(load, count, min(count, 8))
         elif count == 1:
             load(0)
         for index in range(count):
@@ -1611,10 +1611,7 @@ def _surface(
             ref curve = builder.scene.surfaces.optical_spectra[
                 Int(material.eta_spectrum)
             ]
-            if (
-                curve.evaluate(Float32(360)) <= 0
-                or curve.evaluate(Float32(830)) <= 0
-            ):
+            if curve.evaluate(360) <= 0 or curve.evaluate(830) <= 0:
                 raise PbrtError.invalid_input(
                     "dielectric IOR must be positive across the visible domain",
                     source=params.source,

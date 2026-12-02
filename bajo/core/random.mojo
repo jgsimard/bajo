@@ -115,7 +115,7 @@ def _u32_to_unit_float[
     length: SIMDLength = 1
 ](value: SIMD[.uint32, length]) -> SIMD[.float32, length]:
     # Taking the high 24 bits gives every Float32 result an exact [0, 1) value.
-    return (value >> UInt32(8)).cast[.float32]() * Float32(5.960464477539063e-8)
+    return (value >> UInt32(8)).cast[.float32]() * 5.960464477539063e-8
 
 
 # Direction columns for the degree-two and degree-three Sobol polynomials.
@@ -349,20 +349,20 @@ def _stbn[
     var x = pixel_id % width + UInt32(17 * dim)
     var y = pixel_id / width + UInt32(29 * dim)
     # Interleaved-gradient spatial ordering has strong local stratification.
-    var spatial = Float32(0.06711056) * x.cast[.float32]()
-    spatial += Float32(0.00583715) * y.cast[.float32]()
+    var spatial = 0.06711056 * x.cast[.float32]()
+    spatial += 0.00583715 * y.cast[.float32]()
     spatial -= floor(spatial)
-    spatial *= Float32(52.9829189)
+    spatial *= 52.9829189
     spatial -= floor(spatial)
 
     var temporal_step = Float32(0.6180339887498949)
     match dim:
         case 1:
-            temporal_step = Float32(0.7548776662466927)
+            temporal_step = 0.7548776662466927
         case 2:
-            temporal_step = Float32(0.5698402909980532)
+            temporal_step = 0.5698402909980532
         case 3:
-            temporal_step = Float32(0.4142135623730950)
+            temporal_step = 0.4142135623730950
         case _:
             pass
     var stage_shift = _u32_to_unit_float(
@@ -504,11 +504,11 @@ def _r2[
     var dim = dimension % 4
     match dim:
         case 1:
-            alpha = Float32(0.5698402909980532)
+            alpha = 0.5698402909980532
         case 2:
-            alpha = Float32(0.4301597090019468)
+            alpha = 0.4301597090019468
         case 3:
-            alpha = Float32(0.2451223337533073)
+            alpha = 0.2451223337533073
         case _:
             pass
     var value = (index + UInt64(1)).cast[.float32]() * alpha
@@ -621,12 +621,8 @@ struct Rng[length: SIMDLength = 1]:
         comptime for word in range(1, 4):
             self._counter[word] += carry.cast[.uint32]()
             carry &= self._counter[word].eq(0)
-        var a = (even & UInt32(0x7FFFFFFF)).cast[.float32]() * Float32(
-            4.6566127342e-10
-        )
-        var b = (odd & UInt32(0x7FFFFFFF)).cast[.float32]() * Float32(
-            4.6566127342e-10
-        )
+        var a = (even & UInt32(0x7FFFFFFF)).cast[.float32]() * 4.6566127342e-10
+        var b = (odd & UInt32(0x7FFFFFFF)).cast[.float32]() * 4.6566127342e-10
         return [
             a.slice[Int(Self.length)](),
             b.slice[Int(Self.length)](),
@@ -721,8 +717,8 @@ struct Rng[length: SIMDLength = 1]:
                     scramble = UInt32(hash >> UInt64(32))
                 val = (
                     _owen_scramble(bits, scramble).cast[.float32]()
-                    * Float32(2.3283064365386963e-10)
-                ).clamp(0.0, Float32(0.9999999403953552))
+                    * 2.3283064365386963e-10
+                ).clamp(0.0, 0.9999999403953552)
         self._dimension += 1
         return val * (upper_bound - lower_bound) + lower_bound
 

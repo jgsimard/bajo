@@ -47,7 +47,7 @@ def component_bounds_kernel[
     var vertices = TileTensor(points, row_major(len(points) // 3, 3))
     var triangles = TileTensor(indices, row_major(len(indices) // 3, 3))
     comptime for axis in range(3):
-        var lo = Float32(f32_max)
+        var lo = f32_max
         var hi = -lo
         for slot in range(Int(offsets[component]), Int(offsets[component + 1])):
             var face = Int(faces[slot])
@@ -78,7 +78,7 @@ def component_bounds_parallel_kernel[
     var vertices = TileTensor(points, row_major(len(points) // 3, 3))
     var triangles = TileTensor(indices, row_major(len(indices) // 3, 3))
     comptime for axis in range(3):
-        var lo = Float32(f32_max)
+        var lo = f32_max
         var hi = -lo
         for slot in range(
             Int(offsets[component]) + lane,
@@ -118,7 +118,7 @@ def component_bounds_tiles_kernel[
     var vertices = TileTensor(points, row_major(len(points) // 3, 3))
     var triangles = TileTensor(indices, row_major(len(indices) // 3, 3))
     comptime for axis in range(3):
-        var lo = Float32(f32_max)
+        var lo = f32_max
         var hi = -lo
         for slot in range(
             Int(descriptors[tile, 1]) + lane,
@@ -154,7 +154,7 @@ def component_bounds_finish_tiles_kernel[
     var component = Int(components[group])
     var lane = Int(thread_idx.x)
     comptime for axis in range(3):
-        var lo = Float32(f32_max)
+        var lo = f32_max
         var hi = -lo
         for tile in range(
             Int(offsets[group]) + lane, Int(offsets[group + 1]), block_size

@@ -427,7 +427,7 @@ def _trace_packet_stack_bounds_bvh_runtime[
         Vec3[.float32, frame](0.0),
         Vec3[.float32, frame](0.0),
     )
-    var frustum_max_dist = Float32(f32_max)
+    var frustum_max_dist = f32_max
     comptime if coherent_frustum:
         comptime assert common_octant_fma
         frustum = _coherent_packet_frustum_runtime[frame, length](
@@ -438,9 +438,7 @@ def _trace_packet_stack_bounds_bvh_runtime[
             positive_y,
             positive_z,
         )
-        frustum_max_dist = valid.select(
-            rays.t_max, SIMD[.float32, length](f32_min)
-        ).reduce_max()
+        frustum_max_dist = valid.select(rays.t_max, f32_min).reduce_max()
     var stack_refs = Array[UInt32, CPU_PACKET_STACK_SIZE](uninitialized=True)
     var stack_masks = Array[SIMD[.bool, length], CPU_PACKET_STACK_SIZE](
         uninitialized=True

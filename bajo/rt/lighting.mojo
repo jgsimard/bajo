@@ -266,7 +266,7 @@ def _finish_direct_light_geometry[
             _solid_angle_light_pdf(
                 distance_squared, light_cosine, emission, total_light_weight
             )
-            * two_sided.select(Float32(2.0), Float32(1.0)),
+            * two_sided.select(Float32(2.0), 1.0),
             0.0,
         ),
         valid.select(shadow_t_max, 0.0),
@@ -291,7 +291,7 @@ def _emissive_hit_light_pdf[
         light_cosine,
         emission,
         total_light_weight,
-    ) * two_sided.select(Float32(2.0), Float32(1.0))
+    ) * two_sided.select(Float32(2.0), 1.0)
 
 
 def _emissive_hit_weight_from_pdf[
@@ -321,7 +321,7 @@ def _emissive_hit_weight_from_pdf[
     if bounce > 0:
         match integrator:
             case .NEE:
-                return previous_delta.select(Float32(1.0), Float32(0.0))
+                return previous_delta.select(Float32(1.0), 0.0)
             case .MIS:
                 return previous_delta.select(
                     Float32(1.0), power_heuristic(previous_bsdf_pdf, light_pdf)
@@ -356,10 +356,8 @@ def _direct_light_scale[
 ) -> SIMD[.float32, length]:
     """Weight a direct-light sample using the selected NEE/MIS estimator."""
     var ok = valid & light_pdf.gt(0.0) & bsdf_pdf.gt(0.0)
-    var safe_light_pdf = ok.select(light_pdf, Float32(1.0))
+    var safe_light_pdf = ok.select(light_pdf, 1.0)
     var estimator_weight = SIMD[.float32, length](1.0)
     if integrator == .MIS:
         estimator_weight = power_heuristic(light_pdf, bsdf_pdf)
-    return ok.select(
-        surface_cosine * estimator_weight / safe_light_pdf, Float32(0.0)
-    )
+    return ok.select(surface_cosine * estimator_weight / safe_light_pdf, 0.0)

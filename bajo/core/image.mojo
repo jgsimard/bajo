@@ -70,7 +70,7 @@ def image_pixel_index[
         SIMD[.int64, length](width - 1),
     )
     var y = min(
-        ((Float32(1.0) - wrapped_v) * Float32(height)).cast[.int64](),
+        ((1.0 - wrapped_v) * Float32(height)).cast[.int64](),
         SIMD[.int64, length](height - 1),
     )
     return y * SIMD[.int64, length](width) + x

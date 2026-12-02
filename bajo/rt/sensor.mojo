@@ -55,7 +55,7 @@ def canon_sensor_sample[
             var valid = nm.ge(360) & nm.le(830)
             var index = floor(valid.select(nm, 360) + 0.5).cast[.int32]() - 360
             var response = gather_record_vec3(records, index)
-            var value = weighted[channel] * Float32(0.25)
+            var value = weighted[channel] * 0.25
             result += Vec3.select(
                 valid, response * value, Vec3[.float32, .WORLD, width](0)
             )
@@ -69,7 +69,7 @@ def canon_sensor_sample[
     var valid = nm.ge(360) & nm.le(830)
     var index = floor(valid.select(nm, 360) + 0.5).cast[.int32]() - 360
     var response = gather_record_vec3(records, index)
-    var value = weighted.packed() * Float32(0.25)
+    var value = weighted.packed() * 0.25
     response = Vec3.select(valid, response * value, type_of(response)(0))
     var x = SampledSpectrum[width].from_packed(response.x)
     var y = SampledSpectrum[width].from_packed(response.y)
@@ -124,7 +124,7 @@ def sensor_to_xyz(
     var identity = Matrix.identity()
     if kind == .CIE1931 and temperature == 0:
         return identity^
-    var t = temperature if temperature != 0 else Float32(6500)
+    var t = temperature if temperature != 0 else 6500
     ref observer = global_constant[CIE_XYZ]()
     ref response = global_constant[CANON_RESPONSE]()
     ref chart = global_constant[SENSOR_SWATCHES]()
@@ -196,7 +196,7 @@ def sensor_to_xyz(
         var b = Array[Float64, 3](fill=0)
         for nm in range(360, 831):
             var index = nm - 360
-            var offset = max(0, min(35, (nm - 380) // 10))
+            var offset = max(min(35, (nm - 380) // 10), 0)
             var reflectance = Float64(chart[swatch][offset])
             if nm >= 380 and nm < 730:
                 var f = Float64((nm - 380) % 10) / 10

@@ -119,7 +119,7 @@ def _quantize_lower[
     else:
         scaled = (value - start) / scale
     # Clamp before conversion, then correct decoded bounds conservatively.
-    var q = clamp(floor(scaled), Float32(0), Float32(255)).cast[.uint32]()
+    var q = clamp(floor(scaled), 0, 255).cast[.uint32]()
     var decoded = fma(
         q.cast[.float32](),
         SIMD[.float32, width](scale),
@@ -141,7 +141,7 @@ def _quantize_upper[
         scaled = (value - start) * inverse_scale
     else:
         scaled = (value - start) / scale
-    var q = clamp(ceil(scaled), Float32(0), Float32(255)).cast[.uint32]()
+    var q = clamp(ceil(scaled), 0, 255).cast[.uint32]()
     var decoded = fma(
         q.cast[.float32](),
         SIMD[.float32, width](scale),

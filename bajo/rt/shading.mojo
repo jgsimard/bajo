@@ -188,7 +188,7 @@ def _sample_metal[
     )
     var surface_cosine = max(dot(normal, direction), 0.0)
     var rough_ok = evaluation.pdf.gt(0.0) & surface_cosine.gt(0.0)
-    var safe_pdf = rough_ok.select(evaluation.pdf, Float32(1.0))
+    var safe_pdf = rough_ok.select(evaluation.pdf, 1.0)
     var scale = surface_cosine / safe_pdf
     var rough_weight = evaluation.value * scale
     var weight = Vec3.select(smooth, albedo, rough_weight)

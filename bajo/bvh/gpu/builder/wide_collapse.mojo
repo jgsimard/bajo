@@ -112,7 +112,7 @@ def _collapse_opening_area[
 ) -> Float32:
     # Leaves are never opened by either frontier expansion pass.
     if is_leaf_ref(encoded):
-        return Float32(-1)
+        return -1
     return _collapse_encoded_bounds[compact_hploc, sorted_leaf_bounds](
         encoded, leaf_bounds, leaf_ids, node_bounds, compact_bounds
     ).surface_area()[0]

@@ -1421,7 +1421,7 @@ def normal_sign_filter[
     # The input limit M <= 1e10 prevents overflow. Even a loose 256 *
     # min_normal_f32 * M^2 allowance for underflow/FTZ is below 1e-14.
     # A positive normal length preserves sign; degeneracy stays uncertain.
-    var error = permanent * Float32(0.000244140625) + Float32(1e-14)
+    var error = permanent * 0.000244140625 + 1e-14
     if total > error:
         return 1
     if total < -error:
@@ -1674,7 +1674,7 @@ def sphere_overlaps_bounds[
                     bounds._min[axis][0] - center[axis],
                     center[axis] - bounds._max[axis][0],
                 ),
-                Float32(0.0),
+                0.0,
             )
             distance2 += delta * delta
         var radius2 = radius * radius

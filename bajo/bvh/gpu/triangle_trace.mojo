@@ -409,7 +409,7 @@ def _trace_cwbvh8_filtered_impl[
     var node_t_min = Float32(0)
     comptime if frame == .LOCAL and mode == .ANY_HIT:
         # Local-space shadow queries use the measured TLAS culling policy.
-        node_t_min = max(ray.t_min, Float32(0))
+        node_t_min = max(ray.t_min, 0)
 
     # The synthetic root task uses the same compact group representation as
     # internal children. Its relative index is always zero.

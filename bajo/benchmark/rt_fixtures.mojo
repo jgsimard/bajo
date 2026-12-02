@@ -34,10 +34,10 @@ def make_mixed_triangle_mesh() -> List[Point3[.float32, .LOCAL]]:
             var x1 = -0.9 + 1.8 * Float32(x + 1) * inv_grid
             var z0 = -0.9 + 1.8 * Float32(z) * inv_grid
             var z1 = -0.9 + 1.8 * Float32(z + 1) * inv_grid
-            var y00 = Float32(0.08) if (x + z) % 7 == 0 else Float32(0.0)
-            var y10 = Float32(0.08) if (x + 1 + z) % 7 == 0 else Float32(0.0)
-            var y01 = Float32(0.08) if (x + z + 1) % 7 == 0 else Float32(0.0)
-            var y11 = Float32(0.08) if (x + z + 2) % 7 == 0 else Float32(0.0)
+            var y00 = Float32(0.08) if (x + z) % 7 == 0 else 0.0
+            var y10 = Float32(0.08) if (x + 1 + z) % 7 == 0 else 0.0
+            var y01 = Float32(0.08) if (x + z + 1) % 7 == 0 else 0.0
+            var y11 = Float32(0.08) if (x + z + 2) % 7 == 0 else 0.0
             var p00 = Point3[.float32, .LOCAL](x0, y00, z0)
             var p10 = Point3[.float32, .LOCAL](x1, y10, z0)
             var p01 = Point3[.float32, .LOCAL](x0, y01, z1)
@@ -138,7 +138,7 @@ def make_bounded_grid_rays() -> List[Rayf32[.WORLD]]:
     var source = make_hit_and_miss_rays()
     var rays = List[Rayf32[.WORLD]](capacity=len(source))
     for ray in source:
-        rays.append(Rayf32[.WORLD](ray.o, ray.d, ray.t_min, Float32(3.0)))
+        rays.append(Rayf32[.WORLD](ray.o, ray.d, ray.t_min, 3.0))
     return rays^
 
 

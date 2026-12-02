@@ -55,15 +55,15 @@ def _environment_importance[
     comptime assert ENVIRONMENT_SPECTRAL_BINS % 4 == 0
     comptime for group in range(ENVIRONMENT_SPECTRAL_BINS // 4):
         var nm = SampledSpectrum[width](
-            Float32(360)
+            360
             + (Float32(group * 4) + 0.5) * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
-            Float32(360)
+            360
             + (Float32(group * 4 + 1) + 0.5)
             * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
-            Float32(360)
+            360
             + (Float32(group * 4 + 2) + 0.5)
             * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
-            Float32(360)
+            360
             + (Float32(group * 4 + 3) + 0.5)
             * (471.0 / ENVIRONMENT_SPECTRAL_BINS),
         )
@@ -216,7 +216,7 @@ struct SpectralLightDistribution:
             Float32(matrix[1][0]), Float32(matrix[1][1]), Float32(matrix[1][2])
         )
         self.source_power = List[Float32](
-            length=max(1, Int(sources.count)), fill=0
+            length=max(Int(sources.count), 1), fill=0
         )
         self.weights = {}
         self.probabilities = {}
@@ -338,7 +338,7 @@ struct SpectralLightDistribution:
                 weights.append(weight)
                 total += Float64(weight)
             self.environment_floor = max(
-                Float32(total / Float64(len(weights))) * 1e-4, Float32(1e-8)
+                Float32(total / Float64(len(weights))) * 1e-4, 1e-8
             )
             total = 0
             for index in range(len(weights)):

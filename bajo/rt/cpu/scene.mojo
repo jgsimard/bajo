@@ -860,7 +860,7 @@ def _assemble_surface_hit[
 
     var geometric_normal = hits.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
     comptime if kind == .SPHERE:
-        geometric_normal = (rays.at(hits.t) - center) * (Float32(1.0) / radius)
+        geometric_normal = (rays.at(hits.t) - center) * (1.0 / radius)
     var normal = geometric_normal
     var u: SIMD[.float32, length]
     var v: SIMD[.float32, length]

@@ -83,15 +83,15 @@ def blackbody_spectrum[
     )
     var valid = temperature4.gt(0)
     var t = valid.select(temperature4, 1)
-    var peak = Float32(2.8977721e-3) / t
-    var wavelength = wavelengths.lambda_nm.packed() * Float32(1e-9)
-    var exponent = Float32(1.438776877e-2) / (wavelength * t)
+    var peak = 2.8977721e-3 / t
+    var wavelength = wavelengths.lambda_nm.packed() * 1e-9
+    var exponent = 1.438776877e-2 / (wavelength * t)
     var ratio = peak / wavelength
     var ratio2 = ratio * ratio
     var ratio5 = ratio2 * ratio2 * ratio
     return SampledSpectrum[width].from_packed(
         (valid & exponent.lt(80)).select(
-            ratio5 * Float32(142.324921) / (exp(min(exponent, 80)) - 1), 0
+            ratio5 * 142.324921 / (exp(min(exponent, 80)) - 1), 0
         )
     )
 
@@ -275,7 +275,7 @@ struct PackedSpectrumSources:
                 raise Error("blackbody temperature must be positive")
         self.count = UInt32(len(sources))
         self.photometric = List[Float32](
-            length=max(1, len(sources)), fill=1 / CIE_Y_INTEGRAL
+            length=max(len(sources), 1), fill=1 / CIE_Y_INTEGRAL
         )
         for index in range(len(sources)):
             var begin = UInt32(len(self.leaves))

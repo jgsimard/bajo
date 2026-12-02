@@ -402,7 +402,7 @@ struct MeshQueryView[
         var error = (
             (max(abs(lo), abs(hi)) + abs(ray_origin)) * 0.000004 * abs(inv)
         )
-        error += max(abs(a), abs(b)) * 0.000004 + Float32(1e-30)
+        error += max(abs(a), abs(b)) * 0.000004 + 1e-30
         if (
             not isfinite(error[0])
             or not isfinite(error[1])
@@ -449,7 +449,7 @@ struct MeshQueryView[
             * 0.000004
             * abs(inverse[0])
         )
-        error0 += max(abs(a0), abs(b0)) * 0.000004 + Float32(1e-30)
+        error0 += max(abs(a0), abs(b0)) * 0.000004 + 1e-30
         var entry0 = parallel0.select(
             SIMD[.float32, 2](ray.t_min), min(a0, b0) - error0
         )
@@ -467,7 +467,7 @@ struct MeshQueryView[
             * 0.000004
             * abs(inverse[1])
         )
-        error1 += max(abs(a1), abs(b1)) * 0.000004 + Float32(1e-30)
+        error1 += max(abs(a1), abs(b1)) * 0.000004 + 1e-30
         var entry1 = parallel1.select(
             SIMD[.float32, 2](ray.t_min), min(a1, b1) - error1
         )
@@ -485,7 +485,7 @@ struct MeshQueryView[
             * 0.000004
             * abs(inverse[2])
         )
-        error2 += max(abs(a2), abs(b2)) * 0.000004 + Float32(1e-30)
+        error2 += max(abs(a2), abs(b2)) * 0.000004 + 1e-30
         var entry2 = parallel2.select(
             SIMD[.float32, 2](ray.t_min), min(a2, b2) - error2
         )
@@ -519,7 +519,7 @@ struct MeshQueryView[
         var miss = bitcast[.float32](UInt32(0x7F800000))
         var best = Float64(ray.t_max)
         var best_error = Float64(0.0)
-        var best_upper = ray.t_max + abs(ray.t_max) * 0.000004 + Float32(1e-30)
+        var best_upper = ray.t_max + abs(ray.t_max) * 0.000004 + 1e-30
 
         @inline(.always)
         def accepts(value: Float32, cutoff: Float32) {imm} -> Bool:
@@ -605,7 +605,7 @@ struct MeshQueryView[
                 # A provisional winner's upper endpoint must be retained
                 # until its final exact projection is computed.
                 var rounded = Float32(best + best_error)
-                best_upper = rounded + abs(rounded) * 0.000004 + Float32(1e-30)
+                best_upper = rounded + abs(rounded) * 0.000004 + 1e-30
             return best_upper
 
         traverse_ordered[.float32, False](
@@ -1003,7 +1003,7 @@ struct MeshQueryView[
                             lower[axis][0] - point[axis],
                             point[axis] - upper[axis][0],
                         ),
-                        Float32(0.0),
+                        0.0,
                     )
                 d2 += delta * delta
             if isfinite(d2) and d2 > 1e-30:
@@ -1038,7 +1038,7 @@ struct MeshQueryView[
             distance2 += delta * delta
         # Cover subtraction/square/sum rounding and flushed tiny differences.
         # Overflow gives +infinity, which conservatively retains the node.
-        return distance2 * Float32(1.000002) + Float32(1e-30)
+        return distance2 * 1.000002 + 1e-30
 
     def _query_furthest_f32_bounds(
         self,
@@ -1050,7 +1050,7 @@ struct MeshQueryView[
         var best_face = EMPTY_LANE
         var best_corner = 0
         var best2 = Float64(cutoff) * Float64(cutoff)
-        var lower = Float32(best2) * Float32(0.999998)
+        var lower = Float32(best2) * 0.999998
 
         @inline(.always)
         def accepts(value: Float32, cutoff: Float32) {imm} -> Bool:
@@ -1081,9 +1081,9 @@ struct MeshQueryView[
             var f0 = dot(v0, v0)
             var f1 = dot(v1, v1)
             var f2 = dot(v2, v2)
-            var e0 = f0 * Float32(0.000002) + Float32(1e-30)
-            var e1 = f1 * Float32(0.000002) + Float32(1e-30)
-            var e2 = f2 * Float32(0.000002) + Float32(1e-30)
+            var e0 = f0 * 0.000002 + 1e-30
+            var e1 = f1 * 0.000002 + 1e-30
+            var e2 = f2 * 0.000002 + 1e-30
             if max(max(f0 + e0, f1 + e1), f2 + e2) >= lower:
                 var selected_corner = -1
                 if f0 - e0 > max(f1 + e1, f2 + e2):
@@ -1113,7 +1113,7 @@ struct MeshQueryView[
                     or face < best_face
                 ):
                     best2 = selected_distance
-                    lower = Float32(best2) * Float32(0.999998)
+                    lower = Float32(best2) * 0.999998
                     best_face = face
                     best_corner = selected_corner
             return lower
@@ -1161,10 +1161,10 @@ struct MeshQueryView[
                     bounds[axis] - point[axis],
                     point[axis] - bounds[axis + 3],
                 ),
-                Float32(0.0),
+                0.0,
             )
             distance2 += delta * delta
-        return max(distance2 * Float32(0.999998) - Float32(1e-30), Float32(0.0))
+        return max(distance2 * 0.999998 - 1e-30, 0.0)
 
     def _query_nearest_f32_bounds(
         self,
@@ -1177,7 +1177,7 @@ struct MeshQueryView[
         var best_face = EMPTY_LANE
         var best2 = Float64(cutoff) * Float64(cutoff)
         var best_error = Float64(0.0)
-        var upper = Float32(best2) * Float32(1.000002) + Float32(1e-30)
+        var upper = Float32(best2) * 1.000002 + 1e-30
 
         @inline(.always)
         def accepts(value: Float32, cutoff: Float32) {imm} -> Bool:
@@ -1233,9 +1233,7 @@ struct MeshQueryView[
                 best_face = face
             # Recompute even if only the previous provisional winner was
             # refined, so pruning retains its current uncertainty interval.
-            upper = Float32(best2 + best_error) * Float32(1.000002) + Float32(
-                1e-30
-            )
+            upper = Float32(best2 + best_error) * 1.000002 + 1e-30
             return upper
 
         traverse_ordered[.float32, False](

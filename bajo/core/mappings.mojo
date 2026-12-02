@@ -1,6 +1,6 @@
 """Equal-area mappings between a unit square and a unit sphere."""
 
-from std.math import abs, cos, pi, sin, sqrt
+from std.math import abs, cos, fma, pi, sin, sqrt
 from .frame import Frame
 from .vec import Vec3, normalize
 
@@ -49,21 +49,19 @@ def equal_area_sphere_to_square[
     var x = abs(d.x)
     var y = abs(d.y)
     var z = abs(d.z)
-    var r = sqrt(max(Float32(1.0) - z, Float32(0.0)))
+    var r = sqrt(max(1.0 - z, 0.0))
     var a = max(x, y)
     var nonzero_a = a.ne(0.0)
-    var b = min(x, y) / nonzero_a.select(a, Float32(1.0))
+    var b = min(x, y) / nonzero_a.select(a, 1.0)
 
     # PBRT's 6th-degree minimax approximation of atan(b) * 2 / pi.
-    var phi = SIMD[.float32, length](
-        Float32(-0.251390972343483509333252996350e-1)
-    )
-    phi = Float32(0.419038818029165735901852432784e-1) + b * phi
-    phi = Float32(0.881770664775316294736387951347e-1) + b * phi
-    phi = Float32(-0.247333733281268944196501420480) + b * phi
-    phi = Float32(0.61572017898280213493197203466e-2) + b * phi
-    phi = Float32(0.636226545274016134946890922156) + b * phi
-    phi = Float32(0.406758566246788489601959989e-5) + b * phi
+    var phi = SIMD[.float32, length](-0.251390972343483509333252996350e-1)
+    phi = fma(b, phi, 0.419038818029165735901852432784e-1)
+    phi = fma(b, phi, 0.881770664775316294736387951347e-1)
+    phi = fma(b, phi, -0.247333733281268944196501420480)
+    phi = fma(b, phi, 0.61572017898280213493197203466e-2)
+    phi = fma(b, phi, 0.636226545274016134946890922156)
+    phi = fma(b, phi, 0.406758566246788489601959989e-5)
     phi = x.lt(y).select(1.0 - phi, phi)
 
     var v = phi * r

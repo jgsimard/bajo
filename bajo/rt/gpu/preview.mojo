@@ -187,7 +187,7 @@ struct GpuRtPreviewAccumulator:
                 self.workspace.value().ping,
                 self.rgba,
                 Int32(self.pixel_count),
-                Float32(1),
+                1,
                 grid_dim=blocks,
                 block_dim=128,
             )

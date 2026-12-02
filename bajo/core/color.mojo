@@ -89,17 +89,17 @@ def blackbody_xyz(temperature: Float32, peak_normalization: Float32) -> Color:
     factor and validates the temperature. Matching functions are sampled at
     10 nm from PBRT v4's CIE tables.
     """
-    var peak = Float32(2.897771955e6) / temperature
+    var peak = 2.897771955e6 / temperature
     var xyz = Color(0.0)
     ref matching = global_constant[_CIE1931_XYZ]()
 
     for i in range(len(matching)):
         var wavelength = Float32(360 + 10 * i)
-        var exponent = Float32(1.438776877e7) / (wavelength * temperature)
+        var exponent = 1.438776877e7 / (wavelength * temperature)
         var ratio = peak / wavelength
         var ratio2 = ratio * ratio
         var intensity = ratio2 * ratio2 * ratio * peak_normalization
-        intensity /= exp(min(exponent, Float32(80.0))) - 1.0
+        intensity /= exp(min(exponent, 80.0)) - 1.0
         xyz += matching[i] * intensity * Float32(10.0 / 106.856895)
     return xyz
 
@@ -108,7 +108,7 @@ def blackbody_xyz(temperature: Float32, peak_normalization: Float32) -> Color:
 def srgb_to_linear(value: Float32) -> Float32:
     if value <= 0.04045:
         return value / 12.92
-    return pow((value + 0.055) / 1.055, Float32(2.4))
+    return pow((value + 0.055) / 1.055, 2.4)
 
 
 comptime _SRGB_U8_VALUES = Array[Float32, 256](
@@ -126,13 +126,11 @@ def blackbody_rgb(temperature: Float32) raises -> Color:
     """
     if not isfinite(temperature) or temperature <= 0.0:
         raise Error("blackbody temperature must be finite and positive")
-    var rgb = xyz_to_linear_srgb(
-        blackbody_xyz(temperature, Float32(142.324921))
-    )
+    var rgb = xyz_to_linear_srgb(blackbody_xyz(temperature, 142.324921))
     return Color(
-        max(Float32(0.0), rgb.x),
-        max(Float32(0.0), rgb.y),
-        max(Float32(0.0), rgb.z),
+        max(rgb.x, 0.0),
+        max(rgb.y, 0.0),
+        max(rgb.z, 0.0),
     )
 
 

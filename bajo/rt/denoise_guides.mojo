@@ -22,10 +22,10 @@ def denoise_guide_ray[
         (index // width).cast[.float32](),
         Float32(width),
         Float32(height),
-        Float32(0.5),
-        Float32(0.5),
-        Float32(0),
-        Float32(0),
+        0.5,
+        0.5,
+        0,
+        0,
     )
 
 
@@ -47,9 +47,7 @@ def store_denoise_guide[
     var forward = camera.forward.broadcast[length]()
     var depth = abs(dot(displacement, forward))
     var footprint = max(2 * depth * camera.fov_scale / Float32(height), 1e-6)
-    var denominator = max(
-        abs(dot(geometric_normal, displacement)), Float32(1e-8)
-    )
+    var denominator = max(abs(dot(geometric_normal, displacement)), 1e-8)
     var derivative = (
         2
         * depth

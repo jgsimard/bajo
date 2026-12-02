@@ -414,8 +414,7 @@ def velocity_update_kernel[
     for i in range(lane, len(velocities), block_size):
         velocities.unsafe_ptr().unsafe_store(
             i,
-            input.unsafe_ptr().unsafe_load(i) if len(input)
-            > 0 else Float32(0.0),
+            input.unsafe_ptr().unsafe_load(i) if len(input) > 0 else 0.0,
         )
     barrier()
     if lane == 0:
@@ -502,7 +501,7 @@ def clear_velocity_kernel(
 ):
     var i = Int(global_idx.x)
     if i < len(velocities):
-        velocities.unsafe_ptr().unsafe_store(i, Float32(0.0))
+        velocities.unsafe_ptr().unsafe_store(i, 0.0)
     if i == 0:
         status[0] = 0
 

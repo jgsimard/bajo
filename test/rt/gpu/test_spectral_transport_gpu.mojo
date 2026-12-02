@@ -30,7 +30,7 @@ from bajo.rt.gpu.scene import prepare_gpu_scene
 from bajo.rt.cpu.spectral_bsdf import SpectralMaterialParameters
 from bajo.rt.cpu.spectral_resources import CpuSpectralResources
 from bajo.rt.material_storage import pack_coated_materials
-from test.rt.cpu.test_coated_reflectance import make_reflectance_scene
+from test.rt.reflectance_fixtures import make_reflectance_scene
 
 
 def _reflectance_material_kernel[

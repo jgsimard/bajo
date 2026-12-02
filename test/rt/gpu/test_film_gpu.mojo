@@ -18,7 +18,7 @@ from bajo.rt.gpu import (
     GpuRtRenderTarget,
     download_gpu_pixels,
 )
-from test.rt.cpu.test_film import (
+from test.rt.film_fixtures import (
     make_film_path,
     make_varying_film_world,
     film_camera,

@@ -20,10 +20,10 @@ from bajo.rt.gpu.resources import GpuRtRenderTarget
 from bajo.rt.wavefront_contract import WAVE_COUNTER, WAVE_STATUS
 from bajo.viewer.accumulation import FrameAccumulator
 from bajo.viewer.worker import CompletedFrame
-from test.viewer.test_accumulation import _frame
+from test.viewer.frame_fixtures import _frame
 from bajo.benchmark.gpu_harness import GPU_RT_CAMERA
 from bajo.rt.film import FilmResponse
-from bajo.rt.material_types import Integrator
+
 
 from bajo.core import Point3f32, Vec3f32
 from bajo.rt.gpu.resources import download_gpu_pixels, update_gpu_camera
@@ -34,7 +34,7 @@ from bajo.rt.gpu.render import (
 from bajo.rt.gpu.prepared_renderer import (
     GpuRtPreparedRenderer as ModeAwareRenderer,
 )
-from test.rt.gpu.test_gpu import (
+from test.rt.scene_fixtures import (
     _textured_instance_world,
     _sphere_scene_data,
     _triangle_scene_data,

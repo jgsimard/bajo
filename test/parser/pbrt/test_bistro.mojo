@@ -1,5 +1,6 @@
 """Bistro input features, checked without downloading scene assets."""
 
+
 from std.math import sqrt
 from std.testing import (
     TestSuite,
@@ -10,35 +11,14 @@ from std.testing import (
 
 from bajo.core import Point3f32, Rayf32, Vec3f32
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
-from bajo.parser import MemoryAssetLoader, AssetLoader
-from bajo.parser.ply import PlyMesh
-from bajo.rt.material_types import ImageTexture
+from bajo.parser import MemoryAssetLoader
+
+
 from bajo.rt import CpuScene
 from bajo.core.random import Sampler
 from bajo.core.spectrum import PiecewiseLinearSpectrum
 from bajo.parser.pbrt.optical_data import named_optical_spectrum
-from test.parser.png.test_png import _encode
-
-
-struct _NormalMapLoader(AssetLoader):
-    var source: String
-
-    def __init__(out self, source: String):
-        self.source = source
-
-    def read_text(self, path: String) raises -> String:
-        return self.source
-
-    def read_ply_mesh(self, path: String) raises -> PlyMesh:
-        raise Error("unexpected normal-map fixture mesh read")
-
-    def read_image_texture(self, path: String) raises -> ImageTexture:
-        raise Error("normal-map fixture must use linear data decoding")
-
-    def read_data_texture(self, path: String) raises -> ImageTexture:
-        if path != "scene/normal.png":
-            raise Error("incorrect normal-map path: " + path)
-        return ImageTexture(1, 1, [0.75, 0.5, 1.0])
+from test.parser.png_fixtures import _encode
 
 
 def test_zsobol_sampler_retains_sequence_length_and_seed() raises:

@@ -1,4 +1,6 @@
 """Reference stages, sample variance, fireflies, and preserved lighting detail."""
+
+from test.postprocess.atrous_fixtures import flat_guides, sample_fixture
 from std.testing import (
     TestSuite,
     assert_true,
@@ -24,39 +26,13 @@ from bajo.rt.material_types import Environment
 from bajo.rt.filter import ReconstructionFilter
 from bajo.postprocess import (
     AtrousSettings,
-    DenoiseGuides,
     GuideLayout,
     AtrousWorkspace,
     atrous_denoise,
     DenoiseFrame,
     DenoiseStatistics,
-    DenoiseSampleBatch,
     reconstruct_frame,
 )
-
-
-def flat_guides(width: Int, height: Int) raises -> DenoiseGuides:
-    var result = DenoiseGuides(width, height)
-    for i in range(width * height):
-        var at = i * GuideLayout.STRIDE
-        result.surfaces[i] = 0
-        result.fields[at] = Float32(i % width)
-        result.fields[at + 1] = Float32(i // width)
-        result.fields[at + GuideLayout.NORMAL + 2] = 1
-        comptime for c in range(3):
-            result.fields[at + GuideLayout.ALBEDO + c] = 0.5
-        result.fields[at + GuideLayout.FOOTPRINT] = 1
-        result.fields[at + GuideLayout.DEPTH] = 1
-        result.fields[at + GuideLayout.DIFFUSE] = 1
-    return result^
-
-
-def sample_fixture(width: Int, height: Int, spp: Int) -> DenoiseSampleBatch:
-    var batch = DenoiseSampleBatch(width * height, spp)
-    for i in range(len(batch.colors)):
-        batch.colors[i] = Color(1)
-        batch.components[i] = 1
-    return batch^
 
 
 def test_weighted_sample_variance_and_uneven_batches() raises:

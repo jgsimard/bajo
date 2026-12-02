@@ -6,7 +6,7 @@ from bajo.core import AABB, Point3f32
 from bajo.bvh.spatial import SpatialBoundsBvh
 from bajo.bvh.spatial.gpu import GpuSpatialBoundsBvh
 from bajo.bvh.gpu.utils import upload_list
-from test.bvh.cpu.test_spatial_subnormal_bounds import check_bits
+from test.bvh.bounds_fixtures import check_bits
 
 
 def test_gpu_subnormal_bounds_publication_refit_and_graph() raises:

@@ -1,3 +1,9 @@
+from test.rt.scene_fixtures import (
+    _sphere_scene_data,
+    _triangle_scene_data,
+    _textured_instance_world,
+    _camera,
+)
 from test.helpers import assert_vec_equal
 from test.rt.helpers import assert_pixels_close
 
@@ -32,12 +38,7 @@ from bajo.rt.gpu import (
 from bajo.bvh.constants import PrimitiveKind
 from bajo.core.color import Color
 from bajo.rt.render_types import RenderResult, RenderSettings
-from bajo.rt.material_types import (
-    Environment,
-    ImageTexture,
-    Integrator,
-    SurfaceId,
-)
+from bajo.rt.material_types import Environment, ImageTexture, Integrator
 from bajo.rt.scene_data import SceneBuilder, SceneData
 from examples.cornell_box import make_cornell_scene
 from examples.stress_scenes import (
@@ -56,22 +57,6 @@ comptime _GEOMETRY_KINDS = (
     GpuRtSceneKind.TRIANGLES_INSTANCES,
     GpuRtSceneKind.ALL,
 )
-
-
-def _sphere_scene_data() raises -> SceneData:
-    var builder = SceneBuilder()
-    var matte = builder.add_lambertian(Color(0.5, 0.6, 0.7))
-    builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        0.5,
-        matte,
-    )
-    builder.add_sphere(
-        Point3f32[.WORLD](0.0, -100.5, -1.0),
-        100.0,
-        matte,
-    )
-    return builder^.finish()
 
 
 def _sphere_world() raises -> CpuScene[16, 16]:
@@ -235,24 +220,6 @@ def _mixed_light_world() raises -> CpuScene[16, 16]:
     return CpuScene[16, 16](scene^)
 
 
-def _triangle_scene_data() raises -> SceneData:
-    var builder = SceneBuilder()
-    var matte = builder.add_lambertian(Color(0.35, 0.65, 0.25))
-    builder.add_triangle(
-        Point3f32[.WORLD](-1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, 1.0, -1.0),
-        matte,
-    )
-    builder.add_triangle(
-        Point3f32[.WORLD](-1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, 1.0, -1.0),
-        Point3f32[.WORLD](-1.5, 1.0, -1.0),
-        matte,
-    )
-    return builder^.finish()
-
-
 def _triangle_world() raises -> CpuScene[16, 16]:
     return CpuScene[16, 16](_triangle_scene_data())
 
@@ -280,62 +247,6 @@ def _mixed_world() raises -> CpuScene[16, 16]:
     )
     var scene = builder^.finish()
     return CpuScene[16, 16](scene^)
-
-
-def _textured_instance_world[coated: Bool = False]() raises -> CpuScene[16, 16]:
-    var builder = SceneBuilder()
-    var pixels: List[Float32] = [
-        0.9,
-        0.1,
-        0.1,
-        0.1,
-        0.9,
-        0.1,
-        0.1,
-        0.1,
-        0.9,
-        0.9,
-        0.9,
-        0.1,
-    ]
-    var texture_idx = builder.surfaces.add_image_texture(
-        ImageTexture(2, 2, pixels^)
-    )
-    var matte: SurfaceId[1]
-    comptime if coated:
-        matte = builder.surfaces.add_coated_diffuse(
-            Color(0.8, 0.7, 0.6), 0.2, 1.5, texture_idx
-        )
-    else:
-        matte = builder.surfaces.add_lambertian(
-            Color(0.8, 0.7, 0.6), texture_idx
-        )
-    var mesh: List[Point3f32[.LOCAL]] = [
-        Point3f32[.LOCAL](-1.25, -1.0, -1.0),
-        Point3f32[.LOCAL](1.25, -1.0, -1.0),
-        Point3f32[.LOCAL](0.0, 1.0, -1.0),
-    ]
-    var mesh_idx = builder.add_triangle_mesh_instance(
-        mesh,
-        Affine3f32[.LOCAL, .WORLD].identity(),
-        compute_bounds(mesh),
-        matte,
-    )
-    var normals: List[Float32] = [
-        -0.2,
-        0.0,
-        0.98,
-        0.2,
-        0.0,
-        0.98,
-        0.0,
-        0.2,
-        0.98,
-    ]
-    var texcoords: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.5, 1.0]
-    builder.triangle_mesh_normals[Int(mesh_idx)] = normals^
-    builder.triangle_mesh_texcoords[Int(mesh_idx)] = texcoords^
-    return CpuScene[16, 16](builder^.finish())
 
 
 def _combined_instance_world(
@@ -416,15 +327,6 @@ def _emissive_instance_world() raises -> CpuScene[16, 16]:
     )
     var scene = builder^.finish()
     return CpuScene[16, 16](scene^)
-
-
-def _camera() -> Camera:
-    return Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
-        90.0,
-    )
 
 
 def _cornell_camera() -> Camera:

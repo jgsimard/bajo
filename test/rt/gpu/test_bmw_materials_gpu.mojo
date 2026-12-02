@@ -1,13 +1,14 @@
 """Mixed coated conductors retain instance attributes and chunk invariance."""
 
-from bajo.rt.render_types import RenderResult
+from test.rt.gpu.render_helpers import render_and_compare, render_gpu_pixels
+
 
 from test.rt.helpers import assert_pixels_close
 from std.testing import TestSuite, assert_equal, assert_true
 from max.gpu.host import DeviceContext
 from bajo.parser import MemoryAssetLoader
 from bajo.parser.pbrt import read_pbrt
-from bajo.rt.cpu.rgb import render_wavefront
+
 from bajo.rt import Color, CpuScene
 from bajo.rt.material_types import Integrator
 from bajo.core.random import Sampler
@@ -19,7 +20,7 @@ from bajo.rt.gpu import (
     download_gpu_pixels,
     prepare_gpu_scene,
 )
-from test.parser.pbrt.test_pbrt import _triangle_ply
+from test.parser.pbrt_fixtures import _triangle_ply
 
 
 def test_mixed_coated_conductor_instances_match_cpu_and_gpu_chunks() raises:
@@ -45,28 +46,23 @@ Shape "plymesh" "string filename" "mesh.ply"
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        for integrator in [Integrator.PATH, Integrator.MIS]:
-            var cpu: RenderResult
-            if integrator == .PATH:
-                cpu = render_wavefront[.PATH, 4](settings, camera, world)
-            else:
-                cpu = render_wavefront[.MIS, 4](settings, camera, world)
-            var full = GpuRtRenderTarget(ctx, settings, camera, 96 * 16)
-            if integrator == .PATH:
-                enqueue_render_gpu[.PATH](ctx, full, scene, settings)
-            else:
-                enqueue_render_gpu[.MIS](ctx, full, scene, settings)
-            var expected = download_gpu_pixels(ctx, full)
-            var chunked = GpuRtRenderTarget(ctx, settings, camera, 2 * 16)
-            if integrator == .PATH:
-                enqueue_render_gpu[.PATH](ctx, chunked, scene, settings)
-            else:
-                enqueue_render_gpu[.MIS](ctx, chunked, scene, settings)
-            var actual = download_gpu_pixels(ctx, chunked)
+        comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+            var expected = render_and_compare[integrator](
+                ctx,
+                settings,
+                camera,
+                world,
+                scene,
+                96 * 16,
+                atol=1e-3,
+                rtol=1e-3,
+            )
+            var actual = render_gpu_pixels[integrator](
+                ctx, settings, camera, scene, 2 * 16
+            )
             for pixel in expected:
                 assert_true(pixel.is_finite()[0])
             assert_equal(actual, expected)
-            assert_pixels_close(expected, cpu.pixels, atol=1e-3, rtol=1e-3)
 
         # An estimator stream belongs to the absolute pixel sample, even
         # when the renderer batches that sample into a different path ID.

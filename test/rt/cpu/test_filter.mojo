@@ -1,5 +1,7 @@
 """PBRT Gaussian sampling, reconstruction footprints, and film/filter order."""
 
+from test.rt.filter_fixtures import make_filter_edge
+
 from std.memory import bitcast
 from std.testing import (
     TestSuite,
@@ -17,25 +19,9 @@ from bajo.core.random import Sampler
 from bajo.rt.camera_sampling import sample_camera
 from std.math import iota
 from bajo.parser.pbrt import parse_pbrt
-from bajo.rt.scene_description import SceneDescription
-from test.rt.cpu.test_film import make_film_path
+
+from test.rt.film_fixtures import make_film_path
 from bajo.core.color import Color
-
-
-def make_filter_edge() raises -> SceneDescription:
-    return parse_pbrt(
-        """Film "rgb" "integer xresolution" 1 "integer yresolution" 1
-Sampler "halton" "integer pixelsamples" 4096
-Integrator "path" "integer maxdepth" 0
-LookAt 0 0 1 0 0 0 0 1 0
-Camera "perspective" "float fov" 90
-WorldBegin
-Material "diffuse" "rgb reflectance" [0 0 0]
-AreaLightSource "diffuse" "rgb L" [1 1 1]
-Shape "trianglemesh" "point3 P" [1.4 -100 0 100 -100 0 100 100 0 1.4 100 0]
- "integer indices" [0 1 2 0 2 3]
-"""
-    )
 
 
 def test_gaussian_sampler_matches_reference_quantiles_and_table_mass() raises:

@@ -22,7 +22,7 @@ from bajo.rt.gpu import (
     prepare_gpu_scene,
 )
 from bajo.rt.render_types import RenderSettings
-from test.rt.gpu.test_gpu import _camera, _textured_instance_world
+from test.rt.scene_fixtures import _camera, _textured_instance_world
 
 
 def test_gpu_coated_instance_uvs_are_chunk_invariant() raises:

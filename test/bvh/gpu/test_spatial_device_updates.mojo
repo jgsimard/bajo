@@ -12,8 +12,8 @@ from bajo.bvh.spatial import SpatialBoundsBvh, SpatialMesh
 from bajo.bvh.spatial.gpu import GpuSpatialBoundsBvh
 from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import _device_span
-from test.bvh.gpu.test_spatial import _query_kernel
-from test.bvh.gpu.test_spatial_mesh import _mesh_kernel
+from test.bvh.gpu.bounds_query_fixtures import _query_kernel
+from test.bvh.gpu.mesh_query_fixtures import _mesh_kernel
 from test.bvh.spatial_fixtures import tetrahedron
 
 

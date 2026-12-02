@@ -14,7 +14,7 @@ from bajo.core.sampled_spectrum import (
 from bajo.rt.film import FilmResponse
 from bajo.rt.gpu.spectra import GpuRgbSpectrumTable
 from test.rt.spectral_reference import REFERENCE_RGB, REFERENCE_SPECTRA
-from test.rt.cpu.test_spectra import reference_wavelengths, optical_scene
+from test.rt.spectral_fixtures import reference_wavelengths, optical_scene
 from bajo.rt.gpu import prepare_gpu_scene
 from bajo.rt.gpu.views import GpuRtSceneView
 

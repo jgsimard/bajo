@@ -5,7 +5,7 @@ from max.gpu.host import DeviceContext
 from bajo.core import Point3f32
 from bajo.bvh.spatial import SpatialMesh
 from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
-from test.bvh.cpu.test_spatial_construction import check_forest
+from test.bvh.construction_fixtures import check_forest
 from bajo.bvh.gpu.utils import upload_list
 
 

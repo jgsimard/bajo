@@ -1,5 +1,10 @@
 """Alpha rejection before hit reduction, including coplanar primitives."""
 
+from test.rt.opacity_fixtures import (
+    _coplanar_textured_source,
+    _textured_emitter_source,
+)
+
 from std.memory import bitcast
 from std.testing import (
     TestSuite,
@@ -25,7 +30,7 @@ from bajo.rt.opacity import (
     opacity_ray_sample,
 )
 from bajo.rt.lighting import _sample_triangle_light_surface, light_sample_uv
-from test.parser.png.test_png import _encode
+from test.parser.png_fixtures import _encode
 
 
 def _ray(t_max: Float32 = 100.0) -> Rayf32[.WORLD]:
@@ -63,17 +68,6 @@ Shape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0]
     assert_equal(world.occluded(_ray())[0], True)
     assert_equal(world.occluded(_ray(1.99))[0], False)
     _check_opacity_packet[16](world)
-
-
-def _coplanar_textured_source(two_triangles: Bool = True) -> String:
-    var source = """WorldBegin
-Texture "alpha" "float" "imagemap" "string filename" "alpha.png"
-Shape "trianglemesh" "texture alpha" "alpha"
- "point3 P" [0 0 0 1 0 0 0 1 0"""
-    source += " 0 0 0 1 0 0 0 1 0]\n" if two_triangles else "]\n"
-    source += ' "point2 uv" [.25 .5 .25 .5 .25 .5'
-    source += " .75 .5 .75 .5 .75 .5]\n" if two_triangles else "]\n"
-    return source
 
 
 def test_coplanar_candidates_in_one_mesh_use_png_alpha() raises:
@@ -190,35 +184,6 @@ def test_masked_emitter_sampling_preserves_pdf_and_fractional_coverage() raises:
                 )
                 assert_almost_equal(sample.emission.x[lane], 4.0)
     assert_true(accepted > 900 and accepted < 1150)
-
-
-def _textured_emitter_source(uv_u: String, mirrored: Bool = False) -> String:
-    var source = """Film "rgb" "integer xresolution" 4 "integer yresolution" 3
-Sampler "halton" "integer pixelsamples" 16
-Integrator "path" "integer maxdepth" 3
-LookAt 0 0 1.8 0 0 0 0 1 0
-Camera "perspective" "float fov" 10
-WorldBegin
-Material "diffuse" "rgb reflectance" [.7 .4 .2]
-Shape "trianglemesh" "point3 P" [-10 -10 0 10 -10 0 0 10 0]
- "point2 uv" [0 0 1 0 0 1]
-Texture "alpha" "float" "imagemap" "string filename" "alpha.png"
-AreaLightSource "diffuse" "rgb L" [4 4 4]
-"""
-    if mirrored:
-        source += "Scale -1 1 1\n"
-    source += (
-        """Shape "trianglemesh" "texture alpha" "alpha"
- "point3 P" [-1 -1 2 0 1 2 1 -1 2]
- "point2 uv" ["""
-        + uv_u
-        + " .5 "
-        + uv_u
-        + " .5 "
-        + uv_u
-        + " .5]\n"
-    )
-    return source
 
 
 def test_png_masked_emitter_is_dark_and_opaque_half_still_illuminates() raises:

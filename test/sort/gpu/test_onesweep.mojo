@@ -1,10 +1,6 @@
-from test.sort.helpers import _full_width_key
+from test.sort.helpers import _full_width_key, _check_sorted_pairs
 
-from std.testing import (
-    TestSuite,
-    assert_true,
-    assert_equal,
-)
+from std.testing import TestSuite, assert_equal
 from max.gpu.host import DeviceContext
 
 from bajo.sort.gpu.onesweep import (
@@ -46,25 +42,7 @@ def _assert_onesweep_full_width_pairs[
                     keys_dtype, vals_dtype, BINNING_TPB=512, KEYS_PER_THREAD=9
                 ](ctx, workspace, keys, values, size)
             ctx.synchronize()
-            with keys.map_to_host() as host, values.map_to_host() as ids:
-                for i in range(size):
-                    var original = UInt32(ids[i])
-                    assert_true(Int(original) < size)
-                    assert_equal(
-                        ids[i],
-                        Scalar[vals_dtype](
-                            (UInt64(0xFEDCBA98) << UInt64(32))
-                            | UInt64(original)
-                        ),
-                    )
-                    assert_equal(
-                        host[i],
-                        Scalar[keys_dtype](_full_width_key(original)),
-                    )
-                    if i > 0:
-                        assert_true(host[i - 1] <= host[i])
-                        if host[i - 1] == host[i]:
-                            assert_true(UInt32(ids[i - 1]) < original)
+            _check_sorted_pairs(keys, values, size)
 
 
 def test_onesweep_full_width_keys_and_payloads() raises:

@@ -18,7 +18,7 @@ from bajo.rt.gpu import (
 from bajo.rt.filter import FilterView, FilterSampler, ReconstructionFilter
 from bajo.rt.gpu.filter import GpuFilterTables
 from bajo.rt.material_types import Integrator
-from test.rt.cpu.test_filter import make_filter_edge
+from test.rt.filter_fixtures import make_filter_edge
 from test.rt.helpers import assert_pixels_close
 
 

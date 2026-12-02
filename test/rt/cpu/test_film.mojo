@@ -1,5 +1,11 @@
 """Complete-sample sensor clamping, film parsing, and ordered CPU reduction."""
 
+from test.rt.film_fixtures import (
+    make_film_path,
+    make_varying_film_world,
+    film_camera,
+)
+
 from std.memory import bitcast
 from std.math import abs
 from std.testing import (
@@ -9,89 +15,17 @@ from std.testing import (
     assert_true,
     assert_raises,
 )
-from bajo.core import Point3f32, Vec3f32, Affine3f32
-from bajo.core.camera import Camera
+from bajo.core import Vec3f32
+
 from bajo.core.color import Color
 from bajo.rt.cpu.rgb import render_wavefront
-from bajo.rt import CpuScene, SceneBuilder
+from bajo.rt import CpuScene
 from bajo.rt.film import FilmResponse
 from bajo.rt.render_types import RenderSettings
-from bajo.rt.material_types import Environment, ImageTexture, Integrator
-from bajo.rt.scene_description import SceneDescription
+from bajo.rt.material_types import Integrator
+
 from bajo.parser.pbrt import parse_pbrt
 from test.rt.helpers import assert_pixels_close
-
-
-def make_film_path() raises -> SceneDescription:
-    return parse_pbrt(
-        """Film "rgb" "integer xresolution" 3 "integer yresolution" 2
- "float iso" 200 "float maxcomponentvalue" 20
-Sampler "halton" "integer pixelsamples" 5
-Integrator "path" "integer maxdepth" 2
-LookAt 0 0 3 0 0 0 0 1 0
-Camera "perspective" "float fov" 5
-WorldBegin
-LightSource "infinite" "rgb L" [12 0 6]
-Material "dielectric" "float eta" 1
-AreaLightSource "diffuse" "rgb L" [12 3 6]
-Shape "trianglemesh" "point3 P" [-20 -20 2 20 -20 2 0 20 2]
- "point2 uv" [0 0 1 0 .5 1]
-AreaLightSource "diffuse" "rgb L" [12 9 0]
-Shape "trianglemesh" "point3 P" [-20 -20 1 20 -20 1 0 20 1]
- "point2 uv" [0 0 1 0 .5 1]
-"""
-    )
-
-
-def make_varying_film_world() raises -> CpuScene[16, 16]:
-    var builder = SceneBuilder()
-    var black = builder.add_lambertian(Color(0))
-    builder.add_sphere(Point3f32[.WORLD](1000, 0, 0), 1, black)
-    var texels: List[Float32] = [
-        100,
-        2,
-        1,
-        1,
-        2,
-        3,
-        50,
-        20,
-        5,
-        0.1,
-        0.2,
-        0.3,
-        1,
-        2,
-        3,
-        200,
-        10,
-        30,
-        0.1,
-        0.2,
-        0.3,
-        100,
-        30,
-        2,
-    ]
-    var image = builder.surfaces.add_image_texture(ImageTexture(4, 2, texels^))
-    builder.set_environment(
-        Environment.image(
-            image,
-            Color(1),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
-        )
-    )
-    return CpuScene[16, 16](builder^.finish())
-
-
-def film_camera() -> Camera:
-    return Camera.from_vfov(
-        Point3f32[.WORLD](0),
-        Point3f32[.WORLD](0, 0, -1),
-        Vec3f32[.WORLD](0, 1, 0),
-        120,
-    )
 
 
 def test_film_parser_retains_sensor_limit_and_rejects_invalid_limits() raises:

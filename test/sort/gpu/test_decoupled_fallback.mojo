@@ -1,10 +1,11 @@
+from test.sort.helpers import _check_sorted_pairs
 from std.math import ceildiv
 from std.memory import stack_allocation
-from std.testing import TestSuite, assert_equal, assert_true, assert_raises
+from std.testing import TestSuite, assert_equal, assert_raises
 from max.gpu import thread_idx
-from max.gpu.memory import AddressSpace
+
 from max.gpu.sync import barrier
-from max.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu.host import DeviceContext
 from bajo.sort.gpu.decoupled_fallback import (
     DecoupledFallbackWorkspace,
     decoupled_fallback_radix_sort_keys,
@@ -23,31 +24,6 @@ from test.sort.helpers import (
     _stable_byte_order,
     _full_width_key,
 )
-
-
-def _check_sorted_pairs[
-    keys_dtype: DType, vals_dtype: DType
-](
-    keys: DeviceBuffer[keys_dtype], values: DeviceBuffer[vals_dtype], size: Int
-) raises:
-    with keys.map_to_host() as host, values.map_to_host() as ids:
-        for i in range(size):
-            var original = UInt32(ids[i])
-            assert_true(Int(original) < size)
-            assert_equal(
-                ids[i],
-                Scalar[vals_dtype](
-                    (UInt64(0xFEDCBA98) << 32) | UInt64(original)
-                ),
-            )
-            assert_equal(
-                host[i],
-                Scalar[keys_dtype](_full_width_key(original)),
-            )
-            if i > 0:
-                assert_true(host[i - 1] <= host[i])
-                if host[i - 1] == host[i]:
-                    assert_true(UInt32(ids[i - 1]) < original)
 
 
 def _check_pairs[

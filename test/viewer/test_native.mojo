@@ -1,5 +1,7 @@
 """Headless checks for the native viewer's scene conversion and worker."""
 
+from test.viewer.worker_fixtures import _wait
+
 from std.ffi import external_call, c_int
 from std.testing import (
     TestSuite,
@@ -46,14 +48,6 @@ def test_raster_camera_and_mirrored_instance_keep_scene_coordinates() raises:
     assert_equal(matrix.m13, Float32(6))
     assert_equal(matrix.m14, Float32(7))
     assert_equal(matrix.m15, Float32(1))
-
-
-def _wait(worker: RenderWorker) raises:
-    for _ in range(10000):
-        if worker.ready():
-            return
-        _ = external_call["usleep", c_int](UInt32(1000))
-    raise Error("native render worker did not complete")
 
 
 def _assert_raster_projection_matches_camera(camera: Camera) raises:

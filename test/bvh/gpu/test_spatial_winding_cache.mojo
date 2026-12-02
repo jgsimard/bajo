@@ -15,7 +15,7 @@ from bajo.bvh.spatial import SpatialMesh, MeshQueryView, BoundsQueryView
 from bajo.bvh.spatial.winding import DeviceWindingView
 from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import _device_span
-from test.bvh.cpu.test_spatial_winding import append_tetra
+from test.bvh.winding_fixtures import append_tetra
 
 
 def _winding_kernel[

@@ -36,8 +36,8 @@ from bajo.rt.gpu.opacity import (
     trace_gpu_opacity_instances,
     trace_gpu_opacity_spheres,
 )
-from test.parser.png.test_png import _encode
-from test.rt.cpu.test_opacity import (
+from test.parser.png_fixtures import _encode
+from test.rt.opacity_fixtures import (
     _coplanar_textured_source,
     _textured_emitter_source,
 )

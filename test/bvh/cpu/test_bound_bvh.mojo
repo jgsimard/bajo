@@ -852,9 +852,9 @@ def test_triangle_bvh16_greedy_lbvh_collapse_matches_bruteforce() raises:
     )
 
 
-def test_large_triangle_bvh16_parallel_emit_matches_known_rays() raises:
-    # Cross the parallel wide-emission node threshold in the production
-    # single-BLAS path and validate both a camera-space hit and miss.
+def test_large_lbvh_radix_scratch_and_parallel_emit_match_known_rays() raises:
+    # Cross both the radix scratch and parallel wide-emission thresholds
+    # in the single-BLAS path with a non-power-of-two primitive count.
     var tri_count = 131073
     var target_prim = 65536
     var verts = _make_strip[.WORLD](tri_count)
@@ -865,32 +865,6 @@ def test_large_triangle_bvh16_parallel_emit_matches_known_rays() raises:
     assert_true(desc.prim_count == UInt32(tri_count))
     assert_true(desc.node_count > UInt32(0))
 
-    var hit = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
-        blases,
-        UInt32(0),
-        _z_ray(_triangle_center_xy(verts, target_prim)),
-    )
-    assert_true(hit.is_hit())
-    assert_true(hit.prim == UInt32(target_prim))
-    assert_almost_equal(hit.t, 2.0)
-    assert_true(
-        not trace_blas_set[16, 16, .ANY_HIT, .WORLD](
-            blases,
-            UInt32(0),
-            _z_ray(Point3W(0.0, 100.0, 0.0)),
-        ).is_occluded()
-    )
-
-
-def test_large_lbvh_radix_scratch_matches_known_rays() raises:
-    # Cross the production single-allocation radix threshold on a
-    # non-power-of-two primitive count.
-    var tri_count = 131073
-    var target_prim = 65536
-    var verts = _make_strip[.WORLD](tri_count)
-    var blases = build_cpu_triangle_blas_set[16, 16, .LBVH, .WORLD](
-        [verts.copy()]
-    )
     var hit = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
         blases,
         UInt32(0),

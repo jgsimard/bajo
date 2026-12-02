@@ -6,7 +6,7 @@ from bajo.viewer.scenes import load_viewer_scene
 from bajo.viewer.worker import CpuRenderWorker
 from bajo.viewer.accumulation import FrameAccumulator
 from bajo.viewer.native import denoise_button_rect
-from test.viewer.test_native import _wait
+from test.viewer.worker_fixtures import _wait
 
 
 def test_worker_refresh_preserves_raw_samples_and_restores_bytes() raises:

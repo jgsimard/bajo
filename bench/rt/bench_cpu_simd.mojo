@@ -19,9 +19,9 @@ from bajo.postprocess import (
     atrous_denoise,
     AtrousWorkspace,
 )
-from test.rt.cpu.test_texture_storage import make_textures
+from test.rt.texture_fixtures import make_textures
 from test.rt.cpu.test_instance_shading_simd import make_scene
-from test.postprocess.cpu.test_atrous import flat_guides, sample_fixture
+from test.postprocess.atrous_fixtures import flat_guides, sample_fixture
 from examples.cornell_box import make_cornell_scene
 
 

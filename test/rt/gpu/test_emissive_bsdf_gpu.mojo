@@ -1,6 +1,7 @@
 """Area emitters retain their BSDF and sidedness in GPU path transport."""
 
-from bajo.rt.render_types import RenderResult
+from test.rt.gpu.render_helpers import render_and_compare, render_gpu_pixels
+
 
 from max.gpu.host import DeviceContext
 from std.testing import TestSuite, assert_almost_equal, assert_true
@@ -15,7 +16,7 @@ from bajo.rt.gpu import (
     GpuRtRenderTarget,
     download_gpu_pixels,
 )
-from test.rt.cpu.test_emissive_bsdf import (
+from test.rt.emissive_fixtures import (
     make_emissive_plane,
     make_depth_scene,
     depth_scene_expected,
@@ -38,23 +39,17 @@ def test_gpu_emissive_diffuse_continues_reflection_and_matches_path_and_mis() ra
                 var scene = prepare_gpu_scene[kind=.INSTANCES](
                     ctx, world.scene_data()
                 )
-                for integrator in [Integrator.PATH, Integrator.MIS]:
-                    var cpu: RenderResult
-                    if integrator == .PATH:
-                        cpu = render_wavefront[.PATH, 4](
-                            settings, camera, world
-                        )
-                    else:
-                        cpu = render_wavefront[.MIS, 4](settings, camera, world)
-                    var target = GpuRtRenderTarget(
-                        ctx, settings, camera, 3 * 32
+                comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+                    var gpu = render_and_compare[integrator](
+                        ctx,
+                        settings,
+                        camera,
+                        world,
+                        scene,
+                        3 * 32,
+                        atol=1e-5,
+                        rtol=1e-5,
                     )
-                    if integrator == .PATH:
-                        enqueue_render_gpu[.PATH](ctx, target, scene, settings)
-                    else:
-                        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
-                    var gpu = download_gpu_pixels(ctx, target)
-                    assert_pixels_close(gpu, cpu.pixels, atol=1e-5, rtol=1e-5)
                     if integrator == .PATH:
                         var expected = Color(0.1, 0.1, 0.075)
                         if two_sided or not back:
@@ -88,11 +83,16 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 1 -1 2 0 1 2]
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
         comptime for integrator in [Integrator.MIS]:
-            var cpu = render_wavefront[integrator, 4](settings, camera, world)
-            var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 32)
-            enqueue_render_gpu[integrator](ctx, target, scene, settings)
-            var gpu = download_gpu_pixels(ctx, target)
-            assert_pixels_close(gpu, cpu.pixels, atol=1e-4, rtol=1e-4)
+            var gpu = render_and_compare[integrator](
+                ctx,
+                settings,
+                camera,
+                world,
+                scene,
+                3 * 32,
+                atol=1e-4,
+                rtol=1e-4,
+            )
             for pixel in gpu:
                 assert_true(pixel.x > 0.05)
 
@@ -107,19 +107,17 @@ def test_emissive_coated_and_dielectric_surfaces_continue_their_bsdfs() raises:
             var scene = prepare_gpu_scene[kind=.INSTANCES](
                 ctx, world.scene_data()
             )
-            for integrator in [Integrator.PATH, Integrator.MIS]:
-                var cpu: RenderResult
-                if integrator == .PATH:
-                    cpu = render_wavefront[.PATH, 4](settings, camera, world)
-                else:
-                    cpu = render_wavefront[.MIS, 4](settings, camera, world)
-                var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 32)
-                if integrator == .PATH:
-                    enqueue_render_gpu[.PATH](ctx, target, scene, settings)
-                else:
-                    enqueue_render_gpu[.MIS](ctx, target, scene, settings)
-                var gpu = download_gpu_pixels(ctx, target)
-                assert_pixels_close(gpu, cpu.pixels, atol=1e-3, rtol=1e-3)
+            comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+                var gpu = render_and_compare[integrator](
+                    ctx,
+                    settings,
+                    camera,
+                    world,
+                    scene,
+                    3 * 32,
+                    atol=1e-3,
+                    rtol=1e-3,
+                )
                 for pixel in gpu:
                     assert_true(
                         pixel.x >= 0.1 and pixel.y >= 0.2 and pixel.z >= 0.3
@@ -184,27 +182,14 @@ def test_gpu_depth_limits_preserve_terminal_emission_without_scattering() raises
             for depth in range(3 if not diffuse else 1):
                 settings.max_depth = depth
                 var expected = depth_scene_expected(depth, diffuse, miss)
-                for integrator in [Integrator.PATH, Integrator.MIS]:
-                    var cpu: RenderResult
-                    if integrator == .PATH:
-                        cpu = render_wavefront[.PATH, 4](
-                            settings, camera, world
-                        )
-                    else:
-                        cpu = render_wavefront[.MIS, 4](settings, camera, world)
+                comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+                    var cpu = render_wavefront[integrator, 4](
+                        settings, camera, world
+                    )
                     for capacity in [7, 48]:
-                        var target = GpuRtRenderTarget(
-                            ctx, settings, camera, capacity
+                        var gpu = render_gpu_pixels[integrator](
+                            ctx, settings, camera, scene, capacity
                         )
-                        if integrator == .PATH:
-                            enqueue_render_gpu[.PATH](
-                                ctx, target, scene, settings
-                            )
-                        else:
-                            enqueue_render_gpu[.MIS](
-                                ctx, target, scene, settings
-                            )
-                        var gpu = download_gpu_pixels(ctx, target)
                         assert_pixels_close(
                             gpu, cpu.pixels, atol=1e-6, rtol=1e-6
                         )

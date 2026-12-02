@@ -19,8 +19,8 @@ from bajo.rt.gpu.upload import _upload_nonempty
 from bajo.bvh.gpu.utils import upload_camera
 from bajo.postprocess.gpu import GpuDenoiseGuides
 from bajo.postprocess.types import GuideLayout
-from test.postprocess.cpu.test_guides import cutout_world
-from test.rt.gpu.test_gpu import (
+from test.postprocess.guide_fixtures import cutout_world
+from test.rt.scene_fixtures import (
     _textured_instance_world,
     _sphere_scene_data,
     _triangle_scene_data,

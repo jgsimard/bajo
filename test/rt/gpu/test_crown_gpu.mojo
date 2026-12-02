@@ -1,6 +1,8 @@
 """Absorption, film response and textured Crown materials on the GPU."""
 
-from test.rt.helpers import assert_pixels_close
+from test.rt.gpu.render_helpers import render_and_compare
+
+
 from max.gpu.host import DeviceContext
 from std.testing import TestSuite, assert_true, assert_almost_equal
 from std.math import exp
@@ -19,7 +21,7 @@ from bajo.rt.gpu import (
     download_gpu_pixels,
 )
 from bajo.rt.material_types import ImageTexture
-from test.parser.pbrt.test_pbrt import _triangle_ply
+from test.parser.pbrt_fixtures import _triangle_ply
 
 
 struct _CrownLoader(AssetLoader):
@@ -146,15 +148,13 @@ Shape "plymesh" "string filename" "mesh.ply"
     var settings = parsed.settings.copy()
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
-    var cpu = render_wavefront[.MIS, 4](settings, camera, world)
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 32)
-        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
-        var gpu = download_gpu_pixels(ctx, target)
+        var gpu = render_and_compare[.MIS](
+            ctx, settings, camera, world, scene, 3 * 32, atol=1e-3, rtol=1e-3
+        )
         for pixel in gpu:
             assert_true(pixel.is_finite()[0])
-        assert_pixels_close(gpu, cpu.pixels, atol=1e-3, rtol=1e-3)
 
 
 def test_absorption_and_iso_cpu_gpu_parity() raises:
@@ -175,15 +175,13 @@ Shape "sphere"
     var settings = parsed.settings.copy()
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
-    var cpu = render_wavefront[.MIS, 4](settings, camera, world)
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.SPHERES](ctx, world.scene_data())
-        var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 64)
-        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
-        var gpu = download_gpu_pixels(ctx, target)
+        var gpu = render_and_compare[.MIS](
+            ctx, settings, camera, world, scene, 3 * 64, atol=1e-3, rtol=1e-3
+        )
         for pixel in gpu:
             assert_true(pixel.is_finite()[0])
-        assert_pixels_close(gpu, cpu.pixels, atol=1e-3, rtol=1e-3)
 
 
 def test_instance_boundaries_match_analytic_absorption() raises:

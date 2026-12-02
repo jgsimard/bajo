@@ -8,7 +8,7 @@ from bajo.bvh.constants import EMPTY_LANE
 from bajo.bvh.spatial import SpatialBoundsBvh
 from bajo.bvh.spatial.gpu import GpuSpatialBoundsBvh
 from bajo.gpu.buffers import upload_list
-from test.bvh.cpu.test_spatial_subnormal_bounds import check_bits
+from test.bvh.bounds_fixtures import check_bits
 
 
 def _check[

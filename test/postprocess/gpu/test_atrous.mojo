@@ -24,7 +24,7 @@ from bajo.postprocess.gpu import (
     GpuAtrousWorkspace,
     enqueue_atrous_denoise,
 )
-from test.postprocess.cpu.test_atrous import flat_guides, sample_fixture
+from test.postprocess.atrous_fixtures import flat_guides, sample_fixture
 
 
 def upload_samples(

@@ -14,7 +14,7 @@ from bajo.rt.gpu import (
     download_gpu_pixels,
     prepare_gpu_scene,
 )
-from test.rt.gpu.test_gpu import _camera, _textured_instance_world
+from test.rt.scene_fixtures import _camera, _textured_instance_world
 
 
 def _assert_capped_primary[integrator: Integrator]() raises:

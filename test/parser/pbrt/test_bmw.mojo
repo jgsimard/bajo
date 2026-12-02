@@ -12,7 +12,7 @@ from bajo.parser import MemoryAssetLoader
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
 from bajo.rt.material_types import MaterialKind
 from bajo.core.random import Sampler
-from test.parser.pbrt.test_pbrt import (
+from test.parser.pbrt_fixtures import (
     _append_ply_text,
     _append_ply_vertex,
     _append_ply_u32,

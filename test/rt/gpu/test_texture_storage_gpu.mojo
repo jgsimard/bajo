@@ -13,7 +13,7 @@ from bajo.core import Point3f32
 from bajo.core.color import Color
 from bajo.rt.gpu.textures import _GpuImageTextureView
 from bajo.rt.gpu.upload import _upload_nonempty
-from test.rt.cpu.test_texture_storage import make_textures
+from test.rt.texture_fixtures import make_textures
 
 
 def _decode_kernel[

@@ -38,7 +38,7 @@ from bajo.rt.gpu.config import _gpu_rt_kernel_formats
 
 comptime _INSTANCE_ORDER_FORMATS = _gpu_rt_kernel_formats[.INSTANCES]
 
-from test.rt.gpu.test_gpu import _camera, _textured_instance_world
+from test.rt.scene_fixtures import _camera, _textured_instance_world
 
 
 def _spread2(n: Int) -> Int:

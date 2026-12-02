@@ -62,7 +62,7 @@ struct CpuPreviewAccumulator:
         self.batches += 1
         self.generation = generation
         try:
-            guard case .Some(ref batch) = sample_batch;
+            guard case .some(ref batch) = sample_batch;
               batch.samples_per_pixel == samples else:
                 raise Error("complete camera-sample statistics are unavailable")
             if not self.statistics:
@@ -82,7 +82,7 @@ struct CpuPreviewAccumulator:
                     scene, camera, self.width, self.height
                 )
             guard not self.statistics_error;
-              case .Some(ref statistics) = self.statistics;
+              case .some(ref statistics) = self.statistics;
               statistics.samples == self.samples else:
                 raise Error(
                     "denoising requires complete sample statistics: "

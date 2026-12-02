@@ -62,7 +62,7 @@ struct GpuSegmentedWideBuildTicket[
     var collapse_start_ns: Int
 
     def finish_synchronized(mut self) raises:
-        if case .Some(ref hploc) = self.hploc:
+        if case .some(ref hploc) = self.hploc:
             var status = hploc.result_status()
             if status != UInt32(HPLOC_STATUS_OK):
                 raise String(t"H-PLOC build status: {status}")
@@ -83,7 +83,7 @@ struct GpuSegmentedWideBuildTicket[
     ) raises -> GpuCompactWideLayout:
         """Validate and prefix completed counts with one small readback."""
         var hploc_status = Optional[DeviceBuffer[.uint32]]()
-        if case .Some(ref hploc) = self.hploc:
+        if case .some(ref hploc) = self.hploc:
             hploc_status = Optional(hploc.status.copy())
         var layout = GpuCompactWideLayout(
             ctx,

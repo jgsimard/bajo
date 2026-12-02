@@ -24,7 +24,7 @@ def _upsert_material(
     mut mesh: ObjMesh, var material: ObjMaterial
 ) raises -> Int:
     var next_index = len(mesh.materials)
-    var index = mesh.material_names.setdefault(material.name, next_index)
+    var index = mesh.material_names.get_or_insert(material.name, next_index)
     if index != next_index and mesh.materials[index].fallback:
         mesh.materials[index] = material^
         return index
@@ -37,7 +37,7 @@ def _add_texture(
 ) raises -> Int:
     var filename = String(name)
     var path = std.os.path.join(base, filename)
-    if case .Some(index) = mesh.texture_names.get(path):
+    if case .some(index) = mesh.texture_names.get(path):
         return index
 
     var index = len(mesh.textures)

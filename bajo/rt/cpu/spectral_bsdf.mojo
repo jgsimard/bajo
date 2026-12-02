@@ -112,7 +112,7 @@ struct SpectralMaterialParameters[width: SIMDLength]:
                 else:
                     var metadata = surfaces._albedo_metadata(surface)
                     var albedo: SampledSpectrum[1]
-                    if case .Some(source) = surfaces.albedo_spectra.get(
+                    if case .some(source) = surfaces.albedo_spectra.get(
                         surface.value[0]
                     ):
                         albedo = spectra.sample(
@@ -142,7 +142,7 @@ struct SpectralMaterialParameters[width: SIMDLength]:
                         lambda_sample,
                         RgbSpectrumView.ALBEDO,
                     )
-                    if case .Some(source) = surfaces.layer_albedo_spectra.get(
+                    if case .some(source) = surfaces.layer_albedo_spectra.get(
                         surface.value[0]
                     ):
                         layer = spectra.sample(

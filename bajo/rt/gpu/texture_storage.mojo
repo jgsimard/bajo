@@ -64,7 +64,7 @@ def plan_texture_upload(surfaces: SurfaceStore) raises -> TextureUploadPlan:
                     var value = pixels[pixel, channel]
                     var bits = bitcast[.uint32](value)
                     var code: UInt32
-                    if case .Some(existing) = palette.get(bits):
+                    if case .some(existing) = palette.get(bits):
                         code = existing
                     else:
                         if len(palette) == 256:

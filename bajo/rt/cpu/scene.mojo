@@ -473,7 +473,7 @@ struct CpuScene[
         var active = valid
         if not active.reduce_or():
             return result
-        if case .Some(ref sphere_bvh) = self.sphere_bvh:
+        if case .some(ref sphere_bvh) = self.sphere_bvh:
             if len(self._scene.opacity().records):
                 result |= (
                     trace_opacity_spheres[
@@ -486,7 +486,7 @@ struct CpuScene[
             active &= ~result
         if not active.reduce_or():
             return result
-        if case .Some(ref triangle_bvh) = self.triangle_bvh:
+        if case .some(ref triangle_bvh) = self.triangle_bvh:
             if len(self._scene.opacity().records):
                 result |= (
                     trace_opacity_triangles_packet[
@@ -501,8 +501,8 @@ struct CpuScene[
                 result |= _blas_occluded(triangle_bvh, rays, active)
             active &= ~result
         if active.reduce_or();
-          case .Some(ref tlas) = self.triangle_tlas;
-          case .Some(ref blases) = self.triangle_mesh_blases:
+          case .some(ref tlas) = self.triangle_tlas;
+          case .some(ref blases) = self.triangle_mesh_blases:
             result |= self._instances_occluded(tlas, blases, rays, active)
         return result
 
@@ -668,7 +668,7 @@ struct CpuScene[
         """Trace SIMD packets through world and instance acceleration."""
         comptime assert length > 1
         var result = SurfaceHit[length](rays.t_max)
-        if case .Some(ref sphere_bvh) = self.sphere_bvh:
+        if case .some(ref sphere_bvh) = self.sphere_bvh:
             var hits: Hit[.WORLD, length]
             if len(self._scene.opacity().records):
                 hits = trace_opacity_spheres[
@@ -683,7 +683,7 @@ struct CpuScene[
                 ](sphere_bvh, UInt32(0), rays, valid)
             result = self._surface_from_hit[.SPHERE](rays, hits, valid)
 
-        if case .Some(ref triangle_bvh) = self.triangle_bvh:
+        if case .some(ref triangle_bvh) = self.triangle_bvh:
             var bounded_triangles = Ray[.float32, .WORLD, length](
                 rays.o, rays.d, rays.t_min, result.t
             )
@@ -711,8 +711,8 @@ struct CpuScene[
                 ),
             )
 
-        if case .Some(ref tlas) = self.triangle_tlas;
-          case .Some(ref blases) = self.triangle_mesh_blases:
+        if case .some(ref tlas) = self.triangle_tlas;
+          case .some(ref blases) = self.triangle_mesh_blases:
             var bounded_rays = Ray[.float32, .WORLD, length](
                 rays.o, rays.d, rays.t_min, result.t
             )
@@ -748,7 +748,7 @@ struct CpuScene[
         """Use scalar traversal and the same SIMD hit assembly at width one."""
         var hits: Hit[.WORLD]
         comptime if kind == .SPHERE:
-            guard case .Some(ref sphere_bvh) = self.sphere_bvh else:
+            guard case .some(ref sphere_bvh) = self.sphere_bvh else:
                 return _WorldHit.miss(ray.t_max)
             if len(self._scene.opacity().records):
                 hits = trace_opacity_spheres[
@@ -762,7 +762,7 @@ struct CpuScene[
                     .WORLD,
                 ](sphere_bvh, UInt32(0), ray)
         elif kind == .TRIANGLE:
-            guard case .Some(ref triangle_bvh) = self.triangle_bvh else:
+            guard case .some(ref triangle_bvh) = self.triangle_bvh else:
                 return _WorldHit.miss(ray.t_max)
             if len(self._scene.opacity().records):
                 hits = trace_opacity_triangles[
@@ -777,9 +777,9 @@ struct CpuScene[
                 ](triangle_bvh, UInt32(0), ray)
         else:
             comptime assert kind == .TRIANGLE_INSTANCE
-            guard case .Some(ref tlas) = self.triangle_tlas else:
+            guard case .some(ref tlas) = self.triangle_tlas else:
                 return _WorldHit.miss(ray.t_max)
-            guard case .Some(ref blases) = self.triangle_mesh_blases else:
+            guard case .some(ref blases) = self.triangle_mesh_blases else:
                 return _WorldHit.miss(ray.t_max)
             if len(self._scene.opacity().records):
                 hits = trace_opacity_instances[

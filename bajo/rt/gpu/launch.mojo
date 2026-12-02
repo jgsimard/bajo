@@ -73,9 +73,9 @@ def _enqueue_arguments[
     # SDK's temporary arrays. No pointer to this scratch storage escapes.
     var storage = unsafe_stack_allocation[bytes, Byte, alignment=8]()
     var pointers = unsafe_stack_allocation[
-        max(Ts.length, 1), ImmOpaquePointer[ImmutAnyOrigin]
+        max(Ts.length, 1), ImmOpaquePointer[ImmAnyOrigin]
     ]()
-    var encoder = DefaultDeviceTypeEncoder()
+    var encoder = DefaultDeviceTypeEncoder[accelerator]()
     var slot = 0
     comptime for i in range(Ts.length):
         var offset = validated[1][i]

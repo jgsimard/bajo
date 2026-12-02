@@ -57,7 +57,7 @@ struct _ObjParserState(
     def ensure_material(
         mut self, mut mesh: ObjMesh, name: String, fallback: Bool = True
     ) raises:
-        if case .Some(index) = mesh.material_names.get(name):
+        if case .some(index) = mesh.material_names.get(name):
             self.current_material = index
             return
 

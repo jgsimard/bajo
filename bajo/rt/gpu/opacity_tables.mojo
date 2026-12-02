@@ -35,7 +35,7 @@ struct GpuOpacityTables:
                 ]
                 width = UInt32(image.width)
                 height = UInt32(image.height)
-                if case .Some(stored) = image_offsets.get(
+                if case .some(stored) = image_offsets.get(
                     opacity.texture_index
                 ):
                     offset = stored

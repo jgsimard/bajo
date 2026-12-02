@@ -140,7 +140,7 @@ struct GpuRtPreviewAccumulator:
                 != WAVE_STATUS.OK
             ):
                 raise Error("GPU RT wavefront queue overflow")
-            guard case .Some(ref batch) = target.denoise_samples else:
+            guard case .some(ref batch) = target.denoise_samples else:
                 raise Error("complete camera-sample statistics are unavailable")
             if not self.statistics:
                 self.statistics = GpuDenoiseStatistics(
@@ -163,10 +163,10 @@ struct GpuRtPreviewAccumulator:
             raise Error("GPU preview has no accumulated samples")
         var blocks = ceildiv(self.pixel_count * 3, 128)
         if denoise:
-            guard case .Some(ref guides) = self.guides else:
+            guard case .some(ref guides) = self.guides else:
                 raise Error("GPU denoising requires surface guides")
             guard not self.statistics_error;
-              case .Some(ref statistics) = self.statistics;
+              case .some(ref statistics) = self.statistics;
               statistics.samples == total else:
                 raise Error(
                     "denoising requires complete sample statistics: "

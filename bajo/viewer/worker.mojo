@@ -328,7 +328,7 @@ struct _WorkerState[gpu_enabled: Bool]:
             self.operation_ns = Int(perf_counter_ns() - t0)
             raise error
         self.operation_ns = Int(perf_counter_ns() - t0)
-        if case .Some(ref result) = self.result:
+        if case .some(ref result) = self.result:
             result.preparation_ns += self.operation_preparation_ns
             result.work_ns = self.operation_ns
 
@@ -339,7 +339,7 @@ struct _WorkerState[gpu_enabled: Bool]:
         if not self.trace_requested:
             return
         if self.refresh_requested and self.backend == 0:
-            guard case .Some(ref preview) = self.cpu_preview;
+            guard case .some(ref preview) = self.cpu_preview;
               preview.generation == self.generation else:
                 raise Error("CPU preview generation is no longer available")
             self._publish_cpu_preview(
@@ -367,7 +367,7 @@ struct _WorkerState[gpu_enabled: Bool]:
                 result = self.render_integrator[.AO]()
             case _:
                 raise Error("unknown integrator")
-        if self.backend == 1; case .Some(ref preview) = self.gpu.preview_result:
+        if self.backend == 1; case .some(ref preview) = self.gpu.preview_result:
             self.error = preview.postprocess_error.copy()
             self.result = CompletedFrame.from_preview(
                 self.gpu.preview_result.take(), self.generation, self.settings
@@ -396,7 +396,7 @@ struct _WorkerState[gpu_enabled: Bool]:
             self.result = CompletedFrame(
                 result^, self.generation, self.settings
             )
-        if case .Some(ref completed) = self.result:
+        if case .some(ref completed) = self.result:
             completed.presentation_revision = self.presentation_revision
             if self.refresh_requested:
                 completed.samples = 0

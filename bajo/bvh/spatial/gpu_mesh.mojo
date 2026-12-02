@@ -243,7 +243,7 @@ struct GpuSpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8]:
     def device_winding_view(
         self,
     ) -> DeviceWindingView[origin_of(self), Self.frame]:
-        guard case .Some(ref cache) = self.winding else:
+        guard case .some(ref cache) = self.winding else:
             return {}
         return DeviceWindingView[origin_of(self), Self.frame](
             BoundsQueryView[origin_of(self), Self.frame](
@@ -280,7 +280,7 @@ struct GpuSpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8]:
     def _upload_geometry(mut self, ctx: DeviceContext) raises:
         copy_to_device(self.points, self.host.points)
         copy_to_device(self.bounds, self.host.bvh.bounds)
-        if case .Some(ref winding) = self.winding:
+        if case .some(ref winding) = self.winding:
             with self.update_status.map_to_host() as status:
                 status[0] = 0
             winding.enqueue_refit(
@@ -344,7 +344,7 @@ struct GpuSpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8]:
             self._enqueue_parallel_refit[block_size, rebuild](ctx, points)
             comptime if rebuild:
                 self._enqueue_adjacency(ctx)
-            if case .Some(ref winding) = self.winding:
+            if case .some(ref winding) = self.winding:
                 winding.enqueue_refit[winding_block_size](
                     ctx, self.points, self.indices, self.update_status
                 )
@@ -364,7 +364,7 @@ struct GpuSpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8]:
         comptime if rebuild:
             if len(self.nodes) > 0:
                 self._enqueue_adjacency(ctx)
-        if case .Some(ref winding) = self.winding:
+        if case .some(ref winding) = self.winding:
             winding.enqueue_refit[winding_block_size](
                 ctx, self.points, self.indices, self.update_status
             )

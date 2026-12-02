@@ -249,14 +249,14 @@ def _sample_environment_candidate[
 ) -> _DirectLightSample[length]:
     ref data = world.scene_data()
     var alias_count = len(data.environment_alias_probabilities())
-    if case .Some(ref spectral) = lighting:
+    if case .some(ref spectral) = lighting:
         alias_count = Int(spectral.environment_count)
     var local_direction: Vec3[.float32, .LOCAL, length]
     if alias_count > 0:
         var draw = draw_alias_column(random_u, alias_count)
         var probability: SIMD[.float32, length]
         var alias_index: SIMD[.uint32, length]
-        if case .Some(ref spectral) = lighting:
+        if case .some(ref spectral) = lighting:
             probability = spectral.environment_probabilities.unsafe_gather(
                 draw.column
             )
@@ -314,7 +314,7 @@ def _sample_environment_candidate[
         data.total_light_weight(),
         emission,
     )
-    if case .Some(ref spectral) = lighting:
+    if case .some(ref spectral) = lighting:
         if data.environment().kind == .IMAGE:
             var uv = equal_area_sphere_to_square(local_direction)
             emission = (
@@ -355,7 +355,7 @@ def _sample_direct_light_candidate[
     var total_weight = data.total_light_weight()
     var environment_weight = data.environment_weight()
     var environment_count = len(data.environment_alias_probabilities())
-    if case .Some(ref spectral) = lighting:
+    if case .some(ref spectral) = lighting:
         total_weight = spectral.total_weight
         environment_weight = spectral.environment_weight
         environment_count = Int(spectral.environment_count)
@@ -392,7 +392,7 @@ def _sample_direct_light_candidate[
     )
     var probability: SIMD[.float32, length]
     var alias_index: SIMD[.uint32, length]
-    if case .Some(ref spectral) = lighting:
+    if case .some(ref spectral) = lighting:
         probability = spectral.probabilities.unsafe_gather(draw.column)
         alias_index = spectral.aliases.unsafe_gather(draw.column)
     else:
@@ -481,7 +481,7 @@ def _sample_direct_light_candidate[
             finite_lanes,
         )
     var sampling_emission = emission
-    if case .Some(ref spectral) = lighting:
+    if case .some(ref spectral) = lighting:
         var importance = spectral.weights.unsafe_gather(selected)
         sampling_emission = Vec3[.float32, .WORLD, length](
             importance, importance, importance

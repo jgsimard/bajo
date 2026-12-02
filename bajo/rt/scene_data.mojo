@@ -375,7 +375,7 @@ struct SceneData:
         return self._emission
 
     def emitter(self, primitive: UInt32, surface: SurfaceId[1]) -> AreaEmitter:
-        if case .Some(value) = self._emission.records.get(primitive):
+        if case .some(value) = self._emission.records.get(primitive):
             return value.copy()
         if surface.kind() == .EMISSIVE:
             return AreaEmitter(

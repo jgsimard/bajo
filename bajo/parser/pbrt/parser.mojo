@@ -527,7 +527,7 @@ struct _Builder(
         mut self, path: String, data_encoding: Bool = False
     ) raises -> UInt32:
         var key = ("data:" if data_encoding else "color:") + path
-        if case .Some(index) = self.image_indices.get(key):
+        if case .some(index) = self.image_indices.get(key):
             return index
         var index = UInt32(len(self.image_paths))
         self.image_paths.append(path)
@@ -1132,7 +1132,7 @@ def _optical_constant(
 def _retain_named_optical_spectrum(
     mut builder: _Builder, key: String
 ) raises -> UInt32:
-    if case .Some(index) = builder.optical_indices.get(key):
+    if case .some(index) = builder.optical_indices.get(key):
         return index
     var spectrum = named_optical_spectrum(key)
     var index = UInt32(len(builder.scene.surfaces.optical_spectra))
@@ -1931,7 +1931,7 @@ def _parse_text[
             case "MakeNamedMaterial":
                 var name = String(lexer.next().value)
                 var params = _parse_params(lexer)
-                if case .Some(model) = params.string("string type"):
+                if case .some(model) = params.string("string type"):
                     builder.named_materials[name] = _surface(
                         builder, model, params, path
                     )

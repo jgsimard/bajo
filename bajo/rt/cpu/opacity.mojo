@@ -46,7 +46,7 @@ def point_opacity_visibility[
     comptime if length == 1 or length > 64:
         for lane in range(Int(length)):
             if active[lane]:
-                if case .Some(opacity) = data.opacity().records.get(
+                if case .some(opacity) = data.opacity().records.get(
                     primitives[lane]
                 ):
                     visible[lane] = opacity_accepts(
@@ -64,7 +64,7 @@ def point_opacity_visibility[
         while pending.reduce_or():
             var lane = Int(count_trailing_zeros(pack_bits(pending)))
             var group = pending & primitives.eq(primitives[lane])
-            if case .Some(opacity) = data.opacity().records.get(
+            if case .some(opacity) = data.opacity().records.get(
                 primitives[lane]
             ):
                 if UInt64(pack_bits(group)).is_power_of_two():
@@ -104,7 +104,7 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
         var key = self.shape_key
         if key == UInt32.max:
             key = PrimitiveId(.TRIANGLE, primitive).value
-        if case .Some(opacity) = data.opacity().records.get(key):
+        if case .some(opacity) = data.opacity().records.get(key):
             var tu = u + v
             var tv = v
             if self.mesh != NO_TEXTURE:
@@ -144,7 +144,7 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
         var key = self.shape_key
         if key == UInt32.max:
             key = PrimitiveId(.TRIANGLE, primitive).value
-        if case .Some(opacity) = data.opacity().records.get(key):
+        if case .some(opacity) = data.opacity().records.get(key):
             var tu = u + v
             var tv = v
             if self.mesh != NO_TEXTURE:
@@ -293,7 +293,7 @@ def trace_opacity_spheres[
                     continue
                 var normal = (rays.at(t) - center) / radius
                 var key = PrimitiveId(.SPHERE, primitive).value
-                if case .Some(opacity) = data.opacity().records.get(key):
+                if case .some(opacity) = data.opacity().records.get(key):
                     var uv = opacity_sphere_uv(normal)
                     accepted &= opacity_accepts(
                         opacity.evaluate(

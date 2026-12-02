@@ -134,17 +134,17 @@ def cpu_bvh_boxes(
 ) -> List[DebugBox]:
     var boxes = List[DebugBox]()
     var identity = Affine3f32[.LOCAL, .WORLD].identity()
-    if case .Some(ref sphere_bvh) = world.sphere_bvh:
+    if case .some(ref sphere_bvh) = world.sphere_bvh:
         _blas_boxes[.SPHERE, 16, .WORLD](sphere_bvh, 0, identity, boxes, limit)
-    if case .Some(ref triangle_bvh) = world.triangle_bvh:
+    if case .some(ref triangle_bvh) = world.triangle_bvh:
         _blas_boxes[.TRIANGLE, 16, .WORLD](
             triangle_bvh, 0, identity, boxes, limit
         )
-    if case .Some(ref tlas) = world.triangle_tlas:
+    if case .some(ref tlas) = world.triangle_tlas:
         ref nodes = tlas.tree.nodes
         if len(nodes):
             _node_boxes(nodes, 0, 0, identity, boxes, limit)
-    if case .Some(ref blases) = world.triangle_mesh_blases:
+    if case .some(ref blases) = world.triangle_mesh_blases:
         for instance in world.scene_data().triangle_instances():
             if len(boxes) >= limit:
                 break

@@ -1075,7 +1075,7 @@ def test_world_hit_maps_material_and_normal() raises:
         )
     )
     match trace_result:
-        case .Some(ref hit):
+        case .some(ref hit):
             assert_equal(hit.primitive.kind(), PrimitiveKind.SPHERE)
             assert_equal(hit.primitive.index(), UInt32(0))
             assert_equal(hit.surface.kind(), matte.kind())
@@ -1093,7 +1093,7 @@ def test_world_hit_maps_material_and_normal() raises:
             assert_equal(compact.surface.value, hit.surface.value)
             assert_vec_equal(compact.normal, hit.normal)
             assert_almost_equal(compact.t, hit.t)
-        case .None:
+        case .none:
             raise Error("expected ray hit")
 
     var miss_result = world.trace(
@@ -1103,9 +1103,9 @@ def test_world_hit_maps_material_and_normal() raises:
         )
     )
     match miss_result:
-        case .Some(_):
+        case .some(_):
             raise Error("expected ray miss")
-        case .None:
+        case .none:
             pass
 
 

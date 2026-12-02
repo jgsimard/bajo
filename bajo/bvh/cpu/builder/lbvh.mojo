@@ -1,7 +1,7 @@
 from max.algorithm import parallelize
 from std.atomic import Atomic, Ordering
 from std.sys import num_logical_cores, simd_width_of, size_of
-from std.math import min, ceildiv, iota
+from std.math import min, max, ceildiv, iota
 
 from bajo.core import AABB, Frame
 from bajo.bvh.cpu.build_method import CpuBvhBuildMethod
@@ -20,8 +20,8 @@ comptime RADIX_LBVH_MIN_ITEMS = UInt32(16384)
 comptime PARALLEL_RADIX_LBVH_MIN_ITEMS = UInt32(32768)
 comptime INLINE_RADIX_SCRATCH_MIN_ITEMS = UInt32(131072)
 comptime PARALLEL_RADIX_LBVH_MIN_LOGICAL_CORES = 16
-comptime PARALLEL_FRONTIER_DEPTH = 4
-comptime PARALLEL_FRONTIER_CAPACITY = 1 << PARALLEL_FRONTIER_DEPTH
+comptime PARALLEL_LBVH_TASKS_PER_WORKER = 8
+comptime PARALLEL_LBVH_MIN_TASK_ITEMS = 1024
 
 
 @fieldwise_init
@@ -515,17 +515,28 @@ def _build_lbvh_parallel[
 ):
     var max_nodes = Int(builder.item_count * 2 - 1)
     builder.nodes.resize(unsafe_uninit_length=max_nodes)
-    var frontier = List[LbvhFrontierTask](capacity=PARALLEL_FRONTIER_CAPACITY)
+    var worker_count = _worker_count(Int(builder.item_count))
+    var target_tasks = worker_count * PARALLEL_LBVH_TASKS_PER_WORKER
+    var max_task_items = max(
+        leaf_size,
+        max(
+            PARALLEL_LBVH_MIN_TASK_ITEMS,
+            ceildiv(Int(builder.item_count), target_tasks),
+        ),
+    )
+    var frontier = List[LbvhFrontierTask](capacity=target_tasks)
     _collect_lbvh_frontier(
         builder,
         pairs,
         0,
         0,
         len(pairs),
-        PARALLEL_FRONTIER_DEPTH,
+        max_task_items,
         frontier,
     )
 
+    # All frontier roots and their ancestors precede nodes allocated by workers.
+    var frontier_node_limit = builder.nodes_used
     var next_node = [builder.nodes_used]
 
     def worker(task_idx: Int) {imm, mut builder, mut next_node}:
@@ -546,7 +557,7 @@ def _build_lbvh_parallel[
         parallelize(worker, task_count, _worker_count(task_count))
 
     builder.nodes_used = next_node[0]
-    _ = _refit_lbvh_frontier(builder, 0, PARALLEL_FRONTIER_DEPTH)
+    _ = _refit_lbvh_frontier(builder, 0, frontier_node_limit)
     builder.nodes.shrink(Int(builder.nodes_used))
 
 
@@ -563,10 +574,12 @@ def _collect_lbvh_frontier[
     node_idx: UInt32,
     first: Int,
     count: Int,
-    depth: Int,
+    max_task_items: Int,
     mut frontier: List[LbvhFrontierTask],
 ):
-    if count <= leaf_size or depth == 0:
+    # Morton prefixes can have very different populations at the same depth.
+    # Bound each task's item count instead of stopping at a fixed tree depth.
+    if count <= max_task_items:
         frontier.append(LbvhFrontierTask(node_idx, first, count))
         return
 
@@ -581,7 +594,7 @@ def _collect_lbvh_frontier[
         left_child_idx,
         first,
         left_count,
-        depth - 1,
+        max_task_items,
         frontier,
     )
     _collect_lbvh_frontier(
@@ -590,7 +603,7 @@ def _collect_lbvh_frontier[
         left_child_idx + 1,
         split + 1,
         count - left_count,
-        depth - 1,
+        max_task_items,
         frontier,
     )
 
@@ -646,14 +659,22 @@ def _refit_lbvh_frontier[
         frame, leaf_size, method, hploc_microleaf_size
     ],
     node_idx: UInt32,
-    depth: Int,
+    frontier_node_limit: UInt32,
 ) -> AABB[frame]:
     var source_node = builder.nodes[Int(node_idx)]
-    if depth == 0 or source_node.is_leaf():
+    if source_node.is_leaf():
+        return source_node.aabb
+    # Worker-built subtrees already have valid bounds. Only refit the ancestors
+    # created while splitting the frontier, whose children predate this limit.
+    if source_node.left_child() >= frontier_node_limit:
         return source_node.aabb
     var left_idx = source_node.left_child()
-    var left_bounds = _refit_lbvh_frontier(builder, left_idx, depth - 1)
-    var right_bounds = _refit_lbvh_frontier(builder, left_idx + 1, depth - 1)
+    var left_bounds = _refit_lbvh_frontier(
+        builder, left_idx, frontier_node_limit
+    )
+    var right_bounds = _refit_lbvh_frontier(
+        builder, left_idx + 1, frontier_node_limit
+    )
     ref node = builder.nodes[Int(node_idx)]
     node.aabb = AABB.merge(left_bounds, right_bounds)
     return node.aabb

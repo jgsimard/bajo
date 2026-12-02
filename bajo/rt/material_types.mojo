@@ -959,7 +959,7 @@ struct SurfaceStore(Defaultable):
         var normal_maps = SIMD[.uint32, length](NO_TEXTURE)
         for lane in range(Int(length)):
             if active[lane]:
-                if case .Some(index) = self.normal_maps.get(
+                if case .some(index) = self.normal_maps.get(
                     surface.value[lane]
                 ):
                     normal_maps[lane] = index

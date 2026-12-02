@@ -1,9 +1,8 @@
 """Collect module failures while allowing the remaining tests to run."""
 
-from std.sys import is_defined
-
-# Module entry points use an unused compile-time parameter so that
-# __functions_in_module() excludes the entry point from its own discovery.
+from std.sys import has_accelerator, is_defined
+from std.testing import TestSuite
+from std.reflection import SourceLocation
 
 
 def module_selected[name: StaticString]() -> Bool:
@@ -31,6 +30,26 @@ struct TestRunner(
         except error:
             self.failures += 1
             print("FAIL:", name, error)
+
+    def run_functions[
+        functions: Tuple,
+        *,
+        requires_accelerator: Bool = False,
+        skip_if_no_accelerator: Bool = False,
+    ](mut self, name: StaticString):
+        """Discover a module's exported functions and retain its report path."""
+
+        def run_discovered() raises {imm}:
+            comptime if skip_if_no_accelerator and not has_accelerator():
+                pass
+            else:
+                comptime if requires_accelerator and not has_accelerator():
+                    raise Error("No accelerator found")
+                TestSuite.discover_tests[functions](
+                    location=SourceLocation(1, 1, name)
+                ).run()
+
+        self.run(String(name), run_discovered)
 
     def finish(deinit self) raises:
         print("\nRan", self.modules, "test modules;", self.failures, "failed.")

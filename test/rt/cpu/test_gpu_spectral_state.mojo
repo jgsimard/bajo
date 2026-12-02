@@ -1,7 +1,9 @@
 """Host checks of the GPU spectral plane ABI and independent sample updates."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from bajo.core.sampled_spectrum import SampledSpectrum
 from bajo.rt.gpu.spectral_state import GpuSpectralStateView
 
@@ -73,7 +75,3 @@ def test_spectral_state_updates_preserve_neighbors_eta_and_guards() raises:
         assert_equal(
             bitcast[.uint32](storage[word]), bitcast[.uint32](expected)
         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

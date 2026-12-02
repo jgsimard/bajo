@@ -1,9 +1,6 @@
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_equal, assert_true
 
 from bajo.core.aabb import compute_bounds
 from bajo.core import Point3W, Point3f32, Affine3f32, cross, dot, length
@@ -75,7 +72,3 @@ def test_automatic_gpu_scene_selection_covers_all_geometry_combinations() raises
             )
         var data = builder^.finish()
         assert_equal(Int(gpu_rt_scene_kind(data)), bits)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,8 +1,9 @@
 """Crown optical inputs, media scoping, textured parameters and camera."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import sqrt
 from std.testing import (
-    TestSuite,
     assert_equal,
     assert_almost_equal,
     assert_true,
@@ -178,7 +179,3 @@ Shape "sphere"
     assert_almost_equal(camera.defocus_disk_u.x[0], 0.1)
     assert_almost_equal(camera.fov_scale, scene.camera.fov_scale)
     assert_true(camera.fov_scale > 0.6)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

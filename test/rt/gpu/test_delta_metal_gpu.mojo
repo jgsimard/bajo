@@ -1,6 +1,8 @@
 """Delta mirrors retain reflected emission under direct-light integrators."""
 
-from std.testing import TestSuite, assert_almost_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal
 from max.gpu.host import DeviceContext
 
 from bajo.core import Point3f32, Vec3f32
@@ -81,7 +83,3 @@ def test_gpu_delta_metal_direct_lighting_preserves_reflected_emission() raises:
                             assert_almost_equal(
                                 pixel.z, expected.z, atol=2.0e-5
                             )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

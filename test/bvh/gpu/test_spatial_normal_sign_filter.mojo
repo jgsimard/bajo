@@ -1,6 +1,9 @@
 """Certifications must equal the original normalized Float64 dot sign."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import TestSuite, assert_true
+from std.testing import assert_true
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from bajo.core import Point3f32, dot
@@ -166,7 +169,3 @@ def test_normal_sign_certifications_match_float64_across_extremes() raises:
                 assert_true(flags[i] != 2)
                 certified += Int(flags[i] == 1)
         assert_true(certified > 1000)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

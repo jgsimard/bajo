@@ -1,5 +1,8 @@
 """Display-only reconstruction, asynchronous refresh, and stale presentations."""
-from std.testing import TestSuite, assert_equal, assert_true, assert_false
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true, assert_false
 from std.memory import bitcast
 from bajo.viewer.core import ViewerScene
 from bajo.viewer.scenes import load_viewer_scene
@@ -142,7 +145,3 @@ def test_button_layout_stays_below_other_controls() raises:
     assert_true(medium[0] + medium[2] < 640)
     var wide = denoise_button_rect(960)
     assert_true(wide[0] + wide[2] < 960 - 148)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

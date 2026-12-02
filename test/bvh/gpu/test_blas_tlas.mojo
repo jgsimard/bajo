@@ -1,10 +1,11 @@
 """GPU BLAS/TLAS tests using the canonical descriptor-backed ownership."""
 
-from std.sys import has_accelerator
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.bit import pop_count
 from std.math import abs
 from std.memory import bitcast
-from std.testing import TestSuite, assert_true, assert_almost_equal
+from std.testing import assert_true, assert_almost_equal
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from bajo.core import AABB, Vec3f32, Affine3f32, Point3f32
@@ -507,9 +508,3 @@ def test_gpu_triangle_tlas_builders_stress_8_blas_512_instances_match_cpu() rais
         assert_true(abs(cpu[0] - hploc_gpu[0]) <= Float64(0.01))
         assert_true(cpu[1] == hploc_gpu[1])
         assert_true(cpu[2] == hploc_gpu[2])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,12 +1,9 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.parser.png_fixtures import _append_u32, _chunk, _encode
 from std.memory import bitcast
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_raises,
-    assert_almost_equal,
-)
+from std.testing import assert_equal, assert_raises, assert_almost_equal
 
 from bajo.parser.png import (
     _linearize_srgb_u8,
@@ -333,7 +330,3 @@ def test_data_png_filters_reconstruct_exact_original_samples() raises:
                     Float32(_sample(channel, y)) / 255.0,
                     atol=1e-7,
                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

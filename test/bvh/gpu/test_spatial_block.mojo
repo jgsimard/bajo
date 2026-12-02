@@ -1,5 +1,7 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.gpu.block_query_fixtures import _block_kernel
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from max.gpu import thread_idx
 from max.gpu.host import DeviceContext
 
@@ -206,7 +208,3 @@ def test_block_wrong_launch_shape_returns_empty_without_scratch_overflow() raise
         with output.map_to_host() as actual:
             for lane in range(64):
                 assert_equal(actual[lane], UInt32(0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

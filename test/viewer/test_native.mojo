@@ -1,14 +1,11 @@
 """Headless checks for the native viewer's scene conversion and worker."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.viewer.worker_fixtures import _wait
 
 from std.ffi import external_call, c_int
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core.camera import Camera
 from bajo.core import Affine3f32, Point3W, Vec3W, Vec3f32, cross, dot
 from bajo.parser.asset_loader import MemoryAssetLoader
@@ -257,11 +254,3 @@ def test_cpu_only_worker_reports_gpu_request_and_accepts_next_cpu_frame() raises
     assert_equal(frame.generation, UInt64(2))
     assert_equal(len(frame.pixels), 48)
     worker.acknowledge()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
-
-
-def main() raises:
-    run_tests()

@@ -1,10 +1,8 @@
 """Distance-pruning and SIMD width checks against exhaustive triangle scans."""
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from std.math import sqrt, atan2
 from bajo.core import Point3f32, AABB, Rayf32, Vec3f32, Vec3
 from bajo.bvh.spatial import SpatialMesh, SpatialBoundsBvh
@@ -548,7 +546,3 @@ def check_build_reduction[width: SIMDLength]() raises:
 def test_direct_builder_bounds_reduction_widths_and_subsets() raises:
     check_build_reduction[1]()
     check_build_reduction[16]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

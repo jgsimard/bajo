@@ -1,10 +1,11 @@
 """PBRT Gaussian sampling, reconstruction footprints, and film/filter order."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.filter_fixtures import make_filter_edge
 
 from std.memory import bitcast
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_true,
@@ -254,7 +255,3 @@ def test_gaussian_packet_cdf_ties_zero_rows_and_adjacent_quantiles() raises:
                         bitcast[.uint32](packet.weight[lane]),
                         bitcast[.uint32](scalar.weight),
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

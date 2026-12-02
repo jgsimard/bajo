@@ -1,5 +1,7 @@
 """CPU/GPU material layouts retain field offsets and decoder semantics."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from layout import TileTensor, Coord, Idx, row_major, col_major
 from bajo.rt.material_storage import (
     CoatedDiffuseLayout,
@@ -8,7 +10,7 @@ from bajo.rt.material_storage import (
 )
 
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_raises
+from std.testing import assert_equal, assert_raises
 
 from bajo.core import Point3f32, Vec3f32, normalize
 from test.helpers import assert_vec_equal
@@ -422,7 +424,3 @@ def test_capture_comparison_preserves_float_bits_and_optional_presence() raises:
     assert_equal(_same_optional_capture(present, present), True)
     assert_equal(_same_optional_capture(empty, present), False)
     assert_equal(_same_optional_capture(present, empty), False)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,12 +1,9 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 
 from std.math import sqrt
-from std.testing import (
-    TestSuite,
-    assert_true,
-    assert_false,
-    assert_almost_equal,
-)
+from std.testing import assert_true, assert_false, assert_almost_equal
 
 from bajo.core import (
     AABB,
@@ -131,7 +128,3 @@ def test_conservative_child_transform_covers_cancellation_and_extreme_scales() r
                         -0.25 + Float32(z) * 0.25,
                     )
                     assert_true(result.contains_point(transform.point(p))[0])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

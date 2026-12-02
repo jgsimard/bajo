@@ -1,10 +1,11 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.parser.pbrt_fixtures import _triangle_ply
 
 
 from std.math import sqrt
 from std.tempfile import TemporaryDirectory
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_raises,
     assert_true,
@@ -967,7 +968,3 @@ def test_parameter_pool_preserves_empty_duplicate_and_borrowed_values() raises:
     assert_equal(
         params.color("ignored", Vec3f32[.WORLD](0.7)).x[0], Float32(0.7)
     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

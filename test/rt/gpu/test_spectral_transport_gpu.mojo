@@ -1,11 +1,8 @@
 """Actual GPU spectral transport, physical Canon film and graph reuse."""
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from std.math import sqrt
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -331,7 +328,3 @@ def test_gpu_spectral_all_current_bsdfs_absorption_and_cpu_region_agreement() ra
         assert_almost_equal(
             cpu_total[channel], gpu_total[channel], atol=Float64(tolerance)
         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

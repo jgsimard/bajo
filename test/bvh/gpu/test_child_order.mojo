@@ -1,9 +1,11 @@
 """Wide traversal preserves scalar nearest-child ties and sibling stack order."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from bajo.bvh.constants import WideNode, EMPTY_LANE, GPU_STACK_SIZE
 from bajo.bvh.wide_meta import _pack_wide_meta
 from bajo.bvh.gpu.trace import trace_bounds_bvh_state
@@ -169,7 +171,3 @@ def test_gpu_wide_child_masks_and_ties_preserve_scalar_visitation_order() raises
         _check[8](ctx)
         _check[16](ctx)
         _check[32](ctx)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

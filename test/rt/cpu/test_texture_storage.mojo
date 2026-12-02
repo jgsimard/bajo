@@ -1,13 +1,11 @@
 """Lossless texture storage preserves texel bits and sampling behavior."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.texture_fixtures import make_textures
 
 from std.memory import bitcast
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-)
+from std.testing import assert_equal, assert_almost_equal
 from bajo.rt.material_types import SurfaceStore, NO_TEXTURE
 from bajo.rt.material_storage import TextureDescLayout
 from bajo.rt.gpu.texture_storage import pack_texture_tables, plan_texture_upload
@@ -139,7 +137,3 @@ def test_paletted_nearest_bilinear_and_environment_addressing_match_source() rai
                     bitcast[.uint32](environment[channel]),
                     bitcast[.uint32](expected_environment[channel]),
                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

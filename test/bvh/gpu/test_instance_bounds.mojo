@@ -1,8 +1,9 @@
 """Conservative instance bounds from GPU-built BLAS root frontiers."""
 
-from std.sys import has_accelerator
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceContext
 from bajo.core import AABB, Affine3f32, Point3f32, Vec3f32
 from bajo.core.aabb import compute_bounds
@@ -156,8 +157,3 @@ def test_axis_aligned_instances_and_empty_input_retain_caller_bounds() raises:
             )
         var empty = List[Instance]()
         assert_equal(len(refine_gpu_instance_bounds(ctx, blases, empty)), 0)
-
-
-def run_tests[unused: Bool = True]() raises:
-    comptime if has_accelerator():
-        TestSuite.discover_tests[__functions_in_module()]().run()

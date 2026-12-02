@@ -1,9 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-)
+from std.testing import assert_almost_equal
 
 from bajo.core.utils import degrees_to_radians
 from bajo.core.quat import Quaternion
@@ -82,7 +81,3 @@ def test_rotate() raises:
     _test_rotate[.float16]()
     _test_rotate[.float32]()
     _test_rotate[.float64]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

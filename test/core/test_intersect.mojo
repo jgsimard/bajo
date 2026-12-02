@@ -1,7 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_true,
@@ -365,7 +366,3 @@ def test_vector64_infers_scalar_and_packet_widths() raises:
     check_vector64_width[4]()
     check_vector64_width[8]()
     check_vector64_width[16]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

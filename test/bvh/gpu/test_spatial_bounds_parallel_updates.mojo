@@ -1,6 +1,8 @@
 """Multi-block bounds updates: CPU oracle, graph replay and atomic rejection."""
 
-from std.testing import TestSuite, assert_equal, assert_true, assert_raises
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true, assert_raises
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from bajo.core import AABB, Point3f32
@@ -162,7 +164,3 @@ def test_bounds_parallel_refit_thresholds_groups_graphs_and_rejection() raises:
 def test_bounds_parallel_rebuild_groups_graphs_and_rejection() raises:
     _check[32, True](4097, True)
     _check[256, True](65537, False)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

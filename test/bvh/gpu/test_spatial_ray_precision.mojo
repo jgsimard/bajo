@@ -1,5 +1,8 @@
 """GPU ray queries against exhaustive Float64 triangle intersections."""
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal
 from std.memory import bitcast
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -488,7 +491,3 @@ def test_ray_provisional_winners_near_coincident_planes_and_cutoffs() raises:
                         assert_equal(
                             actual[lane * 13 + 8], Float64(hit.front_face)
                         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

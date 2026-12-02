@@ -1,12 +1,8 @@
 """Explicit RGB entry points share transport and retain workspace ownership."""
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_false,
-    assert_true,
-    assert_raises,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_false, assert_true, assert_raises
 from bajo.core import Point3f32, Vec3f32
 from bajo.rt import Camera, Color, RenderSettings, SceneBuilder
 from bajo.rt.cpu import CpuScene, CpuWavefrontWorkspace
@@ -116,7 +112,3 @@ def test_cpu_rgb_rejects_spectral_before_workspace_mutation() raises:
         ](settings, camera, world)
     with assert_raises(contains="RGB"):
         _ = render_wavefront[.MIS, 4, PARALLEL=False](settings, camera, world)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

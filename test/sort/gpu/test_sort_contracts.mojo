@@ -1,6 +1,8 @@
 """GPU integration checks: reject bad inputs before dispatch or mutation."""
 
-from std.testing import TestSuite, assert_equal, assert_raises
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_raises
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from bajo.sort.gpu import gpu_sort_pairs
@@ -203,7 +205,3 @@ def test_general_sort_handles_non_power_of_two_prefixes() raises:
                     assert_equal(v[index], UInt32(size - index - 1))
                 assert_equal(k[size], UInt32(12345))
                 assert_equal(v[size], UInt32(67890))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

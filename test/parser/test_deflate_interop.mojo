@@ -1,6 +1,8 @@
 """Differential DEFLATE decoding against libz, including hostile inputs."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from bajo.parser.deflate import inflate_zlib
 from test.parser.deflate_fixtures import make_deflate_corpus
 from test.parser.zlib_reference import ZlibReference, reference_decode
@@ -36,7 +38,3 @@ def test_deflate_differential_corpus_matches_zlib_and_preserves_guards() raises:
             assert_equal(
                 output[16 + input_case.capacity + byte], UInt8(0xA5), label
             )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

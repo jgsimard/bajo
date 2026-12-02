@@ -1,6 +1,8 @@
 """A batch must cover each sample once and clamp the last partial batch."""
 
-from std.testing import TestSuite, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from bajo.viewer.batching import samples_for_batch, smaller_batch, larger_batch
 
 
@@ -43,11 +45,3 @@ def test_batch_controls_reach_all_and_return_to_fixed_size() raises:
     assert_equal(smaller_batch(-1, 10), 5)
     assert_equal(smaller_batch(5, 10), 2)
     assert_equal(smaller_batch(1, 10), 1)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
-
-
-def main() raises:
-    run_tests()

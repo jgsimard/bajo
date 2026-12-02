@@ -1,5 +1,7 @@
 """Alpha rejection before hit reduction, including coplanar primitives."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.opacity_fixtures import (
     _coplanar_textured_source,
     _textured_emitter_source,
@@ -7,7 +9,6 @@ from test.rt.opacity_fixtures import (
 
 from std.memory import bitcast
 from std.testing import (
-    TestSuite,
     assert_equal,
     assert_almost_equal,
     assert_true,
@@ -389,7 +390,3 @@ def test_point_opacity_hash_packets_preserve_scalar_golden_bits() raises:
             var samples = opacity_point_sample(points)
             for lane in range(width):
                 assert_equal(bitcast[.uint32](samples[lane]), expected[lane])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

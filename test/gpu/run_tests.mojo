@@ -8,5 +8,7 @@ import test.gpu.test_buffers as test_buffers
 def main() raises:
     var tests = TestRunner()
     comptime if module_selected["test_buffers"]():
-        tests.run("test/gpu/test_buffers.mojo", test_buffers.run_tests[True])
+        tests.run_functions[test_buffers.TEST_FUNCTIONS](
+            "test/gpu/test_buffers.mojo"
+        )
     tests^.finish()

@@ -1,5 +1,8 @@
 """Closest- and any-hit traverse deep pending-leaf stacks against a triangle oracle."""
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal
 from std.memory import bitcast
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -255,7 +258,3 @@ def test_gpu_bvh2_closest_deep_chain_unwinds_deferred_misses() raises:
 
 def test_gpu_bvh2_closest_deep_chain_finds_deferred_triangle() raises:
     _assert_deep_tree[False, True]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,10 +1,12 @@
 """GPU hit stores preserve all words, alignment offsets and guard regions."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.math import ceildiv
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_equal
+
+from std.testing import assert_equal
 from bajo.bvh.gpu.ray_launch import (
     _store_packed_hit,
     _store_packed_hit_vectorized,
@@ -97,9 +99,3 @@ def test_packed_hit_store_bits_offsets_and_frames() raises:
                                 )
                         for index in range(offset + count * Hit.STRIDE, length):
                             assert_equal(values[index], guard_value)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

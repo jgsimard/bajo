@@ -1,6 +1,8 @@
 """Exercise device ABI limits without allocating huge device buffers."""
 
-from std.testing import TestSuite, assert_equal, assert_raises
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_raises
 
 from bajo.sort.gpu.validation import (
     validate_sort_size,
@@ -49,7 +51,3 @@ def test_bitonic_size_contract() raises:
     for size in [-1, 3, 33, 1 << 31]:
         with assert_raises():
             validate_bitonic_size(size)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

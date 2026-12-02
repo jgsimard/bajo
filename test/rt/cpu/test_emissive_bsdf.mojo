@@ -1,5 +1,7 @@
 """Geometry emission preserves scattering, scoped bindings, and light PDFs."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.emissive_fixtures import (
     make_emissive_plane,
     make_depth_scene,
@@ -8,12 +10,7 @@ from test.rt.emissive_fixtures import (
 
 from std.math import pi
 from std.memory import bitcast
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_raises,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_raises
 from bajo.core import Point3f32, Vec3f32, Rayf32, Point3, Vec3, Ray
 from bajo.core.color import Color
 from bajo.core.random import Rng
@@ -295,7 +292,3 @@ def test_packet_emission_matches_scalar_for_faces_masks_and_overrides() raises:
         for back in [False, True]:
             comptime for width in [1, 4, 16]:
                 _check_packet_emission[width](world, back)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

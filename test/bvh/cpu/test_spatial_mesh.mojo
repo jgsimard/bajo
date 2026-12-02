@@ -1,9 +1,6 @@
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_true,
-    assert_almost_equal,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true, assert_almost_equal
 from std.math import sqrt, atan2, abs
 from std.memory import bitcast
 from bajo.bvh.spatial.mesh import SpatialMesh
@@ -584,7 +581,3 @@ def test_mesh_vector_validation_batches_tails_and_atomicity() raises:
         mesh.set_velocities(List[Vec3f32[.WORLD]]())
         for value in mesh.velocities:
             assert_equal(bitcast[.uint32](value), UInt32(0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,6 +1,7 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.gpu.mesh_query_fixtures import _mesh_kernel
 from std.testing import (
-    TestSuite,
     assert_equal,
     assert_almost_equal,
     assert_true,
@@ -404,7 +405,3 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
         with gpu.adjacency.map_to_host() as values:
             for i in range(len(values)):
                 assert_equal(values[i], adjacency[i])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

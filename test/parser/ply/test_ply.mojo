@@ -1,3 +1,5 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.parser.fixtures import (
     append_u32_le as _append_u32,
     append_f32_le as _append_f32,
@@ -8,7 +10,6 @@ from std.testing import (
     assert_almost_equal,
     assert_raises,
     assert_true,
-    TestSuite,
     assert_equal,
 )
 
@@ -505,7 +506,3 @@ def test_dense_triangle_counts_are_checked_across_worker_boundaries() raises:
             with assert_raises():
                 _ = _parse_ply_bulk(bytes, 8)
             _same_parse_failure(bytes)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

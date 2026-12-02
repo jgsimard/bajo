@@ -1,5 +1,7 @@
 """GPU nearest pruning against exhaustive Float64 triangle projections."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.gpu.point_query_fixtures import (
     run_point_queries,
     point_precision_scales,
@@ -7,7 +9,7 @@ from test.bvh.gpu.point_query_fixtures import (
     assert_point_result,
 )
 
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from std.math import sqrt
 from std.memory import bitcast
 
@@ -185,7 +187,3 @@ def test_nearest_mixed_magnitudes_preserve_canonical_projection() raises:
         for lane in range(4):
             var expected = exhaustive(cpu, probes[lane], Float32(f32_max), -1)
             assert_point_result(actual, lane, expected)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

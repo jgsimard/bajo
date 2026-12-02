@@ -1,10 +1,8 @@
 """Camera basis, view conversion and angular motion without a viewer."""
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_raises,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_raises
 from bajo.core import Camera, Point3W, Vec3W, Affine3f32, length
 from test.helpers import assert_vec_equal
 
@@ -39,7 +37,3 @@ def test_camera_supports_positive_z_view_conventions_and_portrait_film() raises:
     camera.set_lens_radius(0.02)
     assert_almost_equal(length(camera.defocus_disk_u), Float32(0.02))
     assert_almost_equal(length(camera.defocus_disk_v), Float32(0.02))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

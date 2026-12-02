@@ -1,13 +1,9 @@
 """Bistro input features, checked without downloading scene assets."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
 
 from std.math import sqrt
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_raises,
-)
+from std.testing import assert_almost_equal, assert_equal, assert_raises
 
 from bajo.core import Point3f32, Rayf32, Vec3f32
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
@@ -277,7 +273,3 @@ Shape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0] "point2 uv" [0 0 1 0 0 1]
         surfaces.image_textures[Int(base_index)].pixels[0], 0.2158605, atol=1e-6
     )
     assert_equal(index == base_index, False)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,10 +1,12 @@
 """Mixed coated conductors retain instance attributes and chunk invariance."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.gpu.render_helpers import render_and_compare, render_gpu_pixels
 
 
 from test.rt.helpers import assert_pixels_close
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceContext
 from bajo.parser import MemoryAssetLoader
 from bajo.parser.pbrt import read_pbrt
@@ -89,7 +91,3 @@ Shape "plymesh" "string filename" "mesh.ply"
             for i in range(len(expected)):
                 averaged.append(0.5 * (first[i] + second[i]))
             assert_pixels_close(averaged, expected, atol=1e-5, rtol=1e-5)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

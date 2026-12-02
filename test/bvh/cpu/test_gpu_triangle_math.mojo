@@ -1,11 +1,8 @@
 """Exercise GPU triangle traversal math on the host without a device launch."""
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_equal, assert_true
 from std.memory import bitcast
 from std.math import ceil, clamp, floor, fma, iota
 from bajo.bvh.constants import EMPTY_LANE, f32_max
@@ -270,7 +267,3 @@ def test_cwbvh_quantization_matches_integer_reference_at_byte_boundaries() raise
                                 _quantize_upper(edge, start, scale),
                                 UInt32(upper),
                             )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

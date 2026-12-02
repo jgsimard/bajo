@@ -1,6 +1,9 @@
 """Packet input gathers preserve active values and ignore invalid masked IDs."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+from std.testing import assert_equal, assert_almost_equal
 from bajo.core import Vec3
 from bajo.rt.media import SceneMedia
 from bajo.core.optics import medium_transmittance
@@ -191,7 +194,3 @@ def test_surface_labels_ignore_invalid_masked_ids_and_short_boundary_tables() ra
     _surface_label_packets[8]()
     _surface_label_packets[16]()
     _surface_label_packets[32]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

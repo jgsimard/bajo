@@ -1,6 +1,8 @@
 """Build scheduling preserves SAH ties, partition order, and H-PLOC payloads."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from bajo.core import AABB, Point3W, Vec3W
 from bajo.bvh.cpu.builder import BinaryBoundsBvh, BoundsItem
 from bajo.bvh.cpu.builder.types import BoundsBvhNode
@@ -137,7 +139,3 @@ def test_parallel_sah_mixed_subtrees_preserve_every_payload() raises:
                 assert_true(items[item].bounds._max.y <= node.aabb._max.y)
     for occurrences in seen:
         assert_equal(occurrences, 1)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

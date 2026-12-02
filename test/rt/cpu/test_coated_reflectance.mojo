@@ -1,9 +1,10 @@
 """Coated-conductor reflectance parameterization and optical defaults."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.reflectance_fixtures import make_reflectance_scene
 
 from std.testing import (
-    TestSuite,
     assert_equal,
     assert_almost_equal,
     assert_raises,
@@ -235,7 +236,3 @@ def test_spectral_reflectance_material_preserves_active_paths_and_channels() rai
                     scalar.coated.conductor_k[channel],
                     atol=0.00001,
                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

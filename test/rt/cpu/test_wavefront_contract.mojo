@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_false, assert_true
 from std.sys import size_of
 
 from bajo.core import Point3f32, Rayf32, Vec3f32
@@ -163,7 +165,3 @@ def test_cpu_aos_boundary_adapters() raises:
     assert_equal(restored_works[0].path_idx, UInt32(1))
     assert_equal(restored_works[0].hit.surface.value, hit.surface.value)
     assert_false(restored_works[0].hit.front_face)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

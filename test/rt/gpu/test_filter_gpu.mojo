@@ -1,10 +1,12 @@
 """Device filter samples and actual reconstruction match CPU and reference values."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from bajo.rt.render_types import RenderResult
 
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
-from std.testing import TestSuite, assert_almost_equal, assert_equal
+from std.testing import assert_almost_equal, assert_equal
 from bajo.rt.cpu.rgb import render_wavefront
 from bajo.rt import CpuScene
 from bajo.rt.gpu.rgb import (
@@ -98,7 +100,3 @@ def test_gpu_gaussian_reconstructs_light_outside_the_nominal_pixel() raises:
         enqueue_render_gpu[.PATH](ctx, target, scene, settings)
         var box = download_gpu_pixels(ctx, target)
         assert_equal(box[0].x, Float32(0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

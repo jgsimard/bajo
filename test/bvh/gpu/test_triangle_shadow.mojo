@@ -1,10 +1,13 @@
 """Compressed shadow masks agree with determinant-scaled reference tests."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.math import ceildiv
 from std.memory import bitcast
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_equal, assert_true
+
+from std.testing import assert_equal, assert_true
 from bajo.bvh.gpu.triangle_trace import (
     _intersect_cwbvh_triangle,
     _intersect_cwbvh_indexed_triangle,
@@ -211,9 +214,3 @@ def test_shadow_masks_match_reference() raises:
                         misses += 1
             assert_true(hits > 0)
             assert_true(misses > 0)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

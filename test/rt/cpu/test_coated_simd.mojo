@@ -1,8 +1,9 @@
 """Shared layered estimators: cross-width checks and original scalar fixtures."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_false,
@@ -427,7 +428,3 @@ def test_spectral_coating_keeps_four_distinct_conductor_channels() raises:
             (eta + 1) * (eta + 1) + k * k
         )
         assert_almost_equal(sampled.weight[channel][0], expected, atol=1e-6)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

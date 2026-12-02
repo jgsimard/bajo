@@ -1,8 +1,9 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 from test.rt.helpers import assert_pixels_close
 
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_raises,
@@ -2030,7 +2031,3 @@ def test_film_response_simd_rgb_and_tails() raises:
                         bitcast[.uint32](pixels[i][channel]),
                         bitcast[.uint32](expected[i][channel]),
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

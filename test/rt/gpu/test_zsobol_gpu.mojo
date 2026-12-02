@@ -1,11 +1,13 @@
 """Z-Sobol device samples match PBRT references and CPU SIMD streams."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.builtin.globals import global_constant
 from std.math import iota
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from bajo.core.random import Rng
 from bajo.core.zsobol import (
     zsobol_log2_samples,
@@ -127,7 +129,3 @@ def test_gpu_zsobol_packet_streams_match_cpu_across_stages() raises:
                                 ),
                                 bitcast[.uint32](rng.f32()),
                             )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

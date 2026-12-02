@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_equal, assert_raises
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_raises
 
 from bajo.core import SegmentOffsets
 
@@ -65,7 +67,3 @@ def test_checked_boundary_rejects_mutated_offsets() raises:
     segments.offsets.clear()
     with assert_raises():
         segments.validate()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

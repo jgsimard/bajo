@@ -1,9 +1,11 @@
 """Progressive accumulation preserves scalar pixels at SIMD boundaries."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.viewer.frame_fixtures import _frame
 
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_false, assert_true
+from std.testing import assert_equal, assert_false, assert_true
 
 from bajo.core.color import Color, color_to_byte
 from bajo.rt.render_types import RenderSettings, RenderTimings
@@ -163,11 +165,3 @@ def test_owned_preview_handoff_preserves_address_metadata_and_stale_frame() rais
     assert_equal(actual.samples, expected.samples)
     for i in range(len(actual.rgba)):
         assert_equal(actual.rgba[i], expected.rgba[i])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
-
-
-def main() raises:
-    run_tests()

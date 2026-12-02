@@ -1,6 +1,8 @@
 """Surface sampling and normals in arbitrary coordinate frames."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from bajo.core import Point3
 from bajo.core.geometry import sample_triangle_surface
 
@@ -24,7 +26,3 @@ def test_triangle_surface_sampling_retains_endpoints_and_degenerate_masks() rais
     assert_equal(sample.normal.z[0], Float32(1))
     assert_equal(sample.normal.y[3], Float32(1))
     assert_true(sample.normal.is_finite().reduce_and())
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,11 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import abs, max
-from std.sys import has_accelerator
-from std.testing import (
-    TestSuite,
-    assert_true,
-    assert_equal,
-    assert_almost_equal,
-)
+
+from std.testing import assert_true, assert_equal, assert_almost_equal
 from max.gpu.host import DeviceContext, DeviceBuffer
 
 from bajo.core import Vec3f32, Point3f32, AABB, Rayf32, cross, normalize
@@ -661,9 +658,3 @@ def test_gpu_triangle_bvh_segmented_build_methods() raises:
     # One public-API case crosses a GPU block boundary for both builders.
     var scene = _make_strip[.WORLD](1025)
     _assert_segmented_gpu_triangle_matches_cpu_camera(scene)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

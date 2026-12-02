@@ -17,35 +17,43 @@ import test.parser.test_deflate_interop as test_deflate_interop
 def main() raises:
     var tests = TestRunner()
     comptime if module_selected["exr_test_exr"]():
-        tests.run("test/parser/exr/test_exr.mojo", exr_test_exr.run_tests[True])
+        tests.run_functions[exr_test_exr.TEST_FUNCTIONS](
+            "test/parser/exr/test_exr.mojo"
+        )
     comptime if module_selected["obj_test_obj"]():
-        tests.run("test/parser/obj/test_obj.mojo", obj_test_obj.run_tests[True])
+        tests.run_functions[obj_test_obj.TEST_FUNCTIONS](
+            "test/parser/obj/test_obj.mojo"
+        )
     comptime if module_selected["pbrt_test_bistro"]():
-        tests.run(
-            "test/parser/pbrt/test_bistro.mojo",
-            pbrt_test_bistro.run_tests[True],
+        tests.run_functions[pbrt_test_bistro.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_bistro.mojo"
         )
     comptime if module_selected["pbrt_test_bmw"]():
-        tests.run(
-            "test/parser/pbrt/test_bmw.mojo", pbrt_test_bmw.run_tests[True]
+        tests.run_functions[pbrt_test_bmw.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_bmw.mojo"
         )
     comptime if module_selected["pbrt_test_crown"]():
-        tests.run(
-            "test/parser/pbrt/test_crown.mojo", pbrt_test_crown.run_tests[True]
+        tests.run_functions[pbrt_test_crown.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_crown.mojo"
         )
     comptime if module_selected["pbrt_test_pbrt"]():
-        tests.run(
-            "test/parser/pbrt/test_pbrt.mojo", pbrt_test_pbrt.run_tests[True]
+        tests.run_functions[pbrt_test_pbrt.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_pbrt.mojo"
         )
     comptime if module_selected["ply_test_ply"]():
-        tests.run("test/parser/ply/test_ply.mojo", ply_test_ply.run_tests[True])
+        tests.run_functions[ply_test_ply.TEST_FUNCTIONS](
+            "test/parser/ply/test_ply.mojo"
+        )
     comptime if module_selected["png_test_png"]():
-        tests.run("test/parser/png/test_png.mojo", png_test_png.run_tests[True])
+        tests.run_functions[png_test_png.TEST_FUNCTIONS](
+            "test/parser/png/test_png.mojo"
+        )
     comptime if module_selected["test_deflate"]():
-        tests.run("test/parser/test_deflate.mojo", test_deflate.run_tests[True])
+        tests.run_functions[test_deflate.TEST_FUNCTIONS](
+            "test/parser/test_deflate.mojo"
+        )
     comptime if module_selected["test_deflate_interop"]():
-        tests.run(
-            "test/parser/test_deflate_interop.mojo",
-            test_deflate_interop.run_tests[True],
+        tests.run_functions[test_deflate_interop.TEST_FUNCTIONS](
+            "test/parser/test_deflate_interop.mojo"
         )
     tests^.finish()

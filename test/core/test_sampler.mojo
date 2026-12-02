@@ -1,6 +1,8 @@
 """Sampler sequences, SIMD lanes, and independent arithmetic references."""
 
-from std.testing import TestSuite, assert_equal, assert_raises, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_raises, assert_true
 from std.memory import bitcast
 from std.builtin.globals import global_constant
 from bajo.core.random import Rng, Sampler, _sobol_bits, _sz_bits
@@ -233,7 +235,3 @@ def test_zsobol_prefixes_are_stratified_two_dimensional_nets() raises:
             occupied_x[x] = True
             occupied_y[y] = True
             occupied_cells[cell] = True
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

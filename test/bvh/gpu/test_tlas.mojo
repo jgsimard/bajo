@@ -1,5 +1,6 @@
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_true, assert_almost_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_true, assert_almost_equal
 from max.gpu.host import DeviceContext
 
 from bajo.core import AABB, Vec3f32, Affine3f32, Point3f32, Rayf32
@@ -304,9 +305,3 @@ def test_all_empty_cpu_blas_set_upload_uses_dummy_device_storage() raises:
         assert_true(len(uploaded.nodes) == 1)
         assert_true(len(uploaded.leaves) == 1)
         assert_true(uploaded.blas_count == 1)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

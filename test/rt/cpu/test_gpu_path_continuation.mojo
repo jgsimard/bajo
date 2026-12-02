@@ -1,8 +1,10 @@
 """Host-executable checks of the device-safe GPU continuation operation."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.utils.numerics import max_finite
 
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 
 
 from bajo.core import Vec3f32
@@ -154,7 +156,3 @@ def test_queue_overflow_reports_status_without_writing() raises:
 def test_continuation_uses_roulette_throughput_at_late_bounces() raises:
     for bounce in range(4, 16):
         _test_continuation[.MIS](bounce=UInt32(bounce))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

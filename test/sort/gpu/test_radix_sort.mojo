@@ -1,10 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.sort.helpers import _full_width_key
 
-from std.testing import (
-    TestSuite,
-    assert_true,
-    assert_equal,
-)
+from std.testing import assert_true, assert_equal
 from max.gpu.host import DeviceContext
 
 from bajo.sort.gpu.radix_sort import (
@@ -73,7 +71,3 @@ def test_radix_empty_input_preserves_buffers() raises:
         with keys.map_to_host() as host, values.map_to_host() as ids:
             assert_equal(host[0], UInt32(99))
             assert_equal(ids[0], UInt32(88))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

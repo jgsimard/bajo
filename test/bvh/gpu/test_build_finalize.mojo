@@ -1,8 +1,10 @@
 """Compact GPU offsets, validation failures, and tiled scan boundaries."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu.host import DeviceContext
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_equal, assert_raises
+
+from std.testing import assert_equal, assert_raises
 
 from bajo.bvh.gpu.build_finalize import (
     GpuCompactWideLayout,
@@ -176,9 +178,3 @@ def test_compact_offsets_reject_uint32_overflow() raises:
                 upload_list(ctx, large),
                 2,
             )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

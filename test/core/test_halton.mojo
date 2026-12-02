@@ -1,5 +1,8 @@
 """Radical-inverse arithmetic preserves digits across the UInt32 boundary."""
-from std.testing import TestSuite, assert_equal
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from bajo.core.random import _HALTON_PRIMES, _radical_inverse
 
 
@@ -51,7 +54,3 @@ def test_halton_large_index_fallback() raises:
         _radical_inverse(UInt64.max, large_base),
         _reference(UInt64.max, large_base),
     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,6 +1,9 @@
 """SIMD preparation preserves scalar geometry, ordering and rejection."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+from std.testing import assert_equal, assert_almost_equal
 from std.utils.numerics import isfinite
 from bajo.core import AABB, Affine3f32, Point3f32, Vec3f32
 from bajo.core.geometry import triangle_area, triangle_is_valid
@@ -327,7 +330,3 @@ def test_instance_light_preparation_retains_uvs_emission_and_opacity_on_both_pat
                     assert_equal(
                         record.uv2_v, Float32(0.25 if instance else 0.875)
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,9 +1,6 @@
-from std.testing import (
-    TestSuite,
-    assert_raises,
-    assert_equal,
-    assert_almost_equal,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_raises, assert_equal, assert_almost_equal
 from std.memory import bitcast
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -284,7 +281,3 @@ def test_device_update_invalid_counts_order_and_empty_mesh() raises:
         empty_mesh.rebuild_device(ctx, empty)
         assert_equal(len(empty_mesh.bounds), 0)
         assert_equal(len(empty_mesh.points), 0)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

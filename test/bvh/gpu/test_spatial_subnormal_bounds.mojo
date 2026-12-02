@@ -1,5 +1,8 @@
 """Raw subnormal bounds must survive publication and GPU update/graph paths."""
-from std.testing import TestSuite, assert_equal, assert_true
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from bajo.core import AABB, Point3f32
@@ -106,7 +109,3 @@ def test_gpu_inverted_subnormal_device_and_graph_rejection() raises:
                         bitcast[.uint32](actual[i]),
                         bitcast[.uint32](gpu.host.bounds[i]),
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

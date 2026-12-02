@@ -1,11 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_true,
-    assert_false,
-)
+from std.testing import assert_almost_equal, assert_true, assert_false
 
 from bajo.core import (
     Vec3,
@@ -131,7 +128,3 @@ def test_compiletime_indexed_assignment_and_setter_compatibility() raises:
     var axis = 1
     value[axis] = SIMD[.float32, 4](7.0)
     assert_vec_equal(value, Vec3[.float32, .WORLD, 4](5.0, 7.0, 6.0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

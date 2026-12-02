@@ -1,11 +1,13 @@
 """Packed slab decoding against synthetic-node geometry at ray boundaries."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.math import ceildiv, fma, max, min
 from std.memory import bitcast
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_equal
+
+from std.testing import assert_equal
 
 from bajo.bvh.constants import f32_max
 from bajo.bvh.gpu.compressed_bounds_bvh import (
@@ -204,9 +206,3 @@ def test_packed_slab_boundaries_match_scalar_reference() raises:
     _assert_tasks_match_reference[1]()
     _assert_tasks_match_reference[2]()
     _assert_tasks_match_reference[3]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

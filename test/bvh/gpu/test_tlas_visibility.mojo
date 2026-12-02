@@ -1,12 +1,9 @@
 """TLAS2 visibility and closest hits agree with transformed primitive tests."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import ceildiv
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_true,
-    assert_almost_equal,
-)
+from std.testing import assert_equal, assert_true, assert_almost_equal
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from bajo.core import (
@@ -355,7 +352,3 @@ def test_gpu_wide_tlas_ordered_closest_matches_primitive_reference() raises:
     _assert_visibility[.TRIANGLE, .CLOSEST_HIT, .WIDE, 4]()
     _assert_visibility[.TRIANGLE, .CLOSEST_HIT, .CWBVH8, 8]()
     _assert_visibility[.SPHERE, .CLOSEST_HIT, .WIDE, 8]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

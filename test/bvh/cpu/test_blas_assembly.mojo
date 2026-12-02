@@ -1,6 +1,8 @@
 """Segment isolation across conservative and exact packed BLAS assembly."""
 
-from std.testing import TestSuite, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from std.memory import bitcast
 from std.builtin.rebind import rebind
 
@@ -552,7 +554,3 @@ def test_shared_blas_kernels_preserve_caller_frame_labels() raises:
         _check_blas_frame_labels[frame, 16](triangles)
         _check_blas_frame_labels[frame, 4](spheres)
         _check_blas_frame_labels[frame, 16](spheres)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

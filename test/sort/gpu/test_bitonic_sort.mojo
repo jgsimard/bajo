@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from max.gpu.host import DeviceContext
 from bajo.sort.gpu.bitonic_sort import (
     naive_bitonic_sort_pairs,
@@ -33,7 +35,3 @@ def test_bitonic_sort_pairs_match_expected() raises:
                 for i in range(SIZE):
                     assert_equal(host_keys[i], expected_keys[i])
                     assert_equal(host_values[i], expected_vals[i])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

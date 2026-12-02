@@ -1,11 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from bajo.rt.material_parameters import CoatedParameters
 from std.math import pi
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_false,
-    assert_true,
-)
+from std.testing import assert_almost_equal, assert_false, assert_true
 
 from bajo.core import dot, Vec3f32
 from bajo.rt.coated_diffuse import (
@@ -142,7 +139,3 @@ def test_coated_sampling_and_evaluation_share_estimator_seed() raises:
             sampled.pdf[0], evaluated.pdf[0], atol=1.0e-5, rtol=1.0e-5
         )
     assert_true(successes > 16)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

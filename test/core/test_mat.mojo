@@ -1,9 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_mat_equal, assert_vec_equal
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-)
+from std.testing import assert_almost_equal
 
 from bajo.core import Vec3W, Quat, Mat22, Mat33, Mat44
 from bajo.core.mat import (
@@ -54,7 +53,3 @@ def test_Mat3f_from_quat() raises:
     var m = q.to_matrix()
     var v = Vec3W(0, 1, 0)
     assert_vec_equal(_matvec(m, v), q.rotate(v))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

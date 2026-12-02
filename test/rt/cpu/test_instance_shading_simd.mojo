@@ -1,6 +1,8 @@
 """Instance attribute interpolation across packet widths and inactive lanes."""
 
-from std.testing import TestSuite, assert_almost_equal, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_equal
 from bajo.core.aabb import compute_bounds
 from bajo.core import Affine3f32, Point3f32, Point3, Ray, Rayf32, Vec3, Vec3f32
 from bajo.rt import Color, CpuScene, SceneBuilder
@@ -171,7 +173,3 @@ def test_instance_surface_packets_match_scalar_with_mixed_mesh_attributes() rais
     var world = CpuScene[16, 16](make_scene())
     comptime for width in [4, 8, 16]:
         check_surface_packets[width](world)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

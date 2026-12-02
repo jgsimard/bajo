@@ -1,10 +1,12 @@
 """Bistro material and attributed-mesh regressions on an actual device."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.gpu.render_helpers import render_and_compare
 
 
 from max.gpu.host import DeviceContext
-from std.testing import TestSuite, assert_true, assert_almost_equal
+from std.testing import assert_true, assert_almost_equal
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
 from test.parser.normal_map_fixtures import _NormalMapLoader
 
@@ -153,7 +155,3 @@ def test_coated_conductor_reflectance_cpu_gpu_path_and_mis() raises:
                 )
                 for pixel in gpu:
                     assert_true(pixel.is_finite()[0])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

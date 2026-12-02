@@ -1,8 +1,9 @@
 """BMW material declarations and robust PLY ingestion without asset fixtures."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_raises,
@@ -163,7 +164,3 @@ def test_ply_nonfinite_geometry_remains_an_error() raises:
     loader.add_ply_file("scene/mesh.ply", _ply_with_degenerate_faces(True))
     with assert_raises():
         _ = read_pbrt("scene/main.pbrt", loader)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

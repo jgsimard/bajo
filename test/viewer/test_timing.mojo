@@ -1,5 +1,8 @@
 """Stage accounting, estimates for uneven batches, and display formatting."""
-from std.testing import TestSuite, assert_equal, assert_true
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from bajo.viewer.timing import ViewerTimings, format_duration
 
 
@@ -50,7 +53,3 @@ def test_timing_labels_wrap_and_format_long_durations() raises:
     assert_equal(len(t.lines(640, 0, 0, 10, 1)), 2)
     assert_equal(len(t.lines(320, 0, 0, 10, 1)), 3)
     assert_true("Est. total --" in t.lines(960, 0, 0, 10, 1)[0])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

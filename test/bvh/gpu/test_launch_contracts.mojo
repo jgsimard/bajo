@@ -1,12 +1,8 @@
 """Host boundary errors must occur before launching any GPU traversal."""
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_false,
-    assert_true,
-    assert_raises,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_false, assert_true, assert_raises
 from max.gpu.host import DeviceContext
 
 from bajo.core.camera import Camera
@@ -81,7 +77,3 @@ def test_sort_diagnostics_check_every_id_and_its_uniqueness() raises:
         for bad_size in [-1, size + 1]:
             with assert_raises():
                 _ = validate_sorted_keys(keys, ids, bad_size)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

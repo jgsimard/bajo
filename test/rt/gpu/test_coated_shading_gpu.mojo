@@ -1,11 +1,8 @@
 """Deferred coated shading retains instance UVs and global path IDs."""
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from max.gpu.host import DeviceContext
 
 from bajo.core.random import Sampler
@@ -99,7 +96,3 @@ def test_layered_coated_diffuse_matches_on_gpu() raises:
             assert_almost_equal(host[6], expected.pdf[0], atol=1.0e-6)
             assert_true((host[7] != 0.0) == expected.delta[0])
             assert_true((host[8] != 0.0) == expected.ok[0])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

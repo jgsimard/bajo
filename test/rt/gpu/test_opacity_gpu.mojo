@@ -1,13 +1,10 @@
 """Device acceptance before wide/compressed hit reduction and shadow exit."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import Point3f32, Vec3f32, Rayf32
 from bajo.bvh.types import Hit
 from bajo.parser.pbrt import parse_pbrt, read_pbrt
@@ -256,7 +253,3 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 0 1 2 1 -1 2]
                 assert_pixels_close(gpu, expected, atol=1e-4, rtol=1e-4)
             else:
                 expected = gpu^
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

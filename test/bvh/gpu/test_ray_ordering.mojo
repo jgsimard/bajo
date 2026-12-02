@@ -1,11 +1,13 @@
 """Ordered traversal preserves ray bits and original hit indices."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu.host import DeviceContext
 from std.math import ceildiv
 from bajo.bvh.gpu.ray_ordering import _copy_ray_buffer
 from std.memory import bitcast
-from std.sys import has_accelerator
-from std.testing import TestSuite, assert_equal, assert_true
+
+from std.testing import assert_equal, assert_true
 
 from bajo.bvh.constants import PrimitiveKind, TraceMode
 from bajo.bvh.gpu import (
@@ -344,9 +346,3 @@ def test_alias_copy_cache_is_lazy_and_reused() raises:
                     assert_equal(
                         bitcast[.uint32](values[index]), UInt32(0xDEADBEEF)
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    comptime if not has_accelerator():
-        raise "No Accelerator found"
-    TestSuite.discover_tests[__functions_in_module()]().run()

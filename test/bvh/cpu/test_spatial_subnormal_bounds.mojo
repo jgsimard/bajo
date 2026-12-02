@@ -1,7 +1,9 @@
 """Independent integer-oracle regression for finite subnormal owner bounds."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.bounds_fixtures import check_bits
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from std.memory import bitcast
 from bajo.core import AABB, Point3f32
 
@@ -123,7 +125,3 @@ def test_many_groups_precise_build_and_rebuild_preserve_roots_and_storage() rais
         for group in range(len(labels)):
             assert_equal(tree.group_ids[group], labels[group])
             assert_equal(tree.group_roots[group], roots[group])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

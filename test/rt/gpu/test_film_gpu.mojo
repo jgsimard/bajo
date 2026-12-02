@@ -1,9 +1,11 @@
 """GPU complete-sample film clamping agrees with independently sampled CPU paths."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from bajo.rt.render_types import RenderResult
 
 from max.gpu.host import DeviceContext
-from std.testing import TestSuite, assert_almost_equal
+from std.testing import assert_almost_equal
 from bajo.core.color import Color
 from bajo.rt.cpu.rgb import render_wavefront
 from bajo.rt import CpuScene
@@ -93,7 +95,3 @@ def test_gpu_clamps_varying_samples_before_scalar_or_vector_reduction() raises:
                         enqueue_render_gpu[.MIS](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     assert_pixels_close(gpu, expected, atol=1e-5)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

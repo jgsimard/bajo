@@ -1,14 +1,11 @@
 """Packet sampling preserves streams, distributions, UV addressing and masks."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import floor
 from std.memory import bitcast
 from std.random import Random
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import Affine3f32, Point3, Point3f32, Vec3, Vec3f32, Rayf32
 from bajo.core.random import Rng, Sampler
 from bajo.rt.common import path_stage_rng
@@ -586,7 +583,3 @@ def test_packet_bsdf_setup_preserves_draws_for_masks_smooth_metals_and_tir() rai
     comptime for width in [1, 4, 8, 16]:
         _packet_bsdf_draws[.METAL, width]()
         _packet_bsdf_draws[.DIELECTRIC, width]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

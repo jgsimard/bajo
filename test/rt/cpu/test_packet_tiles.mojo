@@ -1,7 +1,9 @@
 """Packet tile aliasing, stable compaction, tails and queue growth."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from layout import TileTensor, Coord, Idx, row_major
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+from std.testing import assert_equal, assert_almost_equal
 from bajo.core import Vec3f32, Point3, Vec3
 from bajo.rt.material_types import SurfaceId
 from bajo.rt.shading_types import SurfaceHit, BsdfSample
@@ -408,7 +410,3 @@ def test_medium_transition_is_width_generic() raises:
         Vec3[.float32, .WORLD, 4](0.0, 0.0, 1.0),
     )
     assert_equal(result, SIMD[.uint32, 4](2, 3, 7, 7))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

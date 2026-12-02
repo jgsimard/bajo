@@ -1,3 +1,5 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.scene_fixtures import (
     _sphere_scene_data,
     _triangle_scene_data,
@@ -7,7 +9,7 @@ from test.rt.scene_fixtures import (
 from test.helpers import assert_vec_equal
 from test.rt.helpers import assert_pixels_close
 
-from std.testing import TestSuite, assert_equal, assert_raises, assert_true
+from std.testing import assert_equal, assert_raises, assert_true
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 
@@ -950,7 +952,3 @@ def test_gpu_viewer_renders_all_procedural_stress_scenes() raises:
     _assert_nonzero_result(many)
     _assert_nonzero_result(indirect)
     _assert_nonzero_result(difficult)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

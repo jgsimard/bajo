@@ -1,6 +1,8 @@
 """Filtered GPU slabs/spheres must agree with Float64 at boundaries/scales."""
 
-from std.testing import TestSuite, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from bajo.core import AABB, Point3f32, Vec3f32, Rayf32, Vec3
@@ -120,7 +122,3 @@ def test_gpu_filtered_bounds_match_double_precision() raises:
                         <= Float64(radius) * Float64(radius)
                     ),
                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

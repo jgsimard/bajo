@@ -1,9 +1,11 @@
 """Device decoding preserves exact texels across palette and raw images."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+from std.testing import assert_equal, assert_almost_equal
 from bajo.rt.gpu.texture_storage import (
     plan_texture_upload,
     upload_texture_pixels,
@@ -97,7 +99,3 @@ def test_device_palette_and_raw_fallback_recover_texels_and_sample_domains() rai
                             values[base + 9 + channel],
                             bitcast[.uint32](environment[channel]),
                         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

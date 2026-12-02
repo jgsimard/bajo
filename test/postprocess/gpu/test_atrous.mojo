@@ -1,11 +1,9 @@
 """CPU/device parity for sample cascades, reweighting, filtering and reuse."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu.host import DeviceContext
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_raises,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_raises
 from std.memory import bitcast
 from bajo.core.color import Color
 from bajo.gpu.buffers import upload_list
@@ -105,7 +103,3 @@ def test_cpu_gpu_statistics_reweighting_filter_and_input_preservation() raises:
             var wrong = GpuDenoiseGuides(ctx, width + 1, 3)
             with assert_raises():
                 enqueue_atrous_denoise(ctx, device, wrong, gpu)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

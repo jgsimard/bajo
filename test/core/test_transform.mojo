@@ -1,6 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.helpers import assert_vec_equal
 
-from std.testing import TestSuite, assert_almost_equal, assert_true
+from std.testing import assert_almost_equal, assert_true
 
 from bajo.core import (
     Affine3,
@@ -275,7 +277,3 @@ def test_axis_aligned_transform_skip_includes_reflections_and_permutations() rai
     assert_true(not transform.mixes_axes())
     transform.m02 = 0.25
     assert_true(transform.mixes_axes())
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,10 +1,7 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import min
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_true,
-    assert_almost_equal,
-)
+from std.testing import assert_equal, assert_true, assert_almost_equal
 
 from bajo.core import (
     AABB,
@@ -1483,10 +1480,6 @@ def test_segmented_sphere_blases_allow_empty_segments() raises:
         .is_hit()
         .reduce_or()
     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
 
 
 def test_packet_range_simd_keeps_unselected_hit_lanes_and_octants() raises:

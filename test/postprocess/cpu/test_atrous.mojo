@@ -1,8 +1,9 @@
 """Reference stages, sample variance, fireflies, and preserved lighting detail."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.postprocess.atrous_fixtures import flat_guides, sample_fixture
 from std.testing import (
-    TestSuite,
     assert_true,
     assert_equal,
     assert_almost_equal,
@@ -348,7 +349,3 @@ def test_packet_color_stores_preserve_bits_and_tail_guards() raises:
                         bitcast[.uint32](output[pixel][channel]),
                         bitcast[.uint32](expected),
                     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

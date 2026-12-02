@@ -206,6 +206,18 @@ def select_tests(paths):
     return sorted(selected)
 
 
+def registered_test_call(runner, source, file):
+    relative = file.relative_to(ROOT).as_posix()
+    alias = file.relative_to(runner.parent).as_posix()[:-5].replace("/", "_")
+    options = r"(?:,(?:requires_accelerator|skip_if_no_accelerator)=(?:True|False))*,?"
+    pattern = (rf"tests\.run_functions\[{re.escape(alias)}\.TEST_FUNCTIONS{options}\]"
+               rf"\({re.escape(json.dumps(relative))},?\)")
+    match = re.search(pattern, source)
+    if match is None:
+        raise ValueError(f"Test missing from {runner.relative_to(ROOT)}: {relative}")
+    return alias, match
+
+
 def suite_flags(group, files):
     runner = ROOT / "test" / group / "run_tests.mojo"
     if not runner.is_file():
@@ -213,159 +225,31 @@ def suite_flags(group, files):
     source = re.sub(r"\s+", "", runner.read_text())
     flags = ["-D", "BAJO_TEST_FILTERED=1"]
     for file in files:
-        relative = file.relative_to(ROOT).as_posix()
-        module = relative[:-5].replace("/", ".")
-        alias = file.relative_to(runner.parent).as_posix()[:-5].replace("/", "_")
+        alias, _ = registered_test_call(runner, source, file)
+        module = file.relative_to(ROOT).as_posix()[:-5].replace("/", ".")
         if not all(part in source for part in (
             f"import{module}as{alias}",
             f'module_selected["{alias}"]()',
-            f'tests.run("{relative}",{alias}.run_tests[True]',
         )):
-            raise ValueError(f"Test missing from test/{group}/run_tests.mojo: {relative}")
+            raise ValueError(f"Test missing from {runner.relative_to(ROOT)}: {file.relative_to(ROOT)}")
         flags.extend(["-D", f"BAJO_TEST_{alias}=1"])
     return runner, flags
 
 
-def explicit_test_registration(path):
-    """Recognize the standard discovery entry point; otherwise keep its code."""
-    try:
-        info = path.stat()
-        _, tokens = module_tokens(path, info.st_mtime_ns, info.st_size)
-    except (tokenize.TokenError, IndentationError, UnicodeError):
-        return None
-    if any(token.type == tokenize.ERRORTOKEN or token.string == "`" for token in tokens):
-        return None
-    ignored = {tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE,
-               tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER}
-    words = [token for token in tokens if token.type not in ignored]
-    # Conditional declarations, decorators and nested test functions can change
-    # what reflection discovers. Let those modules register themselves.
-    for index, token in enumerate(words):
-        if token.start[1] == 0 and (
-            token.string in {"@", "if"}
-            or (token.string == "comptime" and index + 1 < len(words)
-                and words[index + 1].string == "if")
-        ):
-            return None
-        if token.start[1] == 0 and index + 1 < len(words):
-            declared = words[index + 1].string
-            if token.string in {"comptime", "var", "alias"} and declared == "(":
-                return None
-            if token.string in {"comptime", "var", "alias", "struct", "class", "trait", "__enum"} and (
-                declared == "TestSuite" or declared.startswith("test_")
-            ):
-                return None
-    sdk_suite = False
-    for index, token in enumerate(tokens):
-        if token.type != tokenize.NAME or token.start[1] != 0:
-            continue
-        if token.string == "TestSuite" or token.string.startswith("test_"):
-            # A module-level alias or assignment could affect discovery.
-            return None
-        if token.string not in {"from", "import"}:
-            continue
-        end = index
-        while end < len(tokens) and tokens[end].type != tokenize.NEWLINE:
-            end += 1
-        statement = [item.string for item in tokens[index:end]
-                     if item.type not in ignored]
-        if "*" in statement:
-            return None
-        if "TestSuite" not in statement:
-            continue
-        if statement[:5] != ["from", "std", ".", "testing", "import"]:
-            return None
-        items = "".join(statement[5:]).strip("()").split(",")
-        if "TestSuite" not in items:
-            return None
-        sdk_suite = True
-    if not sdk_suite:
-        return None
-    names = []
-    seen = set()
-    location = None
-    for index, token in enumerate(words[:-2]):
-        if token.type != tokenize.NAME or token.string != "def":
-            continue
-        name = words[index + 1].string
-        if name.startswith("test_"):
-            if token.start[1] != 0 or name in seen:
-                return None
-            seen.add(name)
-            if words[index + 2].string == "(":
-                if index + 3 >= len(words) or words[index + 3].string != ")":
-                    return None
-                signature = tuple(item.string for item in words[index + 4:index + 8])
-                if signature[:2] != ("raises", ":") and signature != ("raises", "->", "None", ":"):
-                    return None
-                names.append(name)
-        if token.start[1] != 0:
-            continue
-        if name == "TestSuite":
-            return None
-        if name != "run_tests":
-            continue
-        if location is not None:
-            return None
-        start = next(i for i, item in enumerate(tokens) if item is token)
-        end = start
-        while end < len(tokens) and tokens[end].type != tokenize.NEWLINE:
-            end += 1
-        header = "".join(item.string for item in tokens[start:end]
-                         if item.type not in ignored)
-        match = re.fullmatch(r"defrun_tests\[([A-Za-z_]\w*):Bool(?:=True)?\]\(\)raises:", header)
-        if match is None or match[1] in {"TestSuite", "__functions_in_module"}:
-            return None
-        end += 1
-        while end < len(tokens) and tokens[end].type in {tokenize.COMMENT, tokenize.NL}:
-            end += 1
-        if end == len(tokens) or tokens[end].type != tokenize.INDENT:
-            return None
-        depth, body = 1, []
-        end += 1
-        while end < len(tokens) and depth:
-            item = tokens[end]
-            if item.type == tokenize.INDENT:
-                depth += 1
-            elif item.type == tokenize.DEDENT:
-                depth -= 1
-            if depth and item.type not in ignored:
-                body.append(item)
-            end += 1
-        if "".join(item.string for item in body) != "TestSuite.discover_tests[__functions_in_module()]().run()":
-            return None
-        location = body[0].start
-    return (names, location) if names and location else None
-
-
 def selected_runner_source(registered_runner, files):
-    # Compile only selected imports. Importing a module resolves declarations
-    # even when its test call is disabled with a compile-time filter.
-    registered_source = registered_runner.read_text()
-    ordered = sorted(files, key=lambda file: registered_source.index(file.relative_to(ROOT).as_posix()))
-    registrations = [explicit_test_registration(file) for file in ordered]
+    # Import only selected modules; let Mojo discover their exported functions.
+    source = re.sub(r"\s+", "", registered_runner.read_text())
+    registrations = [(*registered_test_call(registered_runner, source, file), file)
+                     for file in files]
+    registrations.sort(key=lambda item: item[1].start())
     lines = ["from test.runner import TestRunner", ""]
-    if any(registrations):
-        lines.extend(["from std.testing import TestSuite",
-                      "from std.reflection import SourceLocation", ""])
-    for index, file in enumerate(ordered):
+    for index, (_, _, file) in enumerate(registrations):
         module = file.relative_to(ROOT).as_posix()[:-5].replace("/", ".")
         lines.append(f"import {module} as selected_{index}")
-    for index, (file, registration) in enumerate(zip(ordered, registrations)):
-        if registration is None:
-            continue
-        names, (line, column) = registration
-        lines.extend(["", f"def run_selected_{index}() raises:",
-                      f"    var suite = TestSuite(location=SourceLocation({line}, {column + 1}, {json.dumps(str(file), ensure_ascii=False)}))"])
-        for name in names:
-            lines.append(f"    suite.test[selected_{index}.{name}]()")
-        lines.append("    suite^.run()")
     lines.extend(["", "def main() raises:", "    var tests = TestRunner()"])
-    for index, file in enumerate(ordered):
-        relative = file.relative_to(ROOT).as_posix()
-        entry = (f"run_selected_{index}" if registrations[index] is not None
-                 else f"selected_{index}.run_tests[True]")
-        lines.append(f'    tests.run("{relative}", {entry})')
+    for index, (alias, call, _) in enumerate(registrations):
+        selected = call[0].replace(f"{alias}.TEST_FUNCTIONS", f"selected_{index}.TEST_FUNCTIONS")
+        lines.append(f"    {selected}")
     lines.append("    tests^.finish()")
     return "\n".join(lines) + "\n"
 

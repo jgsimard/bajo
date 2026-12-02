@@ -13,33 +13,27 @@ import test.sort.gpu.test_sort_contracts as gpu_test_sort_contracts
 def main() raises:
     var tests = TestRunner()
     comptime if module_selected["cpu_test_validation"]():
-        tests.run(
-            "test/sort/cpu/test_validation.mojo",
-            cpu_test_validation.run_tests[True],
+        tests.run_functions[cpu_test_validation.TEST_FUNCTIONS](
+            "test/sort/cpu/test_validation.mojo"
         )
     comptime if module_selected["gpu_test_bitonic_sort"]():
-        tests.run(
-            "test/sort/gpu/test_bitonic_sort.mojo",
-            gpu_test_bitonic_sort.run_tests[True],
+        tests.run_functions[gpu_test_bitonic_sort.TEST_FUNCTIONS](
+            "test/sort/gpu/test_bitonic_sort.mojo"
         )
     comptime if module_selected["gpu_test_decoupled_fallback"]():
-        tests.run(
-            "test/sort/gpu/test_decoupled_fallback.mojo",
-            gpu_test_decoupled_fallback.run_tests[True],
+        tests.run_functions[gpu_test_decoupled_fallback.TEST_FUNCTIONS](
+            "test/sort/gpu/test_decoupled_fallback.mojo"
         )
     comptime if module_selected["gpu_test_onesweep"]():
-        tests.run(
-            "test/sort/gpu/test_onesweep.mojo",
-            gpu_test_onesweep.run_tests[True],
+        tests.run_functions[gpu_test_onesweep.TEST_FUNCTIONS](
+            "test/sort/gpu/test_onesweep.mojo"
         )
     comptime if module_selected["gpu_test_radix_sort"]():
-        tests.run(
-            "test/sort/gpu/test_radix_sort.mojo",
-            gpu_test_radix_sort.run_tests[True],
+        tests.run_functions[gpu_test_radix_sort.TEST_FUNCTIONS](
+            "test/sort/gpu/test_radix_sort.mojo"
         )
     comptime if module_selected["gpu_test_sort_contracts"]():
-        tests.run(
-            "test/sort/gpu/test_sort_contracts.mojo",
-            gpu_test_sort_contracts.run_tests[True],
+        tests.run_functions[gpu_test_sort_contracts.TEST_FUNCTIONS](
+            "test/sort/gpu/test_sort_contracts.mojo"
         )
     tests^.finish()

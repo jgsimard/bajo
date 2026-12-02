@@ -1,9 +1,10 @@
 """Spectral authoring, physical sensors and complete CPU transport."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.builtin.globals import global_constant
 from std.math import abs
 from std.testing import (
-    TestSuite,
     assert_equal,
     assert_true,
     assert_almost_equal,
@@ -482,7 +483,3 @@ def test_spectral_nee_and_mis_keep_distinct_weights_across_packet_widths() raise
     # The estimators use different weights for this finite sample sequence.
     # Accidentally routing both policies through MIS must not pass this test.
     assert_true(difference > 1e-4)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

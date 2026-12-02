@@ -1,5 +1,7 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.ffi import OwnedDLHandle
-from std.testing import TestSuite, assert_equal, assert_raises
+from std.testing import assert_equal, assert_raises
 
 from bajo.parser.checksum import adler32, crc32, _crc32_portable
 from bajo.parser.deflate import inflate_raw, inflate_zlib
@@ -227,7 +229,3 @@ def test_raw_rejects_reserved_blocks_and_invalid_stored_lengths() raises:
         _ = inflate_raw([UInt8(7)], output)
     with assert_raises():
         _ = inflate_raw([UInt8(1), 1, 0, 0, 0, 42], output)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,11 +1,8 @@
 """Exact device winding caches follow deformation, failures and graph replay."""
 
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_equal, assert_true
 from std.memory import bitcast
 from std.math import cos, sin, pi
 from max.gpu import global_idx
@@ -469,7 +466,3 @@ def test_large_component_hybrid_graph_and_failed_update() raises:
 
 def test_tiled_component_with_tiny_component_graph_and_failed_update() raises:
     check_component_hybrid_graph_and_failed_update[256]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

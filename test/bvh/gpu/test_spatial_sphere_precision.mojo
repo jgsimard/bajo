@@ -1,5 +1,8 @@
 """Exact GPU sphere sets against exhaustive Float64 triangle projection."""
-from std.testing import TestSuite, assert_equal
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from std.math import sqrt, min
 from std.memory import bitcast
 from max.gpu import global_idx
@@ -244,7 +247,3 @@ def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
         with output.map_to_host() as actual:
             for slot in range(len(expected)):
                 assert_equal(actual[slot], expected[slot])
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

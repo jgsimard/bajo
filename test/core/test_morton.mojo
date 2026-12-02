@@ -1,4 +1,6 @@
-from std.testing import assert_equal, TestSuite
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 
 from bajo.core.morton import (
     expand_bits_2d,
@@ -73,7 +75,3 @@ def test_morton_total_order_key_and_prefix() raises:
         morton_common_prefix(UInt32(0), UInt32(0), UInt32(1), UInt32(0)),
         31,
     )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

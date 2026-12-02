@@ -1,10 +1,12 @@
 """Absorption, film response and textured Crown materials on the GPU."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.gpu.render_helpers import render_and_compare
 
 
 from max.gpu.host import DeviceContext
-from std.testing import TestSuite, assert_true, assert_almost_equal
+from std.testing import assert_true, assert_almost_equal
 from std.math import exp
 from bajo.parser.pbrt import parse_pbrt
 from bajo.parser import AssetLoader
@@ -221,7 +223,3 @@ Shape "plymesh" "string filename" "cube.ply"
             assert_almost_equal(gpu[i].x[0], cpu.pixels[i].x[0], atol=1e-4)
             assert_almost_equal(gpu[i].y[0], cpu.pixels[i].y[0], atol=1e-4)
             assert_almost_equal(gpu[i].z[0], cpu.pixels[i].z[0], atol=1e-4)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

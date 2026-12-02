@@ -1,7 +1,9 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.sort.helpers import _check_sorted_pairs
 from std.math import ceildiv
 from std.memory import stack_allocation
-from std.testing import TestSuite, assert_equal, assert_raises
+from std.testing import assert_equal, assert_raises
 from max.gpu import thread_idx
 
 from max.gpu.sync import barrier
@@ -292,7 +294,3 @@ def test_size_validation() raises:
                 decoupled_fallback_radix_sort_pairs[
                     .uint32, .uint32, BINNING_TPB=512, KEYS_PER_THREAD=9
                 ](ctx, workspace, keys, values, size)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

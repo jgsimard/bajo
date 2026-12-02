@@ -1,6 +1,8 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.sort.helpers import _full_width_key, _check_sorted_pairs
 
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from max.gpu.host import DeviceContext
 
 from bajo.sort.gpu.onesweep import (
@@ -98,7 +100,3 @@ def test_onesweep_empty_and_single_input_preserves_buffers() raises:
         with keys.map_to_host() as host, values.map_to_host() as ids:
             assert_equal(host[0], key)
             assert_equal(ids[0], value)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

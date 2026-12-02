@@ -1,11 +1,12 @@
 """Conductor optics, layered sampling, and mixed-material rendering."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from bajo.rt.material_parameters import CoatedParameters
 
 
 from std.math import pi
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_false,
@@ -267,7 +268,3 @@ def _check_mix_packet[width: SIMDLength]() raises:
 def test_packet_nested_textured_mix_preserves_remapped_random_and_masks() raises:
     comptime for width in [1, 4, 8, 16, 32]:
         _check_mix_packet[width]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

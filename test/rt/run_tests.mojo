@@ -52,209 +52,183 @@ import test.rt.gpu.test_wavefront_contract_gpu as gpu_test_wavefront_contract_gp
 def main() raises:
     var tests = TestRunner()
     comptime if module_selected["cpu_test_rgb"]():
-        tests.run("test/rt/cpu/test_rgb.mojo", cpu_test_rgb.run_tests[True])
+        tests.run_functions[cpu_test_rgb.TEST_FUNCTIONS](
+            "test/rt/cpu/test_rgb.mojo"
+        )
     comptime if module_selected["gpu_test_zsobol_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_zsobol_gpu.mojo",
-            gpu_test_zsobol_gpu.run_tests[True],
+        tests.run_functions[gpu_test_zsobol_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_zsobol_gpu.mojo"
         )
     comptime if module_selected["gpu_test_spectral_transport_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_spectral_transport_gpu.mojo",
-            gpu_test_spectral_transport_gpu.run_tests[True],
+        tests.run_functions[gpu_test_spectral_transport_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_spectral_transport_gpu.mojo"
         )
     comptime if module_selected["gpu_test_spectra_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_spectra_gpu.mojo",
-            gpu_test_spectra_gpu.run_tests[True],
+        tests.run_functions[gpu_test_spectra_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_spectra_gpu.mojo"
         )
     comptime if module_selected["cpu_test_spectral_transport"]():
-        tests.run(
-            "test/rt/cpu/test_spectral_transport.mojo",
-            cpu_test_spectral_transport.run_tests[True],
+        tests.run_functions[cpu_test_spectral_transport.TEST_FUNCTIONS](
+            "test/rt/cpu/test_spectral_transport.mojo"
         )
     comptime if module_selected["cpu_test_spectra"]():
-        tests.run(
-            "test/rt/cpu/test_spectra.mojo", cpu_test_spectra.run_tests[True]
+        tests.run_functions[cpu_test_spectra.TEST_FUNCTIONS](
+            "test/rt/cpu/test_spectra.mojo"
         )
     comptime if module_selected["cpu_test_filter"]():
-        tests.run(
-            "test/rt/cpu/test_filter.mojo", cpu_test_filter.run_tests[True]
+        tests.run_functions[cpu_test_filter.TEST_FUNCTIONS](
+            "test/rt/cpu/test_filter.mojo"
         )
     comptime if module_selected["gpu_test_filter_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_filter_gpu.mojo",
-            gpu_test_filter_gpu.run_tests[True],
+        tests.run_functions[gpu_test_filter_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_filter_gpu.mojo"
         )
     comptime if module_selected["cpu_test_film"]():
-        tests.run("test/rt/cpu/test_film.mojo", cpu_test_film.run_tests[True])
+        tests.run_functions[cpu_test_film.TEST_FUNCTIONS](
+            "test/rt/cpu/test_film.mojo"
+        )
     comptime if module_selected["gpu_test_film_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_film_gpu.mojo", gpu_test_film_gpu.run_tests[True]
+        tests.run_functions[gpu_test_film_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_film_gpu.mojo"
         )
     comptime if module_selected["cpu_test_bmw_materials"]():
-        tests.run(
-            "test/rt/cpu/test_bmw_materials.mojo",
-            cpu_test_bmw_materials.run_tests[True],
+        tests.run_functions[cpu_test_bmw_materials.TEST_FUNCTIONS](
+            "test/rt/cpu/test_bmw_materials.mojo"
         )
     comptime if module_selected["cpu_test_coated_diffuse"]():
-        tests.run(
-            "test/rt/cpu/test_coated_diffuse.mojo",
-            cpu_test_coated_diffuse.run_tests[True],
+        tests.run_functions[cpu_test_coated_diffuse.TEST_FUNCTIONS](
+            "test/rt/cpu/test_coated_diffuse.mojo"
         )
     comptime if module_selected["cpu_test_coated_simd"]():
-        tests.run(
-            "test/rt/cpu/test_coated_simd.mojo",
-            cpu_test_coated_simd.run_tests[True],
+        tests.run_functions[cpu_test_coated_simd.TEST_FUNCTIONS](
+            "test/rt/cpu/test_coated_simd.mojo"
         )
     comptime if module_selected["cpu_test_cpu"]():
-        tests.run("test/rt/cpu/test_cpu.mojo", cpu_test_cpu.run_tests[True])
+        tests.run_functions[cpu_test_cpu.TEST_FUNCTIONS](
+            "test/rt/cpu/test_cpu.mojo"
+        )
     comptime if module_selected["cpu_test_dielectric"]():
-        tests.run(
-            "test/rt/cpu/test_dielectric.mojo",
-            cpu_test_dielectric.run_tests[True],
+        tests.run_functions[cpu_test_dielectric.TEST_FUNCTIONS](
+            "test/rt/cpu/test_dielectric.mojo"
         )
     comptime if module_selected["cpu_test_opacity"]():
-        tests.run(
-            "test/rt/cpu/test_opacity.mojo", cpu_test_opacity.run_tests[True]
+        tests.run_functions[cpu_test_opacity.TEST_FUNCTIONS](
+            "test/rt/cpu/test_opacity.mojo"
         )
     comptime if module_selected["cpu_test_texture_storage"]():
-        tests.run(
-            "test/rt/cpu/test_texture_storage.mojo",
-            cpu_test_texture_storage.run_tests[True],
+        tests.run_functions[cpu_test_texture_storage.TEST_FUNCTIONS](
+            "test/rt/cpu/test_texture_storage.mojo"
         )
     comptime if module_selected["cpu_test_coated_reflectance"]():
-        tests.run(
-            "test/rt/cpu/test_coated_reflectance.mojo",
-            cpu_test_coated_reflectance.run_tests[True],
+        tests.run_functions[cpu_test_coated_reflectance.TEST_FUNCTIONS](
+            "test/rt/cpu/test_coated_reflectance.mojo"
         )
     comptime if module_selected["cpu_test_emissive_bsdf"]():
-        tests.run(
-            "test/rt/cpu/test_emissive_bsdf.mojo",
-            cpu_test_emissive_bsdf.run_tests[True],
+        tests.run_functions[cpu_test_emissive_bsdf.TEST_FUNCTIONS](
+            "test/rt/cpu/test_emissive_bsdf.mojo"
         )
     comptime if module_selected["cpu_test_crown"]():
-        tests.run("test/rt/cpu/test_crown.mojo", cpu_test_crown.run_tests[True])
+        tests.run_functions[cpu_test_crown.TEST_FUNCTIONS](
+            "test/rt/cpu/test_crown.mojo"
+        )
     comptime if module_selected["cpu_test_gpu_material_layout"]():
-        tests.run(
-            "test/rt/cpu/test_gpu_material_layout.mojo",
-            cpu_test_gpu_material_layout.run_tests[True],
+        tests.run_functions[cpu_test_gpu_material_layout.TEST_FUNCTIONS](
+            "test/rt/cpu/test_gpu_material_layout.mojo"
         )
     comptime if module_selected["cpu_test_gpu_path_continuation"]():
-        tests.run(
-            "test/rt/cpu/test_gpu_path_continuation.mojo",
-            cpu_test_gpu_path_continuation.run_tests[True],
+        tests.run_functions[cpu_test_gpu_path_continuation.TEST_FUNCTIONS](
+            "test/rt/cpu/test_gpu_path_continuation.mojo"
         )
     comptime if module_selected["cpu_test_gpu_spectral_state"]():
-        tests.run(
-            "test/rt/cpu/test_gpu_spectral_state.mojo",
-            cpu_test_gpu_spectral_state.run_tests[True],
+        tests.run_functions[cpu_test_gpu_spectral_state.TEST_FUNCTIONS](
+            "test/rt/cpu/test_gpu_spectral_state.mojo"
         )
     comptime if module_selected["cpu_test_instance_shading_simd"]():
-        tests.run(
-            "test/rt/cpu/test_instance_shading_simd.mojo",
-            cpu_test_instance_shading_simd.run_tests[True],
+        tests.run_functions[cpu_test_instance_shading_simd.TEST_FUNCTIONS](
+            "test/rt/cpu/test_instance_shading_simd.mojo"
         )
     comptime if module_selected["cpu_test_packet_inputs"]():
-        tests.run(
-            "test/rt/cpu/test_packet_inputs.mojo",
-            cpu_test_packet_inputs.run_tests[True],
+        tests.run_functions[cpu_test_packet_inputs.TEST_FUNCTIONS](
+            "test/rt/cpu/test_packet_inputs.mojo"
         )
     comptime if module_selected["cpu_test_packet_tiles"]():
-        tests.run(
-            "test/rt/cpu/test_packet_tiles.mojo",
-            cpu_test_packet_tiles.run_tests[True],
+        tests.run_functions[cpu_test_packet_tiles.TEST_FUNCTIONS](
+            "test/rt/cpu/test_packet_tiles.mojo"
         )
     comptime if module_selected["cpu_test_sampling_simd"]():
-        tests.run(
-            "test/rt/cpu/test_sampling_simd.mojo",
-            cpu_test_sampling_simd.run_tests[True],
+        tests.run_functions[cpu_test_sampling_simd.TEST_FUNCTIONS](
+            "test/rt/cpu/test_sampling_simd.mojo"
         )
     comptime if module_selected["cpu_test_scene_preparation"]():
-        tests.run(
-            "test/rt/cpu/test_scene_preparation.mojo",
-            cpu_test_scene_preparation.run_tests[True],
+        tests.run_functions[cpu_test_scene_preparation.TEST_FUNCTIONS](
+            "test/rt/cpu/test_scene_preparation.mojo"
         )
     comptime if module_selected["cpu_test_scene_shapes"]():
-        tests.run(
-            "test/rt/cpu/test_scene_shapes.mojo",
-            cpu_test_scene_shapes.run_tests[True],
+        tests.run_functions[cpu_test_scene_shapes.TEST_FUNCTIONS](
+            "test/rt/cpu/test_scene_shapes.mojo"
         )
     comptime if module_selected["cpu_test_wavefront_contract"]():
-        tests.run(
-            "test/rt/cpu/test_wavefront_contract.mojo",
-            cpu_test_wavefront_contract.run_tests[True],
+        tests.run_functions[cpu_test_wavefront_contract.TEST_FUNCTIONS](
+            "test/rt/cpu/test_wavefront_contract.mojo"
         )
     comptime if module_selected["gpu_test_opacity_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_opacity_gpu.mojo",
-            gpu_test_opacity_gpu.run_tests[True],
+        tests.run_functions[gpu_test_opacity_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_opacity_gpu.mojo"
         )
     comptime if module_selected["gpu_test_texture_storage_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_texture_storage_gpu.mojo",
-            gpu_test_texture_storage_gpu.run_tests[True],
+        tests.run_functions[gpu_test_texture_storage_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_texture_storage_gpu.mojo"
         )
     comptime if module_selected["gpu_test_emissive_bsdf_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_emissive_bsdf_gpu.mojo",
-            gpu_test_emissive_bsdf_gpu.run_tests[True],
+        tests.run_functions[gpu_test_emissive_bsdf_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_emissive_bsdf_gpu.mojo"
         )
     comptime if module_selected["gpu_test_bistro_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_bistro_gpu.mojo",
-            gpu_test_bistro_gpu.run_tests[True],
+        tests.run_functions[gpu_test_bistro_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_bistro_gpu.mojo"
         )
     comptime if module_selected["gpu_test_bmw_materials_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_bmw_materials_gpu.mojo",
-            gpu_test_bmw_materials_gpu.run_tests[True],
+        tests.run_functions[gpu_test_bmw_materials_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_bmw_materials_gpu.mojo"
         )
     comptime if module_selected["gpu_test_coated_shading_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_coated_shading_gpu.mojo",
-            gpu_test_coated_shading_gpu.run_tests[True],
+        tests.run_functions[gpu_test_coated_shading_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_coated_shading_gpu.mojo"
         )
     comptime if module_selected["gpu_test_crown_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_crown_gpu.mojo",
-            gpu_test_crown_gpu.run_tests[True],
+        tests.run_functions[gpu_test_crown_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_crown_gpu.mojo"
         )
     comptime if module_selected["gpu_test_cwbvh_call_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_cwbvh_call_gpu.mojo",
-            gpu_test_cwbvh_call_gpu.run_tests[True],
+        tests.run_functions[gpu_test_cwbvh_call_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_cwbvh_call_gpu.mojo"
         )
     comptime if module_selected["gpu_test_delta_metal_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_delta_metal_gpu.mojo",
-            gpu_test_delta_metal_gpu.run_tests[True],
+        tests.run_functions[gpu_test_delta_metal_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_delta_metal_gpu.mojo"
         )
     comptime if module_selected["gpu_test_gpu"]():
-        tests.run("test/rt/gpu/test_gpu.mojo", gpu_test_gpu.run_tests[True])
+        tests.run_functions[gpu_test_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_gpu.mojo"
+        )
     comptime if module_selected["gpu_test_primary_launch_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_primary_launch_gpu.mojo",
-            gpu_test_primary_launch_gpu.run_tests[True],
+        tests.run_functions[gpu_test_primary_launch_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_primary_launch_gpu.mojo"
         )
     comptime if module_selected["gpu_test_ray_order_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_ray_order_gpu.mojo",
-            gpu_test_ray_order_gpu.run_tests[True],
+        tests.run_functions[gpu_test_ray_order_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_ray_order_gpu.mojo"
         )
     comptime if module_selected["gpu_test_target_capacity_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_target_capacity_gpu.mojo",
-            gpu_test_target_capacity_gpu.run_tests[True],
+        tests.run_functions[gpu_test_target_capacity_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_target_capacity_gpu.mojo"
         )
     comptime if module_selected["gpu_test_wavefront_contract_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_wavefront_contract_gpu.mojo",
-            gpu_test_wavefront_contract_gpu.run_tests[True],
+        tests.run_functions[gpu_test_wavefront_contract_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_wavefront_contract_gpu.mojo"
         )
     comptime if module_selected["gpu_test_launch_gpu"]():
-        tests.run(
-            "test/rt/gpu/test_launch_gpu.mojo",
-            gpu_test_launch_gpu.run_tests[True],
+        tests.run_functions[gpu_test_launch_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_launch_gpu.mojo"
         )
     tests^.finish()

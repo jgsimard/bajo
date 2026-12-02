@@ -1,7 +1,9 @@
 """Exhaustive subtree geometry and membership across construction strategies."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.construction_fixtures import check_forest
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from std.math import max
 from bajo.core import AABB, Point3f32
 from bajo.bvh.spatial import SpatialBoundsBvh
@@ -179,7 +181,3 @@ def test_many_sparse_groups_preserve_membership_and_morton_order() raises:
                     assert_equal(tree.nodes[cursor * 2 + 1], id)
                     cursor += 1
                 assert_equal(cursor, end)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

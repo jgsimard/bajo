@@ -1,13 +1,10 @@
 """Guide rays respect alpha and shading maps without consuming camera samples."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.postprocess.guide_fixtures import cutout_world
 from std.math import abs
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import Point3W, Vec3W
 from bajo.core.camera import Camera
 
@@ -92,7 +89,3 @@ def test_packet_guides_match_scalar_with_cutouts_background_and_partial_tails() 
     )
     comptime for width in [4, 8, 16, 32]:
         _check_packet_guides[width](world, camera)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

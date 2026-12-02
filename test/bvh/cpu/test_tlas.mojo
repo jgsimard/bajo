@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_true, assert_almost_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_true, assert_almost_equal
 from std.memory import bitcast
 
 from bajo.bvh.constants import PrimitiveKind
@@ -547,7 +549,3 @@ def test_parallel_tlas_refit_matches_serial() raises:
                     actual.tree.nodes[i].aabb._max.z[lane],
                     expected.tree.nodes[i].aabb._max.z[lane],
                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

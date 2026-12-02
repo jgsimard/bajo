@@ -1,12 +1,9 @@
 """Dielectric transport: exact Fresnel, radiance scaling and rough lobes."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import abs, sqrt
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_true,
-)
+from std.testing import assert_almost_equal, assert_equal, assert_true
 from bajo.core import Vec3f32, normalize
 from bajo.core.optics import fresnel_dielectric
 from bajo.rt.material_types import SurfaceStore, ImageTexture
@@ -185,7 +182,3 @@ def test_bilinear_normal_texture_centers_edges_and_wrapping() raises:
         assert_almost_equal(
             packet.x[lane], image.sample_bilinear(us[lane], vs[lane]).x[0]
         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

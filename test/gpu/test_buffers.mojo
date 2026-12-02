@@ -1,8 +1,10 @@
 """Retained buffer copies preserve bits and reject size changes atomically."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
-from std.testing import TestSuite, assert_equal, assert_raises
+from std.testing import assert_equal, assert_raises
 from bajo.gpu.buffers import copy_to_device, upload_list
 
 
@@ -39,7 +41,3 @@ def test_empty_buffer_copy() raises:
         ctx.synchronize()
         copy_to_device(buffer, values)
         assert_equal(len(buffer), 0)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

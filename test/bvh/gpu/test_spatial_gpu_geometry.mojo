@@ -1,6 +1,8 @@
 """Filtered GPU geometry agrees with robust geometry across regions and scales."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from std.math import abs, max
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -153,7 +155,3 @@ def test_gpu_geometry_filters_regions_skinny_faces_and_scales() raises:
                     )
         assert_true(classified > 100)
         assert_true(certified_hits > 10)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

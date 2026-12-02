@@ -1,9 +1,11 @@
 """Shared launches preserve encoded device layouts and zero-sized slots."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from bajo.rt.gpu.launch import enqueue_rt_function
 
 
@@ -81,7 +83,3 @@ def test_shared_gpu_launch_preserves_encoded_layout_and_zero_size_slots() raises
                 var a = first.low ^ first.high ^ UInt32(37) ^ UInt32(index)
                 var b = second.low ^ second.high ^ UInt32(53) ^ UInt32(index)
                 assert_equal(values[index], a + b)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,5 +1,7 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.gpu.bounds_query_fixtures import _query_kernel
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from std.memory import bitcast
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
@@ -189,7 +191,3 @@ def test_gpu_empty_invalid_queries_and_failed_updates() raises:
         with valid_output.map_to_host() as data:
             assert_equal(data[0], UInt32(1))
             assert_equal(data[1], UInt32(1))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

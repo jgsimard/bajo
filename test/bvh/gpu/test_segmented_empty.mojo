@@ -1,7 +1,9 @@
 """Empty-segment coverage for packed GPU BLAS construction and traversal."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import abs
-from std.testing import TestSuite, assert_equal, assert_true
+from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from bajo.core.camera import Camera
@@ -248,7 +250,3 @@ def test_nonempty_segments_use_exact_consecutive_storage() raises:
         _assert_exact_storage(
             compressed, CWBVH_NODE_WORDS, CWBVH_TRIANGLE_WORDS
         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

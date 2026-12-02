@@ -1,5 +1,8 @@
 """Large transactional mesh refits compared with the independent CPU forest."""
-from std.testing import TestSuite, assert_equal
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from std.math import nan
 from max.gpu.host import DeviceContext
 from bajo.core import Point3f32
@@ -104,8 +107,3 @@ def test_parallel_mesh_refit_uneven_groups_and_rejected_unused_vertex() raises:
 
 def test_parallel_mesh_rebuild_uneven_groups_and_rejected_unused_vertex() raises:
     _check[256, 4097, True]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    var suite = TestSuite.discover_tests[__functions_in_module()]()
-    suite^.run()

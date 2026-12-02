@@ -1,5 +1,7 @@
 """GPU furthest pruning against exhaustive Float64 vertex scans."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.gpu.point_query_fixtures import (
     run_point_queries,
     point_precision_scales,
@@ -7,7 +9,7 @@ from test.bvh.gpu.point_query_fixtures import (
     assert_point_result,
 )
 
-from std.testing import TestSuite, assert_equal
+from std.testing import assert_equal
 from std.math import sqrt
 from std.memory import bitcast
 
@@ -143,7 +145,3 @@ def test_furthest_inclusive_unit_cutoff_and_equal_vertex_ties() raises:
             assert_equal(actual[lane * 8 + 3], Float64(0.0))
             assert_equal(actual[lane * 8 + 4], Float64(1.0))
             assert_equal(actual[lane * 8 + 5], Float64(-1.0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

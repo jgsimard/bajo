@@ -1,13 +1,10 @@
 """Exact closed-component pruning against unpruned winding accumulation."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.bvh.winding_fixtures import append_tetra
 
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from std.memory import bitcast
 from bajo.core import Point3f32, Vec3f32, AABB
 from bajo.bvh.spatial import SpatialMesh, MeshQueryView
@@ -399,7 +396,3 @@ def test_large_closed_refit_matches_serial_bounds_and_packing_bits() raises:
         _assert_float_bits_equal(
             mesh.winding.bvh.bounds, serial.winding.bvh.bounds
         )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

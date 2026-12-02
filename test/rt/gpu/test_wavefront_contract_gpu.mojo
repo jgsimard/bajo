@@ -1,6 +1,8 @@
 """Diagnostic coverage for the GPU field-major wavefront ABI."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceContext
 
 from bajo.core import Point3f32, Rayf32, Vec3f32
@@ -188,7 +190,3 @@ def test_gpu_wavefront_contract_atomic_roundtrip() raises:
             assert_equal(counters[WAVE_COUNTER.NEXT], UInt32(0))
             assert_equal(counters[WAVE_COUNTER.SHADE], UInt32(0))
             assert_equal(counters[WAVE_COUNTER.STATUS], WAVE_STATUS.OK)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

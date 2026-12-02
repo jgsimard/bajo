@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from bajo.bvh.spatial import SpatialBoundsBvh
 from bajo.core import AABB, Point3f32, Vec3f32, Rayf32
 
@@ -201,7 +203,3 @@ def test_group_mismatch_and_update_count_fail_atomically() raises:
     var index = UInt32(99)
     assert_true(query.next(index))
     assert_equal(index, UInt32(0))
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,9 +1,6 @@
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_raises,
-    assert_true,
-)
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_almost_equal, assert_raises, assert_true
 
 from bajo.parser.asset_loader import MemoryAssetLoader
 from bajo.core import Frame
@@ -830,7 +827,3 @@ def test_bulk_simd_scanning_preserves_long_faces_comments_and_line_endings() rai
             "simd.obj", StringSpan(text), loader, workers, 127
         )
         _assert_mesh_equal(actual, expected)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,4 +1,6 @@
-from std.testing import TestSuite, assert_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal
 from bajo.core import AABB, Point3f32, Vec3f32, Rayf32
 from bajo.bvh.spatial import (
     SpatialBoundsBvh,
@@ -197,7 +199,3 @@ def test_packet_batches_match_scalar_for_widths_groups_tails_and_updates() raise
             tree.refit(boxes)
         elif phase == 1:
             tree.rebuild(boxes)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

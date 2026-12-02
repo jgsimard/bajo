@@ -1,13 +1,10 @@
 """Absorption transport and textured material parity for CPU/GPU adapters."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import exp
 from std.memory import bitcast
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_almost_equal,
-    assert_true,
-)
+from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core.camera import Camera
 from bajo.core import Point3f32, Vec3f32, dot
 from bajo.rt.cpu.rgb import render_wavefront
@@ -214,7 +211,3 @@ def test_gpu_medium_queue_roundtrip() raises:
     assert_equal(loaded.medium_id, UInt32(2))
     assert_equal(loaded.tx, Float32(0.8))
     assert_equal(loaded.delta, False)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

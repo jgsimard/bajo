@@ -1,13 +1,9 @@
 """Scene-sized target allocation preserves explicit bounds and pixel alignment."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.memory import bitcast
-from std.testing import (
-    TestSuite,
-    assert_equal,
-    assert_true,
-    assert_false,
-    assert_raises,
-)
+from std.testing import assert_equal, assert_true, assert_false, assert_raises
 from max.gpu.host import DeviceContext
 from bajo.rt.gpu.rgb import (
     GpuRtPreparedRenderer,
@@ -493,7 +489,3 @@ def test_gpu_unused_geometry_formats_preserve_pixels() raises:
     _assert_unused_geometry_formats[.TRIANGLES](_triangle_scene_data())
     var instances = _textured_instance_world()
     _assert_unused_geometry_formats[.INSTANCES](instances.scene_data())
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

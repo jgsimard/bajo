@@ -1,6 +1,9 @@
 """Large static MIS queues preserve radiance through the traversal call boundary."""
+
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from std.math import max
-from std.testing import TestSuite, assert_true, assert_equal
+from std.testing import assert_true, assert_equal
 from max.gpu.host import DeviceContext
 from bajo.core.aabb import compute_bounds
 from bajo.rt import Camera, Color, RenderSettings, SceneBuilder
@@ -53,7 +56,3 @@ def test_static_mis_call_boundary_lambertian() raises:
 
 def test_static_mis_call_boundary_coated() raises:
     _check(True)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

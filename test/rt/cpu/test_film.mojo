@@ -1,5 +1,7 @@
 """Complete-sample sensor clamping, film parsing, and ordered CPU reduction."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.film_fixtures import (
     make_film_path,
     make_varying_film_world,
@@ -9,7 +11,6 @@ from test.rt.film_fixtures import (
 from std.memory import bitcast
 from std.math import abs
 from std.testing import (
-    TestSuite,
     assert_almost_equal,
     assert_equal,
     assert_true,
@@ -172,7 +173,3 @@ def test_varying_samples_are_clamped_before_pixel_average_and_survive_batching()
                 settings, camera, world
             )
             assert_pixels_close(result.pixels, expected, atol=1e-5)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

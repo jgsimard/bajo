@@ -1,9 +1,11 @@
 """Device spectral tables, wavelength PDFs, and physical CIE film conversion."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.builtin.globals import global_constant
-from std.testing import TestSuite, assert_almost_equal, assert_equal
+from std.testing import assert_almost_equal, assert_equal
 from bajo.core.vec import Vec3
 from bajo.core.rgb_spectrum import RgbSpectrumTable, RgbSpectrumView
 from bajo.core.sampled_spectrum import (
@@ -301,7 +303,3 @@ def test_gpu_scene_preparation_binds_original_optical_curves_and_material_ids() 
                             values[index * 4 + channel], expected, atol=1e-6
                         )
         _ = scene^
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

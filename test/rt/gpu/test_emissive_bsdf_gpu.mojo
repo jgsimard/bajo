@@ -1,10 +1,12 @@
 """Area emitters retain their BSDF and sidedness in GPU path transport."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.gpu.render_helpers import render_and_compare, render_gpu_pixels
 
 
 from max.gpu.host import DeviceContext
-from std.testing import TestSuite, assert_almost_equal, assert_true
+from std.testing import assert_almost_equal, assert_true
 from bajo.rt.cpu.rgb import render_wavefront
 from bajo.rt import CpuScene, Color
 from bajo.rt.material_types import Integrator
@@ -198,7 +200,3 @@ def test_gpu_depth_limits_preserve_terminal_emission_without_scattering() raises
                                 assert_almost_equal(
                                     pixel[channel], expected[channel], atol=1e-6
                                 )
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,6 +1,8 @@
 """A trace grid cap must not omit primary samples."""
 
-from std.testing import TestSuite, assert_equal, assert_almost_equal
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_almost_equal
 from max.gpu.host import DeviceContext
 
 from bajo.bvh.gpu.utils import upload_list
@@ -85,7 +87,3 @@ def test_gpu_capped_mis_coated_instance_matches_uncapped() raises:
         )
         var actual = download_gpu_pixels(ctx, capped)
         assert_equal(actual, expected)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

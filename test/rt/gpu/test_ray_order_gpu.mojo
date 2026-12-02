@@ -1,6 +1,8 @@
 """Queue ordering preserves records, indices, partial warps and chunk invariance."""
 
-from std.testing import TestSuite, assert_equal, assert_true
+comptime TEST_FUNCTIONS = __functions_in_module()
+
+from std.testing import assert_equal, assert_true
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from bajo.rt.gpu.rgb import (
@@ -349,7 +351,3 @@ def _assert_grouped_lighting_render[integrator: Integrator]() raises:
 
 def test_gpu_mis_grouped_coatings_and_mixed_lights_match_unordered_chunks() raises:
     _assert_grouped_lighting_render[.MIS]()
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

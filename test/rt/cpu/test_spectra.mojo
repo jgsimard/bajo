@@ -1,16 +1,13 @@
 """Four-wavelength primitives and original-table spectral reconstruction."""
 
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.rt.spectral_fixtures import reference_wavelengths, optical_scene
 
 from std.builtin.globals import global_constant
 from std.memory import bitcast
 from std.math import floor
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_true,
-)
+from std.testing import assert_almost_equal, assert_equal, assert_true
 from bajo.core.color import Color
 from bajo.core.vec import Vec3
 from bajo.core.cie_data import CIE_XYZ
@@ -715,7 +712,3 @@ def test_spectral_source_packets_preserve_mixed_products_roles_and_masks() raise
     _ = packed^
     _ = table^
     _ = rgb^
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

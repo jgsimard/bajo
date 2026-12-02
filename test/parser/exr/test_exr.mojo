@@ -1,3 +1,5 @@
+comptime TEST_FUNCTIONS = __functions_in_module()
+
 from test.parser.fixtures import (
     append_u32_le as _append_u32,
     append_f32_le as _append_f32,
@@ -6,12 +8,7 @@ from test.parser.fixtures import (
 from std.memory import bitcast
 from std.ffi import OwnedDLHandle
 from std.sys import simd_width_of
-from std.testing import (
-    TestSuite,
-    assert_almost_equal,
-    assert_equal,
-    assert_raises,
-)
+from std.testing import assert_almost_equal, assert_equal, assert_raises
 
 from bajo.parser.exr import (
     parse_exr,
@@ -420,7 +417,3 @@ def test_simd_rejects_nonfinite_values_in_vectors_and_tails() raises:
             bytes[2 * position + 1] = UInt8(bits >> UInt16(8))
             with assert_raises():
                 _decode_channel[1](bytes, output, 2, width)
-
-
-def run_tests[_discovery: Bool = True]() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()

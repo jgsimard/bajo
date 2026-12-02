@@ -197,7 +197,7 @@ def select_tests(paths):
         if not path.exists():
             raise ValueError(f"Test path does not exist: {name}")
         for file in ([path] if path.is_file() else path.rglob("test_*")):
-            if file.name.startswith("test_") and file.suffix in (".mojo", ".py"):
+            if file.name.startswith("test_") and file.suffix == ".mojo":
                 if not file.is_relative_to(ROOT / "test"):
                     raise ValueError(f"Test must be inside {ROOT / 'test'}: {file}")
                 selected.add(file)
@@ -489,9 +489,8 @@ def main():
         files = select_tests(args.paths)
         groups = {}
         for file in files:
-            if file.suffix == ".mojo":
-                group = file.relative_to(ROOT / "test").parts[0]
-                groups.setdefault(group, []).append(file)
+            group = file.relative_to(ROOT / "test").parts[0]
+            groups.setdefault(group, []).append(file)
         built = []
         failed = False
         if groups:
@@ -542,10 +541,6 @@ def main():
             for group, executable in sorted(built):
                 print(f"Running Mojo tests in: test/{group}", flush=True)
                 failed |= run_mojo_tests(executable, verbose=args.verbose) != 0
-            for file in files:
-                if file.suffix == ".py":
-                    print(f"Running: {file.relative_to(ROOT)}", flush=True)
-                    failed |= subprocess.run([sys.executable, str(file)], cwd=ROOT).returncode != 0
         return int(failed)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)

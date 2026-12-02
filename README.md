@@ -68,7 +68,7 @@ pixi run viewer_scene --scene cornell --prepare-cpu
 ## Tests
 
 ```bash
-pixi run test_host                 # CPU and Python tests
+pixi run test_host                 # CPU tests
 pixi run test_gpu                  # GPU tests
 pixi run test                      # all tests; requires an accelerator
 pixi run test --cold               # cold compile, then run all tests

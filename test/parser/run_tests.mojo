@@ -11,6 +11,7 @@ import test.parser.pbrt.test_pbrt as pbrt_test_pbrt
 import test.parser.ply.test_ply as ply_test_ply
 import test.parser.png.test_png as png_test_png
 import test.parser.test_deflate as test_deflate
+import test.parser.test_deflate_interop as test_deflate_interop
 
 
 def main() raises:
@@ -42,4 +43,9 @@ def main() raises:
         tests.run("test/parser/png/test_png.mojo", png_test_png.run_tests[True])
     comptime if module_selected["test_deflate"]():
         tests.run("test/parser/test_deflate.mojo", test_deflate.run_tests[True])
+    comptime if module_selected["test_deflate_interop"]():
+        tests.run(
+            "test/parser/test_deflate_interop.mojo",
+            test_deflate_interop.run_tests[True],
+        )
     tests^.finish()

@@ -41,7 +41,7 @@ def load_spectral_material[
     var spectral = scene.spectral.value()
     var spectra = spectral.sources
     var rgb: Color
-    var texture = NO_TEXTURE
+    var texture: UInt32
     var source: UInt32
     var base = CoatedParameters[1]()
     var texture_descs = scene.texture_descs

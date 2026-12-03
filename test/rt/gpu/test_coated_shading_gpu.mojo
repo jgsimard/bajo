@@ -6,6 +6,7 @@ from std.testing import assert_equal, assert_almost_equal, assert_true
 from max.gpu.host import DeviceContext
 
 from bajo.core.random import Sampler
+from bajo.core.texture_filter import TextureSampling
 from bajo.core import Vec3f32
 from bajo.rt.material_parameters import CoatedParameters
 from bajo.rt.coated_diffuse import _sample_coated_diffuse
@@ -23,7 +24,9 @@ from test.rt.scene_fixtures import _camera, _textured_instance_world
 
 
 def test_gpu_coated_instance_uvs_are_chunk_invariant() raises:
-    var world = _textured_instance_world[True]()
+    # Keep texels distinct for the UV checks below; bilinear filtering blends
+    # their colors even when the deferred queue preserves UVs correctly.
+    var world = _textured_instance_world[True](TextureSampling(.point))
     var settings = RenderSettings(8, 5, 8, UInt64(607), 6, Sampler.OWEN_SOBOL)
     var camera = _camera()
     with DeviceContext() as ctx:

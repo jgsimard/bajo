@@ -5,6 +5,7 @@ from bajo.core.aabb import compute_bounds
 from bajo.core import Affine3f32, Point3f32, Vec3f32
 from bajo.rt.cpu import CpuScene
 from bajo.core.color import Color
+from bajo.core.texture_filter import TextureSampling
 from bajo.rt.material_types import ImageTexture, SurfaceId
 from bajo.rt.scene_data import SceneBuilder, SceneData
 
@@ -43,7 +44,9 @@ def _triangle_scene_data() raises -> SceneData:
     return builder^.finish()
 
 
-def _textured_instance_world[coated: Bool = False]() raises -> CpuScene[16, 16]:
+def _textured_instance_world[
+    coated: Bool = False
+](sampling: TextureSampling = TextureSampling()) raises -> CpuScene[16, 16]:
     var builder = SceneBuilder()
     var pixels: List[Float32] = [
         0.9,
@@ -60,7 +63,7 @@ def _textured_instance_world[coated: Bool = False]() raises -> CpuScene[16, 16]:
         0.1,
     ]
     var texture_idx = builder.surfaces.add_image_texture(
-        ImageTexture(2, 2, pixels^)
+        ImageTexture(2, 2, pixels^, sampling=sampling)
     )
     var matte: SurfaceId[1]
     comptime if coated:

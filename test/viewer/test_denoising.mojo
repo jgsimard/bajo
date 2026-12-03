@@ -4,12 +4,67 @@ comptime TEST_FUNCTIONS = __functions_in_module()
 
 from std.testing import assert_equal, assert_true, assert_false
 from std.memory import bitcast
+from std.tempfile import TemporaryDirectory
+from bajo.parser.exr import read_exr
 from bajo.viewer.core import ViewerScene
 from bajo.viewer.scenes import load_viewer_scene
 from bajo.viewer.worker import CpuRenderWorker
 from bajo.viewer.accumulation import FrameAccumulator
 from bajo.viewer.native import denoise_button_rect
 from test.viewer.worker_fixtures import _wait
+
+
+def test_worker_exports_linear_accumulation_without_resetting_or_encoding_pixels() raises:
+    with TemporaryDirectory() as directory:
+        var scene = ViewerScene(load_viewer_scene(1))
+        var camera = scene.state.camera
+        var settings = scene.state.settings.copy()
+        settings.image_width = 5
+        settings.image_height = 3
+        settings.samples_per_pixel = 2
+        settings.sample_sequence_length = 8
+        settings.max_depth = 2
+        var worker = CpuRenderWorker(scene^)
+        worker.submit_preview(camera, settings, 4, 2, 0, True, False, False, 0)
+        _wait(worker)
+        assert_equal(worker.state[].error, String(""))
+        _ = worker.state[].result.take()
+        var expected = worker.state[].cpu_preview.value().linear_pixels()
+        var sums = Int(worker.state[].cpu_preview.value().sums.unsafe_ptr())
+        worker.acknowledge()
+        var path = directory + "/preview.exr"
+        worker.submit_export(path, 4, 0)
+        _wait(worker)
+        assert_equal(worker.state[].error, String(""))
+        assert_equal(worker.state[].exported_path, path)
+        assert_false(Bool(worker.state[].result))
+        var image = read_exr(path)
+        for index in range(len(expected)):
+            for channel in range(3):
+                assert_equal(
+                    bitcast[.uint32](image.pixels[3 * index + channel]),
+                    bitcast[.uint32](expected[index][channel]),
+                )
+        assert_equal(worker.state[].cpu_preview.value().samples, 2)
+        assert_equal(worker.state[].cpu_preview.value().batches, 1)
+        assert_equal(
+            Int(worker.state[].cpu_preview.value().sums.unsafe_ptr()), sums
+        )
+        worker.acknowledge()
+        worker.submit_export(path, 5, 0)
+        _wait(worker)
+        assert_true(worker.state[].error.startswith("CPU preview generation"))
+        assert_equal(worker.state[].exported_path, String(""))
+        worker.acknowledge()
+        # A closing viewer can finish a pending batch before writing its image.
+        settings.sample_offset = 2
+        worker.submit_preview(camera, settings, 4, 2, 0, True, False, False, 0)
+        worker.save_image(path, 4, 0)
+        assert_true(worker.idle())
+        assert_equal(worker.state[].cpu_preview.value().samples, 4)
+        var completed = read_exr(path)
+        assert_equal(completed.width, 5)
+        assert_equal(completed.height, 3)
 
 
 def test_worker_refresh_preserves_raw_samples_and_restores_bytes() raises:

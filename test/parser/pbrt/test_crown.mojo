@@ -144,18 +144,19 @@ Shape "sphere"
     assert_true(first.kind() == MaterialKind.LAMBERTIAN)
     assert_true(second.kind() == MaterialKind.COATED_DIFFUSE)
     assert_almost_equal(
-        surfaces.sample_conductor_roughness(second, 0.1, 0.5), 0.0
+        surfaces.sample_conductor_roughness(second, 0.1, 0.5),
+        sqrt(Float32(0.03)),
     )
     assert_almost_equal(
         surfaces.sample_conductor_roughness(second, 0.6, 0.5),
-        sqrt(Float32(0.1)),
+        sqrt(Float32(0.07)),
     )
     assert_equal(len(surfaces.image_textures), 1)
     assert_almost_equal(surfaces.coated_diffuses[0].displacement_scale, 0.25)
     assert_almost_equal(surfaces.dielectrics[0].displacement_scale, 0.25)
     var normal = Vec3f32[.WORLD](0, 0, 1)
     var bumped = surfaces.shading_normal(
-        scene.data.sphere_surfaces()[1], normal, 0.25, 0.5
+        scene.data.sphere_surfaces()[1], normal, 0.5, 0.5
     )
     assert_true(dot(normal, bumped) < 0.999)
 

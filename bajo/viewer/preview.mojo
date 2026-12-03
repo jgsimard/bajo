@@ -24,6 +24,7 @@ struct CpuPreviewAccumulator:
     var workspace: AtrousWorkspace
     var statistics: Optional[DenoiseStatistics]
     var statistics_error: String
+    var guide_sequence_length: UInt32
 
     def __init__(out self, width: Int, height: Int):
         self.width = width
@@ -36,6 +37,7 @@ struct CpuPreviewAccumulator:
         self.workspace = {}
         self.statistics = {}
         self.statistics_error = ""
+        self.guide_sequence_length = 0
 
     def add(
         mut self,
@@ -72,15 +74,20 @@ struct CpuPreviewAccumulator:
             self.statistics_error = String(error)
 
     def present(
-        mut self, scene: CpuScene[16, 16], camera: Camera, denoise: Bool
+        mut self,
+        scene: CpuScene[16, 16],
+        camera: Camera,
+        denoise: Bool,
+        sequence_length: UInt32 = 1,
     ) raises -> List[UInt8]:
         if self.samples == 0:
             raise Error("CPU preview has no accumulated samples")
         if denoise:
-            if not self.guides:
+            if not self.guides or self.guide_sequence_length != sequence_length:
                 self.guides = make_cpu_denoise_guides(
-                    scene, camera, self.width, self.height
+                    scene, camera, self.width, self.height, sequence_length
                 )
+                self.guide_sequence_length = sequence_length
             guard not self.statistics_error;
               case .some(ref statistics) = self.statistics;
               statistics.samples == self.samples else:
@@ -98,3 +105,12 @@ struct CpuPreviewAccumulator:
             comptime for channel in range(3):
                 output[i, channel] = color_to_byte(color[channel])
         return rgba^
+
+    def linear_pixels(self) raises -> List[Color]:
+        """Return the accumulated linear image before display reconstruction."""
+        if self.samples <= 0:
+            raise Error("CPU preview has no accumulated samples to export")
+        var pixels = List[Color](capacity=len(self.sums))
+        for value in self.sums:
+            pixels.append(value / Float32(self.samples))
+        return pixels^

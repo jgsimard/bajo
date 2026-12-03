@@ -2,22 +2,28 @@
 
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.core.image import ImageTexture
+from bajo.core.texture_filter import TextureFootprint
+from bajo.rt.texture_footprint import (
+    ShadingDifferentials,
+    normalized_derivative,
+)
 from bajo.core.geometry import normal_from_slopes as bump_normal
 
 from std.sys.info import size_of
+from std.memory import bitcast
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from bajo.rt.texture_math import (
     mapped_normal,
     albedo_from_texture,
-    roughness_from_texture,
-    bump_slope,
+    roughness_from_scalar,
+    bump_slope_scalar,
 )
-from bajo.core.color import Color, luminance
+from bajo.core.color import Color
 from bajo.core.spectrum import PiecewiseLinearSpectrum
 from bajo.rt.spectrum_sources import SpectrumSource, NO_SPECTRUM
 from std.utils.numerics import isfinite
 
-from bajo.core import Affine3f32, Vec3
+from bajo.core import Affine3f32, Vec3, normalize
 from bajo.core.tensor_gather import gather_record_vec3, gather_record_field
 from bajo.bvh.constants import PrimitiveKind
 
@@ -32,6 +38,21 @@ __enum EnvironmentKind(DevicePassable, Equatable, ImplicitlyCopyable, Writable):
     case PROCEDURAL
     case UNIFORM
     case IMAGE
+
+    def value(self) -> UInt32:
+        return UInt32(self._get_enum_discriminant())
+
+    def __init__(out self, value: UInt32):
+        debug_assert(value <= 3)
+        match Int(value):
+            case 0:
+                self = Self.BLACK
+            case 1:
+                self = Self.PROCEDURAL
+            case 2:
+                self = Self.UNIFORM
+            case _:
+                self = Self.IMAGE
 
     comptime device_type: AnyType = Self
 
@@ -660,7 +681,13 @@ struct SurfaceStore(Defaultable):
             case _:
                 return NO_TEXTURE, 0.0, 1.0, 1.0
 
-    def sample_mix_amount(self, index: Int, u: Float32, v: Float32) -> Float32:
+    def sample_mix_amount(
+        self,
+        index: Int,
+        u: Float32,
+        v: Float32,
+        footprint: TextureFootprint[1] = TextureFootprint[1].point(),
+    ) -> Float32:
         var amount = self.mix_amounts[index]
         var texture_index = self.mix_texture_indices[index]
         if texture_index != NO_TEXTURE:
@@ -668,9 +695,12 @@ struct SurfaceStore(Defaultable):
                 self.mix_uv_scales,
                 row_major(Coord(len(self.mix_uv_scales) // 2, Idx[2])),
             )
-            amount *= self.image_textures[Int(texture_index)].sample_luminance(
+            amount *= self.image_textures[
+                Int(texture_index)
+            ].sample_scalar_filtered(
                 u * scales[index, 0],
                 v * scales[index, 1],
+                footprint.scale(scales[index, 0], scales[index, 1]),
             )
         return amount.clamp(0.0, 1.0)
 
@@ -680,6 +710,7 @@ struct SurfaceStore(Defaultable):
         var random: Float32,
         u: Float32 = 0.0,
         v: Float32 = 0.0,
+        footprint: TextureFootprint[1] = TextureFootprint[1].point(),
     ) -> SurfaceId[1]:
         var selected = surface.copy()
         random = random.clamp(0.0, 0.99999994)
@@ -689,7 +720,7 @@ struct SurfaceStore(Defaultable):
         )
         while selected.kind() == .MIX:
             var index = Int(selected.index())
-            var amount = self.sample_mix_amount(index, u, v)
+            var amount = self.sample_mix_amount(index, u, v, footprint)
             var branch = sample_mix_branch(amount, random)
             selected = SurfaceId.from_raw(children[index, branch])
         return selected^
@@ -703,11 +734,12 @@ struct SurfaceStore(Defaultable):
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        footprint: TextureFootprint[length] = TextureFootprint[length].point(),
     ) -> SurfaceId[length]:
         comptime if length == 1:
             if active[0]:
                 var resolved = self.resolve_mix(
-                    surface.get(0), random[0], u[0], v[0]
+                    surface.get(0), random[0], u[0], v[0], footprint.get(0)
                 )
                 return SurfaceId[length](
                     SIMD[.uint32, length](resolved.value[0])
@@ -737,10 +769,12 @@ struct SurfaceStore(Defaultable):
             )
             var us = gather_record_field[0](scales, ids)
             var vs = gather_record_field[1](scales, ids)
-            var texel = self.sample_image_textures(textures, u * us, v * vs)
+            var texel = self.sample_filtered_textures[length, True](
+                textures, u * us, v * vs, footprint.scale_lanes(us, vs)
+            )
             amount = (
                 textures.ne(NO_TEXTURE)
-                .select(amount * luminance(texel), amount)
+                .select(amount * texel.x, amount)
                 .clamp(0, 1)
             )
             var second = random.lt(amount)
@@ -766,6 +800,7 @@ struct SurfaceStore(Defaultable):
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        footprint: TextureFootprint[length] = TextureFootprint[length].point(),
     ) -> SIMD[.float32, length]:
         # An empty packet must not form pointers into an empty material list.
         if not active.reduce_or():
@@ -802,8 +837,12 @@ struct SurfaceStore(Defaultable):
         var remap = active & Pointer(to=first.remap_roughness).unsafe_bitcast[
             UInt8
         ]().unsafe_gather(ids * Int64(size_of[CoatedDiffuse]())).ne(0)
-        var mapped = roughness_from_texture(
-            self.sample_image_textures(textures, u * us, v * vs), scale, remap
+        var mapped = roughness_from_scalar(
+            self.sample_filtered_textures[length, True](
+                textures, u * us, v * vs, footprint.scale_lanes(us, vs)
+            ).x,
+            scale,
+            remap,
         )
         return textures.ne(NO_TEXTURE).select(mapped, roughness)
 
@@ -841,6 +880,58 @@ struct SurfaceStore(Defaultable):
         var index = UInt32(len(self.image_textures))
         self.image_textures.append(texture^)
         return index
+
+    def sample_filtered_textures[
+        length: SIMDLength, scalar: Bool = False
+    ](
+        self,
+        indices: SIMD[.uint32, length],
+        u: SIMD[.float32, length],
+        v: SIMD[.float32, length],
+        footprint: TextureFootprint[length],
+    ) -> Vec3[.float32, .WORLD, length]:
+        """Share filtered work within each image group; missing maps are identity.
+        """
+        var result = Vec3[.float32, .WORLD, length](1)
+        var pending = indices.ne(NO_TEXTURE)
+        while pending.reduce_or():
+            var first = 0
+            while not pending[first]:
+                first += 1
+            var group = pending & indices.eq(indices[first])
+            ref image = self.image_textures[Int(indices[first])]
+            var peers = group
+            peers[first] = False
+            if peers.reduce_or():
+                var tu = group.select(u, 0)
+                var tv = group.select(v, 0)
+                var fp = footprint.masked(group)
+                var sampled: Vec3[.float32, .WORLD, length]
+                comptime if scalar:
+                    var value = image.sample_scalar_filtered(tu, tv, fp)
+                    sampled = Vec3[.float32, .WORLD, length](
+                        value, value, value
+                    )
+                else:
+                    sampled = image.sample_filtered(tu, tv, fp)
+                result = Vec3.select(group, sampled, result)
+            else:
+                var sampled: Color
+                comptime if scalar:
+                    sampled = Color(
+                        image.sample_scalar_filtered(
+                            u[first], v[first], footprint.get(first)
+                        )
+                    )
+                else:
+                    sampled = image.sample_filtered(
+                        u[first], v[first], footprint.get(first)
+                    )
+                result.x[first] = sampled.x
+                result.y[first] = sampled.y
+                result.z[first] = sampled.z
+            pending &= ~group
+        return result
 
     def sample_image_textures[
         length: SIMDLength, bilinear: Bool = False
@@ -931,13 +1022,14 @@ struct SurfaceStore(Defaultable):
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        footprint: TextureFootprint[length] = TextureFootprint[length].point(),
     ) -> Vec3[.float32, .WORLD, length]:
         var albedo, textures = self._albedo_metadata(surface, active)
         if not textures.ne(NO_TEXTURE).reduce_or():
             return albedo
         return albedo_from_texture(
             albedo,
-            self.sample_image_textures(textures, u, v),
+            self.sample_filtered_textures(textures, u, v, footprint),
             textures.ne(NO_TEXTURE),
         )
 
@@ -954,6 +1046,7 @@ struct SurfaceStore(Defaultable):
             0.0
         ),
         front_face: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        footprint: TextureFootprint[length] = TextureFootprint[length].point(),
     ) -> Vec3[.float32, .WORLD, length]:
         var base_normal = normal
         var normal_maps = SIMD[.uint32, length](NO_TEXTURE)
@@ -966,8 +1059,8 @@ struct SurfaceStore(Defaultable):
         var normal_mapped = normal_maps.ne(NO_TEXTURE)
         if normal_mapped.reduce_or():
             var outward = Vec3.select(front_face, normal, -normal)
-            var color = self.sample_image_textures[length, True](
-                normal_maps, u, v
+            var color = self.sample_filtered_textures(
+                normal_maps, u, v, footprint
             )
             var mapped = mapped_normal(outward, dpdu, color)
             mapped = Vec3.select(front_face, mapped, -mapped)
@@ -995,24 +1088,119 @@ struct SurfaceStore(Defaultable):
             return base_normal
         var tu = u * u_scale
         var tv = v * v_scale
+        var fp = footprint.scale_lanes(u_scale, v_scale)
         var du = 0.5 / widths
         var dv = 0.5 / heights
-        var slope_u = bump_slope(
-            self.sample_image_textures(textures, tu - du, tv),
-            self.sample_image_textures(textures, tu + du, tv),
+        var slope_u = bump_slope_scalar(
+            self.sample_filtered_textures[length, True](
+                textures, tu - du, tv, fp
+            ).x,
+            self.sample_filtered_textures[length, True](
+                textures, tu + du, tv, fp
+            ).x,
             widths,
             u_scale,
             scale,
         )
-        var slope_v = bump_slope(
-            self.sample_image_textures(textures, tu, tv - dv),
-            self.sample_image_textures(textures, tu, tv + dv),
+        var slope_v = bump_slope_scalar(
+            self.sample_filtered_textures[length, True](
+                textures, tu, tv - dv, fp
+            ).x,
+            self.sample_filtered_textures[length, True](
+                textures, tu, tv + dv, fp
+            ).x,
             heights,
             v_scale,
             scale,
         )
         var bumped = bump_normal(base_normal, slope_u, slope_v)
         return Vec3.select(mapped, bumped, base_normal)
+
+    def shading_normal_differentials[
+        length: SIMDLength
+    ](
+        self,
+        surface: SurfaceId[length],
+        normal: Vec3[.float32, .WORLD, length],
+        mapped: Vec3[.float32, .WORLD, length],
+        u: SIMD[.float32, length],
+        v: SIMD[.float32, length],
+        tangent: Vec3[.float32, .WORLD, length],
+        front_face: SIMD[.bool, length],
+        footprint: TextureFootprint[length],
+        derivatives: ShadingDifferentials[length],
+        active: SIMD[.bool, length],
+    ) -> ShadingDifferentials[length]:
+        var changed = SIMD[.bool, length](fill=False)
+        for lane in range(Int(length)):
+            if active[lane]:
+                var value = SurfaceId.from_raw(surface.value[lane])
+                if value.kind() == .LAMBERTIAN or value.kind() == .EMISSIVE:
+                    continue
+                var bump = self._displacement_metadata(value)
+                changed[lane] = value.value[0] in self.normal_maps or (
+                    bump[0] != NO_TEXTURE and bump[1] != 0
+                )
+        if not changed.reduce_or():
+            return derivatives
+        var result = derivatives
+        var finite_uv = (
+            isfinite(footprint.dudx)
+            & isfinite(footprint.dvdx)
+            & isfinite(footprint.dudy)
+            & isfinite(footprint.dvdy)
+        )
+        var sampled = changed & finite_uv
+        # Differentiate the complete normal/bump evaluator with the filtering
+        # footprint fixed. Central differences also include the changing frame.
+        comptime step = Float32(0.01)
+        comptime for axis in range(2):
+            var dn = (
+                derivatives.normal_dx if axis == 0 else derivatives.normal_dy
+            )
+            var dt = (
+                derivatives.tangent_dx if axis == 0 else derivatives.tangent_dy
+            )
+            var du = footprint.dudx if axis == 0 else footprint.dudy
+            var dv = footprint.dvdx if axis == 0 else footprint.dvdy
+            var plus = self.shading_normal(
+                surface,
+                normalize(normal + dn * step),
+                u + du * step,
+                v + dv * step,
+                sampled,
+                tangent + dt * step,
+                front_face,
+                footprint,
+            )
+            var minus = self.shading_normal(
+                surface,
+                normalize(normal - dn * step),
+                u - du * step,
+                v - dv * step,
+                sampled,
+                tangent - dt * step,
+                front_face,
+                footprint,
+            )
+            var derivative = normalized_derivative(
+                mapped, (plus - minus) / (2 * step)
+            )
+            comptime if axis == 0:
+                result.normal_dx = Vec3.select(
+                    changed, derivative, derivatives.normal_dx
+                )
+            else:
+                result.normal_dy = Vec3.select(
+                    changed, derivative, derivatives.normal_dy
+                )
+        var undefined = changed & ~finite_uv
+        var infinity = Vec3[.float32, .WORLD, length](
+            bitcast[.float32](UInt32(0x7F800000))
+        )
+        result.normal_dx = Vec3.select(undefined, infinity, result.normal_dx)
+        result.normal_dy = Vec3.select(undefined, infinity, result.normal_dy)
+        return result
 
     def add_lambertian(
         mut self, albedo: Color, texture_index: UInt32 = NO_TEXTURE

@@ -41,6 +41,7 @@ for Z-Sobol sampling.
 | `1`–`5`; `P` | Select PATH/NEE/MIS/NORMALS/AO; cycle sampler |
 | `C` | Next built-in scene |
 | `O` / **Open scene**; drop a PBRT file | Load a scene |
+| `Ctrl+S` / **Save** | Save the accumulated linear render as EXR |
 | `B`; `[` / `]` | Cycle bounds display; adjust BVH depth |
 | `+` / `-`; `,` / `.` | Adjust sample budget; path depth |
 | `J` / `K` | Adjust samples per batch |
@@ -64,6 +65,30 @@ The viewer needs a working display/OpenGL context. Inspect a scene without a win
 ```bash
 pixi run viewer_scene --scene cornell --prepare-cpu
 ```
+
+`Ctrl+S` saves the completed linear accumulation before display encoding and
+denoising. It uses the PBRT film's output stem with an `.exr` extension, or
+`bajo.exr` for a procedural scene. Set `--output image.exr` to choose a path and
+also save when closing the viewer. `--screenshot` continues to capture the display.
+
+```bash
+pixi run viewer --scene cornell --mode trace --output cornell.exr
+pixi run example_pbrt examples/scenes/pbrt_instancing.pbrt instancing.exr 640 16
+pixi run example_pbrt examples/scenes/pbrt_lights.pbrt lights.exr 640 32
+```
+
+The PBRT CLI uses the declared film filename unless an explicit output argument
+overrides it. EXR stores uncompressed Float32 linear RGB with sRGB chromaticities,
+preserving HDR and negative channels; `.ppm` output is display encoded.
+
+PBRT point, spot and distant lights work in CPU/GPU NEE and MIS transport,
+including spectral sources. Spotlights retain their cone falloff and transforms;
+point and spot shadows stop before the source. Programmatic scenes can append
+`DeltaLight.point`, `.spot` or `.distant` to `SceneBuilder.delta_lights`.
+Multiple PBRT infinite lights retain their individual images, transforms and
+spectra. CPU/GPU RGB and spectral paths sum their radiance and use the combined
+sampling density for MIS. `SceneBuilder.add_environment` appends a light;
+`set_environment` replaces the environment collection.
 
 ## Tests
 

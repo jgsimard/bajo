@@ -1,5 +1,7 @@
 """Width-generic packet CPU wavefront kernels."""
 
+from bajo.rt.environment_collection import scene_environment_radiance
+
 from bajo.rt.denoise_guides import denoise_component
 from std.math import iota
 from bajo.rt.continuation import finish_continuation, continuation_medium
@@ -8,7 +10,6 @@ from bajo.core import Point3, Ray, Vec3, length as vector_length
 from bajo.core.color import Color
 from bajo.rt.render_types import RenderSettings, SamplingConfig
 from bajo.rt.material_types import (
-    Environment,
     MaterialKind,
     Integrator,
     SurfaceId,
@@ -18,7 +19,11 @@ from bajo.rt.material_types import (
 from bajo.rt.shading_types import BsdfSample, ShadingPoint
 from ..scene import CpuScene
 from ..bsdf import _MaterialParameters
-from bajo.rt.common import environment_radiance, path_stage_rng, path_stage_seed
+from bajo.rt.common import (
+    path_stage_rng,
+    path_stage_seed,
+)
+from bajo.rt.texture_path_state import TexturePathView
 from bajo.rt.lighting import DirectLightCandidate, _direct_light_scale
 from bajo.rt.rays import make_ao_ray, spawn_surface_ray
 from bajo.rt.shading import _evaluate_coated_diffuse, _evaluate_material
@@ -114,7 +119,11 @@ def _accumulate_direct_light_packet_runtime[
         (lights.surface_kinds << SURFACE_INDEX_BITS) | lights.surface_indices
     )
     material.albedo = surfaces.sample_albedo(
-        surface, lights.point.uv_u, lights.point.uv_v, lights.sample.valid
+        surface,
+        lights.point.uv_u,
+        lights.point.uv_v,
+        lights.sample.valid,
+        lights.point.footprint,
     )
     var coated_active = lights.sample.valid & lights.surface_kinds.eq(
         MaterialKind.COATED_DIFFUSE.value()
@@ -132,6 +141,7 @@ def _accumulate_direct_light_packet_runtime[
         lights.point.uv_v,
         coated_active,
         coated_fields,
+        footprint=lights.point.footprint,
     )
 
     var lambertian = _evaluate_material[.LAMBERTIAN, length](
@@ -196,6 +206,7 @@ def _accumulate_direct_light_packet_runtime[
         lights.sample.light_pdf,
         pdf,
         ok,
+        lights.sample.is_delta,
     )
     var red = paths.tx * value.x * lights.sample.emission.x * scale
     var green = paths.ty * value.y * lights.sample.emission.y * scale
@@ -229,6 +240,7 @@ def _sample_bsdf_values[
         batch.uv_v,
         active,
         coated_fields,
+        footprint=sampling.textures.footprint(batch.path_ids, active),
     )
     var rng = path_stage_rng(sampling, batch.path_ids, stage)
     return material.sample[MATERIAL_KIND](
@@ -252,11 +264,10 @@ def _accumulate_environment_packet[
     lane_count: Int,
     misses: SIMD[.bool, length],
     samples_per_pixel: Int,
-    environment: Environment,
-    surfaces: SurfaceStore,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     bounce: Int,
     sample_base: Int = -1,
+    textures: TexturePathView = {},
 ):
     _accumulate_environment_packet_runtime[
         length, world_bvh_width, instance_bvh_width
@@ -267,11 +278,10 @@ def _accumulate_environment_packet[
         lane_count,
         misses,
         samples_per_pixel,
-        environment,
-        surfaces,
         world,
         bounce,
         sample_base,
+        textures,
     )
 
 
@@ -286,21 +296,23 @@ def _accumulate_environment_packet_runtime[
     lane_count: Int,
     misses: SIMD[.bool, length],
     samples_per_pixel: Int,
-    environment: Environment,
-    surfaces: SurfaceStore,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     bounce: Int,
     sample_base: Int = -1,
+    textures: TexturePathView = {},
 ):
     if not misses.reduce_or():
         return
-    var emission = environment_radiance(
-        environment,
-        surfaces,
-        Vec3[.float32, .WORLD, length](packet.dx, packet.dy, packet.dz),
+    var direction = Vec3[.float32, .WORLD, length](
+        packet.dx, packet.dy, packet.dz
+    )
+    var emission = scene_environment_radiance(
+        world.scene_data(),
+        direction,
+        textures.context(packet.path_ids, misses),
     )
     var weight = _environment_miss_weight(
-        policy, world, emission, bounce, packet.bsdf_pdfs, packet.deltas
+        policy, world, direction, bounce, packet.bsdf_pdfs, packet.deltas
     )
     var red = packet.tx * emission.x * weight
     var green = packet.ty * emission.y * weight
@@ -458,7 +470,29 @@ def _trace_packets_impl[
             )
             var surface_hits = world.trace_surface_configured[
                 length, traversal_mode, *adaptive_packet_sizes
-            ](ray_packet, valid_lanes)
+            ](
+                ray_packet,
+                valid_lanes,
+                sampling.textures.context(packet.path_ids, valid_lanes),
+            )
+            if sampling.textures.data:
+                var texture_context = sampling.textures.context(
+                    packet.path_ids, valid_lanes
+                )
+                var differentials = texture_context.surface(
+                    ray_packet,
+                    surface_hits.hit.select(surface_hits.t, 0),
+                    surface_hits.geometric_normal,
+                    surface_hits.dpdu,
+                    surface_hits.dpdv,
+                )
+                differentials.footprint = surface_hits.footprint
+                sampling.textures.store_surface(
+                    packet.path_ids,
+                    differentials,
+                    surface_hits.normal,
+                    valid_lanes & surface_hits.hit,
+                )
             comptime if Integrator.is_path_tracing[integrator]:
                 var mixed = (
                     surface_hits.hit
@@ -483,6 +517,7 @@ def _trace_packets_impl[
                             surface_hits.uv_u,
                             surface_hits.uv_v,
                             mixed,
+                            surface_hits.footprint,
                         )
                     )
             if (
@@ -499,6 +534,7 @@ def _trace_packets_impl[
                             surface_hits.emission.max_component()[lane] > 0,
                         ).value()
             if world.has_shading_normals():
+                var base_normal = surface_hits.normal
                 surface_hits.normal = (
                     world.scene_data()
                     .surfaces()
@@ -510,8 +546,33 @@ def _trace_packets_impl[
                         surface_hits.hit & valid_lanes,
                         surface_hits.dpdu,
                         surface_hits.front_face,
+                        surface_hits.footprint,
                     )
                 )
+
+                if sampling.textures.data:
+                    surface_hits.shading_differentials = (
+                        world.scene_data()
+                        .surfaces()
+                        .shading_normal_differentials(
+                            surface_hits.surface,
+                            base_normal,
+                            surface_hits.normal,
+                            surface_hits.uv_u,
+                            surface_hits.uv_v,
+                            surface_hits.dpdu,
+                            surface_hits.front_face,
+                            surface_hits.footprint,
+                            surface_hits.shading_differentials,
+                            valid_lanes & surface_hits.hit,
+                        )
+                    )
+            sampling.textures.store_shading(
+                packet.path_ids,
+                surface_hits.normal,
+                surface_hits.shading_differentials,
+                valid_lanes & surface_hits.hit,
+            )
 
             comptime if Integrator.is_path_tracing[integrator]:
                 if (valid_lanes & packet.medium_ids.ne(0)).reduce_or():
@@ -572,11 +633,10 @@ def _trace_packets_impl[
                     lane_count,
                     misses,
                     settings.samples_per_pixel,
-                    world.scene_data().environment(),
-                    world.scene_data().surfaces(),
                     world,
                     bounce,
                     sample_base,
+                    sampling.textures,
                 )
                 # The terminal vertex contributes emitted light, but cannot
                 # sample direct illumination or start another scattering event.
@@ -630,6 +690,9 @@ def _trace_packets_impl[
                         light_rng,
                         valid_shade & kinds.ne(MaterialKind.EMISSIVE.value()),
                         kinds.eq(MaterialKind.DIELECTRIC.value()),
+                        environment_context=sampling.textures.environment_context[
+                            length
+                        ](),
                     )
                     if (
                         direct_lights.sample.valid & packet.medium_ids.ne(0)
@@ -650,7 +713,14 @@ def _trace_packets_impl[
                         direct_lights.sample.shadow_t_max,
                     )
                     direct_lights.sample.valid &= ~world.occluded(
-                        shadow_rays, direct_lights.sample.valid
+                        shadow_rays,
+                        direct_lights.sample.valid,
+                        sampling.textures.shadow_context(
+                            packet.path_ids,
+                            direct_lights.sample.direction,
+                            direct_lights.sample.shadow_t_max,
+                            direct_lights.sample.valid,
+                        ),
                     )
                     _accumulate_direct_light_packet_runtime[length](
                         policy,
@@ -679,10 +749,10 @@ def _trace_packets_impl[
                     )
                 else:
                     comptime assert integrator == .AO
-                    color = environment_radiance(
-                        world.scene_data().environment(),
-                        world.scene_data().surfaces(),
+                    color = scene_environment_radiance(
+                        world.scene_data(),
                         ray_packet.d,
+                        sampling.textures.context(packet.path_ids, valid_lanes),
                     )
                     var hits = surface_hits.hit & valid_lanes
                     if hits.reduce_or():

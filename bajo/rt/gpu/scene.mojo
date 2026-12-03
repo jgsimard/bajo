@@ -1,11 +1,14 @@
 """Unified compile-time-specialized GPU RT scene ownership."""
 
+from bajo.rt.gpu.views import GpuEnvironmentView
 from layout import Coord, Idx, TileTensor, row_major
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from bajo.gpu.buffers import upload_list
 from bajo.core.camera import Camera
-from bajo.core.geometry import Sphere, triangle_uv_tangent
+from bajo.core.geometry import Sphere
+from bajo.rt.texture_chart import TriangleTextureChart
+from bajo.rt.gpu.upload import _upload_nonempty
 from bajo.bvh.gpu import (
     GpuBlasSet,
     GpuBvhBuildMethod,
@@ -68,6 +71,7 @@ struct GpuRtScene[
         ]
     ]
     var _triangle_surfaces: Optional[DeviceBuffer[.uint32]]
+    var _triangle_charts: Optional[DeviceBuffer[.float32]]
     var _instance_blases: Optional[
         GpuBlasSet[
             .TRIANGLE,
@@ -91,7 +95,8 @@ struct GpuRtScene[
     var _instance_normals: Optional[DeviceBuffer[.float32]]
     var _instance_texcoord_offsets: Optional[DeviceBuffer[.uint32]]
     var _instance_texcoords: Optional[DeviceBuffer[.float32]]
-    var _instance_tangents: Optional[DeviceBuffer[.float32]]
+    var _instance_charts: Optional[DeviceBuffer[.float32]]
+    var _instance_chart_offsets: Optional[DeviceBuffer[.uint32]]
     var materials: GpuRtMaterials
     var lights: GpuRtLights
     var environment_kind: EnvironmentKind
@@ -134,7 +139,10 @@ struct GpuRtScene[
             path_capacity if path_capacity
             > 0 else self.preferred_path_capacity()
         )
-        return GpuRtRenderTarget(ctx, settings, camera, capacity)
+        var target = GpuRtRenderTarget(ctx, settings, camera, capacity)
+        if len(self.materials.texture_descs) > 1:
+            target.ensure_textures(ctx)
+        return target^
 
     def enable_spectral(mut self, mut ctx: DeviceContext) raises:
         self.materials.spectral.enable(ctx)
@@ -166,6 +174,7 @@ struct GpuRtScene[
                     _immut(blas.leaves),
                     UInt32(0),
                     _immut(surfaces),
+                    _immut(self._triangle_charts.value()),
                 )
             )
 
@@ -178,7 +187,8 @@ struct GpuRtScene[
             ref normals = self._instance_normals.value()
             ref texcoord_offsets = self._instance_texcoord_offsets.value()
             ref texcoords = self._instance_texcoords.value()
-            ref tangents = self._instance_tangents.value()
+            ref charts = self._instance_charts.value()
+            ref chart_offsets = self._instance_chart_offsets.value()
             instances = Optional(
                 GpuRtInstanceView(
                     _immut(tlas._tree.wide_nodes),
@@ -192,7 +202,8 @@ struct GpuRtScene[
                     _immut(normals),
                     _immut(texcoord_offsets),
                     _immut(texcoords),
-                    _immut(tangents),
+                    _immut(charts),
+                    _immut(chart_offsets),
                     tlas._tree.root_idx,
                     Int32(tlas._inst_count),
                     Int32(blases.blas_count),
@@ -245,6 +256,13 @@ struct GpuRtScene[
             self.environment_world_to_light.copy(),
             self.environment_light_to_world.copy(),
             self.materials.spectral.view(self.materials.spectra.view().curves),
+            len(self.materials.texture_descs) > 1,
+            GpuEnvironmentView(
+                _immut(self.lights.environment_metadata),
+                _immut(self.lights.environment_fields),
+                self.lights.environment_components,
+                self.lights.image_environment,
+            ),
         )
 
 
@@ -307,6 +325,7 @@ def prepare_gpu_scene[
         ]
     ]()
     var triangle_surfaces = Optional[DeviceBuffer[.uint32]]()
+    var triangle_charts = Optional[DeviceBuffer[.float32]]()
     comptime if kind.has_triangles():
         triangle_blas = Optional(
             build_gpu_triangle_blas_set[
@@ -320,6 +339,14 @@ def prepare_gpu_scene[
         triangle_surfaces = Optional(
             upload_surface_ids(ctx, data.triangle_surfaces())
         )
+        var charts = List[Float32]()
+        if len(data.surfaces().image_textures):
+            ref vertices = data.triangle_vertices()
+            for vertex in range(0, len(vertices), 3):
+                TriangleTextureChart[.WORLD].triangle(
+                    vertices[vertex], vertices[vertex + 1], vertices[vertex + 2]
+                ).append(charts)
+        triangle_charts = _upload_nonempty(ctx, charts)
 
     var instance_blases = Optional[
         GpuBlasSet[
@@ -344,7 +371,8 @@ def prepare_gpu_scene[
     var instance_normals = Optional[DeviceBuffer[.float32]]()
     var instance_texcoord_offsets = Optional[DeviceBuffer[.uint32]]()
     var instance_texcoords = Optional[DeviceBuffer[.float32]]()
-    var instance_tangents = Optional[DeviceBuffer[.float32]]()
+    var instance_charts = Optional[DeviceBuffer[.float32]]()
+    var instance_chart_offsets = Optional[DeviceBuffer[.uint32]]()
     comptime if kind.has_instances():
         instance_blases = Optional(
             build_gpu_triangle_blas_set[
@@ -376,7 +404,8 @@ def prepare_gpu_scene[
             capacity=len(data.triangle_meshes())
         )
         var texcoords = List[Float32]()
-        var tangents = List[Float32]()
+        var charts = List[Float32]()
+        var chart_offsets = List[UInt32]()
         for mesh_idx in range(len(data.triangle_meshes())):
             ref mesh_normals = data.triangle_mesh_normals()[mesh_idx]
             if len(mesh_normals) == 0:
@@ -390,29 +419,41 @@ def prepare_gpu_scene[
             else:
                 texcoord_offsets.append(UInt32(len(texcoords)))
                 texcoords.extend(Span(mesh_texcoords))
+            chart_offsets.append(
+                UInt32(len(charts) // TriangleTextureChart[.LOCAL].stride)
+            )
+            if len(data.surfaces().image_textures):
                 ref vertices = data.triangle_meshes()[mesh_idx]
-                var uv = TileTensor(
-                    mesh_texcoords,
-                    row_major(Coord(len(mesh_texcoords) // 6, Idx[3], Idx[2])),
-                )
                 for vertex in range(0, len(vertices), 3):
-                    var tangent = triangle_uv_tangent(
+                    var chart = TriangleTextureChart[.LOCAL].triangle(
                         vertices[vertex],
                         vertices[vertex + 1],
                         vertices[vertex + 2],
-                        uv[vertex // 3, :, :],
                     )
-                    tangents.extend([tangent.x, tangent.y, tangent.z])
+                    if len(mesh_texcoords):
+                        var uv = TileTensor(
+                            mesh_texcoords,
+                            row_major(
+                                Coord(len(vertices) // 3, Idx[3], Idx[2])
+                            ),
+                        )
+                        chart = TriangleTextureChart[.LOCAL].with_uv(
+                            vertices[vertex],
+                            vertices[vertex + 1],
+                            vertices[vertex + 2],
+                            uv[vertex // 3, :, :],
+                        )
+                    chart.append(charts)
         if len(normals) == 0:
             normals.append(0.0)
         if len(texcoords) == 0:
             texcoords.append(0.0)
-            tangents.append(0.0)
         instance_normal_offsets = Optional(upload_list(ctx, normal_offsets))
         instance_normals = Optional(upload_list(ctx, normals))
         instance_texcoord_offsets = Optional(upload_list(ctx, texcoord_offsets))
         instance_texcoords = Optional(upload_list(ctx, texcoords))
-        instance_tangents = Optional(upload_list(ctx, tangents))
+        instance_charts = _upload_nonempty(ctx, charts)
+        instance_chart_offsets = _upload_nonempty(ctx, chart_offsets)
 
     var materials = GpuRtMaterials(ctx, data)
     var lights = GpuRtLights(ctx, data)
@@ -424,6 +465,7 @@ def prepare_gpu_scene[
         signed_radii^,
         triangle_blas^,
         triangle_surfaces^,
+        triangle_charts^,
         instance_blases^,
         tlas^,
         instance_surfaces^,
@@ -431,7 +473,8 @@ def prepare_gpu_scene[
         instance_normals^,
         instance_texcoord_offsets^,
         instance_texcoords^,
-        instance_tangents^,
+        instance_charts^,
+        instance_chart_offsets^,
         materials^,
         lights^,
         data.environment().kind,

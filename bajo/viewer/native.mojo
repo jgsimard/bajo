@@ -61,6 +61,7 @@ struct ViewerOptions(Copyable):
     var hidden: Bool
     var frame_limit: Int
     var screenshot: String
+    var output: String
     var bounds: Int
     var bvh_depth: Int
     var help: Bool
@@ -89,6 +90,7 @@ struct ViewerOptions(Copyable):
         self.hidden = False
         self.frame_limit = 0
         self.screenshot = ""
+        self.output = ""
         self.bounds = 0
         self.bvh_depth = 2
         self.help = False
@@ -142,6 +144,8 @@ def parse_options() raises -> ViewerOptions:
                 options.frame_limit = Int(value)
             case "--screenshot":
                 options.screenshot = value
+            case "--output":
+                options.output = value
             case "--mode":
                 options.traced = Bool(_choice(value, ["raster", "trace"]))
             case "--backend":
@@ -225,6 +229,10 @@ def print_help():
     print("--bounds off|objects|bvh|both --bvh-depth N")
     print("--raylib-library PATH --hidden --frames N --screenshot PATH")
     print(
+        "--output PATH  save the linear render on exit; Ctrl+S saves while"
+        " viewing"
+    )
+    print(
         "WASD/QE move; mouse drag looks; Shift accelerates; R resets; F"
         " fullscreen"
     )
@@ -269,6 +277,7 @@ struct PreparedScene:
     var objects: List[DebugBox]
     var worker: RenderWorker
     var name: String
+    var output_filename: String
     var asset_ns: Int
     var preparation_ns: Int
 
@@ -278,6 +287,7 @@ struct PreparedScene:
         var loaded_t1 = perf_counter_ns()
         self.asset_ns = Int(loaded_t1 - load_t0)
         var camera = scene.state.camera
+        self.output_filename = scene.output_filename.copy()
         var settings = scene.state.settings.copy()
         if options.width:
             settings.image_width = options.width
@@ -310,6 +320,21 @@ struct PreparedScene:
         self.worker = worker^
         self.name = name^
         self.preparation_ns = Int(perf_counter_ns() - loaded_t1)
+
+
+def default_export_path(authored: String) -> String:
+    if not authored:
+        return "bajo.exr"
+    var bytes = StringSpan(authored).as_bytes()
+    var component = 0
+    var extension = len(bytes)
+    for index in range(len(bytes)):
+        if bytes[index] == 47:
+            component = index + 1
+            extension = len(bytes)
+        elif bytes[index] == 46 and index > component:
+            extension = index
+    return String(StringSpan(authored)[byte=0:extension]) + ".exr"
 
 
 def denoise_button_rect(width: Int) -> Tuple[Int, Int, Int, Int]:
@@ -365,6 +390,8 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
     var next_scene = False
     var picker = FilePicker()
     var load_error = String("")
+    var export_requested = False
+    var export_status = String("")
     while not window.should_close():
         var changed = False
         var camera_moved = False
@@ -372,6 +399,8 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
         var batch_x = 10 if width < 840 else width - 260
         var batch_y = 112 if width < 840 else 32
         var dt = min(window.frame_time(), 0.1)
+        var export_y = 180 if width < 450 else (146 if width < 840 else 112)
+        var control = window.is_key_down(341) or window.is_key_down(345)
         if not picker.active:
             if window.is_key_pressed(256):
                 break
@@ -389,6 +418,15 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
         if not picker.active:
             var batch_click = window.mouse_pressed()
             var mouse = window.mouse_position()
+            var over_export = contains(mouse, 10, export_y, 142, 28)
+            if (control and window.is_key_pressed(83)) or (
+                batch_click and over_export
+            ):
+                if not traced or accumulation.samples <= 0:
+                    export_status = "Render samples before saving an image"
+                else:
+                    export_requested = True
+                    export_status = "Saving linear image..."
             var denoise_rect = denoise_button_rect(width)
             var over_denoise = contains(
                 mouse,
@@ -417,6 +455,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             if (
                 window.mouse_down()
                 and not over_denoise
+                and not over_export
                 and not contains(mouse, batch_x, batch_y, 250, 28)
             ):
                 var delta = window.mouse_delta()
@@ -427,7 +466,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             var movement = Vec3W(0)
             if window.is_key_down(87):
                 movement += camera.forward
-            if window.is_key_down(83):
+            if window.is_key_down(83) and not control:
                 movement = movement - camera.forward
             if window.is_key_down(68):
                 movement += camera.right
@@ -517,6 +556,8 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                 timings = ViewerTimings(view.asset_ns, view.preparation_ns)
                 error_text = ""
                 load_error = ""
+                export_requested = False
+                export_status = ""
                 picker.active = False
                 next_scene = False
                 changed = True
@@ -535,6 +576,8 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             settings.image_height = render_height
             changed = True
         if changed:
+            export_requested = False
+            export_status = ""
             accumulation.reset()
             timings.reset_render()
             refresh_needed = False
@@ -543,15 +586,28 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
         else:
             moving_time = max(moving_time - dt, 0)
         if view.worker.ready():
-            if view.worker.state[].error != "":
-                var obsolete_postprocess_error = (
-                    view.worker.state[].error.startswith("Denoising failed:")
-                    and Bool(view.worker.state[].result)
-                    and view.worker.state[].result.value().presentation_revision
-                    != presentation_revision
+            if view.worker.state[].exported_path:
+                export_status = String(
+                    t"Saved {view.worker.state[].exported_path}"
                 )
-                if not obsolete_postprocess_error:
-                    error_text = view.worker.state[].error
+            if view.worker.state[].error != "":
+                if view.worker.state[].export_path:
+                    export_status = String(
+                        t"Save failed: {view.worker.state[].error}"
+                    )
+                else:
+                    var obsolete_postprocess_error = (
+                        view.worker.state[].error.startswith(
+                            "Denoising failed:"
+                        )
+                        and Bool(view.worker.state[].result)
+                        and view.worker.state[]
+                        .result.value()
+                        .presentation_revision
+                        != presentation_revision
+                    )
+                    if not obsolete_postprocess_error:
+                        error_text = view.worker.state[].error
             if box_request_in_flight:
                 boxes = view.worker.state[].take_boxes()
                 have_boxes = True
@@ -588,7 +644,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                         window.update_texture(
                             texture.value().texture, accumulation.rgba
                         )
-            else:
+            elif not view.worker.state[].export_path:
                 # Bounds-only preparation and failed operations have no frame.
                 timings.finish_request(
                     view.worker.state[].operation_ns,
@@ -599,6 +655,12 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                     False,
                 )
             view.worker.acknowledge()
+        if export_requested and view.worker.idle():
+            var path = options.output.copy() if options.output else default_export_path(
+                view.output_filename
+            )
+            view.worker.submit_export(path, accumulation.generation, backend)
+            export_requested = False
         var needs_boxes = (
             bounds >= 2 and not have_boxes and not box_request_in_flight
         )
@@ -652,7 +714,7 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
             )
             box_request_in_flight = needs_boxes
         var message = load_error if load_error != "" else error_text
-        var timing_y = 180 if width < 450 else (146 if width < 840 else 112)
+        var timing_y = export_y + 32
         var timing_lines = timings.lines(
             width,
             Int(perf_counter_ns()),
@@ -828,6 +890,24 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                 14,
                 Color(210, 220, 235, 255),
             )
+        frame.draw_rectangle(10, export_y, 142, 28, Color(45, 75, 108, 255))
+        frame.draw_text_ex(
+            font.font,
+            String("Save (Ctrl+S)"),
+            20,
+            export_y + 5,
+            16,
+            Color(235, 240, 250, 255),
+        )
+        if export_status:
+            frame.draw_text_ex(
+                font.font,
+                export_status,
+                162,
+                export_y + 5,
+                16,
+                Color(180, 215, 195, 255),
+            )
         if message != "":
             frame.draw_text_ex(
                 font.font,
@@ -851,6 +931,14 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
         if options.frame_limit and error_text != "":
             raise Error(error_text)
     if not next_scene:
+        if options.output:
+            if not traced or accumulation.samples <= 0:
+                raise Error(
+                    "--output requires a traced image with accumulated samples"
+                )
+            view.worker.save_image(
+                options.output, accumulation.generation, backend
+            )
         if options.screenshot != "":
             window.screenshot(options.screenshot)
         print(

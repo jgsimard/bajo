@@ -3,6 +3,7 @@
 from layout import TileTensor, Coord, Idx, row_major
 from std.utils.numerics import max_finite
 from std.sys.info import size_of
+from std.math import pi
 
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits
@@ -13,7 +14,10 @@ from bajo.core.geometry import (
     Sphere,
     orient_surface_normal,
     interpolate_triangle_attribute,
-    triangle_uv_tangent,
+    triangle_uv_derivatives,
+    triangle_uv_gradients,
+    triangle_barycentric_gradients,
+    sphere_uv_derivatives,
 )
 from bajo.bvh.cpu import (
     CpuBlasSet,
@@ -49,6 +53,14 @@ from bajo.rt.material_types import (
     PRIMITIVE_INDEX_BITS,
 )
 from bajo.rt.shading_types import HitRecord, SurfaceHit
+from bajo.rt.texture_footprint import (
+    TextureRayContext,
+    filter_sphere_pole,
+    ShadingDifferentials,
+    normalized_derivative,
+)
+from bajo.rt.texture_chart import _world_gradient
+from bajo.core.texture_filter import TextureFootprint
 from bajo.rt.scene_data import SceneData
 from bajo.rt.media import SceneMedia
 from bajo.rt.cpu.opacity import (
@@ -304,7 +316,14 @@ def _merge_surface_hit[
     """Keep the first hit on equal distances, independently in each lane."""
     var take = candidate.hit & (~result.hit | candidate.t.lt(result.t))
     result.normal = Vec3.select(take, candidate.normal, result.normal)
+    result.shading_differentials = ShadingDifferentials[length].select(
+        take, candidate.shading_differentials, result.shading_differentials
+    )
     result.dpdu = Vec3.select(take, candidate.dpdu, result.dpdu)
+    result.dpdv = Vec3.select(take, candidate.dpdv, result.dpdv)
+    result.footprint = TextureFootprint[length].select(
+        take, candidate.footprint, result.footprint
+    )
     result.geometric_normal = Vec3.select(
         take, candidate.geometric_normal, result.geometric_normal
     )
@@ -466,6 +485,7 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .WORLD, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        texture_context: TextureRayContext[length] = {},
     ) -> SIMD[.bool, length]:
         """Trace visibility in geometry order, skipping already blocked lanes.
         """
@@ -478,7 +498,11 @@ struct CpuScene[
                 result |= (
                     trace_opacity_spheres[
                         Self.world_bvh_width, Self.world_bvh_width, .ANY_HIT
-                    ](self._scene, sphere_bvh, rays, active).t.eq(0)
+                    ](
+                        self._scene, sphere_bvh, rays, active, texture_context
+                    ).t.eq(
+                        0
+                    )
                     & active
                 )
             else:
@@ -494,7 +518,11 @@ struct CpuScene[
                         Self.world_bvh_width,
                         .ANY_HIT,
                         length,
-                    ](self._scene, triangle_bvh, rays, active).t.eq(0)
+                    ](
+                        self._scene, triangle_bvh, rays, active, texture_context
+                    ).t.eq(
+                        0
+                    )
                     & active
                 )
             else:
@@ -503,7 +531,9 @@ struct CpuScene[
         if active.reduce_or();
           case .some(ref tlas) = self.triangle_tlas;
           case .some(ref blases) = self.triangle_mesh_blases:
-            result |= self._instances_occluded(tlas, blases, rays, active)
+            result |= self._instances_occluded(
+                tlas, blases, rays, active, texture_context
+            )
         return result
 
     def _instances_occluded[
@@ -514,6 +544,7 @@ struct CpuScene[
         blases: CpuBlasSet[.TRIANGLE, Self.instance_bvh_width],
         rays: Ray[.float32, .WORLD, length],
         valid: SIMD[.bool, length],
+        texture_context: TextureRayContext[length] = {},
     ) -> SIMD[.bool, length]:
         if len(self._scene.opacity().records):
             return valid & trace_opacity_instances_packet[
@@ -521,7 +552,7 @@ struct CpuScene[
                 Self.instance_bvh_width,
                 .ANY_HIT,
                 length,
-            ](self._scene, tlas, blases, rays, valid,).t.eq(0)
+            ](self._scene, tlas, blases, rays, valid, texture_context).t.eq(0)
         comptime if length == 1:
             var hit = tlas.trace_blases[
                 Self.instance_bvh_width,
@@ -536,12 +567,16 @@ struct CpuScene[
                 length,
             ](rays, blases, valid)
 
-    def _trace_closest(self, ray: Rayf32[.WORLD]) -> _WorldHit:
-        var closest = self._trace_geometry[.SPHERE](ray)
+    def _trace_closest(
+        self, ray: Rayf32[.WORLD], texture_context: TextureRayContext[1] = {}
+    ) -> _WorldHit:
+        var closest = self._trace_geometry[.SPHERE](ray, texture_context)
         var triangle_ray = Rayf32[.WORLD](
             ray.o, ray.d, ray.t_min, closest.surface.t
         )
-        var triangle_hit = self._trace_geometry[.TRIANGLE](triangle_ray)
+        var triangle_hit = self._trace_geometry[.TRIANGLE](
+            triangle_ray, texture_context
+        )
         if triangle_hit.surface.hit and (
             not closest.surface.hit
             or triangle_hit.surface.t < closest.surface.t
@@ -552,7 +587,7 @@ struct CpuScene[
             ray.o, ray.d, ray.t_min, closest.surface.t
         )
         var instance_hit = self._trace_geometry[.TRIANGLE_INSTANCE](
-            instance_ray
+            instance_ray, texture_context
         )
         if instance_hit.surface.hit and (
             not closest.surface.hit
@@ -580,16 +615,21 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .WORLD, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        texture_context: TextureRayContext[length] = {},
     ) -> SurfaceHit[length]:
+        var result: SurfaceHit[length]
         comptime if length == 1:
             if not valid[0]:
                 return SurfaceHit[length](rays.t_max)
-            var hit = self._trace_closest(rebind[Rayf32[.WORLD]](rays))
-            return rebind[SurfaceHit[length]](hit.surface).copy()
+            var hit = self._trace_closest(
+                rebind[Rayf32[.WORLD]](rays), texture_context.get(0)
+            )
+            result = rebind[SurfaceHit[length]](hit.surface).copy()
         else:
-            return self._trace_surface_shared_stack[
+            result = self._trace_surface_shared_stack[
                 length, CpuTraversalMode.AUTO_COHERENT
-            ](rays, valid)
+            ](rays, valid, texture_context)
+        return result^
 
     def trace_surface_configured[
         length: SIMDLength,
@@ -599,19 +639,22 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .WORLD, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        texture_context: TextureRayContext[length] = {},
     ) -> SurfaceHit[length]:
         """Trace using an explicit compile-time traversal configuration."""
         comptime if length == 1:
-            return self.trace_surface(rays, valid)
+            return self.trace_surface(rays, valid, texture_context)
         elif traversal_mode == .ADAPTIVE:
-            return self._trace_surface_shared_stack[
+            var result = self._trace_surface_shared_stack[
                 length, traversal_mode, *adaptive_packet_sizes
-            ](rays, valid)
+            ](rays, valid, texture_context)
+            return result^
         else:
             # Adaptive sizes do not affect fixed or automatic traversal.
-            return self._trace_surface_shared_stack[length, traversal_mode](
-                rays, valid
-            )
+            var result = self._trace_surface_shared_stack[
+                length, traversal_mode
+            ](rays, valid, texture_context)
+            return result^
 
     def _trace_world_triangle_packet[
         length: SIMDLength,
@@ -651,9 +694,15 @@ struct CpuScene[
         rays: Ray[.float32, .WORLD, length],
         hits: Hit[.WORLD, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+        texture_context: TextureRayContext[length] = {},
     ) -> SurfaceHit[length]:
         return _assemble_surface_hit[kind, length](
-            self._scene, self._has_instance_attributes, rays, hits, active
+            self._scene,
+            self._has_instance_attributes,
+            rays,
+            hits,
+            active,
+            texture_context,
         )
 
     def _trace_surface_shared_stack[
@@ -664,6 +713,7 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .WORLD, length],
         valid: SIMD[.bool, length],
+        texture_context: TextureRayContext[length] = {},
     ) -> SurfaceHit[length]:
         """Trace SIMD packets through world and instance acceleration."""
         comptime assert length > 1
@@ -673,7 +723,7 @@ struct CpuScene[
             if len(self._scene.opacity().records):
                 hits = trace_opacity_spheres[
                     Self.world_bvh_width, Self.world_bvh_width, .CLOSEST_HIT
-                ](self._scene, sphere_bvh, rays, valid)
+                ](self._scene, sphere_bvh, rays, valid, texture_context)
             else:
                 hits = trace_blas_set_packet[
                     Self.world_bvh_width,
@@ -681,7 +731,9 @@ struct CpuScene[
                     length,
                     Frame.WORLD,
                 ](sphere_bvh, UInt32(0), rays, valid)
-            result = self._surface_from_hit[.SPHERE](rays, hits, valid)
+            result = self._surface_from_hit[.SPHERE](
+                rays, hits, valid, texture_context
+            )
 
         if case .some(ref triangle_bvh) = self.triangle_bvh:
             var bounded_triangles = Ray[.float32, .WORLD, length](
@@ -699,6 +751,7 @@ struct CpuScene[
                     triangle_bvh,
                     bounded_triangles,
                     valid,
+                    texture_context,
                 )
             else:
                 hits = self._trace_world_triangle_packet[
@@ -707,7 +760,7 @@ struct CpuScene[
             _merge_surface_hit(
                 result,
                 self._surface_from_hit[.TRIANGLE](
-                    rays, hits, valid & hits.t.lt(result.t)
+                    rays, hits, valid & hits.t.lt(result.t), texture_context
                 ),
             )
 
@@ -729,6 +782,7 @@ struct CpuScene[
                     blases,
                     bounded_rays,
                     valid,
+                    texture_context,
                 )
             else:
                 hits = tlas.trace_blases_packet[
@@ -737,14 +791,16 @@ struct CpuScene[
             _merge_surface_hit(
                 result,
                 self._surface_from_hit[.TRIANGLE_INSTANCE](
-                    rays, hits, valid & hits.t.lt(result.t)
+                    rays, hits, valid & hits.t.lt(result.t), texture_context
                 ),
             )
         return result^
 
     def _trace_geometry[
         kind: PrimitiveKind
-    ](self, ray: Rayf32[.WORLD]) -> _WorldHit:
+    ](
+        self, ray: Rayf32[.WORLD], texture_context: TextureRayContext[1] = {}
+    ) -> _WorldHit:
         """Use scalar traversal and the same SIMD hit assembly at width one."""
         var hits: Hit[.WORLD]
         comptime if kind == .SPHERE:
@@ -753,7 +809,7 @@ struct CpuScene[
             if len(self._scene.opacity().records):
                 hits = trace_opacity_spheres[
                     Self.world_bvh_width, Self.world_bvh_width, .CLOSEST_HIT
-                ](self._scene, sphere_bvh, ray)
+                ](self._scene, sphere_bvh, ray, texture_context=texture_context)
             else:
                 hits = trace_blas_set[
                     Self.world_bvh_width,
@@ -767,7 +823,7 @@ struct CpuScene[
             if len(self._scene.opacity().records):
                 hits = trace_opacity_triangles[
                     Self.world_bvh_width, Self.world_bvh_width, .CLOSEST_HIT
-                ](self._scene, triangle_bvh, ray)
+                ](self._scene, triangle_bvh, ray, texture_context)
             else:
                 hits = trace_blas_set[
                     Self.world_bvh_width,
@@ -791,6 +847,7 @@ struct CpuScene[
                     tlas,
                     blases,
                     ray,
+                    texture_context,
                 )
             else:
                 hits = tlas.trace_blases[
@@ -798,7 +855,9 @@ struct CpuScene[
                     Self.instance_bvh_width,
                     .CLOSEST_HIT,
                 ](ray, blases)
-        var surface = self._surface_from_hit[kind](ray, hits)
+        var surface = self._surface_from_hit[kind](
+            ray, hits, texture_context=texture_context
+        )
         if not surface.hit:
             return _WorldHit.miss(ray.t_max)
         var index = hits.inst if kind == .TRIANGLE_INSTANCE else hits.prim
@@ -814,6 +873,7 @@ def _assemble_surface_hit[
     rays: Ray[.float32, .WORLD, length],
     hits: Hit[.WORLD, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
+    texture_context: TextureRayContext[length] = {},
 ) -> SurfaceHit[length]:
     """Assemble shading attributes at every width, including one."""
     var mask = active & hits.is_hit()
@@ -871,48 +931,173 @@ def _assemble_surface_hit[
     else:
         u = hits.u + hits.v
         v = hits.v
-    var dpdu = Vec3[.float32, .WORLD, length](0.0)
-    comptime if kind == .TRIANGLE_INSTANCE:
-        if has_instance_attributes:
-            var shading = _triangle_instance_shading(
-                scene,
-                hits.inst,
-                hits.prim,
-                hits.u,
-                hits.v,
-                geometric_normal,
-                mask,
-            )
-            normal = shading[0]
-            u = shading[1]
-            v = shading[2]
-            for lane in range(Int(length)):
-                if mask[lane]:
-                    ref instance = scene.triangle_instances()[
-                        Int(hits.inst[lane])
-                    ]
-                    var mesh = Int(instance.blas_idx)
-                    ref positions = scene.triangle_meshes()[mesh]
-                    ref uvs = scene.triangle_mesh_texcoords()[mesh]
-                    if len(uvs):
-                        var triangle = Int(hits.prim[lane])
-                        var vertex = 3 * triangle
-                        var texcoords = TileTensor(
-                            uvs,
-                            row_major(Coord(len(uvs) // 6, Idx[3], Idx[2])),
-                        )
-                        var tangent = triangle_uv_tangent(
-                            positions[vertex],
-                            positions[vertex + 1],
-                            positions[vertex + 2],
-                            texcoords[triangle, :, :],
-                        )
-                        var world = instance.transform.vector(tangent)
-                        dpdu.x[lane] = world.x
-                        dpdu.y[lane] = world.y
-                        dpdu.z[lane] = world.z
+    var dpdu = Vec3[.float32, .WORLD, length](0)
+    var dpdv = Vec3[.float32, .WORLD, length](0)
+    var u_gradient = Vec3[.float32, .WORLD, length](0)
+    var v_gradient = Vec3[.float32, .WORLD, length](0)
+    var b1_gradient = Vec3[.float32, .WORLD, length](0)
+    var b2_gradient = Vec3[.float32, .WORLD, length](0)
+    var normal_b1 = Vec3[.float32, .WORLD, length](0)
+    var normal_b2 = Vec3[.float32, .WORLD, length](0)
+    comptime if kind == .SPHERE:
+        dpdu, dpdv = sphere_uv_derivatives(geometric_normal, radius)
+    else:
+        comptime if kind == .TRIANGLE_INSTANCE:
+            if has_instance_attributes:
+                var shading = _triangle_instance_shading(
+                    scene,
+                    hits.inst,
+                    hits.prim,
+                    hits.u,
+                    hits.v,
+                    geometric_normal,
+                    mask,
+                )
+                normal = shading[0]
+                u = shading[1]
+                v = shading[2]
+        for lane in range(Int(length)):
+            if not mask[lane]:
+                continue
+            var triangle = Int(hits.prim[lane])
+            var vertex = 3 * triangle
+            var du: Vec3f32[.WORLD]
+            var dv: Vec3f32[.WORLD]
+            var gu: Vec3f32[.WORLD]
+            var gv: Vec3f32[.WORLD]
+            comptime if kind == .TRIANGLE:
+                ref positions = scene.triangle_vertices()
+                du = positions[vertex + 1] - positions[vertex]
+                dv = positions[vertex + 2] - positions[vertex + 1]
+                var b1, b2 = triangle_barycentric_gradients(
+                    positions[vertex],
+                    positions[vertex + 1],
+                    positions[vertex + 2],
+                )
+                gu = b1 + b2
+                gv = b2
+            else:
+                ref instance = scene.triangle_instances()[Int(hits.inst[lane])]
+                var mesh = Int(instance.blas_idx)
+                ref positions = scene.triangle_meshes()[mesh]
+                ref uvs = scene.triangle_mesh_texcoords()[mesh]
+                var local_du = positions[vertex + 1] - positions[vertex]
+                var local_dv = positions[vertex + 2] - positions[vertex + 1]
+                var p0 = instance.transform.point(positions[vertex])
+                var p1 = instance.transform.point(positions[vertex + 1])
+                var p2 = instance.transform.point(positions[vertex + 2])
+                var b1, b2 = triangle_barycentric_gradients(p0, p1, p2)
+                ref normals = scene.triangle_mesh_normals()[mesh]
+                if len(normals):
+                    var n0 = _world_gradient(
+                        Vec3[.float32, .LOCAL](
+                            normals.unsafe_ptr().unsafe_offset(9 * triangle)
+                        ),
+                        instance.inv_transform,
+                    )
+                    var n1 = _world_gradient(
+                        Vec3[.float32, .LOCAL](
+                            normals.unsafe_ptr().unsafe_offset(9 * triangle + 3)
+                        ),
+                        instance.inv_transform,
+                    )
+                    var n2 = _world_gradient(
+                        Vec3[.float32, .LOCAL](
+                            normals.unsafe_ptr().unsafe_offset(9 * triangle + 6)
+                        ),
+                        instance.inv_transform,
+                    )
+                    var raw = (
+                        n0 * (1 - hits.u[lane] - hits.v[lane])
+                        + n1 * hits.u[lane]
+                        + n2 * hits.v[lane]
+                    )
+                    var sign = Float32(-1) if dot(
+                        raw,
+                        Vec3f32[.WORLD](
+                            geometric_normal.x[lane],
+                            geometric_normal.y[lane],
+                            geometric_normal.z[lane],
+                        ),
+                    ) < 0 else Float32(1)
+                    var dn1 = normalized_derivative(raw, n1 - n0) * sign
+                    var dn2 = normalized_derivative(raw, n2 - n0) * sign
+                    comptime for channel in range(3):
+                        normal_b1[channel][lane] = dn1[channel]
+                        normal_b2[channel][lane] = dn2[channel]
+                        b1_gradient[channel][lane] = b1[channel]
+                        b2_gradient[channel][lane] = b2[channel]
+                gu = b1 + b2
+                gv = b2
+                if len(uvs):
+                    var texcoords = TileTensor(
+                        uvs, row_major(Coord(len(uvs) // 6, Idx[3], Idx[2]))
+                    )
+                    local_du, local_dv = triangle_uv_derivatives(
+                        positions[vertex],
+                        positions[vertex + 1],
+                        positions[vertex + 2],
+                        texcoords[triangle, :, :],
+                    )
+                    gu, gv = triangle_uv_gradients(
+                        p0, p1, p2, texcoords[triangle, :, :]
+                    )
+                du = instance.transform.vector(local_du)
+                dv = instance.transform.vector(local_dv)
+            dpdu.x[lane] = du.x
+            dpdu.y[lane] = du.y
+            dpdu.z[lane] = du.z
+            dpdv.x[lane] = dv.x
+            dpdv.y[lane] = dv.y
+            dpdv.z[lane] = dv.z
+            u_gradient.x[lane] = gu.x
+            u_gradient.y[lane] = gu.y
+            u_gradient.z[lane] = gu.z
+            v_gradient.x[lane] = gv.x
+            v_gradient.y[lane] = gv.y
+            v_gradient.z[lane] = gv.z
     var oriented = orient_surface_normal(rays.d, normal)
     var geometric = orient_surface_normal(rays.d, geometric_normal)
+    var differentials = texture_context.surface(
+        rays, mask.select(hits.t, 0), geometric.normal, dpdu, dpdv
+    )
+    comptime if kind != .SPHERE:
+        differentials = differentials.mapped(u_gradient, v_gradient)
+    comptime if kind == .SPHERE:
+        differentials.footprint = filter_sphere_pole(
+            differentials.footprint,
+            dpdu,
+            mask
+            & (
+                texture_context.rays.valid
+                | SIMD[.bool, length](fill=Bool(texture_context.camera))
+            ),
+        )
+    var footprint = differentials.footprint.masked(mask)
+    var shading_differentials = ShadingDifferentials[length]()
+    var normal_sign = oriented.front_face.select(SIMD[.float32, length](1), -1)
+    comptime if kind == .SPHERE:
+        shading_differentials.normal_dx = differentials.position_dx * (
+            normal_sign / radius
+        )
+        shading_differentials.normal_dy = differentials.position_dy * (
+            normal_sign / radius
+        )
+        shading_differentials.tangent_dx = Vec3[.float32, .WORLD, length](
+            -differentials.position_dx.y, differentials.position_dx.x, 0
+        ) * (2 * pi)
+        shading_differentials.tangent_dy = Vec3[.float32, .WORLD, length](
+            -differentials.position_dy.y, differentials.position_dy.x, 0
+        ) * (2 * pi)
+    else:
+        shading_differentials.normal_dx = (
+            normal_b1 * dot(b1_gradient, differentials.position_dx)
+            + normal_b2 * dot(b2_gradient, differentials.position_dx)
+        ) * normal_sign
+        shading_differentials.normal_dy = (
+            normal_b1 * dot(b1_gradient, differentials.position_dy)
+            + normal_b2 * dot(b2_gradient, differentials.position_dy)
+        ) * normal_sign
     if not len(scene.emission().records):
         emission = scene.surfaces().emitted_radiance(
             SurfaceId[length](surfaces), geometric.front_face, mask
@@ -946,7 +1131,7 @@ def _assemble_surface_hit[
         )
         var keys = indices | PrimitiveId(kind, UInt32(0)).value
         emission_visible = point_opacity_visibility(
-            scene, keys, u, v, rays.at(hits.t), mask
+            scene, keys, u, v, rays.at(hits.t), mask, footprint
         )
     return SurfaceHit[length](
         Vec3.select(mask, oriented.normal, zero),
@@ -963,6 +1148,9 @@ def _assemble_surface_hit[
         emission,
         emission_two_sided,
         emission_spectrum,
+        dpdv=dpdv,
+        footprint=footprint,
+        shading_differentials=shading_differentials,
     )
 
 

@@ -49,11 +49,13 @@ struct ViewerScene[
     """
 
     var state: ViewerState
+    var output_filename: String
     var _data: Optional[SceneData]
     var _cpu: Optional[CpuScene[Self.world_bvh_width, Self.instance_bvh_width]]
     var _cpu_build_method: Optional[CpuBvhBuildMethod]
 
     def __init__(out self, var description: SceneDescription):
+        self.output_filename = description.output_filename.copy()
         self.state = ViewerState(
             description.camera, description.settings, description.integrator
         )

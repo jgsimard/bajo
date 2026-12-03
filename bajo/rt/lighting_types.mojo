@@ -2,14 +2,21 @@
 
 from bajo.core.sampling import build_alias_distribution
 
-from bajo.core import Point3f32, Vec3
+from bajo.core import Point3f32, Vec3, Affine3f32
 from bajo.core.color import Color
 from bajo.rt.material_types import PrimitiveId, SurfaceId
+from bajo.rt.delta_lights import DeltaLight, LightKind
+from bajo.rt.spectrum_sources import NO_SPECTRUM
 
 
 @fieldwise_init
 struct LightRecord(Copyable, Writable):
-    """Finalized world-space emitter geometry and power-distribution entry."""
+    """World-space area/delta light and power-distribution entry.
+
+    Delta records use p0=position, p1=axis, p2.xy=outer/inner cone cosines,
+    radius=selection measure, and no geometry or material ID. Bit zero of
+    flags is area sidedness; the remaining bits encode LightKind.
+    """
 
     var primitive: PrimitiveId
     var surface: SurfaceId[1]
@@ -26,6 +33,34 @@ struct LightRecord(Copyable, Writable):
     var uv2_v: Float32
     var radiance: Color
     var flags: UInt32
+    var spot_inverse: Affine3f32[.WORLD, .LOCAL]
+
+    def kind(self) -> LightKind:
+        return LightKind(self.flags >> UInt32(1))
+
+    @staticmethod
+    def delta(light: DeltaLight, measure: Float32) -> Self:
+        var importance = _light_importance(light.value)
+        if importance == 0 and light.spectrum != NO_SPECTRUM:
+            importance = 1
+        return Self(
+            PrimitiveId(UInt32.max),
+            SurfaceId.from_raw(UInt32.max),
+            measure * importance,
+            light.position,
+            Point3f32[.WORLD](light.axis.x, light.axis.y, light.axis.z),
+            Point3f32[.WORLD](light.cos_outer, light.cos_inner, 0),
+            measure,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            light.value,
+            light.kind.value() << UInt32(1),
+            light.spot_inverse.copy(),
+        )
 
     @staticmethod
     def triangle(
@@ -60,6 +95,7 @@ struct LightRecord(Copyable, Writable):
             uv2_v,
             radiance,
             UInt32(two_sided),
+            Affine3f32[.WORLD, .LOCAL].identity(),
         )
 
     @staticmethod
@@ -88,6 +124,7 @@ struct LightRecord(Copyable, Writable):
             0.0,
             radiance,
             UInt32(two_sided),
+            Affine3f32[.WORLD, .LOCAL].identity(),
         )
 
 

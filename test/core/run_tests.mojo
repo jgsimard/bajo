@@ -1,6 +1,8 @@
 """Run the core Mojo tests in one process."""
 
 from test.runner import TestRunner, module_selected
+import test.core.test_texture_filter as test_texture_filter
+import test.core.test_mipmap as test_mipmap
 
 import test.core.test_aabb as test_aabb
 import test.core.test_halton as test_halton
@@ -21,6 +23,14 @@ import test.core.test_numerics as test_numerics
 
 def main() raises:
     var tests = TestRunner()
+    comptime if module_selected["test_mipmap"]():
+        tests.run_functions[test_mipmap.TEST_FUNCTIONS](
+            "test/core/test_mipmap.mojo"
+        )
+    comptime if module_selected["test_texture_filter"]():
+        tests.run_functions[test_texture_filter.TEST_FUNCTIONS](
+            "test/core/test_texture_filter.mojo"
+        )
     comptime if module_selected["test_aabb"]():
         tests.run_functions[test_aabb.TEST_FUNCTIONS](
             "test/core/test_aabb.mojo"

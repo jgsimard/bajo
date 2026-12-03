@@ -14,6 +14,7 @@ from max.gpu.host import (
 )
 
 from bajo.core.camera import Camera
+from bajo.core.color import Color
 from bajo.bvh.gpu import GpuBvhBuildMethod
 from bajo.rt.gpu.config import (
     GpuRtBvhFormat,
@@ -36,7 +37,6 @@ from bajo.rt.gpu.resources import (
 from bajo.rt.gpu.preview import GpuRtPreviewAccumulator, GpuRtPreviewResult
 from bajo.rt.gpu.denoise_guides import enqueue_gpu_denoise_guides
 from bajo.postprocess.gpu import GpuDenoiseGuides
-from bajo.rt.gpu.upload import _upload_nonempty
 from bajo.rt.gpu.scene import GpuRtScene, prepare_gpu_scene
 from bajo.rt.gpu.views import (
     GpuRtSceneView,
@@ -155,8 +155,8 @@ struct GpuRtPreparedRenderer[
     var _last_offset: UInt32
     var _readback: Optional[_GpuRtReadback]
     var _preview: Optional[GpuRtPreviewAccumulator]
-    var _guide_metal_textures: List[UInt32]
-    var _guide_metal_device: Optional[DeviceBuffer[.uint32]]
+    var _preview_sequence_length: UInt32
+    var _guide_sequence_length: UInt32
     var _preview_color_mode: RenderColorMode
     var _render_graph: Optional[DeviceGraph]
     var _graph_arguments: Optional[_RenderGraphArguments]
@@ -175,10 +175,8 @@ struct GpuRtPreparedRenderer[
             _validate_rgb_settings(settings)
         self._readback = {}
         self._preview = {}
-        self._guide_metal_textures = [
-            material.texture_index for material in data.surfaces().metals
-        ]
-        self._guide_metal_device = {}
+        self._preview_sequence_length = 1
+        self._guide_sequence_length = 0
         self._preview_color_mode = .RGB
         self._render_graph = {}
         self._graph_arguments = {}
@@ -393,6 +391,7 @@ struct GpuRtPreparedRenderer[
         if self._preview_color_mode != settings.color_mode:
             self._preview = {}
         self._preview_color_mode = settings.color_mode
+        self._preview_sequence_length = UInt32(settings.sample_sequence_length)
         if not self._preview:
             self._preview = GpuRtPreviewAccumulator(
                 self.ctx, self.target.pixel_count
@@ -469,14 +468,14 @@ struct GpuRtPreparedRenderer[
         if not enabled:
             return
         ref preview = self._preview.value()
-        if not preview.guides or preview.guide_generation != generation:
+        if (
+            not preview.guides
+            or preview.guide_generation != generation
+            or self._guide_sequence_length != self._preview_sequence_length
+        ):
             if not preview.guides:
                 preview.guides = GpuDenoiseGuides(
                     self.ctx, self.target.image_width, self.target.image_height
-                )
-            if not self._guide_metal_device:
-                self._guide_metal_device = _upload_nonempty(
-                    self.ctx, self._guide_metal_textures
                 )
             comptime Formats = _gpu_rt_kernel_formats[
                 Self.kind,
@@ -489,10 +488,17 @@ struct GpuRtPreparedRenderer[
                 self.ctx,
                 self.scene.view(),
                 self.target.camera,
-                self._guide_metal_device.value(),
                 preview.guides.value(),
+                self._preview_sequence_length,
             )
             preview.guide_generation = generation
+            self._guide_sequence_length = self._preview_sequence_length
+
+    def preview_pixels(mut self, generation: UInt64) raises -> List[Color]:
+        guard case .some(ref preview) = self._preview;
+          preview.generation == generation else:
+            raise Error("GPU preview generation is no longer available")
+        return preview.linear_pixels()
 
     def refresh_preview(
         mut self, camera: Camera, generation: UInt64, denoise: Bool = False

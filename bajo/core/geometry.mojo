@@ -1,7 +1,7 @@
 """Geometry values, triangle attributes, surface orientation and bounds."""
 
 from layout import TileTensor
-from std.math import abs, sqrt
+from std.math import abs, sqrt, pi
 from std.utils.numerics import isfinite
 from .aabb import AxisAlignedBoundingBox
 from .frame import Frame
@@ -27,6 +27,87 @@ def triangle_uv_tangent[
     if determinant == 0.0:
         return Vec3[.float32, frame](0.0)
     return ((p1 - p0) * dv2 - (p2 - p0) * dv1) / determinant
+
+
+def triangle_uv_derivatives[
+    frame: Frame
+](
+    p0: Point3[.float32, frame],
+    p1: Point3[.float32, frame],
+    p2: Point3[.float32, frame],
+    uv: TileTensor[.float32, _, _],
+) -> Tuple[Vec3[.float32, frame], Vec3[.float32, frame]]:
+    """Both position derivatives of a triangle's authored UV chart."""
+    var du1 = uv[1, 0] - uv[0, 0]
+    var dv1 = uv[1, 1] - uv[0, 1]
+    var du2 = uv[2, 0] - uv[0, 0]
+    var dv2 = uv[2, 1] - uv[0, 1]
+    var determinant = du1 * dv2 - dv1 * du2
+    if determinant == 0:
+        return (Vec3[.float32, frame](0), Vec3[.float32, frame](0))
+    return (
+        ((p1 - p0) * dv2 - (p2 - p0) * dv1) / determinant,
+        ((p2 - p0) * du1 - (p1 - p0) * du2) / determinant,
+    )
+
+
+def triangle_barycentric_gradients[
+    frame: Frame
+](
+    p0: Point3[.float32, frame],
+    p1: Point3[.float32, frame],
+    p2: Point3[.float32, frame],
+) -> Tuple[Vec3[.float32, frame], Vec3[.float32, frame]]:
+    var e1 = p1 - p0
+    var e2 = p2 - p0
+    var n = cross(e1, e2)
+    var squared = dot(n, n)
+    if squared == 0:
+        return (Vec3[.float32, frame](0), Vec3[.float32, frame](0))
+    return (cross(e2, n) / squared, cross(n, e1) / squared)
+
+
+def triangle_uv_gradients[
+    frame: Frame
+](
+    p0: Point3[.float32, frame],
+    p1: Point3[.float32, frame],
+    p2: Point3[.float32, frame],
+    uv: TileTensor[.float32, _, _],
+) -> Tuple[Vec3[.float32, frame], Vec3[.float32, frame]]:
+    """UV gradients remain defined for constant and rank-one texture mappings.
+    """
+    var b1, b2 = triangle_barycentric_gradients(p0, p1, p2)
+    return (
+        b1 * (uv[1, 0] - uv[0, 0]) + b2 * (uv[2, 0] - uv[0, 0]),
+        b1 * (uv[1, 1] - uv[0, 1]) + b2 * (uv[2, 1] - uv[0, 1]),
+    )
+
+
+def sphere_uv_derivatives[
+    width: SIMDLength
+](
+    normal: Vec3[.float32, .WORLD, width], radius: SIMD[.float32, width]
+) -> Tuple[Vec3[.float32, .WORLD, width], Vec3[.float32, .WORLD, width]]:
+    """Derivatives for u=atan2(y,x)/(2pi), v=acos(z)/pi, including signed radii.
+    """
+    var sin_theta = sqrt(max(1 - normal.z * normal.z, 0))
+    var denominator = sin_theta.gt(0).select(sin_theta, 1)
+    var dpdu = (
+        Vec3[.float32, .WORLD, width](-normal.y, normal.x, 0)
+        * (2 * pi)
+        * radius
+    )
+    var dpdv = (
+        Vec3[.float32, .WORLD, width](
+            normal.z * normal.x / denominator,
+            normal.z * normal.y / denominator,
+            -sin_theta,
+        )
+        * pi
+        * radius
+    )
+    return (dpdu, dpdv)
 
 
 @fieldwise_init

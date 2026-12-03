@@ -40,7 +40,12 @@ def sample_spectral_material[
     comptime if kind != .DIELECTRIC:
         weight = weight * albedo
     return SpectralBsdfSample[width](
-        sampled.direction, weight, sampled.pdf, sampled.delta, sampled.ok
+        sampled.direction,
+        weight,
+        sampled.pdf,
+        sampled.delta,
+        sampled.ok,
+        sampled.relative_eta,
     )
 
 

@@ -1,0 +1,31 @@
+# Point, spotlight, distant and multiple infinite lights on diffuse/glass spheres.
+Film "rgb" "integer xresolution" 640 "integer yresolution" 480
+    "string filename" "pbrt_lights.exr"
+Sampler "zsobol" "integer pixelsamples" 32
+LookAt 5 3.5 7  0 .7 0  0 1 0
+Camera "perspective" "float fov" 40
+
+WorldBegin
+LightSource "point" "point3 from" [-3 4 3] "rgb I" [35 18 8]
+LightSource "spot" "point3 from" [3 5 -1] "point3 to" [0 0 0]
+    "rgb I" [8 16 40] "float coneangle" 40 "float conedeltaangle" 12
+LightSource "distant" "point3 from" [0 5 2] "point3 to" [0 0 0]
+    "rgb L" [.25 .3 .4]
+LightSource "infinite" "rgb L" [.015 .01 .005]
+LightSource "infinite" "rgb L" [.005 .01 .02]
+
+Material "diffuse" "rgb reflectance" [.65 .65 .65]
+Shape "trianglemesh" "integer indices" [0 2 1 0 3 2]
+    "point3 P" [-8 0 -8 8 0 -8 8 0 8 -8 0 8]
+
+AttributeBegin
+Translate -1.25 .8 0
+Material "diffuse" "rgb reflectance" [.7 .2 .1]
+Shape "sphere" "float radius" .8
+AttributeEnd
+
+AttributeBegin
+Translate 1.1 .8 0
+Material "dielectric" "float eta" 1.5 "float roughness" .08
+Shape "sphere" "float radius" .8
+AttributeEnd

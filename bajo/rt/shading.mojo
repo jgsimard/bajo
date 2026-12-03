@@ -248,6 +248,7 @@ def _sample_dielectric[
         sampled.pdf,
         sampled.delta,
         sampled.ok,
+        1 / eta,
     )
 
 

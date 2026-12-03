@@ -2,7 +2,7 @@
 
 from bajo.core.sampling import power_heuristic
 from bajo.core.mappings import equal_area_square_to_sphere
-from std.utils.numerics import max_finite
+from std.utils.numerics import max_finite, isfinite
 from std.math import abs, sqrt
 from bajo.core.geometry import sample_triangle_surface, sample_sphere_surface
 from bajo.core import Point3, Vec3, dot, length2, normalize
@@ -10,6 +10,7 @@ from bajo.rt.rays import RT_RAY_T_MIN, RT_SHADOW_END_OFFSET
 from bajo.rt.material_types import Integrator
 from bajo.rt.lighting_types import _light_importance
 from bajo.rt.opacity import opacity_sphere_uv
+from bajo.rt.delta_lights import LightKind
 
 
 struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
@@ -17,7 +18,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
 
     Finite light IDs index the prepared distribution; environment IDs equal
     its finite light count. Primitive IDs retain geometry ownership, with
-    UInt32.max for environments. Spectrum IDs may be resolved by the backend.
+    UInt32.max for environments and delta lights; is_environment distinguishes
+    them. Authored spectra use radiance_scale for geometric attenuation.
     """
 
     var valid: SIMD[.bool, Self.length]
@@ -31,6 +33,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
 
     var light_id: SIMD[.uint32, Self.length]
     var primitive: SIMD[.uint32, Self.length]
+    var is_delta: SIMD[.bool, Self.length]
+    var radiance_scale: SIMD[.float32, Self.length]
 
     def __init__(
         out self,
@@ -46,6 +50,10 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
         ),
         light_id: SIMD[.uint32, Self.length] = UInt32.max,
         primitive: SIMD[.uint32, Self.length] = UInt32.max,
+        is_delta: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
+            fill=False
+        ),
+        radiance_scale: SIMD[.float32, Self.length] = 1,
     ):
         self.valid = valid
         self.direction = direction
@@ -57,6 +65,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
         self.is_environment = is_environment
         self.light_id = light_id
         self.primitive = primitive
+        self.is_delta = is_delta
+        self.radiance_scale = radiance_scale
 
     @staticmethod
     def make_empty() -> Self:
@@ -70,6 +80,85 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
             UInt32.max,
             SIMD[.bool, Self.length](fill=False),
         )
+
+
+@fieldwise_init
+struct _DeltaLightParameters[length: SIMDLength](TrivialRegisterPassable):
+    var kind: SIMD[.uint32, Self.length]
+    var position: Point3[.float32, .WORLD, Self.length]
+    var axis: Vec3[.float32, .WORLD, Self.length]
+    var cos_outer: SIMD[.float32, Self.length]
+    var cos_inner: SIMD[.float32, Self.length]
+    var spot_x: Vec3[.float32, .WORLD, Self.length]
+    var spot_y: Vec3[.float32, .WORLD, Self.length]
+    var spot_z: Vec3[.float32, .WORLD, Self.length]
+    var intensity: Vec3[.float32, .WORLD, Self.length]
+    var selection_pdf: SIMD[.float32, Self.length]
+    var spectrum: SIMD[.uint32, Self.length]
+    var light_id: SIMD[.uint32, Self.length]
+
+
+def sample_delta_light[
+    length: SIMDLength
+](
+    light: _DeltaLightParameters[length],
+    point: Point3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .WORLD, length],
+    allow_transmission: SIMD[.bool, length],
+) -> DirectLightCandidate[length]:
+    var distant = light.kind.eq(LightKind.distant.value())
+    var spot = light.kind.eq(LightKind.spot.value())
+    var offset = light.position - point
+    var distance_squared = length2(offset)
+    var distance = sqrt(max(distance_squared, 0))
+    var finite = distance_squared.gt(0) & isfinite(distance_squared)
+    var direction = Vec3.select(
+        distant, normalize(light.axis), offset / finite.select(distance, 1)
+    )
+    var cosine = dot(normal, direction)
+    var surface_cosine = allow_transmission.select(abs(cosine), max(cosine, 0))
+    var local = Vec3[.float32, .WORLD, length](
+        dot(light.spot_x, -direction),
+        dot(light.spot_y, -direction),
+        dot(light.spot_z, -direction),
+    )
+    var local_length = sqrt(length2(local))
+    var local_cosine = local.z / local_length.gt(0).select(local_length, 1)
+    var span = light.cos_inner - light.cos_outer
+    var t = (
+        (local_cosine - light.cos_outer) / span.gt(0).select(span, 1)
+    ).clamp(0, 1)
+    var falloff = span.gt(0).select(
+        t * t * (3 - 2 * t),
+        local_cosine.gt(light.cos_outer).select(SIMD[.float32, length](1), 0),
+    )
+    var scale = distant.select(
+        SIMD[.float32, length](1), 1 / finite.select(distance_squared, 1)
+    )
+    scale *= spot.select(falloff, 1)
+    var shadow_max = distant.select(
+        max_finite[.float32](), distance - RT_SHADOW_END_OFFSET
+    )
+    var valid = (
+        (distant | finite)
+        & surface_cosine.gt(0)
+        & shadow_max.gt(RT_RAY_T_MIN)
+        & light.selection_pdf.gt(0)
+        & scale.gt(0)
+        & direction.is_finite()
+    )
+    return DirectLightCandidate[length](
+        valid,
+        direction,
+        light.intensity * scale,
+        surface_cosine,
+        light.selection_pdf,
+        shadow_max,
+        light.spectrum,
+        light_id=light.light_id,
+        is_delta=SIMD[.bool, length](fill=True),
+        radiance_scale=scale,
+    )
 
 
 @fieldwise_init
@@ -338,10 +427,11 @@ def _direct_light_scale[
     light_pdf: SIMD[.float32, length],
     bsdf_pdf: SIMD[.float32, length],
     valid: SIMD[.bool, length],
+    is_delta: SIMD[.bool, length] = SIMD[.bool, length](fill=False),
 ) -> SIMD[.float32, length]:
     comptime assert Integrator.uses_direct_lighting[integrator]
     return _direct_light_scale[length](
-        integrator, surface_cosine, light_pdf, bsdf_pdf, valid
+        integrator, surface_cosine, light_pdf, bsdf_pdf, valid, is_delta
     )
 
 
@@ -353,11 +443,14 @@ def _direct_light_scale[
     light_pdf: SIMD[.float32, length],
     bsdf_pdf: SIMD[.float32, length],
     valid: SIMD[.bool, length],
+    is_delta: SIMD[.bool, length] = SIMD[.bool, length](fill=False),
 ) -> SIMD[.float32, length]:
     """Weight a direct-light sample using the selected NEE/MIS estimator."""
     var ok = valid & light_pdf.gt(0.0) & bsdf_pdf.gt(0.0)
     var safe_light_pdf = ok.select(light_pdf, 1.0)
     var estimator_weight = SIMD[.float32, length](1.0)
     if integrator == .MIS:
-        estimator_weight = power_heuristic(light_pdf, bsdf_pdf)
+        estimator_weight = is_delta.select(
+            SIMD[.float32, length](1), power_heuristic(light_pdf, bsdf_pdf)
+        )
     return ok.select(surface_cosine * estimator_weight / safe_light_pdf, 0.0)

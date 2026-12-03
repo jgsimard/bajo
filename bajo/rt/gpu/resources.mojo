@@ -16,6 +16,8 @@ from bajo.bvh.gpu.utils import upload_camera
 from bajo.core.color import Color
 from bajo.rt.film import FilmResponse
 from bajo.rt.gpu.filter import GpuFilterTables
+from bajo.rt.texture_path_state import TexturePathView, TexturePathLayout
+from bajo.rt.texture_footprint import differential_sample_spacing
 from bajo.rt.render_types import RenderSettings
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.rt.material_types import Integrator, SurfaceId
@@ -69,6 +71,7 @@ struct GpuRtRenderTarget:
     var filter: GpuFilterTables
     var spectral: Optional[GpuSpectralState]
     var denoise_samples: Optional[GpuDenoiseSampleBatch]
+    var texture_state: Optional[DeviceBuffer[.float32]]
 
     def __init__(
         out self,
@@ -81,6 +84,7 @@ struct GpuRtRenderTarget:
         self.filter = GpuFilterTables(ctx, settings.filter)
         self.spectral = {}
         self.denoise_samples = {}
+        self.texture_state = {}
         self.image_width = settings.image_width
         self.image_height = settings.image_height
         self.samples_per_pixel = settings.samples_per_pixel
@@ -110,6 +114,35 @@ struct GpuRtRenderTarget:
             self.arena.denoise_components = (
                 self.denoise_samples.value().components.copy()
             )
+
+    def ensure_textures(mut self, ctx: DeviceContext) raises:
+        if not self.texture_state:
+            self.texture_state = ctx.enqueue_create_buffer[.float32](
+                self.arena.capacity * TexturePathLayout.planes
+            )
+
+    def texture_view(
+        self, base: UInt32, settings: RenderSettings
+    ) -> TexturePathView:
+        if not self.texture_state:
+            return TexturePathView()
+        return TexturePathView(
+            self.texture_state.value()
+            .unsafe_ptr()
+            .unsafe_mut_cast[True]()
+            .unsafe_origin_cast[MutUntrackedOrigin](),
+            self.arena.capacity,
+            base,
+            self.camera.unsafe_ptr()
+            .unsafe_bitcast[Camera]()
+            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            Float32(2)
+            / Float32(settings.image_height)
+            * differential_sample_spacing(
+                UInt32(settings.sample_sequence_length)
+            ),
+            scale_camera_fov=True,
+        )
 
     def ensure_spectral(mut self, ctx: DeviceContext) raises:
         if not self.spectral:

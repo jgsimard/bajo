@@ -354,6 +354,15 @@ def test_gpu_preview_weights_reset_tails_and_failed_work() raises:
                 assert_equal(gpu.batches, cpu.batches)
                 for i in range(len(rgba)):
                     assert_equal(rgba[i], cpu.rgba[i])
+                var linear = gpu.linear_pixels()
+                for i in range(count):
+                    for axis in range(3):
+                        assert_equal(
+                            bitcast[.uint32](linear[i][axis]),
+                            bitcast[.uint32](
+                                cpu.linear[i][axis] / Float32(cpu.samples)
+                            ),
+                        )
                 with gpu.sums.map_to_host() as actual:
                     for i in range(count):
                         for axis in range(3):
@@ -414,6 +423,17 @@ def test_gpu_preview_preserves_weights_across_batch_size_changes_and_resize() ra
         assert_equal(len(display.rgba), len(cpu.rgba))
         for i in range(len(cpu.rgba)):
             assert_equal(display.rgba[i], cpu.rgba[i])
+        var linear = preview.preview_pixels(cpu.generation)
+        for i in range(len(linear)):
+            for axis in range(3):
+                assert_equal(
+                    bitcast[.uint32](linear[i][axis]),
+                    bitcast[.uint32](
+                        cpu.linear[i][axis] / Float32(cpu.samples)
+                    ),
+                )
+        with assert_raises():
+            _ = preview.preview_pixels(cpu.generation + 100)
 
 
 def test_gpu_sample_film_matches_across_sample_chunks() raises:

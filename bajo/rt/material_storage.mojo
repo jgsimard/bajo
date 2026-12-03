@@ -18,9 +18,10 @@ struct RgbMaterialLayout:
 
 
 struct MetalLayout:
-    comptime STRIDE = 4
+    comptime STRIDE = 5
     comptime ALBEDO = 0
     comptime FUZZ = 3
+    comptime texture = 4
 
 
 struct CoatedDiffuseLayout:
@@ -62,11 +63,18 @@ struct DielectricLayout:
 
 
 struct TextureDescLayout:
-    comptime STRIDE = 4
+    comptime STRIDE = 10
     comptime PIXEL_OFFSET = 0
     comptime WIDTH = 1
     comptime HEIGHT = 2
     comptime FORMAT = 3
+    comptime mip_first = 4
+    comptime mip_count = 5
+    comptime filter = 6
+    comptime wrap = 7
+    comptime max_anisotropy = 8
+    comptime scalar_index = 9
+    comptime scalar_f32 = UInt32(2)
     comptime RGB_F32 = UInt32(0)
     comptime PALETTE_RGB8 = UInt32(1)
 

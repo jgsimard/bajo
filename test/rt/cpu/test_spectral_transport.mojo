@@ -559,6 +559,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
         1.5,
         yes,
         normal,
+        -normal,
         active,
     )
     var late = finish_spectral_continuation[.DIELECTRIC, width](
@@ -572,6 +573,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
         1.5,
         yes,
         normal,
+        -normal,
         active,
     )
     var roulette = path_stage_rng(
@@ -589,6 +591,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
         1.5,
         SIMD[.bool, width](fill=False),
         normal,
+        -normal,
         active,
     )
     for lane in range(Int(width)):

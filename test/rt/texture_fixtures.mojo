@@ -32,3 +32,33 @@ def make_textures() -> SurfaceStore:
         pixels.append(bitcast[.float32](word))
     _ = surfaces.add_image_texture(ImageTexture(17, 17, pixels^))
     return surfaces^
+
+
+def make_scalar_textures() -> SurfaceStore:
+    from bajo.core.texture_filter import (
+        TextureSampling,
+        TextureFilter,
+        TextureWrap,
+    )
+
+    var surfaces = SurfaceStore()
+    for index in range(3):
+        var pixels = List[Float32]()
+        var alpha = List[Float32]()
+        for y in range(5):
+            for x in range(7):
+                pixels.extend([Float32(-x), Float32(y * 3), Float32(x + y)])
+                if index == 0:
+                    alpha.append(Float32((x + y) & 1))
+                elif index == 1:
+                    alpha.append(1)
+        _ = surfaces.add_image_texture(
+            ImageTexture(
+                7,
+                5,
+                pixels^,
+                alpha^,
+                TextureSampling(.ewa, TextureWrap(UInt32(index)), 16),
+            )
+        )
+    return surfaces^

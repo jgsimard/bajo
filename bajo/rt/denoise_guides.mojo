@@ -9,23 +9,54 @@ from bajo.postprocess.types import GuideLayout
 from std.math import abs
 from bajo.rt.material_types import MaterialKind
 from bajo.postprocess.samples import DenoiseComponent
+from bajo.rt.texture_footprint import (
+    RayDifferentials,
+    TextureRayContext,
+    differential_sample_spacing,
+)
 
 
 def denoise_guide_ray[
     length: SIMDLength = 1
-](camera: Camera, index: SIMD[.int, length], width: Int, height: Int) -> Ray[
-    .float32, .WORLD, length
-]:
+](
+    camera: Camera,
+    index: SIMD[.int, length],
+    width: Int,
+    height: Int,
+    x_offset: Float32 = 0,
+    y_offset: Float32 = 0,
+) -> Ray[.float32, .WORLD, length]:
     return make_camera_ray_from_samples(
         camera,
-        (index % width).cast[.float32](),
-        (index // width).cast[.float32](),
+        (index % width).cast[.float32]() + x_offset,
+        (index // width).cast[.float32]() + y_offset,
         Float32(width),
         Float32(height),
         0.5,
         0.5,
         0,
         0,
+    )
+
+
+def denoise_guide_context[
+    length: SIMDLength
+](
+    camera: Camera,
+    ray: Ray[.float32, .WORLD, length],
+    index: SIMD[.int, length],
+    width: Int,
+    height: Int,
+    sequence_length: UInt32,
+) -> TextureRayContext[length]:
+    # Offsets follow pixel decoding so the last column stays on its scanline.
+    return TextureRayContext[length](
+        RayDifferentials[length].from_neighbors(
+            ray,
+            denoise_guide_ray(camera, index, width, height, 1, 0),
+            denoise_guide_ray(camera, index, width, height, 0, 1),
+            differential_sample_spacing(sequence_length),
+        )
     )
 
 

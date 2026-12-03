@@ -139,6 +139,8 @@ def enqueue_gpu_chunks[
     """
     target.validate_compatible(settings)
     target.filter.update(ctx, settings.filter)
+    if len(submission.scene.materials[].texture_descs) > 1:
+        target.ensure_textures(ctx)
     var fixed_sampling = SamplingConfig.from_settings(settings)
     fixed_sampling.filter = target.filter.view()
     var sampling = GpuRtSamplingConfig(fixed_sampling, sample_offset)
@@ -148,6 +150,9 @@ def enqueue_gpu_chunks[
     for sample_begin in range(0, target.sample_count, target.arena.capacity):
         var count = min(
             target.arena.capacity, target.sample_count - sample_begin
+        )
+        sampling.fixed.textures = target.texture_view(
+            UInt32(sample_begin), settings
         )
         chunk_callback(
             ctx,

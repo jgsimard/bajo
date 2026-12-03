@@ -1,7 +1,9 @@
 """Hit records and backend-neutral shading values."""
 
+from bajo.core.texture_filter import TextureFootprint
 from bajo.core import Point3, Point3f32, Ray, Vec3, Vec3f32
 from bajo.rt.material_types import PrimitiveId, SurfaceId
+from bajo.rt.texture_footprint import ShadingDifferentials
 
 
 @fieldwise_init
@@ -34,6 +36,9 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
     var medium_boundary: SIMD[.uint32, Self.length]
     var geometric_normal: Vec3[.float32, .WORLD, Self.length]
     var dpdu: Vec3[.float32, .WORLD, Self.length]
+    var dpdv: Vec3[.float32, .WORLD, Self.length]
+    var footprint: TextureFootprint[Self.length]
+    var shading_differentials: ShadingDifferentials[Self.length]
     var emission_visible: SIMD[.bool, Self.length]
     var emission: Vec3[.float32, .WORLD, Self.length]
     var emission_two_sided: SIMD[.bool, Self.length]
@@ -93,6 +98,13 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
             fill=False
         ),
         emission_spectrum: SIMD[.uint32, Self.length] = UInt32.max,
+        dpdv: Vec3[.float32, .WORLD, Self.length] = Vec3[
+            .float32, .WORLD, Self.length
+        ](0),
+        footprint: TextureFootprint[Self.length] = TextureFootprint[
+            Self.length
+        ].point(),
+        shading_differentials: ShadingDifferentials[Self.length] = {},
     ):
         self.normal = normal
         self.surface = surface.copy()
@@ -104,6 +116,9 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
         self.medium_boundary = medium_boundary
         self.geometric_normal = geometric_normal
         self.dpdu = dpdu
+        self.dpdv = dpdv
+        self.footprint = footprint
+        self.shading_differentials = shading_differentials
         self.emission_visible = emission_visible
         self.emission = emission
         self.emission_two_sided = emission_two_sided
@@ -139,6 +154,11 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
             ),
             self.emission_two_sided[lane],
             self.emission_spectrum[lane],
+            dpdv=Vec3f32[.WORLD](
+                self.dpdv.x[lane], self.dpdv.y[lane], self.dpdv.z[lane]
+            ),
+            footprint=self.footprint.get(lane),
+            shading_differentials=self.shading_differentials.get(lane),
         )
 
     def set(mut self, lane: Int, value: SurfaceHit[1]):
@@ -151,6 +171,11 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
         self.dpdu.x[lane] = value.dpdu.x
         self.dpdu.y[lane] = value.dpdu.y
         self.dpdu.z[lane] = value.dpdu.z
+        self.dpdv.x[lane] = value.dpdv.x
+        self.dpdv.y[lane] = value.dpdv.y
+        self.dpdv.z[lane] = value.dpdv.z
+        self.footprint.set(lane, value.footprint)
+        self.shading_differentials.set(lane, value.shading_differentials)
         self.surface.value[lane] = value.surface.value
         self.uv_u[lane] = value.uv_u
         self.uv_v[lane] = value.uv_v
@@ -172,6 +197,7 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
     var front_face: SIMD[.bool, Self.length]
     var uv_u: SIMD[.float32, Self.length]
     var uv_v: SIMD[.float32, Self.length]
+    var footprint: TextureFootprint[Self.length]
 
     def __init__(
         out self,
@@ -180,12 +206,16 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
         front_face: SIMD[.bool, Self.length],
         uv_u: SIMD[.float32, Self.length] = 0.0,
         uv_v: SIMD[.float32, Self.length] = 0.0,
+        footprint: TextureFootprint[Self.length] = TextureFootprint[
+            Self.length
+        ].point(),
     ):
         self.p = p
         self.normal = normal
         self.front_face = front_face
         self.uv_u = uv_u
         self.uv_v = uv_v
+        self.footprint = footprint
 
     @staticmethod
     def from_hit(
@@ -197,10 +227,10 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
             hit.front_face,
             hit.uv_u,
             hit.uv_v,
+            hit.footprint,
         )
 
 
-@fieldwise_init
 struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
     """Sampled direction and throughput/PDF metadata."""
 
@@ -209,6 +239,23 @@ struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
     var ok: SIMD[.bool, Self.length]
+    var relative_eta: SIMD[.float32, Self.length]
+
+    def __init__(
+        out self,
+        direction: Vec3[.float32, .WORLD, Self.length],
+        weight: Vec3[.float32, .WORLD, Self.length],
+        pdf: SIMD[.float32, Self.length],
+        delta: SIMD[.bool, Self.length],
+        ok: SIMD[.bool, Self.length],
+        relative_eta: SIMD[.float32, Self.length] = 1,
+    ):
+        self.direction = direction
+        self.weight = weight
+        self.pdf = pdf
+        self.delta = delta
+        self.ok = ok
+        self.relative_eta = relative_eta
 
 
 @fieldwise_init

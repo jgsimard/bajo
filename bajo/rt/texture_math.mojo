@@ -62,3 +62,28 @@ def bump_slope[
     scale: SIMD[.float32, length],
 ) -> SIMD[.float32, length]:
     return (luminance(after) - luminance(before)) * texels * uv_scale * scale
+
+
+def roughness_from_scalar[
+    length: SIMDLength = 1
+](
+    value: SIMD[.float32, length],
+    scale: SIMD[.float32, length],
+    remap: SIMD[.bool, length],
+) -> SIMD[.float32, length]:
+    var roughness = (scale * value).clamp(0, 1)
+    if remap.reduce_or():
+        roughness = remap.select(sqrt(roughness), roughness)
+    return roughness
+
+
+def bump_slope_scalar[
+    length: SIMDLength = 1
+](
+    before: SIMD[.float32, length],
+    after: SIMD[.float32, length],
+    texels: SIMD[.float32, length],
+    uv_scale: SIMD[.float32, length],
+    scale: SIMD[.float32, length],
+) -> SIMD[.float32, length]:
+    return (after - before) * texels * uv_scale * scale

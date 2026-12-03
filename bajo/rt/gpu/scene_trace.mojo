@@ -22,13 +22,19 @@ from bajo.bvh.gpu.triangle_trace import _intersect_triangle_leaf
 from bajo.bvh.gpu.blas_trace import trace_gpu_blas
 from bajo.core import Point3f32, Rayf32, Vec3f32, length
 from bajo.core.mappings import equal_area_sphere_to_square
-from bajo.rt.common import path_stage_rng, sky_color
+from bajo.rt.common import path_stage_rng
+from bajo.rt.gpu.environment import (
+    _gpu_environment_radiance,
+    _gpu_environment_pdf,
+)
 
 from bajo.rt.lighting import _emissive_hit_light_pdf
 from bajo.rt.gpu.emission import gpu_emitter
 from bajo.rt.rays import make_ao_ray
 from bajo.core.color import Color
 from bajo.rt.render_types import SamplingConfig
+from bajo.rt.texture_footprint import TextureRayContext
+from bajo.rt.texture_path_state import TexturePathView
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
 from bajo.core.optics import medium_transmittance
 from bajo.rt.material_types import Integrator, SurfaceId
@@ -84,34 +90,6 @@ comptime GPU_RT_SHADOW_BLOCK_SIZE = 128
 # Below this size, retain the launch policy tuned for the 256K working set.
 comptime GPU_RT_DIRECT_SHADOW_MAX_BLOCKS = 2048
 comptime GPU_RT_DIRECT_WIDE_SHADOW_MAX_BLOCKS = 8192
-
-
-def _gpu_environment_radiance(
-    scene: GpuRtSceneView,
-    texture_descs: ImmPointer[UInt32, _],
-    texture_pixels: ImmPointer[Float32, _],
-    direction: Vec3f32[.WORLD],
-) -> Color:
-    var scale = Color(
-        scene.environment_scale_x,
-        scene.environment_scale_y,
-        scene.environment_scale_z,
-    )
-    match scene.environment_kind:
-        case .BLACK:
-            return Color(0.0)
-        case .PROCEDURAL:
-            return sky_color(direction)
-        case .UNIFORM:
-            return scale
-        case .IMAGE:
-            pass
-
-    var light_direction = scene.environment_world_to_light.vector(direction)
-    var uv = equal_area_sphere_to_square(light_direction)
-    return scale * _GpuImageTextureView.load(
-        scene.environment_texture_index, texture_descs, texture_pixels
-    ).sample_environment(uv.u, uv.v)
 
 
 @inline(.always)
@@ -181,24 +159,16 @@ def _gpu_rt_scene_trace_path[
     if not hit.hit[0]:
         comptime if Integrator.is_path_tracing[integrator]:
             var environment_emission = _gpu_environment_radiance(
-                scene, texture_descs, texture_pixels, ray.d
+                scene,
+                texture_descs,
+                texture_pixels,
+                ray.d,
+                sampling.textures.context(path.path_id, SIMD[.bool, 1](True)),
             )
             var environment_light_pdf = Float32(0.0)
             comptime if Integrator.uses_direct_lighting[integrator]:
                 if use_mis and bounce > 0 and not path.delta:
-                    match scene.environment_kind:
-                        case .IMAGE:
-                            environment_light_pdf = (
-                                _light_importance(environment_emission)
-                                / scene.total_light_weight if scene.total_light_weight
-                                > 0.0 else 0.0
-                            )
-                        case .BLACK | .PROCEDURAL | .UNIFORM:
-                            if scene.total_light_weight > 0.0:
-                                environment_light_pdf = (
-                                    scene.environment_weight
-                                    / (4.0 * pi * scene.total_light_weight)
-                                )
+                    environment_light_pdf = _gpu_environment_pdf(scene, ray.d)
             var environment_mis_weight = _gpu_emissive_hit_weight[integrator](
                 bounce,
                 path.delta,
@@ -222,7 +192,13 @@ def _gpu_rt_scene_trace_path[
                 sample_base,
                 path.path_id,
                 _gpu_environment_radiance(
-                    scene, texture_descs, texture_pixels, ray.d
+                    scene,
+                    texture_descs,
+                    texture_pixels,
+                    ray.d,
+                    sampling.textures.context(
+                        path.path_id, SIMD[.bool, 1](True)
+                    ),
                 ),
             )
         return
@@ -274,7 +250,9 @@ def _gpu_rt_scene_trace_path[
             emitter.radiance.max_component() > 0.0
             and (hit.front_face[0] or emitter.two_sided)
             and opacity_accepts(
-                gpu_opacity_value(scene.opacity, primitive_value, uv_u, uv_v),
+                gpu_opacity_value(
+                    scene.opacity, primitive_value, uv_u, uv_v, hit.footprint
+                ),
                 opacity_point_sample(ray.at(closest_t)),
             )
         ):
@@ -520,23 +498,26 @@ def _trace_scene_any[
     scene_kind: GpuRtSceneKind,
     Formats: _GpuRtKernelFormats,
 ](
-    scene: GpuRtSceneView, ray: Rayf32[.WORLD], separate_traversal: Bool = False
+    scene: GpuRtSceneView,
+    ray: Rayf32[.WORLD],
+    separate_traversal: Bool = False,
+    texture_context: TextureRayContext[1] = {},
 ) -> Bool:
     if scene.opacity.count > 0:
         comptime if scene_kind.has_spheres():
             if trace_gpu_opacity_spheres[Formats.sphere, .ANY_HIT](
-                scene, ray
+                scene, ray, texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_triangles():
             if trace_gpu_opacity_triangles[Formats.triangle, .ANY_HIT](
-                scene, ray
+                scene, ray, texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_instances():
             if trace_gpu_opacity_instances[
                 Formats.tlas, Formats.blas, .ANY_HIT
-            ](scene, ray).is_occluded():
+            ](scene, ray, texture_context).is_occluded():
                 return True
         return False
     comptime if scene_kind.has_spheres():
@@ -621,7 +602,12 @@ def _gpu_rt_shadow_one[
     integrator: Integrator,
     scene_kind: GpuRtSceneKind,
     Formats: _GpuRtKernelFormats,
-](idx: Int, scene: GpuRtSceneView, queues: GpuRtTraceQueueView):
+](
+    idx: Int,
+    scene: GpuRtSceneView,
+    queues: GpuRtTraceQueueView,
+    textures: TexturePathView,
+):
     comptime assert Integrator.uses_visibility[integrator]
     # var counters = queues.counters
     var capacity = Int(queues.capacity)
@@ -645,6 +631,9 @@ def _gpu_rt_shadow_one[
         scene_kind == .TRIANGLES
         and integrator == .MIS
         and capacity >= GPU_RT_LARGE_QUEUE_MIN_CAPACITY,
+        textures.shadow_context(
+            work.path_id, ray.d, ray.t_max, SIMD[.bool, 1](True)
+        ),
     )
     var sample_radiance = queues.sample_radiance
     var sample_base = queues.sample_base
@@ -669,7 +658,12 @@ def gpu_rt_shadow_kernel[
     scene_kind: GpuRtSceneKind,
     Formats: _GpuRtKernelFormats,
     ordered: Bool = False,
-](scene: GpuRtSceneView, queues: GpuRtTraceQueueView):
+](
+    scene: GpuRtSceneView,
+    queues: GpuRtTraceQueueView,
+    sampling_arg: GpuRtSamplingConfig,
+):
+    var sampling = sampling_arg.load()
     var counters = queues.counters
     var count = Int(counters[unsafe_offset=WAVE_COUNTER.SHADOW])
     var slot = global_idx.x
@@ -686,7 +680,7 @@ def gpu_rt_shadow_kernel[
             integrator,
             scene_kind,
             Formats,
-        ](idx, scene, queues)
+        ](idx, scene, queues, sampling.textures)
         slot += stride
 
 
@@ -700,6 +694,7 @@ def enqueue_gpu_shadows[
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
     capacity: Int,
+    sampling: GpuRtSamplingConfig,
     bounce: UInt32 = 0,
 ) raises:
     """Submit the compact visibility stage when the integrator needs it."""
@@ -743,6 +738,7 @@ def enqueue_gpu_shadows[
                 ctx,
                 scene,
                 queues,
+                sampling,
                 grid_dim=blocks,
                 block_dim=GPU_RT_SHADOW_BLOCK_SIZE,
             )

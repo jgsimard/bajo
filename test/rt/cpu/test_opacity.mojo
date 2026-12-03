@@ -390,3 +390,60 @@ def test_point_opacity_hash_packets_preserve_scalar_golden_bits() raises:
             var samples = opacity_point_sample(points)
             for lane in range(width):
                 assert_equal(bitcast[.uint32](samples[lane]), expected[lane])
+
+
+def test_scalar_opacity_pyramids_retain_channels_policies_and_shared_storage() raises:
+    from test.rt.opacity_fixtures import make_filtered_opacity_scene
+    from bajo.rt.gpu.opacity_tables import pack_opacity_tables
+    from bajo.rt.gpu.views import GpuOpacityView
+    from bajo.rt.gpu.opacity import gpu_opacity_value
+    from bajo.rt.material_storage import TextureDescLayout
+    from bajo.core.texture_filter import TextureFootprint
+
+    var data = make_filtered_opacity_scene()
+    var packed = pack_opacity_tables(data)
+    var view = GpuOpacityView(
+        packed.keys.unsafe_ptr()
+        .unsafe_mut_cast[False]()
+        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        packed.descriptors.unsafe_ptr()
+        .unsafe_mut_cast[False]()
+        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        packed.parameters.unsafe_ptr()
+        .unsafe_mut_cast[False]()
+        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        packed.pixels.unsafe_ptr()
+        .unsafe_mut_cast[False]()
+        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        Int32(len(packed.keys)),
+    )
+    assert_equal(len(packed.keys), 13)
+    # 7x5, 3x2, 1x1 for six images; bindings do not duplicate shared pixels.
+    assert_equal(len(packed.pixels), 6 * (35 + 6 + 1))
+    for index in range(6):
+        for field in range(TextureDescLayout.STRIDE):
+            assert_equal(
+                packed.descriptors[
+                    2 * index * TextureDescLayout.STRIDE + field
+                ],
+                packed.descriptors[
+                    (2 * index + 1) * TextureDescLayout.STRIDE + field
+                ],
+            )
+    for index in range(13):
+        var key = PrimitiveId(.SPHERE, UInt32(index)).value
+        ref opacity = data.opacity().records[key]
+        for sample in range(12):
+            var u = Float32(sample) / 7 - 0.3
+            var v = Float32(sample % 5) / 3 - 0.2
+            var footprint = TextureFootprint[1](
+                Float32(sample) / 17, 0.04, -0.03, 0.07
+            )
+            var expected = opacity.evaluate(data.surfaces(), u, v, footprint)
+            var actual = gpu_opacity_value(view, key, u, v, footprint)
+            assert_almost_equal(actual, expected, atol=2e-6)
+    assert_equal(
+        gpu_opacity_value(view, UInt32.max, Float32(0), Float32(0)), Float32(1)
+    )
+    # The device ABI erases origins; retain host arrays until its last read.
+    _ = packed^

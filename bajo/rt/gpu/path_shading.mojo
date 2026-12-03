@@ -65,6 +65,7 @@ from bajo.rt.gpu.material_layout import (
 )
 from bajo.rt.gpu.textures import (
     _sample_gpu_lambertian,
+    _sample_gpu_metal,
     _sample_gpu_coated_parameters,
     _sample_gpu_coated_albedo,
 )
@@ -245,6 +246,7 @@ def _shade_lambertian_inline[
         lambertian_texture_indices,
         texture_descs,
         texture_pixels,
+        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
     )
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
@@ -309,6 +311,7 @@ def _shade_coated_diffuse_inline[
         coated_diffuse_texture_indices,
         texture_descs,
         texture_pixels,
+        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
     )
     var albedo = _sample_gpu_coated_albedo(
         surface_value,
@@ -318,6 +321,7 @@ def _shade_coated_diffuse_inline[
         coated_diffuse_texture_indices,
         texture_descs,
         texture_pixels,
+        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
     )
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
@@ -506,6 +510,8 @@ def _gpu_rt_shade_one[
     shade_surfaces: ImmPointer[UInt32, _],
     shade_fields: ImmPointer[Float32, _],
     material_data: ImmPointer[Float32, _],
+    texture_descs: ImmPointer[UInt32, _],
+    texture_pixels: ImmPointer[Float32, _],
     dst_path_ids: MutPointer[UInt32, _],
     dst_path_fields: MutPointer[Float32, _],
     counters: MutPointer[UInt32, _],
@@ -551,8 +557,14 @@ def _gpu_rt_shade_one[
                 ptr=material_data,
                 layout=row_major(material_idx + 1, GpuMetalLayout.STRIDE),
             )
-            albedo = Color(
-                records.ptr_at_offset((material_idx, GpuMetalLayout.ALBEDO))
+            albedo = _sample_gpu_metal(
+                work.surface_value,
+                shade_tile[(GPU_SHADE_U, idx)],
+                shade_tile[(GPU_SHADE_V, idx)],
+                material_data,
+                texture_descs,
+                texture_pixels,
+                sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
             )
             parameter = records[material_idx, GpuMetalLayout.FUZZ]
         case _:
@@ -609,6 +621,8 @@ def gpu_rt_shade_dispatch_kernel[
     shade_fields: Pointer[Float32, ImmUntrackedOrigin],
     metals: Pointer[Float32, ImmUntrackedOrigin],
     dielectrics: Pointer[Float32, ImmUntrackedOrigin],
+    texture_descs: Pointer[UInt32, ImmUntrackedOrigin],
+    texture_pixels: Pointer[Float32, ImmUntrackedOrigin],
     dst_path_ids: Pointer[UInt32, MutUntrackedOrigin],
     dst_path_fields: Pointer[Float32, MutUntrackedOrigin],
     counters: Pointer[UInt32, MutUntrackedOrigin],
@@ -633,6 +647,8 @@ def gpu_rt_shade_dispatch_kernel[
                     shade_surfaces,
                     shade_fields,
                     metals,
+                    texture_descs,
+                    texture_pixels,
                     dst_path_ids,
                     dst_path_fields,
                     counters,
@@ -649,6 +665,8 @@ def gpu_rt_shade_dispatch_kernel[
                     shade_surfaces,
                     shade_fields,
                     dielectrics,
+                    texture_descs,
+                    texture_pixels,
                     dst_path_ids,
                     dst_path_fields,
                     counters,
@@ -698,6 +716,8 @@ def _enqueue_material_shading[
         arena.shade.fields,
         materials.metals,
         materials.dielectrics,
+        materials.texture_descs,
+        materials.texture_pixels,
         dst_path_ids,
         dst_path_fields,
         arena.counters,

@@ -1,6 +1,6 @@
 """Emission and next-event estimation for CPU path integrators."""
 
-
+from bajo.rt.scene_data import SceneData
 from std.memory import Pointer
 from std.sys.info import size_of
 from bajo.rt.lighting_types import LightRecord
@@ -8,15 +8,17 @@ from bajo.core import Point3, Ray, Vec3, normalize
 from .opacity import point_opacity_visibility
 from bajo.core.random import Rng, unit_vector_from_samples
 from bajo.bvh.constants import PrimitiveKind
-from bajo.rt.common import (
-    environment_light_pdf,
-    environment_pdf_from_radiance,
-    environment_radiance,
+from bajo.rt.environment_collection import (
+    scene_environment_pdf,
+    scene_environment_radiance,
 )
-from bajo.core.mappings import equal_area_sphere_to_square
+
+from bajo.rt.texture_footprint import TextureRayContext
 from bajo.core.sampling import draw_alias_column, resolve_alias_draw
 from bajo.rt.lighting import (
     DirectLightCandidate,
+    _DeltaLightParameters,
+    sample_delta_light,
     environment_pixel_direction,
     finite_light_sample,
     finish_environment_light_geometry,
@@ -149,13 +151,7 @@ def environment_pdf_for_miss[
     direction: Vec3[.float32, .WORLD, 1],
 ) -> Float32:
     ref data = world.scene_data()
-    return environment_light_pdf(
-        data.environment(),
-        data.surfaces(),
-        data.environment_weight(),
-        data.total_light_weight(),
-        direction,
-    )[0]
+    return scene_environment_pdf(data, direction)[0]
 
 
 def _environment_miss_weight[
@@ -165,13 +161,13 @@ def _environment_miss_weight[
     length: SIMDLength = 1,
 ](
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    emission: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .WORLD, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
 ) -> SIMD[.float32, length]:
     return _environment_miss_weight(
-        integrator, world, emission, bounce, previous_bsdf_pdf, previous_delta
+        integrator, world, direction, bounce, previous_bsdf_pdf, previous_delta
     )
 
 
@@ -182,7 +178,7 @@ def _environment_miss_weight[
 ](
     integrator: Integrator,
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    emission: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .WORLD, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
@@ -191,15 +187,88 @@ def _environment_miss_weight[
     if integrator == .MIS:
         if bounce > 0 and (~previous_delta).reduce_or():
             ref data = world.scene_data()
-            light_pdf = environment_pdf_from_radiance(
-                data.environment(),
-                data.environment_weight(),
-                data.total_light_weight(),
-                emission,
-            )
+            light_pdf = scene_environment_pdf(data, direction)
     return _emissive_hit_weight_from_pdf[length](
         integrator, UInt32(bounce), previous_delta, previous_bsdf_pdf, light_pdf
     )
+
+
+def _environment_component_direction[
+    length: SIMDLength
+](
+    data: SceneData,
+    component: Int,
+    random_u: SIMD[.float32, length],
+    random_v: SIMD[.float32, length],
+    jitter_v: SIMD[.float32, length],
+    lighting: Optional[SpectralLightDistributionView[_]],
+) -> Vec3[.float32, .WORLD, length]:
+    var alias_count = len(data.environment_alias_probabilities(component))
+    if case .some(ref spectral) = lighting:
+        alias_count = Int(spectral.environment_counts[unsafe_offset=component])
+    var alias_offset = 0
+    if case .some(ref spectral) = lighting:
+        alias_offset = Int(
+            spectral.environment_offsets[unsafe_offset=component]
+        )
+    var local_direction: Vec3[.float32, .LOCAL, length]
+    if alias_count > 0:
+        var draw = draw_alias_column(min(2 * random_u, 0.99999994), alias_count)
+        var probability: SIMD[.float32, length]
+        var alias_index: SIMD[.uint32, length]
+        if case .some(ref spectral) = lighting:
+            probability = spectral.environment_probabilities.unsafe_gather(
+                draw.column + Int64(alias_offset)
+            )
+            alias_index = spectral.environment_aliases.unsafe_gather(
+                draw.column + Int64(alias_offset)
+            )
+        else:
+            probability = (
+                data.environment_alias_probabilities(component)
+                .unsafe_ptr()
+                .unsafe_gather(draw.column)
+            )
+            alias_index = (
+                data.environment_alias_indices(component)
+                .unsafe_ptr()
+                .unsafe_gather(draw.column)
+            )
+        var pixel_idx = resolve_alias_draw(draw, probability, alias_index)
+        var uniform_pixel = min(
+            (max(2 * random_u - 1, 0) * Float32(alias_count)).cast[.int64](),
+            Int64(alias_count - 1),
+        )
+        pixel_idx = random_u.lt(0.5).select(pixel_idx, uniform_pixel)
+        ref texture = data.surfaces().image_textures[
+            Int(data.environment(component).texture_index)
+        ]
+        local_direction = environment_pixel_direction(
+            pixel_idx.cast[.int64](),
+            texture.width,
+            texture.height,
+            random_v,
+            jitter_v,
+        )
+    else:
+        local_direction = unit_vector_from_samples[.LOCAL, length](
+            random_u, random_v
+        )
+    ref transform = data.environment(component).light_to_world
+    var direction = normalize(
+        Vec3[.float32, .WORLD, length](
+            transform.m00 * local_direction.x
+            + transform.m01 * local_direction.y
+            + transform.m02 * local_direction.z,
+            transform.m10 * local_direction.x
+            + transform.m11 * local_direction.y
+            + transform.m12 * local_direction.z,
+            transform.m20 * local_direction.x
+            + transform.m21 * local_direction.y
+            + transform.m22 * local_direction.z,
+        )
+    )
+    return direction
 
 
 def _sample_environment_candidate[
@@ -216,81 +285,38 @@ def _sample_environment_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
+    environment_context: TextureRayContext[length] = {},
+    component_u: SIMD[.float32, length] = SIMD[.float32, length](0),
 ) -> DirectLightCandidate[length]:
     ref data = world.scene_data()
-    var alias_count = len(data.environment_alias_probabilities())
+    var total = data.environment_weight()
     if case .some(ref spectral) = lighting:
-        alias_count = Int(spectral.environment_count)
-    var local_direction: Vec3[.float32, .LOCAL, length]
-    if alias_count > 0:
-        var draw = draw_alias_column(random_u, alias_count)
-        var probability: SIMD[.float32, length]
-        var alias_index: SIMD[.uint32, length]
+        total = spectral.environment_weight
+    var selector = component_u * total
+    var selected = SIMD[.int, length](0)
+    var cumulative = Float32(0)
+    for index in range(data.environment_count()):
+        var weight = data.environment_component_weight(index)
         if case .some(ref spectral) = lighting:
-            probability = spectral.environment_probabilities.unsafe_gather(
-                draw.column
+            weight = spectral.environment_weights[unsafe_offset=index]
+        if weight > 0:
+            selected = selector.ge(cumulative).select(index, selected)
+            cumulative += weight
+    var direction = Vec3[.float32, .WORLD, length](0, 1, 0)
+    for index in range(data.environment_count()):
+        var lanes = selected.eq(index)
+        if lanes.reduce_or():
+            direction = Vec3.select(
+                lanes,
+                _environment_component_direction(
+                    data, index, random_u, random_v, jitter_v, lighting
+                ),
+                direction,
             )
-            alias_index = spectral.environment_aliases.unsafe_gather(
-                draw.column
-            )
-        else:
-            probability = (
-                data.environment_alias_probabilities()
-                .unsafe_ptr()
-                .unsafe_gather(draw.column)
-            )
-            alias_index = (
-                data.environment_alias_indices()
-                .unsafe_ptr()
-                .unsafe_gather(draw.column)
-            )
-        var pixel_idx = resolve_alias_draw(draw, probability, alias_index)
-        ref texture = data.surfaces().image_textures[
-            Int(data.environment().texture_index)
-        ]
-        local_direction = environment_pixel_direction(
-            pixel_idx.cast[.int64](),
-            texture.width,
-            texture.height,
-            random_v,
-            jitter_v,
-        )
-    else:
-        local_direction = unit_vector_from_samples[.LOCAL, length](
-            random_u, random_v
-        )
-    ref transform = data.environment().light_to_world
-    var direction = normalize(
-        Vec3[.float32, .WORLD, length](
-            transform.m00 * local_direction.x
-            + transform.m01 * local_direction.y
-            + transform.m02 * local_direction.z,
-            transform.m10 * local_direction.x
-            + transform.m11 * local_direction.y
-            + transform.m12 * local_direction.z,
-            transform.m20 * local_direction.x
-            + transform.m21 * local_direction.y
-            + transform.m22 * local_direction.z,
-        )
+    var emission = scene_environment_radiance(
+        data, direction, environment_context
     )
-    var emission = environment_radiance(
-        data.environment(), data.surfaces(), direction
-    )
-    var light_pdf = environment_pdf_from_radiance(
-        data.environment(),
-        data.environment_weight(),
-        data.total_light_weight(),
-        emission,
-    )
-    if case .some(ref spectral) = lighting:
-        if data.environment().kind == .IMAGE:
-            var uv = equal_area_sphere_to_square(local_direction)
-            emission = (
-                data.surfaces()
-                .image_textures[Int(data.environment().texture_index)]
-                .sample_environment(uv.u, uv.v)
-            )
-        light_pdf = spectral.environment_pdf(data.environment().kind, emission)
+    var light_pdf = scene_environment_pdf(data, direction, lighting)
     var geometry = finish_environment_light_geometry(
         point.normal, direction, light_pdf, allow_transmission
     )
@@ -320,17 +346,17 @@ def _sample_direct_light_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
+    environment_context: TextureRayContext[length] = {},
 ) -> DirectLightCandidate[length]:
     """Select and sample emitters across a packet; scalar is width one."""
     ref data = world.scene_data()
     ref lights = data.lights()
     var total_weight = data.total_light_weight()
     var environment_weight = data.environment_weight()
-    var environment_count = len(data.environment_alias_probabilities())
+    var image_environment = data.has_image_environment()
     if case .some(ref spectral) = lighting:
         total_weight = spectral.total_weight
         environment_weight = spectral.environment_weight
-        environment_count = Int(spectral.environment_count)
     if total_weight <= 0.0 or not active.reduce_or():
         return DirectLightCandidate[length].make_empty()
     var selection_u = rng.f32()
@@ -341,10 +367,18 @@ def _sample_direct_light_candidate[
     var v = rng.f32()
     var jitter_v = SIMD[.float32, length](0.0)
     if environment_lanes.reduce_or():
-        if environment_count > 0:
+        if image_environment:
             jitter_v = rng.f32()
         result = _sample_environment_candidate(
-            world, point, u, v, jitter_v, allow_transmission, lighting
+            world,
+            point,
+            u,
+            v,
+            jitter_v,
+            allow_transmission,
+            lighting,
+            environment_context,
+            selection_u / environment_probability,
         )
         result.valid &= environment_lanes
     var finite_lanes = active & ~environment_lanes
@@ -404,9 +438,9 @@ def _sample_direct_light_candidate[
         radiance.unsafe_gather(offsets + 1),
         radiance.unsafe_gather(offsets + 2),
     )
-    var two_sided = (
-        Pointer(to=lights.records[0].flags).unsafe_gather(offsets).ne(0)
-    )
+    var flags = Pointer(to=lights.records[0].flags).unsafe_gather(offsets)
+    var two_sided = (flags & UInt32(1)).ne(0)
+    var analytic = finite_lanes & (flags >> UInt32(1)).ne(0)
     # Finite emitters and uniform environments share the two draws; image
     # environments use u for alias selection, v and jitter_v for pixel jitter.
     var surface_sample = _sample_triangle_light_surface(p0, p1, p2, u, v)
@@ -442,7 +476,7 @@ def _sample_direct_light_candidate[
             texture_u,
             texture_v,
             surface_sample.point,
-            finite_lanes,
+            finite_lanes & ~analytic,
         )
     var sampling_emission = emission
     if case .some(ref spectral) = lighting:
@@ -479,4 +513,54 @@ def _sample_direct_light_candidate[
     result.shadow_t_max = finite_lanes.select(
         geometry.shadow_t_max, result.shadow_t_max
     )
+    if analytic.reduce_or():
+        var weight = Pointer(to=lights.records[0].weight).unsafe_gather(offsets)
+        if case .some(ref spectral) = lighting:
+            weight = spectral.weights.unsafe_gather(selected) * radius
+        var matrix = Pointer(to=lights.records[0].spot_inverse.m00)
+        var delta = sample_delta_light(
+            _DeltaLightParameters[length](
+                flags >> UInt32(1),
+                p0,
+                Vec3[.float32, .WORLD, length](p1.x, p1.y, p1.z),
+                p2.x,
+                p2.y,
+                Vec3[.float32, .WORLD, length](
+                    matrix.unsafe_gather(offsets),
+                    matrix.unsafe_gather(offsets + 1),
+                    matrix.unsafe_gather(offsets + 2),
+                ),
+                Vec3[.float32, .WORLD, length](
+                    matrix.unsafe_gather(offsets + 4),
+                    matrix.unsafe_gather(offsets + 5),
+                    matrix.unsafe_gather(offsets + 6),
+                ),
+                Vec3[.float32, .WORLD, length](
+                    matrix.unsafe_gather(offsets + 8),
+                    matrix.unsafe_gather(offsets + 9),
+                    matrix.unsafe_gather(offsets + 10),
+                ),
+                emission,
+                weight / total_weight,
+                result.spectrum_ids,
+                selected.cast[.uint32](),
+            ),
+            point.p,
+            point.normal,
+            allow_transmission,
+        )
+        result.valid = analytic.select(delta.valid, result.valid)
+        result.direction = Vec3.select(
+            analytic, delta.direction, result.direction
+        )
+        result.emission = Vec3.select(analytic, delta.emission, result.emission)
+        result.surface_cosine = analytic.select(
+            delta.surface_cosine, result.surface_cosine
+        )
+        result.light_pdf = analytic.select(delta.light_pdf, result.light_pdf)
+        result.shadow_t_max = analytic.select(
+            delta.shadow_t_max, result.shadow_t_max
+        )
+        result.is_delta = analytic
+        result.radiance_scale = analytic.select(delta.radiance_scale, 1)
     return result

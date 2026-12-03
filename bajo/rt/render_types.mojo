@@ -1,5 +1,8 @@
 """Render configuration, sampling, timing, and result value types."""
 
+from bajo.rt.texture_path_state import TexturePathView
+
+
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 
 from bajo.core.color import Color
@@ -139,6 +142,7 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     var image_width: UInt32
     var image_height: UInt32
     var filter: FilterView
+    var textures: TexturePathView
 
     def __init__(
         out self,
@@ -150,6 +154,7 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         image_width: UInt32,
         filter: FilterView = {},
         image_height: UInt32 = 1,
+        textures: TexturePathView = {},
     ):
         self.seed = seed
         self.sampler = sampler
@@ -159,6 +164,7 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         self.image_width = image_width
         self.image_height = image_height
         self.filter = filter
+        self.textures = textures
 
     comptime device_type: AnyType = Self
 

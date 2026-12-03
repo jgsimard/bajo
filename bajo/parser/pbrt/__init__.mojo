@@ -9,7 +9,8 @@ source location and propagates without later context mutation.
 
 Supported inputs include perspective/thin-lens cameras, RGB film response,
 static affine transforms, scopes, diffuse/conductor/dielectric/coated/mix
-materials, diffuse area and single environment lights, spheres and triangle/PLY
+materials, diffuse area, point, spot, distant and multiple environment lights,
+spheres and triangle/PLY
 meshes with vertex attributes. Constant/image/restricted-scale textures and
 homogeneous absorption media are supported. Opt-in spectral rendering retains
 authored spectra and dispersion; RGB remains the rendering default.

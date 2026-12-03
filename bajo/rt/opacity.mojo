@@ -4,6 +4,7 @@ from std.memory import bitcast
 from std.utils.numerics import isfinite
 from bajo.core import Ray, Rayf32, Point3f32, Point3, Vec3
 from std.math import acos, atan2, pi
+from bajo.core.texture_filter import TextureFootprint
 from bajo.core.random import _mix32, _u32_to_unit_float
 from bajo.rt.material_types import NO_TEXTURE, SurfaceStore
 
@@ -37,12 +38,17 @@ struct Opacity(Copyable, Writable):
         surfaces: SurfaceStore,
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
+        footprint: TextureFootprint[length] = TextureFootprint[length].point(),
     ) -> SIMD[.float32, length]:
         var value = SIMD[.float32, length](self.scale)
         if self.texture_index != NO_TEXTURE:
             value *= surfaces.image_textures[
                 Int(self.texture_index)
-            ].sample_scalar_bilinear(u * self.u_scale, v * self.v_scale)
+            ].sample_scalar_filtered(
+                u * self.u_scale,
+                v * self.v_scale,
+                footprint.scale(self.u_scale, self.v_scale),
+            )
         return value.clamp(0.0, 1.0)
 
 

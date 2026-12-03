@@ -13,7 +13,6 @@ from bajo.rt.gpu.prepared_renderer import GpuRtPreparedRenderer
 from bajo.rt.gpu.scene import prepare_gpu_scene
 from bajo.rt.gpu.config import GpuRtSceneKind, _gpu_rt_kernel_formats
 from bajo.rt.gpu.denoise_guides import enqueue_gpu_denoise_guides
-from bajo.rt.gpu.upload import _upload_nonempty
 from bajo.bvh.gpu.utils import upload_camera
 from bajo.postprocess.gpu import GpuDenoiseGuides
 from bajo.postprocess.types import GuideLayout
@@ -35,17 +34,14 @@ def _camera() -> Camera:
 
 def _compare[kind: GpuRtSceneKind](world: CpuScene[16, 16]) raises:
     var camera = _camera()
-    var host = make_cpu_denoise_guides(world, camera, 9, 7)
+    var host = make_cpu_denoise_guides(world, camera, 9, 7, 16)
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind](ctx, world.scene_data())
         var cam = upload_camera(ctx, camera)
-        var metals = _upload_nonempty(
-            ctx, [m.texture_index for m in world.scene_data().surfaces().metals]
-        )
         var guides = GpuDenoiseGuides(ctx, 9, 7)
         comptime Formats = _gpu_rt_kernel_formats[kind]
         enqueue_gpu_denoise_guides[kind, Formats](
-            ctx, scene.view(), cam, metals, guides
+            ctx, scene.view(), cam, guides, 16
         )
         with guides.surfaces.map_to_host() as ids:
             for i in range(63):
@@ -76,6 +72,30 @@ def test_sphere_triangle_and_textured_instance_guides() raises:
     _compare[.INSTANCES](instance)
     var coated = _textured_instance_world[True]()
     _compare[.INSTANCES](coated)
+
+
+def test_minified_texture_guides_match_cpu_for_all_materials_and_shapes() raises:
+    from test.rt.texture_filter_fixtures import make_texture_plane
+    from bajo.rt.material_types import MaterialKind
+    from bajo.bvh.constants import PrimitiveKind
+
+    for material in [
+        MaterialKind.LAMBERTIAN,
+        MaterialKind.METAL,
+        MaterialKind.COATED_DIFFUSE,
+    ]:
+        var sphere = CpuScene[16, 16](
+            make_texture_plane(True, material=material, shape=.SPHERE)
+        )
+        _compare[.SPHERES](sphere)
+        var triangle = CpuScene[16, 16](
+            make_texture_plane(True, material=material, shape=.TRIANGLE)
+        )
+        _compare[.TRIANGLES](triangle)
+        var instance = CpuScene[16, 16](
+            make_texture_plane(True, material=material)
+        )
+        _compare[.INSTANCES](instance)
 
 
 def test_gpu_refresh_preserves_raw_accumulation_and_counts() raises:

@@ -19,13 +19,15 @@ from bajo.core import (
     Vec3f32,
     dot,
     length,
+    normalize,
 )
 from bajo.rt.common import path_stage_rng
 from bajo.core.geometry import (
     orient_surface_normal,
     interpolate_triangle_attribute,
+    sphere_uv_derivatives,
 )
-from bajo.core.color import luminance
+from bajo.core.texture_filter import TextureFootprint
 from bajo.rt.render_types import SamplingConfig
 from bajo.rt.material_types import (
     PrimitiveId,
@@ -43,13 +45,111 @@ from bajo.rt.gpu.config import (
 from bajo.rt.wavefront_contract import wavefront_rng_material_stage
 from bajo.rt.gpu.textures import (
     _gpu_normal_map,
+    _gpu_normal_map_texture,
     _gpu_coated_shading_normal,
     _gpu_dielectric_shading_normal,
-    _sample_gpu_image_texture,
+    _GpuImageTextureView,
 )
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.shading_types import SurfaceHit
+from bajo.rt.texture_chart import TriangleTextureChart, _world_gradient
+from bajo.rt.texture_footprint import (
+    filter_sphere_pole,
+    TextureRayContext,
+    ShadingDifferentials,
+    normalized_derivative,
+)
+from std.math import pi
+from std.memory import bitcast
+from std.utils.numerics import isfinite
+from bajo.rt.material_storage import DielectricLayout, CoatedDiffuseLayout
 from bajo.rt.gpu.config import GPU_RT_LARGE_QUEUE_MIN_CAPACITY
+
+
+def _surface_normal(
+    scene: GpuRtSceneView,
+    surface: UInt32,
+    var normal: Vec3f32[.WORLD],
+    tangent: Vec3f32[.WORLD],
+    u: Float32,
+    v: Float32,
+    front_face: Bool,
+    footprint: TextureFootprint[1],
+) -> Vec3f32[.WORLD]:
+    normal = _gpu_normal_map(
+        surface,
+        normal,
+        tangent,
+        u,
+        v,
+        front_face,
+        scene.normal_maps,
+        Int(scene.normal_map_count),
+        scene.texture_descs,
+        scene.texture_pixels,
+        footprint,
+    )
+    normal = _gpu_coated_shading_normal(
+        surface,
+        normal,
+        u,
+        v,
+        scene.coated_diffuses,
+        scene.coated_diffuse_texture_indices,
+        scene.texture_descs,
+        scene.texture_pixels,
+        footprint,
+    )
+    if SurfaceId.kind_from_raw(surface) == .DIELECTRIC:
+        normal = _gpu_dielectric_shading_normal(
+            surface,
+            normal,
+            u,
+            v,
+            scene.dielectrics,
+            scene.texture_descs,
+            scene.texture_pixels,
+            footprint,
+        )
+    return normal
+
+
+def _has_shading_map(scene: GpuRtSceneView, surface: UInt32) -> Bool:
+    if (
+        _gpu_normal_map_texture(
+            surface, scene.normal_maps, Int(scene.normal_map_count)
+        )
+        != NO_TEXTURE
+    ):
+        return True
+    var index = Int(SurfaceId.index_from_raw(surface))
+    if SurfaceId.kind_from_raw(surface) == .DIELECTRIC:
+        var records = TileTensor(
+            ptr=scene.dielectrics,
+            layout=row_major(index + 1, DielectricLayout.STRIDE),
+        )
+        return (
+            bitcast[.uint32](
+                records[index, DielectricLayout.DISPLACEMENT_TEXTURE]
+            )
+            != NO_TEXTURE
+            and records[index, DielectricLayout.DISPLACEMENT_SCALE] != 0
+        )
+    if SurfaceId.kind_from_raw(surface) == .COATED_DIFFUSE:
+        var records = TileTensor(
+            ptr=scene.coated_diffuses,
+            layout=row_major(index + 1, CoatedDiffuseLayout.STRIDE),
+        )
+        var textures = TileTensor(
+            ptr=scene.coated_diffuse_texture_indices,
+            layout=row_major(index + 1, CoatedDiffuseLayout.TEXTURE_STRIDE),
+        )
+        return (
+            textures[index, CoatedDiffuseLayout.DISPLACEMENT_TEXTURE]
+            != NO_TEXTURE
+            and records[index, CoatedDiffuseLayout.DISPLACEMENT_SCALE] != 0
+        )
+    return False
 
 
 @inline(.always)
@@ -65,15 +165,29 @@ def gpu_trace_surface[
     bounce: UInt32,
     capacity: Int,
     guide_mix_random: Float32 = -1,
+    guide_context: TextureRayContext[1] = {},
 ) -> Tuple[SurfaceHit[1], UInt32]:
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
-    var coated_diffuses = scene.coated_diffuses
-    var coated_diffuse_texture_indices = scene.coated_diffuse_texture_indices
     var medium_boundary = UInt32(0)
     var geometric_outward = Vec3f32[.WORLD](0.0)
     var found = False
-    var dpdu = Vec3f32[.WORLD](0.0)
+    var dpdu = Vec3f32[.WORLD](0)
+    var dpdv = Vec3f32[.WORLD](0)
+    var u_gradient = Vec3f32[.WORLD](0)
+    var v_gradient = Vec3f32[.WORLD](0)
+    var mapped_chart = False
+    var sphere_radius = Float32(0)
+    var b1_gradient = Vec3f32[.WORLD](0)
+    var b2_gradient = Vec3f32[.WORLD](0)
+    var normal_b1 = Vec3f32[.WORLD](0)
+    var normal_b2 = Vec3f32[.WORLD](0)
+    var need_chart = scene.has_textures
+    var texture_context = sampling.textures.context(
+        path_id, SIMD[.bool, 1](True)
+    )
+    if not sampling.textures.data:
+        texture_context = guide_context
     var closest_t = ray.t_max
     var outward = Vec3f32[.WORLD](0.0)
     var surface_value = UInt32(0)
@@ -93,7 +207,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             sphere_hit = trace_gpu_opacity_spheres[
                 Formats.sphere, .CLOSEST_HIT
-            ](scene, ray)
+            ](scene, ray, texture_context)
         else:
             sphere_hit = trace_bounds_bvh[
                 .WORLD,
@@ -114,6 +228,11 @@ def gpu_trace_surface[
             if signed_radii[unsafe_offset=sphere_idx] < 0.0:
                 outward = -outward
             geometric_outward = outward
+            sphere_radius = signed_radii[unsafe_offset=sphere_idx]
+            if need_chart:
+                dpdu, dpdv = sphere_uv_derivatives(
+                    outward, signed_radii[unsafe_offset=sphere_idx]
+                )
             primitive_value = PrimitiveId(.SPHERE, sphere_hit.prim).value
             var sphere_uv = opacity_sphere_uv(outward)
             uv_u = sphere_uv[0]
@@ -137,7 +256,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             triangle_hit = trace_gpu_opacity_triangles[
                 Formats.triangle, .CLOSEST_HIT
-            ](scene, triangle_ray)
+            ](scene, triangle_ray, texture_context)
         else:
             triangle_hit = trace_gpu_blas[
                 .WORLD,
@@ -169,9 +288,19 @@ def gpu_trace_surface[
             ]()
             geometric_outward = outward
             var triangle_idx = Int(triangle_hit.prim)
+            sphere_radius = 0
             primitive_value = PrimitiveId(.TRIANGLE, triangle_hit.prim).value
             uv_u = triangle_hit.u + triangle_hit.v
             uv_v = triangle_hit.v
+            if need_chart:
+                var chart = TriangleTextureChart[.WORLD].load(
+                    triangles.charts, triangle_hit.prim
+                )
+                dpdu = chart.dpdu
+                dpdv = chart.dpdv
+                u_gradient = chart.u_gradient
+                v_gradient = chart.v_gradient
+                mapped_chart = True
             medium_boundary = scene.triangle_media[
                 unsafe_offset=triangle_idx
             ] if triangle_idx < Int(scene.triangle_media_count) else UInt32(0)
@@ -201,7 +330,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             instance_hit = trace_gpu_opacity_instances[
                 Formats.tlas, Formats.blas, .CLOSEST_HIT
-            ](scene, instance_ray)
+            ](scene, instance_ray, texture_context)
         else:
             instance_hit = _trace_tlas_ray[
                 Formats.tlas.node_width,
@@ -238,6 +367,9 @@ def gpu_trace_surface[
             ]()
             geometric_outward = outward
             var instance_idx = Int(instance_hit.inst)
+            sphere_radius = 0
+            normal_b1 = Vec3f32[.WORLD](0)
+            normal_b2 = Vec3f32[.WORLD](0)
             primitive_value = PrimitiveId(
                 .TRIANGLE_INSTANCE, instance_hit.inst
             ).value
@@ -255,22 +387,25 @@ def gpu_trace_surface[
             var inverse = Affine3f32[.WORLD, .LOCAL].load(
                 inverse_span, instance_idx * Affine3f32.STRIDE
             )
+            if need_chart:
+                var chart_index = (
+                    instances.chart_offsets[unsafe_offset=mesh_idx]
+                    + instance_hit.prim
+                )
+                var chart = (
+                    TriangleTextureChart[.LOCAL]
+                    .load(instances.charts, chart_index)
+                    .world(inverse)
+                )
+                dpdu = chart.dpdu
+                dpdv = chart.dpdv
+                u_gradient = chart.u_gradient
+                v_gradient = chart.v_gradient
+                mapped_chart = True
+                b1_gradient = chart.b1_gradient
+                b2_gradient = chart.b2_gradient
             var texcoord_offset = texcoord_offsets[unsafe_offset=mesh_idx]
             if texcoord_offset != UInt32.max:
-                # Tangents use three floats per triangle; UVs use six.
-                var tangent_offset = (
-                    Int(texcoord_offset) // 2 + 3 * triangle_idx
-                )
-                var tangent_ptr = instances.tangents.unsafe_offset(
-                    tangent_offset
-                )
-                var tangent = Vec3f32[.LOCAL](
-                    tangent_ptr[unsafe_offset=0],
-                    tangent_ptr[unsafe_offset=1],
-                    tangent_ptr[unsafe_offset=2],
-                )
-                var forward = inverse.inverse()
-                dpdu = forward.inv.vector(tangent)
                 var records = TileTensor(
                     ptr=vertex_texcoords.unsafe_offset(Int(texcoord_offset)),
                     layout=row_major(Coord(triangle_idx + 1, Idx[6])),
@@ -318,13 +453,54 @@ def gpu_trace_surface[
                     .normal_from_inverse(local_normal, inverse)
                     .unsafe_convert[new_kind=GeoKind.VECTOR]()
                 )
+                if need_chart:
+                    var n0 = _world_gradient(
+                        Vec3f32[.LOCAL](
+                            records.ptr_at_offset((triangle_idx, 0))
+                        ),
+                        inverse,
+                    )
+                    var n1 = _world_gradient(
+                        Vec3f32[.LOCAL](
+                            records.ptr_at_offset((triangle_idx, 3))
+                        ),
+                        inverse,
+                    )
+                    var n2 = _world_gradient(
+                        Vec3f32[.LOCAL](
+                            records.ptr_at_offset((triangle_idx, 6))
+                        ),
+                        inverse,
+                    )
+                    var raw = (
+                        n0 * (1 - instance_hit.u - instance_hit.v)
+                        + n1 * instance_hit.u
+                        + n2 * instance_hit.v
+                    )
+                    normal_b1 = normalized_derivative(raw, n1 - n0)
+                    normal_b2 = normalized_derivative(raw, n2 - n0)
                 if dot(shading_normal, outward) < 0.0:
                     shading_normal = -shading_normal
+                    normal_b1 = -normal_b1
+                    normal_b2 = -normal_b2
                 outward = shading_normal
             surface_value = instance_surfaces[unsafe_offset=instance_idx]
 
     if not found:
         return SurfaceHit[1](ray.t_max), UInt32.max
+    var differentials = texture_context.surface(
+        ray, closest_t, geometric_outward, dpdu, dpdv
+    )
+    if mapped_chart:
+        differentials = differentials.mapped(u_gradient, v_gradient)
+    elif need_chart:
+        differentials.footprint = filter_sphere_pole(
+            differentials.footprint,
+            dpdu,
+            texture_context.rays.valid
+            | SIMD[.bool, 1](Bool(texture_context.camera)),
+        )
+    var footprint = differentials.footprint
     if SurfaceId.kind_from_raw(surface_value) == .MIX:
         var material_rng = path_stage_rng(
             sampling, path_id, wavefront_rng_material_stage(UInt32(bounce))
@@ -345,51 +521,121 @@ def gpu_trace_surface[
             var amount = scene.mix_amounts[unsafe_offset=index]
             var texture_index = scene.mix_texture_indices[unsafe_offset=index]
             if texture_index != NO_TEXTURE:
-                var color = _sample_gpu_image_texture(
-                    texture_index,
+                var value = _GpuImageTextureView.load(
+                    texture_index, texture_descs, texture_pixels
+                ).sample_scalar_filtered(
                     uv_u * scales.load[invariant=False]((index, 0)),
                     uv_v * scales.load[invariant=False]((index, 1)),
-                    texture_descs,
-                    texture_pixels,
+                    footprint.scale(
+                        scales.load[invariant=False]((index, 0)),
+                        scales.load[invariant=False]((index, 1)),
+                    ),
                 )
-                amount *= luminance(color)
+                amount *= value
             var branch = sample_mix_branch(amount.clamp(0.0, 1.0), random)
             surface_value = children.load[invariant=False]((index, branch))
     var geometric = orient_surface_normal(ray.d, geometric_outward)
     var oriented = orient_surface_normal(ray.d, outward)
     var normal = oriented.normal
-    normal = _gpu_normal_map(
+    var shading_differentials = ShadingDifferentials[1]()
+    var sign = Float32(1) if oriented.front_face else Float32(-1)
+    if sphere_radius != 0:
+        shading_differentials.normal_dx = differentials.position_dx * (
+            sign / sphere_radius
+        )
+        shading_differentials.normal_dy = differentials.position_dy * (
+            sign / sphere_radius
+        )
+        shading_differentials.tangent_dx = Vec3f32[.WORLD](
+            -differentials.position_dx.y, differentials.position_dx.x, 0
+        ) * (2 * pi)
+        shading_differentials.tangent_dy = Vec3f32[.WORLD](
+            -differentials.position_dy.y, differentials.position_dy.x, 0
+        ) * (2 * pi)
+    else:
+        shading_differentials.normal_dx = (
+            normal_b1 * dot(b1_gradient, differentials.position_dx)
+            + normal_b2 * dot(b2_gradient, differentials.position_dx)
+        ) * sign
+        shading_differentials.normal_dy = (
+            normal_b1 * dot(b1_gradient, differentials.position_dy)
+            + normal_b2 * dot(b2_gradient, differentials.position_dy)
+        ) * sign
+    var base_normal = normal
+    normal = _surface_normal(
+        scene,
         surface_value,
         normal,
         dpdu,
         uv_u,
         uv_v,
         geometric.front_face,
-        scene.normal_maps,
-        Int(scene.normal_map_count),
-        texture_descs,
-        texture_pixels,
+        footprint,
     )
-    normal = _gpu_coated_shading_normal(
-        surface_value,
-        normal,
-        uv_u,
-        uv_v,
-        coated_diffuses,
-        coated_diffuse_texture_indices,
-        texture_descs,
-        texture_pixels,
+    var material_kind = SurfaceId.kind_from_raw(surface_value)
+    if (
+        sampling.textures.data
+        and material_kind != .LAMBERTIAN
+        and material_kind != .EMISSIVE
+        and _has_shading_map(scene, surface_value)
+    ):
+        if not (
+            isfinite(footprint.dudx)
+            and isfinite(footprint.dvdx)
+            and isfinite(footprint.dudy)
+            and isfinite(footprint.dvdy)
+        ):
+            var infinity = Vec3f32[.WORLD](
+                bitcast[.float32](UInt32(0x7F800000))
+            )
+            shading_differentials.normal_dx = infinity
+            shading_differentials.normal_dy = infinity
+        else:
+            comptime step = Float32(0.01)
+            comptime for axis in range(2):
+                var dn = (
+                    shading_differentials.normal_dx if axis
+                    == 0 else shading_differentials.normal_dy
+                )
+                var dt = (
+                    shading_differentials.tangent_dx if axis
+                    == 0 else shading_differentials.tangent_dy
+                )
+                var du = footprint.dudx if axis == 0 else footprint.dudy
+                var dv = footprint.dvdx if axis == 0 else footprint.dvdy
+                var plus = _surface_normal(
+                    scene,
+                    surface_value,
+                    normalize(base_normal + dn * step),
+                    dpdu + dt * step,
+                    uv_u + du * step,
+                    uv_v + dv * step,
+                    geometric.front_face,
+                    footprint,
+                )
+                var minus = _surface_normal(
+                    scene,
+                    surface_value,
+                    normalize(base_normal - dn * step),
+                    dpdu - dt * step,
+                    uv_u - du * step,
+                    uv_v - dv * step,
+                    geometric.front_face,
+                    footprint,
+                )
+                var derivative = normalized_derivative(
+                    normal, (plus - minus) / (2 * step)
+                )
+                comptime if axis == 0:
+                    shading_differentials.normal_dx = derivative
+                else:
+                    shading_differentials.normal_dy = derivative
+    sampling.textures.store_surface(
+        path_id, differentials, normal, SIMD[.bool, 1](True)
     )
-    if SurfaceId.kind_from_raw(surface_value) == .DIELECTRIC:
-        normal = _gpu_dielectric_shading_normal(
-            surface_value,
-            normal,
-            uv_u,
-            uv_v,
-            scene.dielectrics,
-            texture_descs,
-            texture_pixels,
-        )
+    sampling.textures.store_shading(
+        path_id, normal, shading_differentials, SIMD[.bool, 1](True)
+    )
     return (
         SurfaceHit[1](
             normal,
@@ -402,6 +648,9 @@ def gpu_trace_surface[
             medium_boundary,
             geometric.normal,
             dpdu,
+            dpdv=dpdv,
+            footprint=footprint,
+            shading_differentials=shading_differentials,
         ),
         primitive_value,
     )

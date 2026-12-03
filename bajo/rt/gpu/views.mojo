@@ -45,6 +45,7 @@ struct GpuRtTriangleView(TrivialRegisterPassable):
     var leaves: Pointer[Float32, ImmUntrackedOrigin]
     var root: UInt32
     var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
+    var charts: ImmPointer[Float32, ImmUntrackedOrigin]
 
 
 @fieldwise_init
@@ -62,14 +63,14 @@ struct GpuRtInstanceView(TrivialRegisterPassable):
     var normals: Pointer[Float32, ImmUntrackedOrigin]
     var texcoord_offsets: Pointer[UInt32, ImmUntrackedOrigin]
     var texcoords: Pointer[Float32, ImmUntrackedOrigin]
-    var tangents: Pointer[Float32, ImmUntrackedOrigin]
+    var charts: ImmPointer[Float32, ImmUntrackedOrigin]
+    var chart_offsets: ImmPointer[UInt32, ImmUntrackedOrigin]
     var tlas_root: UInt32
     var count: Int32
     var blas_count: Int32
     var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
 
 
-@fieldwise_init
 struct GpuOpacityView(TrivialRegisterPassable):
     var keys: ImmPointer[UInt32, ImmUntrackedOrigin]
     var descriptors: ImmPointer[UInt32, ImmUntrackedOrigin]
@@ -77,12 +78,53 @@ struct GpuOpacityView(TrivialRegisterPassable):
     var pixels: ImmPointer[Float32, ImmUntrackedOrigin]
     var count: Int32
 
+    var shared: Bool
+    var texture_descs: ImmPointer[UInt32, ImmUntrackedOrigin]
+
+    def __init__(
+        out self,
+        keys: ImmPointer[UInt32, ImmUntrackedOrigin],
+        descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
+        parameters: ImmPointer[Float32, ImmUntrackedOrigin],
+        pixels: ImmPointer[Float32, ImmUntrackedOrigin],
+        count: Int32,
+    ):
+        self = Self(
+            keys, descriptors, parameters, pixels, count, False, descriptors
+        )
+
+    def __init__(
+        out self,
+        keys: ImmPointer[UInt32, ImmUntrackedOrigin],
+        descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
+        parameters: ImmPointer[Float32, ImmUntrackedOrigin],
+        pixels: ImmPointer[Float32, ImmUntrackedOrigin],
+        count: Int32,
+        shared: Bool,
+        texture_descs: ImmPointer[UInt32, ImmUntrackedOrigin],
+    ):
+        self.keys = keys
+        self.descriptors = descriptors
+        self.parameters = parameters
+        self.pixels = pixels
+        self.count = count
+        self.shared = shared
+        self.texture_descs = texture_descs
+
 
 @fieldwise_init
 struct GpuEmissionView(TrivialRegisterPassable):
     var keys_and_flags: ImmPointer[UInt32, ImmUntrackedOrigin]
     var radiance: ImmPointer[Float32, ImmUntrackedOrigin]
     var count: Int32
+
+
+@fieldwise_init
+struct GpuEnvironmentView(TrivialRegisterPassable):
+    var metadata: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var fields: ImmPointer[Float32, ImmUntrackedOrigin]
+    var count: Int
+    var has_images: Bool
 
 
 @fieldwise_init
@@ -138,6 +180,8 @@ struct GpuRtSceneView(Copyable, DevicePassable):
     var environment_world_to_light: Affine3f32[.WORLD, .LOCAL]
     var environment_light_to_world: Affine3f32[.LOCAL, .WORLD]
     var spectral: Optional[GpuSpectralSceneView]
+    var has_textures: Bool
+    var environments: GpuEnvironmentView
 
     comptime device_type: AnyType = Self
 

@@ -66,6 +66,10 @@ struct _GpuSpectralBuffers:
     var environment_aliases: DeviceBuffer[.uint32]
     var source_power: DeviceBuffer[.float32]
     var environment_factors: DeviceBuffer[.float32]
+    var environment_weights: DeviceBuffer[.float32]
+    var environment_floors: DeviceBuffer[.float32]
+    var environment_offsets: DeviceBuffer[.uint32]
+    var environment_counts: DeviceBuffer[.uint32]
 
     def __init__(
         out self,
@@ -100,6 +104,18 @@ struct _GpuSpectralBuffers:
         self.source_power = _upload_nonempty(ctx, lighting.source_power)
         self.environment_factors = _upload_nonempty(
             ctx, lighting.environment_factors
+        )
+        self.environment_weights = _upload_nonempty(
+            ctx, lighting.environment_weights
+        )
+        self.environment_floors = _upload_nonempty(
+            ctx, lighting.environment_floors
+        )
+        self.environment_offsets = _upload_nonempty(
+            ctx, lighting.environment_offsets
+        )
+        self.environment_counts = _upload_nonempty(
+            ctx, lighting.environment_counts
         )
 
 
@@ -264,6 +280,19 @@ struct GpuSpectralResources:
                         ImmUntrackedOrigin
                     ](),
                     device.rgb.view(),
+                    device.environment_weights.unsafe_ptr().unsafe_origin_cast[
+                        ImmUntrackedOrigin
+                    ](),
+                    device.environment_floors.unsafe_ptr().unsafe_origin_cast[
+                        ImmUntrackedOrigin
+                    ](),
+                    device.environment_offsets.unsafe_ptr().unsafe_origin_cast[
+                        ImmUntrackedOrigin
+                    ](),
+                    device.environment_counts.unsafe_ptr().unsafe_origin_cast[
+                        ImmUntrackedOrigin
+                    ](),
+                    len(self.lighting.environments),
                 ),
             )
         )

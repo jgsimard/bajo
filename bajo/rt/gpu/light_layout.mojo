@@ -6,7 +6,7 @@ with a dense selection-probability prefix, followed by STRIDE-sized records.
 
 
 struct GPU_RT_LIGHT:
-    comptime STRIDE = 22
+    comptime STRIDE = 33
     comptime P0_X = 0
     comptime P0_Y = 1
     comptime P0_Z = 2
@@ -25,3 +25,6 @@ struct GPU_RT_LIGHT:
     comptime UV0 = 14
     comptime PRIMITIVE = 20
     comptime FLAGS = 21
+    comptime spectrum = 22
+    comptime selection_weight = 23
+    comptime spot_inverse = 24

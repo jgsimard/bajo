@@ -102,7 +102,7 @@ def test_unsupported_implementations_raise_typed_errors() raises:
         ('Accelerator "bvh"', "Accelerator"),
         ('WorldBegin\nMaterial "hair"', "Material"),
         ('WorldBegin\nShape "curve"', "Shape"),
-        ('WorldBegin\nLightSource "point"', "LightSource"),
+        ('WorldBegin\nLightSource "projection"', "LightSource"),
         ('WorldBegin\nTexture "t" "float" "checkerboard"', "Texture"),
     ]:
         _assert_unsupported(source, directive)
@@ -159,10 +159,10 @@ def test_unused_parameters_are_rejected_before_asset_loading() raises:
         (
             (
                 'WorldBegin\nTexture "t" "spectrum" "imagemap" "string'
-                ' filename" "missing.png" "string filter" "ewa"'
+                ' filename" "missing.png" "string mapping" "spherical"'
             ),
             "Texture",
-            "string filter",
+            "string mapping",
         ),
         (
             'WorldBegin\nLightSource "infinite" "float illuminance" 1',

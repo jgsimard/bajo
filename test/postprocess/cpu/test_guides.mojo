@@ -89,3 +89,46 @@ def test_packet_guides_match_scalar_with_cutouts_background_and_partial_tails() 
     )
     comptime for width in [4, 8, 16, 32]:
         _check_packet_guides[width](world, camera)
+
+
+def test_minified_material_guides_use_filtered_albedo() raises:
+    from test.rt.texture_filter_fixtures import (
+        make_texture_plane,
+        texture_camera,
+    )
+    from bajo.rt.material_types import MaterialKind
+    from bajo.bvh.constants import PrimitiveKind
+
+    for shape in [
+        PrimitiveKind.SPHERE,
+        PrimitiveKind.TRIANGLE,
+        PrimitiveKind.TRIANGLE_INSTANCE,
+    ]:
+        for material in [
+            MaterialKind.LAMBERTIAN,
+            MaterialKind.METAL,
+            MaterialKind.COATED_DIFFUSE,
+        ]:
+            var world = CpuScene[16, 16](
+                make_texture_plane(True, material=material, shape=shape)
+            )
+            for sequence_length in [UInt32(1), 16]:
+                var guides = make_cpu_denoise_guides(
+                    world, texture_camera(), 7, 5, sequence_length
+                )
+                var hits = 0
+                for i in range(35):
+                    if guides.surfaces[i] == GuideLayout.MISS:
+                        continue
+                    hits += 1
+                    for channel in range(3):
+                        assert_almost_equal(
+                            guides.fields[
+                                i * GuideLayout.STRIDE
+                                + GuideLayout.ALBEDO
+                                + channel
+                            ],
+                            Float32(0.5),
+                            atol=2e-4,
+                        )
+                assert_true(hits > 0)

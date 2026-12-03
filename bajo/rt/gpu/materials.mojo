@@ -59,6 +59,9 @@ def _flatten_metals(world: SceneData) -> List[Float32]:
             material_idx, GpuMetalLayout.ALBEDO + GpuRgbMaterialLayout.B
         ] = material.albedo.z
         records[material_idx, GpuMetalLayout.FUZZ] = material.fuzz
+        records[material_idx, GpuMetalLayout.texture] = bitcast[.float32](
+            material.texture_index
+        )
     return out^
 
 
@@ -167,9 +170,6 @@ struct GpuRtMaterials:
         mut ctx: DeviceContext,
         world: SceneData,
     ) raises:
-        for material in world.surfaces().metals:
-            if material.texture_index != NO_TEXTURE:
-                raise Error("GPU metal image textures are not yet supported")
         self.lambertians = _upload_nonempty(ctx, _flatten_lambertians(world))
         self.metals = _upload_nonempty(ctx, _flatten_metals(world))
         self.dielectrics = _upload_nonempty(ctx, _flatten_dielectrics(world))
@@ -198,7 +198,12 @@ struct GpuRtMaterials:
             normal_maps.append(world.surfaces().normal_maps[key])
         self.normal_maps = _upload_nonempty(ctx, normal_maps)
         self.normal_map_count = Int32(len(normal_keys))
-        self.opacity = GpuOpacityTables(ctx, world)
+        self.opacity = GpuOpacityTables(
+            ctx,
+            world,
+            Optional(self.texture_descs.copy()),
+            Optional(self.texture_pixels.copy()),
+        )
         self.emission = GpuEmissionTables(ctx, world)
         self.spectra = GpuMaterialSpectra(ctx, world.surfaces())
         self.spectral = GpuSpectralResources(world)

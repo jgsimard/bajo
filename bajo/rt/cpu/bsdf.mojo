@@ -16,6 +16,7 @@ from bajo.rt.shading import (
     _sample_material,
 )
 from bajo.core.color import Color
+from bajo.core.texture_filter import TextureFootprint
 from bajo.rt.bsdf_sampling import draw_bsdf_samples
 from bajo.rt.material_types import (
     MaterialKind,
@@ -103,6 +104,9 @@ struct _MaterialParameters[length: SIMDLength]:
         coated_fields: ImmSpan[Float32, _] = ImmSpan[
             Float32, ImmUntrackedOrigin
         ](),
+        footprint: TextureFootprint[Self.length] = TextureFootprint[
+            Self.length
+        ].point(),
     ):
         """Load one material group from authoring records or prepared tables."""
         if not active.reduce_or():
@@ -151,7 +155,9 @@ struct _MaterialParameters[length: SIMDLength]:
                         )
             if texture_roughness:
                 self.coated.conductor_roughness = (
-                    surfaces.sample_conductor_roughness(surface, u, v, active)
+                    surfaces.sample_conductor_roughness(
+                        surface, u, v, active, footprint
+                    )
                 )
         else:
             self.gather[kind](surfaces, indices, active)
@@ -161,7 +167,9 @@ struct _MaterialParameters[length: SIMDLength]:
             MaterialKind.COATED_DIFFUSE,
         ]:
             if texture_albedo:
-                albedo = surfaces.sample_albedo(surface, u, v, active)
+                albedo = surfaces.sample_albedo(
+                    surface, u, v, active, footprint
+                )
             self.albedo = Vec3.select(active, albedo, self.albedo)
         comptime if kind == .COATED_DIFFUSE and LOAD_CONDUCTOR:
             var from_reflectance = SIMD[.bool, Self.length](fill=False)
@@ -175,7 +183,9 @@ struct _MaterialParameters[length: SIMDLength]:
                 comptime if LOAD_ALBEDO:
                     r = self.albedo
                 else:
-                    r = surfaces.sample_albedo(surface, u, v, from_reflectance)
+                    r = surfaces.sample_albedo(
+                        surface, u, v, from_reflectance, footprint
+                    )
                 self.coated.conductor_eta = Vec3.select(
                     from_reflectance,
                     Vec3[.float32, .WORLD, Self.length](1.0) / self.coated.eta,
@@ -289,6 +299,7 @@ def _evaluate_surface[
             hit.uv_u,
             hit.uv_v,
             True,
+            footprint=hit.footprint,
         )
     return material.evaluate[kind](
         ray.d, hit.normal, outgoing, estimator_seed, front_face=hit.front_face
@@ -307,7 +318,12 @@ def _sample_surface[
 ) -> BsdfSample[1]:
     var material = _MaterialParameters[1]()
     material.load[kind](
-        surfaces, surface.value & SURFACE_INDEX_MASK, hit.uv_u, hit.uv_v, True
+        surfaces,
+        surface.value & SURFACE_INDEX_MASK,
+        hit.uv_u,
+        hit.uv_v,
+        True,
+        footprint=hit.footprint,
     )
     return material.sample[kind](
         ray.d, hit.normal, hit.front_face, rng, estimator_seed
@@ -366,7 +382,7 @@ def evaluate_bsdf(
                 estimator_seed,
             )
             var amount = surfaces.sample_mix_amount(
-                index, hit.uv_u[0], hit.uv_v[0]
+                index, hit.uv_u[0], hit.uv_v[0], hit.footprint
             )
             return BsdfEvaluation[1](
                 first.value * (1.0 - amount) + second.value * amount,
@@ -411,7 +427,7 @@ def sample_bsdf(
         case .MIX:
             var index = Int(surface.index())
             var amount = surfaces.sample_mix_amount(
-                index, hit.uv_u[0], hit.uv_v[0]
+                index, hit.uv_u[0], hit.uv_v[0], hit.footprint
             )
             var choose_second = rng.f32() < amount
             var children = TileTensor(

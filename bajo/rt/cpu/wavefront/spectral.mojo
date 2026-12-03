@@ -1,5 +1,10 @@
 """Spectral packet transport with radiometric state owned by stable sample IDs."""
 
+from bajo.rt.environment_collection import (
+    scene_environment_pdf,
+    scene_spectral_environment,
+)
+
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.rt.denoise_guides import denoise_component
 from std.math import iota
@@ -21,10 +26,10 @@ from bajo.rt.continuation import continuation_medium
 from bajo.rt.spectral_continuation import finish_spectral_continuation
 from bajo.rt.spectral_material import sample_bound_spectrum
 from bajo.rt.spectral_radiometry import (
-    spectral_environment_radiance,
     spectral_medium_transmittance,
 )
-from bajo.rt.common import path_stage_rng, path_stage_seed, environment_radiance
+from bajo.rt.common import path_stage_rng, path_stage_seed
+from bajo.rt.texture_footprint import TextureRayContext
 from bajo.rt.wavefront_contract import (
     wavefront_rng_stage,
     wavefront_rng_light_stage,
@@ -40,7 +45,6 @@ from bajo.rt.spectral_light_distribution import SpectralLightDistributionView
 from bajo.rt.cpu.scene import CpuScene
 from bajo.rt.cpu.spectral_bsdf import load_spectral_material
 from bajo.rt.cpu.lighting import _sample_direct_light_candidate
-from bajo.core.mappings import equal_area_sphere_to_square
 from bajo.core.tensor_gather import gather_record_vec3
 
 
@@ -85,36 +89,10 @@ def _environment[
     spectra: SpectrumSourcesView[_],
     direction: Vec3[.float32, .WORLD, width],
     wavelengths: SampledWavelengths[width],
+    context: TextureRayContext[width] = {},
 ) -> SampledSpectrum[width]:
-    ref data = world.scene_data()
-    ref environment = data.environment()
-    if environment.kind == .BLACK:
-        return {}
-    var rgb = environment.scale.broadcast[width]()
-    if environment.spectrum == NO_SPECTRUM and environment.kind != .IMAGE:
-        rgb = environment_radiance(environment, data.surfaces(), direction)
-    var texel = Vec3[.float32, .WORLD, width](1)
-    if environment.kind == .IMAGE:
-        ref transform = environment.world_to_light
-        var local = Vec3[.float32, .LOCAL, width](
-            transform.m00 * direction.x
-            + transform.m01 * direction.y
-            + transform.m02 * direction.z,
-            transform.m10 * direction.x
-            + transform.m11 * direction.y
-            + transform.m12 * direction.z,
-            transform.m20 * direction.x
-            + transform.m21 * direction.y
-            + transform.m22 * direction.z,
-        )
-        var uv = equal_area_sphere_to_square(local)
-        texel = (
-            data.surfaces()
-            .image_textures[Int(environment.texture_index)]
-            .sample_environment(uv.u, uv.v)
-        )
-    return spectral_environment_radiance(
-        environment.kind, environment.spectrum, spectra, rgb, texel, wavelengths
+    return scene_spectral_environment(
+        world.scene_data(), spectra, direction, wavelengths, context
     )
 
 
@@ -188,6 +166,7 @@ def _shade[
         mask,
         wavelengths,
         world.coated_materials(),
+        hit.footprint,
     )
     var beta = SampledSpectrum[width].from_packed(
         wavelengths.pdf.packed().gt(0).select(throughput.packed(), 0)
@@ -205,6 +184,7 @@ def _shade[
             mask,
             SIMD[.bool, width](fill=kind == .DIELECTRIC),
             Optional(lighting),
+            sampling.textures.environment_context[width](),
         )
         if light.valid.reduce_or():
             var emission = SampledSpectrum[width]()
@@ -224,14 +204,21 @@ def _shade[
                     authored,
                     spectra.emission_packet(
                         light.spectrum_ids, wavelengths, authored
-                    ),
+                    )
+                    * light.radiance_scale,
                     emission,
                 )
             var environment_lanes = light.valid & light.is_environment
             if environment_lanes.reduce_or():
                 emission = SampledSpectrum.select(
                     environment_lanes,
-                    _environment(world, spectra, light.direction, wavelengths),
+                    _environment(
+                        world,
+                        spectra,
+                        light.direction,
+                        wavelengths,
+                        sampling.textures.environment_context[width](),
+                    ),
                     emission,
                 )
             emission = SampledSpectrum.select(
@@ -240,7 +227,16 @@ def _shade[
             var shadow = spawn_surface_ray(
                 point.p, light.direction, light.shadow_t_max
             )
-            var visible = light.valid & ~world.occluded(shadow, light.valid)
+            var visible = light.valid & ~world.occluded(
+                shadow,
+                light.valid,
+                sampling.textures.shadow_context(
+                    packet.path_ids,
+                    light.direction,
+                    light.shadow_t_max,
+                    light.valid,
+                ),
+            )
             var evaluated = material.evaluate[kind](
                 ray.d,
                 hit.normal,
@@ -255,6 +251,7 @@ def _shade[
                 light.light_pdf,
                 evaluated.pdf,
                 visible,
+                light.is_delta,
             )
             var shadow_media = continuation_medium(
                 packet.medium_ids,
@@ -312,6 +309,7 @@ def _shade[
         material.parameter,
         hit.front_face,
         hit.geometric_normal,
+        ray.d,
         mask,
     )
     eta_scales = finished.eta_scale
@@ -443,7 +441,22 @@ def _trace_spectral_packets[
             )
             var hit = world.trace_surface_configured[
                 width, traversal_mode, *adaptive_packet_sizes
-            ](ray, active)
+            ](ray, active, sampling.textures.context(packet.path_ids, active))
+            if sampling.textures.data:
+                var texture_context = sampling.textures.context(
+                    packet.path_ids, active
+                )
+                var differentials = texture_context.surface(
+                    ray,
+                    hit.hit.select(hit.t, 0),
+                    hit.geometric_normal,
+                    hit.dpdu,
+                    hit.dpdv,
+                )
+                differentials.footprint = hit.footprint
+                sampling.textures.store_surface(
+                    packet.path_ids, differentials, hit.normal, active & hit.hit
+                )
             var mix_rng = path_stage_rng(
                 sampling,
                 packet.path_ids,
@@ -459,6 +472,7 @@ def _trace_spectral_packets[
                     hit.uv_u,
                     hit.uv_v,
                     hit.hit & active,
+                    hit.footprint,
                 )
             )
             if bounce == 0 and components:
@@ -472,6 +486,7 @@ def _trace_spectral_packets[
                             or hit.emission_spectrum[lane] != UInt32.max,
                         ).value()
             if world.has_shading_normals():
+                var base_normal = hit.normal
                 hit.normal = (
                     world.scene_data()
                     .surfaces()
@@ -483,43 +498,48 @@ def _trace_spectral_packets[
                         hit.hit & active,
                         hit.dpdu,
                         hit.front_face,
+                        hit.footprint,
                     )
                 )
+                if sampling.textures.data:
+                    hit.shading_differentials = (
+                        world.scene_data()
+                        .surfaces()
+                        .shading_normal_differentials(
+                            hit.surface,
+                            base_normal,
+                            hit.normal,
+                            hit.uv_u,
+                            hit.uv_v,
+                            hit.dpdu,
+                            hit.front_face,
+                            hit.footprint,
+                            hit.shading_differentials,
+                            active & hit.hit,
+                        )
+                    )
+            sampling.textures.store_shading(
+                packet.path_ids,
+                hit.normal,
+                hit.shading_differentials,
+                active & hit.hit,
+            )
+
             var distance = hit.hit.select(hit.t, packet.t_max) * vector_length(
                 ray.d
             )
             beta = beta * _absorption(
                 world, spectra, packet.medium_ids, distance, wavelengths, active
             )
-            var environment = _environment(world, spectra, ray.d, wavelengths)
-            var rgb_environment = environment_radiance(
-                world.scene_data().environment(),
-                world.scene_data().surfaces(),
+            var environment = _environment(
+                world,
+                spectra,
                 ray.d,
+                wavelengths,
+                sampling.textures.context(packet.path_ids, active),
             )
-            if world.scene_data().environment().kind == .IMAGE:
-                ref environment_desc = world.scene_data().environment()
-                ref transform = environment_desc.world_to_light
-                var local = Vec3[.float32, .LOCAL, width](
-                    transform.m00 * ray.d.x
-                    + transform.m01 * ray.d.y
-                    + transform.m02 * ray.d.z,
-                    transform.m10 * ray.d.x
-                    + transform.m11 * ray.d.y
-                    + transform.m12 * ray.d.z,
-                    transform.m20 * ray.d.x
-                    + transform.m21 * ray.d.y
-                    + transform.m22 * ray.d.z,
-                )
-                var uv = equal_area_sphere_to_square(local)
-                rgb_environment = (
-                    world.scene_data()
-                    .surfaces()
-                    .image_textures[Int(environment_desc.texture_index)]
-                    .sample_environment(uv.u, uv.v)
-                )
-            var miss_pdf = lighting.environment_pdf(
-                world.scene_data().environment().kind, rgb_environment
+            var miss_pdf = scene_environment_pdf(
+                world.scene_data(), ray.d, Optional(lighting)
             )
             var miss_weight = _emissive_hit_weight_from_pdf[width](
                 policy,

@@ -211,7 +211,7 @@ def test_packet_texture_and_bump_masks_and_mixed_images() raises:
 
 
 def _roughness_metadata_packets[width: SIMDLength]() raises:
-    from bajo.rt.texture_math import roughness_from_texture
+    from bajo.rt.texture_math import roughness_from_scalar
 
     var surfaces = SurfaceStore()
     var texture = surfaces.add_image_texture(
@@ -253,17 +253,17 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
                 ref material = surfaces.coated_diffuses[(lane + batch) % 8]
                 expected = material.conductor_roughness
                 if material.roughness_texture_index != UInt32.max:
-                    expected = roughness_from_texture(
+                    expected = roughness_from_scalar(
                         surfaces.image_textures[
                             Int(material.roughness_texture_index)
-                        ].sample(
+                        ].sample_scalar_bilinear(
                             u[lane] * material.roughness_u_scale,
                             v[lane] * material.roughness_v_scale,
                         ),
                         material.roughness_scale,
                         material.remap_roughness,
                     )
-            assert_equal(actual[lane], expected)
+            assert_almost_equal(actual[lane], expected, atol=2e-6)
     var empty = SurfaceStore()
     var missing = empty.sample_conductor_roughness(
         SurfaceId[width](SIMD[.uint32, width](UInt32.max)),

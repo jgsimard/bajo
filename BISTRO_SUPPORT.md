@@ -6,8 +6,9 @@ settings. Do not replace missing behavior with material substitutions, dropped
 parameters, or RGB stand-ins for spectral transport.
 
 Bistro support is partial. RGB and opt-in spectral CPU/GPU transport, physical
-CIE/Canon sensors, and reconstruction filters have regression coverage. Texture
-footprints, EXR output, and full authored-settings fidelity remain unverified.
+CIE/Canon sensors, reconstruction filters, and texture footprints have focused
+regression coverage. Full authored-settings fidelity remains unverified. Linear EXR
+export is implemented for the CLI and CPU/GPU viewer accumulations.
 See [spectral rendering](#end-to-end-spectral-rendering) for usage and scope.
 
 ## Confirmed remaining gaps
@@ -18,8 +19,7 @@ regressions does not establish complete-scene fidelity.
 
 | Missing behavior | Evidence and required change |
 | --- | --- |
-| Texture footprints and filtering | Normal and opacity maps use repeating bilinear lookups; general material/environment lookups still use the existing sampling paths. There is no complete mipmap/footprint pipeline. Propagate derivatives or ray differentials, build mip levels, and implement the required filtering on CPU and GPU. Verify scalar-channel and color/data decoding semantics across every consumer. |
-| Declared EXR output | Film filenames are `bistro_cafe.exr`, `bistro_boulangerie.exr`, and `bistro_vespa.exr`, retained in `SceneDescription.output_filename`. `image_output.mojo` provides raw Float32 RGB and PPM output; implement an EXR writer to write the requested linear HDR image. |
+| Texture filtering verification | Shared CPU/SIMD/GPU mipmaps and point/bilinear/trilinear/EWA samplers are integrated with primary rays, material parameters, normal maps, opacity candidates and shadows. GPU scalar alpha shares the main image storage. Denoising guides use the same footprints. Environment radiance has directional footprints and independent sampling densities. Delta mirror/glass paths preserve optical derivatives; full-scene verification remains unfinished. |
 | Complete-scene verification | All three entrypoints load with 243 opacity bindings and 102 independent emission bindings each. Full-asset RGB diagnostics render all three cameras on GPU at 192×108, 32 spp, depth 8; an earlier Café diagnostic also rendered on CPU. Authored-resolution/settings renders, a complete parameter audit, converged image inspection, and PBRT comparison remain unverified. |
 
 Film ISO is already read and applied through `FilmResponse`: Café and Vespa use
@@ -66,10 +66,10 @@ and [path integrators](https://github.com/mmp/pbrt-v4/blob/master/src/pbrt/cpu/i
 - [x] Rough dielectric reflection/refraction, exact Fresnel, and radiance transport weights.
 - [x] Coated-conductor reflectance textures and correct optical defaults in the current transport path.
 - [x] Independent emission and scattering properties on the same surface.
-- [ ] Filtered texture sampling, mipmaps, derivatives, and data-image semantics.
+- [x] Filtered texture sampling, mipmaps, derivatives, and data-image semantics.
 - [x] Z-Sobol sampling with the authored 256 samples per pixel on CPU/GPU.
 - [x] Retain declared film filenames in `SceneDescription.output_filename`.
-- [ ] Implement linear HDR EXR output.
+- [x] Implement linear HDR EXR output and honor declared filenames in the CLI.
 - [x] Complete spectral film sample clamping.
   - [x] Retain the authored limit and implement complete-sample CPU/GPU clamping before averaging.
   - [x] Retain full original CIE/D65 tables and use CIE XYZ sensor coordinates for the RGB transport diagnostic.
@@ -89,7 +89,7 @@ and [path integrators](https://github.com/mmp/pbrt-v4/blob/master/src/pbrt/cpu/i
   - [x] Depth-zero primary emission/environment, terminal emission, and scattering limits on CPU/GPU.
   - [x] Gaussian reference samples, reconstruction beyond pixel bounds, film/filter order, and filter changes during GPU graph replay.
   - [x] Spectral rendering and physical CIE/Canon integration.
-  - [ ] General texture filtering.
+  - [x] General texture filtering.
 - [ ] Load all three Bistro camera scenes without discarded supported parameters.
   - [x] Load Café, Boulangerie, and Vespa geometry, images, and active normal maps.
   - [x] Load all three entrypoints with 243 retained opacity bindings each.
@@ -100,6 +100,95 @@ and [path integrators](https://github.com/mmp/pbrt-v4/blob/master/src/pbrt/cpu/i
 - [ ] Render and inspect full-scene output; compare with a PBRT reference.
 
 ## Implemented behavior
+
+### Analytic and environment lights
+
+PBRT point, spot and distant lights are supported in CPU/SIMD/GPU RGB and
+spectral transport. Point and spot lights use inverse-square attenuation and
+bounded shadow rays; distant lights use unbounded shadows. Delta-light MIS
+uses weight one. Spotlights retain the cubic cosine falloff and their full
+affine cone transform, including nonuniform scale and shear. Authored emission
+spectra, point/spot power and distant illuminance remain independent of RGB
+sampling proxies.
+
+Multiple infinite lights retain separate images, transforms, scales and spectral
+sources. The renderer samples a power-weighted mixture and evaluates the sum of
+their radiance and directional densities for both direct illumination and
+escaped paths. Each image proposal retains its uniform half for filtered-radiance
+support. Alias tables and spectral integration factors are retained per light;
+shared images remain shared.
+
+See the [lighting example](examples/scenes/pbrt_lights.pbrt),
+[CPU environment checks](test/rt/cpu/test_environments.mojo),
+[GPU environment checks](test/rt/gpu/test_environments_gpu.mojo), and
+[PBRT light checks](test/parser/pbrt/test_lights.mojo). These regressions include
+independent energy integrals and double-precision Planck references.
+
+### Texture filtering
+
+Linear image pyramids retain the mean of odd and narrow images and keep straight
+RGB and alpha independent. Shared CPU/SIMD/device samplers support point,
+bilinear, trilinear and EWA filtering, with repeat, clamp and black addressing.
+Equal-area environment filtering folds its image edges across the sphere.
+GPU RGB pyramids use the existing lossless palette/raw storage.
+
+PBRT imagemaps retain `filter`, `wrap` and `maxanisotropy` (defaults: bilinear,
+repeat and 8). Explicit `encoding` accepts `sRGB`, `linear` or `gamma VALUE`;
+alpha is never gamma decoded. The default loader decodes PNG color as sRGB and
+EXR as linear. The image cache distinguishes decoding and sampling policies.
+Scalar lookups use meaningful alpha or average RGB and retain the selected
+policy and UV scales. GPU opacity and material parameters share the main
+texture upload, including full-precision scalar alpha pyramids.
+
+CPU and GPU primary rays reuse their lens samples for neighboring rays and scale
+footprints with the full progressive sample sequence. Stable path IDs retain
+footprints across deferred shading, compaction and chunks. Material, normal,
+roughness, mix-weight and bump lookups consume them in RGB and spectral paths.
+Opacity candidate rejection and shadow visibility use the same UV gradients;
+constant and rank-one triangle mappings remain defined, including transformed
+instances. Delta reflection and refraction carry ray and surface-normal
+derivatives into the next vertex, including the incident/transmitted index ratio
+used by the sampled spectral wavelength. Sphere curvature and interpolated
+vertex normals retain their spatial derivatives under mirrored and nonuniform
+instance transforms, including rank-one UV charts. Normal and bump maps use
+central differences of the complete shading-normal evaluator with the filter
+footprint held fixed. Diffuse and rough scattering use a camera-projection
+approximation; critical-angle transmission and invalid geometric differentials
+also fall back to that estimate.
+
+Environment lookups derive directional footprints through the equal-area map,
+unfolding its spherical edge and corner seams. Sampling densities use original
+base texels independently of filtered radiance. Image-environment sampling mixes
+the image proposal with a uniform proposal so filtering cannot introduce radiance
+outside the proposal's support. RGB and spectral transport share this policy.
+Denoising guides filter color, normal and scalar maps at the full sequence's
+sampling scale and regenerate when that sequence changes.
+
+Independent plane references, minified checkerboard renders, spectral gray
+references, progressive batches, chunk padding and cutout coverage exercise the
+CPU integration. Actual GPU renders cover textured diffuse, metal and coated
+materials on spheres, flat triangles and instances. Filtered cutout traversal
+matches CPU acceptance in wide and compressed GPU trees; guide comparisons cover
+the same geometry and material paths. Mirror renders match a separately reflected
+camera, and glass plane/sphere renders match filtered gray environment references
+in RGB and spectral CPU/GPU transport. Double-precision perturbed optical paths
+independently verify the specular derivatives. Complete-scene verification remains
+unfinished; these checks do not establish Bistro fidelity.
+
+### Linear HDR export
+
+`write_exr_from_colors` streams uncompressed OpenEXR scanlines with Float32 RGB,
+complete image windows, and linear sRGB chromaticities. It preserves channel bits,
+including HDR and negative values. `write_image_from_colors` selects EXR or PPM
+from the filename. The PBRT CLI uses the declared film filename by default and
+accepts an explicit output override.
+
+The viewer's Save button / Ctrl+S exports the completed CPU or GPU accumulation
+before display encoding and denoising. Export runs on the render worker, preserves
+the accumulated samples, and rejects stale generations. `--output PATH` chooses
+the output and also saves on close. CPU and GPU hidden viewer export checks pass;
+OpenEXR Core accepts the resulting files. Full Bistro output comparison is still
+part of complete-scene verification.
 
 ### Geometry and transforms
 
@@ -422,7 +511,8 @@ the retained limit of 20.
 RGB and spectral transport both reduce complete camera samples. Spectral mode
 integrates the actual wavelengths against the selected physical sensor first;
 it does not reuse the RGB Canon approximation. Reconstruction filtering is
-implemented separately below; texture-footprint filtering remains unfinished.
+implemented separately below; texture-footprint filtering has its own regression
+coverage and still requires authored-scene comparison.
 
 Sources: [film response](bajo/rt/film.mojo),
 [original CIE/D65 tables](bajo/core/cie_data.mojo),
@@ -488,8 +578,9 @@ opaque coplanar candidate remains eligible. Fractional alpha uses deterministic
 stochastic acceptance shared by primary and shadow traversal.
 
 Scalar image evaluation uses a nontrivial alpha channel when present and the RGB
-average otherwise. Opacity uses repeating bilinear interpolation and retained UV
-scales. GPU preparation uploads compact scalar images and binding tables;
+average otherwise. Opacity uses the declared image sampling policy and retained UV scales; the
+default remains bilinear with repeat addressing. GPU preparation uploads shared
+scalar pyramids and binding tables;
 filtered wide/compressed triangle BLAS, instance TLAS, sphere traversal, primary
 rays, and shadow rays use the same opacity acceptance rule.
 
@@ -511,8 +602,7 @@ BLAS, TLAS4 and wide-leaf TLAS, and wide/compact sphere trees.
 
 CPU tests cover emitter coverage/PDFs and emission masking in addition to
 closest-hit/shadow rejection. All three Bistro scenes load with 243 opacity
-bindings each. Mipmapped footprint filtering and a full-scene PBRT comparison
-remain required separately.
+bindings each. A full-scene PBRT comparison remains required separately.
 
 Sources: [opacity records](bajo/rt/opacity.mojo),
 [CPU traversal](bajo/rt/cpu/opacity.mojo),
@@ -593,10 +683,9 @@ establish agreement with PBRT at the full authored settings.
 
 ## Next implementation work
 
-1. Add texture footprints, mipmaps, and the required material/environment
-   filtering; verify color versus scalar/data semantics for each consumer.
-2. Write the declared EXR outputs using the retained film filenames.
-3. Audit every authored parameter and implicit default, then render all three
+1. Inspect complete filtered scene renders, including color versus scalar/data
+   semantics, grazing surfaces, mapped normals and specular paths.
+2. Audit every authored parameter and implicit default, then render all three
    cameras on CPU/GPU at 1920×1080 and 256 spp with the implicit depth of 5 and
    Gaussian radius 1.5 / sigma 0.5. Preserve each camera's lens settings, ISO,
    sample clamp, and environment settings. Inspect converged linear HDR output

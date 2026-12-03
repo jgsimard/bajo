@@ -6,13 +6,19 @@ import test.rt.cpu.test_bmw_materials as cpu_test_bmw_materials
 import test.rt.cpu.test_coated_diffuse as cpu_test_coated_diffuse
 import test.rt.cpu.test_coated_simd as cpu_test_coated_simd
 import test.rt.cpu.test_cpu as cpu_test_cpu
+import test.rt.cpu.test_delta_lights as cpu_test_delta_lights
+import test.rt.cpu.test_environments as cpu_test_environments
+import test.rt.gpu.test_environments_gpu as gpu_test_environments_gpu
 import test.rt.cpu.test_rgb as cpu_test_rgb
 import test.rt.cpu.test_dielectric as cpu_test_dielectric
 import test.rt.cpu.test_opacity as cpu_test_opacity
+import test.rt.cpu.test_texture_footprint as cpu_test_texture_footprint
+import test.rt.cpu.test_specular_differentials as cpu_test_specular_differentials
 import test.rt.cpu.test_texture_storage as cpu_test_texture_storage
 import test.rt.cpu.test_coated_reflectance as cpu_test_coated_reflectance
 import test.rt.cpu.test_emissive_bsdf as cpu_test_emissive_bsdf
 import test.rt.cpu.test_film as cpu_test_film
+import test.rt.cpu.test_image_output as cpu_test_image_output
 import test.rt.cpu.test_filter as cpu_test_filter
 import test.rt.cpu.test_spectra as cpu_test_spectra
 import test.rt.cpu.test_spectral_transport as cpu_test_spectral_transport
@@ -29,7 +35,10 @@ import test.rt.cpu.test_scene_shapes as cpu_test_scene_shapes
 import test.rt.cpu.test_wavefront_contract as cpu_test_wavefront_contract
 import test.rt.gpu.test_bmw_materials_gpu as gpu_test_bmw_materials_gpu
 import test.rt.gpu.test_bistro_gpu as gpu_test_bistro_gpu
+import test.rt.gpu.test_delta_lights_gpu as gpu_test_delta_lights_gpu
 import test.rt.gpu.test_opacity_gpu as gpu_test_opacity_gpu
+import test.rt.gpu.test_texture_footprint_gpu as gpu_test_texture_footprint_gpu
+import test.rt.gpu.test_specular_differentials_gpu as gpu_test_specular_differentials_gpu
 import test.rt.gpu.test_texture_storage_gpu as gpu_test_texture_storage_gpu
 import test.rt.gpu.test_emissive_bsdf_gpu as gpu_test_emissive_bsdf_gpu
 import test.rt.gpu.test_film_gpu as gpu_test_film_gpu
@@ -51,6 +60,34 @@ import test.rt.gpu.test_wavefront_contract_gpu as gpu_test_wavefront_contract_gp
 
 def main() raises:
     var tests = TestRunner()
+    comptime if module_selected["cpu_test_environments"]():
+        tests.run_functions[cpu_test_environments.TEST_FUNCTIONS](
+            "test/rt/cpu/test_environments.mojo"
+        )
+    comptime if module_selected["gpu_test_environments_gpu"]():
+        tests.run_functions[gpu_test_environments_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_environments_gpu.mojo"
+        )
+    comptime if module_selected["gpu_test_delta_lights_gpu"]():
+        tests.run_functions[gpu_test_delta_lights_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_delta_lights_gpu.mojo"
+        )
+    comptime if module_selected["cpu_test_delta_lights"]():
+        tests.run_functions[cpu_test_delta_lights.TEST_FUNCTIONS](
+            "test/rt/cpu/test_delta_lights.mojo"
+        )
+    comptime if module_selected["gpu_test_specular_differentials_gpu"]():
+        tests.run_functions[gpu_test_specular_differentials_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_specular_differentials_gpu.mojo"
+        )
+    comptime if module_selected["cpu_test_specular_differentials"]():
+        tests.run_functions[cpu_test_specular_differentials.TEST_FUNCTIONS](
+            "test/rt/cpu/test_specular_differentials.mojo"
+        )
+    comptime if module_selected["cpu_test_image_output"]():
+        tests.run_functions[cpu_test_image_output.TEST_FUNCTIONS](
+            "test/rt/cpu/test_image_output.mojo"
+        )
     comptime if module_selected["cpu_test_rgb"]():
         tests.run_functions[cpu_test_rgb.TEST_FUNCTIONS](
             "test/rt/cpu/test_rgb.mojo"
@@ -115,6 +152,10 @@ def main() raises:
         tests.run_functions[cpu_test_opacity.TEST_FUNCTIONS](
             "test/rt/cpu/test_opacity.mojo"
         )
+    comptime if module_selected["cpu_test_texture_footprint"]():
+        tests.run_functions[cpu_test_texture_footprint.TEST_FUNCTIONS](
+            "test/rt/cpu/test_texture_footprint.mojo"
+        )
     comptime if module_selected["cpu_test_texture_storage"]():
         tests.run_functions[cpu_test_texture_storage.TEST_FUNCTIONS](
             "test/rt/cpu/test_texture_storage.mojo"
@@ -174,6 +215,10 @@ def main() raises:
     comptime if module_selected["gpu_test_opacity_gpu"]():
         tests.run_functions[gpu_test_opacity_gpu.TEST_FUNCTIONS](
             "test/rt/gpu/test_opacity_gpu.mojo"
+        )
+    comptime if module_selected["gpu_test_texture_footprint_gpu"]():
+        tests.run_functions[gpu_test_texture_footprint_gpu.TEST_FUNCTIONS](
+            "test/rt/gpu/test_texture_footprint_gpu.mojo"
         )
     comptime if module_selected["gpu_test_texture_storage_gpu"]():
         tests.run_functions[gpu_test_texture_storage_gpu.TEST_FUNCTIONS](

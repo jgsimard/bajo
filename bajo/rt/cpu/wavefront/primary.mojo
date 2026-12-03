@@ -1,5 +1,11 @@
 """Packet primary-path generation."""
 
+from bajo.rt.texture_footprint import (
+    RayDifferentials,
+    differential_sample_spacing,
+)
+
+
 from std.math import iota
 from std.memory import bitcast
 from std.sys.intrinsics import masked_store
@@ -68,6 +74,39 @@ def _initialize_path_packets_range[
             samples.lens_u,
             samples.lens_v,
         )
+        if sampling.textures.data:
+            var x_ray = make_camera_ray_from_samples[length](
+                camera,
+                px + 1,
+                py,
+                width,
+                height,
+                samples.pixel_u,
+                samples.pixel_v,
+                samples.lens_u,
+                samples.lens_v,
+            )
+            var y_ray = make_camera_ray_from_samples[length](
+                camera,
+                px,
+                py + 1,
+                width,
+                height,
+                samples.pixel_u,
+                samples.pixel_v,
+                samples.lens_u,
+                samples.lens_v,
+            )
+            sampling.textures.store_ray(
+                ids,
+                RayDifferentials[length].from_neighbors(
+                    ray,
+                    x_ray,
+                    y_ray,
+                    differential_sample_spacing(sampling.sequence_length),
+                ),
+                iota[.int, length]().lt(lane_count),
+            )
         packet.ox = ray.o.x
         packet.oy = ray.o.y
         packet.oz = ray.o.z

@@ -64,6 +64,7 @@ from std.math import iota
 from bajo.rt.common import (
     environment_light_pdf,
     environment_pdf_from_radiance,
+    filtered_environment_radiance,
     environment_radiance,
     path_stage_rng,
     path_stage_seed,
@@ -358,8 +359,8 @@ def test_environment_distribution_tracks_texel_importance() raises:
         scene.total_light_weight(),
         blue_direction,
     )[0]
-    assert_almost_equal(red_pdf, 1.0 / (8.0 * pi), atol=1.0e-6)
-    assert_almost_equal(blue_pdf, 3.0 / (8.0 * pi), atol=1.0e-6)
+    assert_almost_equal(red_pdf, 3.0 / (16.0 * pi), atol=1.0e-6)
+    assert_almost_equal(blue_pdf, 5.0 / (16.0 * pi), atol=1.0e-6)
 
 
 def test_orient_surface_normal_is_width_generic() raises:
@@ -1683,9 +1684,14 @@ def test_environment_pdf_reuses_rotated_packet_radiance() raises:
         assert_equal(pdf[lane], original[lane])
         assert_almost_equal(
             pdf[lane],
-            max(
-                (emission.x[lane] + emission.y[lane] + emission.z[lane]) / 3.0,
-                0.0,
+            0.5
+            * (
+                max(
+                    (emission.x[lane] + emission.y[lane] + emission.z[lane])
+                    / 3.0,
+                    0.0,
+                )
+                + 2.0 / (4.0 * pi)
             )
             / 5.0,
         )
@@ -1896,8 +1902,6 @@ def test_environment_packet_accumulates_only_misses() raises:
         4,
         SIMD[.bool, 4](fill=False),
         1,
-        scene.environment(),
-        scene.surfaces(),
         world,
         0,
     )
@@ -1909,12 +1913,10 @@ def test_environment_packet_accumulates_only_misses() raises:
         3,
         SIMD[.bool, 4](True, False, True, False),
         1,
-        scene.environment(),
-        scene.surfaces(),
         world,
         0,
     )
-    var radiance = environment_radiance(
+    var radiance = filtered_environment_radiance(
         scene.environment(), scene.surfaces(), Vec3f32[.WORLD](0.0, 0.0, 1.0)
     )
     var expected = Color(0.25) + Color(0.5, 0.75, 1.0) * radiance

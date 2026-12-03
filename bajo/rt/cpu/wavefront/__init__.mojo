@@ -1,5 +1,9 @@
 """CPU wavefront renderer orchestration and public entry points."""
 
+from bajo.rt.texture_path_state import TexturePathView, TexturePathLayout
+from bajo.rt.texture_footprint import differential_sample_spacing
+
+
 from max.algorithm import parallelize
 from std.atomic import Atomic, Ordering
 from std.math import ceildiv
@@ -8,6 +12,7 @@ from std.time import perf_counter_ns
 from std.memory import ArcPointer
 
 from bajo.core.camera import Camera
+from bajo.core import Point3f32, Vec3f32
 from bajo.bvh.cpu.traversal_mode import CpuTraversalMode
 from bajo.core.color import Color
 from bajo.postprocess.samples import DenoiseSampleBatch
@@ -56,6 +61,8 @@ struct _PacketQueueArena[length: SIMDLength]:
     var coated_diffuse: PacketShadeQueue[Self.length]
     var samples: List[Color]
     var weights: List[Float32]
+    var texture_state: List[Float32]
+    var texture_camera: Camera
     var spectral: SpectralSampleState
 
     def __init__(
@@ -66,6 +73,17 @@ struct _PacketQueueArena[length: SIMDLength]:
         self.active_paths = PacketPathQueue[Self.length](capacity)
         self.samples = List[Color](length=capacity, fill=Color(0.0))
         self.weights = List[Float32](length=capacity, fill=1)
+        self.texture_state = List[Float32](
+            length=capacity
+            * TexturePathLayout.planes if len(surfaces.image_textures) else 0,
+            fill=0,
+        )
+        self.texture_camera = Camera(
+            Point3f32[.WORLD](0),
+            Point3f32[.WORLD](0, 0, -1),
+            Vec3f32[.WORLD](0, 1, 0),
+            1,
+        )
         self.spectral = {}
         var shade_capacity = capacity if path_tracing else 0
         self.next_paths = PacketPathQueue[Self.length](shade_capacity)
@@ -126,6 +144,11 @@ def _prepare_packet_arenas[
         arena.active_paths.packets.reserve(packets)
         arena.samples.resize(capacity, fill=Color(0.0))
         arena.weights.resize(capacity, fill=1)
+        arena.texture_state.resize(
+            capacity
+            * TexturePathLayout.planes if len(surfaces.image_textures) else 0,
+            fill=0,
+        )
         if path_tracing:
             arena.next_paths.packets.reserve(packets)
             if len(surfaces.lambertians):
@@ -196,10 +219,29 @@ def _trace_packet_range[
     sample_colors: Optional[MutPointer[Color, colors_origin]],
     sample_weights: Optional[MutPointer[Float32, weights_origin]],
 ):
+    var range_sampling = sampling.copy()
+    if len(queues.texture_state):
+        # Keep the camera in worker-owned storage: the device-compatible view
+        # erases origins, so a temporary argument address can expire mid-trace.
+        queues.texture_camera = camera
+        range_sampling.textures = TexturePathView(
+            queues.texture_state.unsafe_ptr().unsafe_origin_cast[
+                MutUntrackedOrigin
+            ](),
+            len(queues.texture_state) // TexturePathLayout.planes,
+            UInt32(path_begin),
+            Pointer(to=queues.texture_camera)
+            .unsafe_mut_cast[False]()
+            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            2
+            * camera.fov_scale
+            / Float32(settings.image_height)
+            * differential_sample_spacing(sampling.sequence_length),
+        )
     _initialize_path_packets_range[length](
         queues.active_paths,
         settings,
-        sampling,
+        range_sampling,
         camera,
         path_begin,
         path_end,
@@ -217,7 +259,7 @@ def _trace_packet_range[
                 *adaptive_packet_sizes,
             ](
                 settings,
-                sampling,
+                range_sampling,
                 world,
                 spectra.value(),
                 lighting.value(),
@@ -251,7 +293,7 @@ def _trace_packet_range[
         *adaptive_packet_sizes,
     ](
         settings,
-        sampling,
+        range_sampling,
         world,
         queues.samples[0:count],
         queues.active_paths,

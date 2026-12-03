@@ -14,6 +14,8 @@ from bajo.rt.wavefront_contract import (
     wavefront_rng_roulette_stage,
     wavefront_rng_subsequence,
 )
+from bajo.rt.environment_footprint import environment_texture_coordinates
+from bajo.rt.texture_footprint import TextureRayContext
 
 
 comptime RUSSIAN_ROULETTE_START_DEPTH = UInt32(5)
@@ -79,6 +81,27 @@ def environment_radiance[
     )
 
 
+def filtered_environment_radiance[
+    length: SIMDLength
+](
+    environment: Environment,
+    surfaces: SurfaceStore,
+    direction: Vec3[.float32, .WORLD, length],
+    context: TextureRayContext[length] = {},
+) -> Vec3[.float32, .WORLD, length]:
+    if environment.kind != .IMAGE:
+        return environment_radiance(environment, surfaces, direction)
+    var uv, footprint = environment_texture_coordinates(
+        environment.world_to_light, direction, context
+    )
+    return (
+        surfaces.image_textures[
+            Int(environment.texture_index)
+        ].sample_environment_filtered(uv.u, uv.v, footprint)
+        * environment.scale.broadcast[length]()
+    )
+
+
 def environment_light_pdf[
     length: SIMDLength
 ](
@@ -113,12 +136,18 @@ def environment_pdf_from_radiance[
     total_light_weight: Float32,
     emission: Vec3[.float32, .WORLD, length],
 ) -> SIMD[.float32, length]:
-    """Reuse evaluated emission when computing the image-light density."""
+    """Density from an unfiltered base texel, never from filtered radiance."""
     if environment_weight <= 0.0 or total_light_weight <= 0.0:
         return 0.0
     if environment.kind != .IMAGE:
         return environment_weight / (4.0 * pi * total_light_weight)
-    return _light_importance(emission) / total_light_weight
+    # A uniform half keeps every direction sampleable when filtering spreads
+    # energy beyond bright base texels. The image alias table stays unchanged.
+    return (
+        0.5
+        * (_light_importance(emission) + environment_weight / (4 * pi))
+        / total_light_weight
+    )
 
 
 def path_stage_rng(seed: UInt64, path_id: UInt32, stage: UInt32) -> Rng[1]:

@@ -1,9 +1,9 @@
 import std.os.path
 from max.algorithm import parallelize
 from std.bit import count_trailing_zeros, pop_count
-from std.math import abs, sqrt
+from std.math import abs, sqrt, pow
 from std.utils.numerics import isfinite
-from std.memory import pack_bits
+from std.memory import pack_bits, bitcast
 from std.sys import num_logical_cores, simd_width_of
 from .errors import PbrtError, PbrtSource
 from .objects import (
@@ -32,6 +32,8 @@ from bajo.parser.ply.pack import (
 from bajo.core.color import Color
 from bajo.rt.render_types import RenderSettings
 from bajo.core.image import ImageTexture
+from bajo.core.color import srgb_to_linear
+from bajo.core.texture_filter import TextureFilter, TextureWrap, TextureSampling
 from bajo.rt.material_types import (
     PrimitiveId,
     Environment,
@@ -48,6 +50,8 @@ from bajo.core.colorimetry import XYZ_TO_SRGB_MATRIX
 from bajo.rt.emission import AreaEmitter
 from bajo.rt.spectrum_sources import SpectrumSource, NO_SPECTRUM
 from bajo.rt.film import FilmResponse
+from bajo.rt.delta_lights import DeltaLight
+from std.math import cos, pi
 from bajo.rt.filter import ReconstructionFilter
 from bajo.rt.scene_description import SceneDescription
 
@@ -592,6 +596,89 @@ struct _Scope(Copyable):
     var source: PbrtSource
 
 
+struct _ImageOptions(Copyable):
+    var sampling: TextureSampling
+    var encoding: String
+    var gamma: Float32
+
+    def __init__(out self):
+        self.sampling = TextureSampling()
+        self.encoding = ""
+        self.gamma = 1
+
+    def load(
+        self, loader: Some[AssetLoader], path: String
+    ) raises -> ImageTexture:
+        # The default loader chooses sRGB for PNG and linear for EXR. Custom
+        # loaders may supply already-decoded linear samples through this API.
+        var image = loader.read_image_texture(
+            path
+        ) if self.encoding == "" else loader.read_data_texture(path)
+        if self.encoding == "srgb":
+            for index in range(len(image.pixels)):
+                image.pixels[index] = srgb_to_linear(image.pixels[index])
+        elif self.encoding == "gamma":
+            for index in range(len(image.pixels)):
+                image.pixels[index] = pow(image.pixels[index], self.gamma)
+        image.sampling = self.sampling
+        return image^
+
+
+def _imagemap_options(params: _Parameters) raises PbrtError -> _ImageOptions:
+    var options = _ImageOptions()
+    var filter = params.string_or_empty("string filter")
+    match filter:
+        case "" | "bilinear":
+            options.sampling.filter = .bilinear
+        case "point":
+            options.sampling.filter = .point
+        case "trilinear":
+            options.sampling.filter = .trilinear
+        case "ewa":
+            options.sampling.filter = .ewa
+        case _:
+            raise PbrtError.unsupported(
+                t"unsupported PBRT imagemap filter: {filter}",
+                source=params.source,
+            )
+    var wrap = params.string_or_empty("string wrap")
+    match wrap:
+        case "" | "repeat":
+            options.sampling.wrap = .repeat
+        case "clamp":
+            options.sampling.wrap = .clamp
+        case "black":
+            options.sampling.wrap = .black
+        case _:
+            raise PbrtError.unsupported(
+                t"unsupported PBRT imagemap wrap: {wrap}", source=params.source
+            )
+    options.sampling.max_anisotropy = params.f32("float maxanisotropy", 8)
+    try:
+        options.sampling.validate()
+    except error:
+        raise PbrtError.invalid_input(error, source=params.source)
+    var encoding = String(params.string_or_empty("string encoding")).lower()
+    if encoding == "" or encoding == "linear" or encoding == "srgb":
+        options.encoding = encoding
+    elif encoding.startswith("gamma "):
+        options.encoding = "gamma"
+        options.gamma = _parse_f32(
+            StringSpan(encoding)[byte=6:], source=params.source
+        )
+        if not isfinite(options.gamma) or options.gamma <= 0:
+            raise PbrtError.invalid_input(
+                "PBRT image gamma must be finite and positive",
+                source=params.source,
+            )
+    else:
+        raise PbrtError.unsupported(
+            t"unsupported PBRT imagemap encoding: {encoding}",
+            source=params.source,
+        )
+    return options^
+
+
 struct _ColorTexture(Copyable):
     var scale: Color
     var image_index: UInt32
@@ -634,7 +721,7 @@ struct _Builder(
     var color_textures: Dict[String, _ColorTexture]
     var scalar_textures: Dict[String, _FloatTexture]
     var image_paths: List[String]
-    var image_data_encoding: List[Bool]
+    var image_options: List[_ImageOptions]
     var image_indices: Dict[String, UInt32]
     var ply_assets: Dict[String, _PlyAsset]
     var ply_paths: List[String]
@@ -658,7 +745,6 @@ struct _Builder(
     var output_filename: String
     var film_uses_cie1931: Bool
     var filter: ReconstructionFilter
-    var environment: Environment
     var has_environment: Bool
 
     def __init__(out self, source: PbrtSource):
@@ -669,7 +755,7 @@ struct _Builder(
         self.color_textures = {}
         self.scalar_textures = {}
         self.image_paths = {}
-        self.image_data_encoding = {}
+        self.image_options = {}
         self.image_indices = {}
         self.ply_assets = {}
         self.ply_paths = {}
@@ -701,7 +787,7 @@ struct _Builder(
         # PBRT path/volpath combine light and BSDF sampling with MIS. Bistro
         # has no participating media, so its default uses this surface path.
         self.integrator = .MIS
-        self.environment = Environment.black()
+        self.scene.set_environment(Environment.black())
         self.film = {}
         self.output_filename = ""
         self.film_uses_cie1931 = True
@@ -806,14 +892,21 @@ struct _Builder(
                 raise PbrtError.invalid_input(error, source=use.source)
 
     def image_index(
-        mut self, path: String, data_encoding: Bool = False
+        mut self,
+        path: String,
+        data_encoding: Bool = False,
+        var options: _ImageOptions = _ImageOptions(),
     ) raises PbrtError -> UInt32:
-        var key = ("data:" if data_encoding else "color:") + path
+        if data_encoding:
+            options.encoding = "linear"
+        var key = String(
+            t"{path}:{options.encoding}:{bitcast[.uint32](options.gamma)}:{options.sampling.filter.value()}:{options.sampling.wrap.value()}:{bitcast[.uint32](options.sampling.max_anisotropy)}"
+        )
         if case .some(index) = self.image_indices.get(key):
             return index
         var index = UInt32(len(self.image_paths))
         self.image_paths.append(path)
-        self.image_data_encoding.append(data_encoding)
+        self.image_options.append(options^)
         self.image_indices[key] = index
         return index
 
@@ -1026,12 +1119,8 @@ struct _Builder(
             image_idx: Int,
         ) {imm, mut loaded_images, mut image_errors}:
             try:
-                var image = loader.read_data_texture(
-                    self.image_paths[image_idx]
-                ) if self.image_data_encoding[
-                    image_idx
-                ] else loader.read_image_texture(
-                    self.image_paths[image_idx]
+                var image = self.image_options[image_idx].load(
+                    loader, self.image_paths[image_idx]
                 )
                 loaded_images[image_idx] = image^
             except error:
@@ -1080,7 +1169,6 @@ struct _Builder(
         )
         settings.film = self.film.copy()
         settings.filter = self.filter
-        self.scene.set_environment(self.environment)
         return (camera, settings^)
 
     def finish[
@@ -1241,7 +1329,7 @@ def _radiometric_parameter(
             rgb = Color(
                 curve.evaluate(610), curve.evaluate(550), curve.evaluate(460)
             )
-            if name == StringSpan("L"):
+            if name == StringSpan("L") or name == StringSpan("I"):
                 # Every visible emission curve needs a nonzero legacy sampling
                 # proxy, including curves between the former RGB wavelengths.
                 ref observer = global_constant[CIE_XYZ]()
@@ -1296,6 +1384,104 @@ def _radiometric_parameter(
             source=params.source,
         )
     return _ColorTexture(rgb, NO_TEXTURE, _append_spectrum(builder, source))
+
+
+def _light_point(
+    params: _Parameters, name: StringSpan, default: _PointL
+) raises PbrtError -> _PointL:
+    var values = params.values("point3 " + name)
+    if not values:
+        values = params.values("point " + name)
+    if (
+        not values
+        and not params.has("point3 " + name)
+        and not params.has("point " + name)
+    ):
+        return default
+    if len(values) != 3:
+        raise PbrtError.invalid_input(
+            t"light '{name}' requires three coordinates", source=params.source
+        )
+    return _PointL(
+        _parse_f32(values[0], source=params.source),
+        _parse_f32(values[1], source=params.source),
+        _parse_f32(values[2], source=params.source),
+    )
+
+
+def _delta_light(
+    mut builder: _Builder, model: StringSpan, params: _Parameters
+) raises PbrtError:
+    var radiometric = String("L") if model == "distant" else String("I")
+    var allowed = _radiometric_declarations(radiometric)
+    allowed.extend([String("float scale"), "point3 from", "point from"])
+    if model != "point":
+        allowed.extend([String("point3 to"), "point to"])
+    if model == "spot":
+        allowed.extend([String("float coneangle"), "float conedeltaangle"])
+    allowed.append("float illuminance" if model == "distant" else "float power")
+    params.require_supported(t"{model} light", allowed)
+    var source = _radiometric_parameter(builder, params, radiometric, Color(1))
+    var from_point = _light_point(params, "from", _PointL(0))
+    var to_point = _light_point(
+        params, "to", _PointL(0, 0, 1)
+    ) if model != "point" else _PointL(0)
+    var scale = params.f32("float scale", 1)
+    var cone_angle = params.f32("float coneangle", 30)
+    var cone_delta = params.f32("float conedeltaangle", 5)
+    var target = params.f32(
+        "float illuminance" if model == "distant" else "float power", -1
+    )
+    if not isfinite(scale) or scale < 0 or not isfinite(target):
+        raise PbrtError.invalid_input(
+            (
+                "light scale must be finite and non-negative and"
+                " power/illuminance must be finite"
+            ),
+            source=params.source,
+        )
+    if target > 0:
+        if model == "point":
+            scale *= target / (4 * pi)
+        elif model == "spot":
+            var outer = cos(cone_angle * (pi / 180))
+            var inner = cos((cone_angle - cone_delta) * (pi / 180))
+            var solid_angle = 2 * pi * ((1 - inner) + (inner - outer) / 2)
+            if solid_angle <= 0:
+                raise PbrtError.invalid_input(
+                    "spot power requires a nonempty cone", source=params.source
+                )
+            scale *= target / solid_angle
+        else:
+            scale *= target
+    var factor = _append_spectrum(builder, SpectrumSource.constant(scale))
+    var spectrum = _append_spectrum(
+        builder, SpectrumSource.product(source.spectrum, factor)
+    )
+    var position = from_point.unsafe_convert[new_frame=.WORLD]()
+    var forward = (to_point - from_point).unsafe_convert[new_frame=.WORLD]()
+    try:
+        var light: DeltaLight
+        if model == "point":
+            light = DeltaLight.point(position, source.scale * scale, spectrum)
+        elif model == "spot":
+            light = DeltaLight.spot(
+                position,
+                forward,
+                source.scale * scale,
+                cone_angle,
+                cone_delta,
+                spectrum,
+            )
+        else:
+            light = DeltaLight.distant(-forward, source.scale * scale, spectrum)
+        var transformed = light.transformed(
+            builder.state.transform.unsafe_convert_frames[.WORLD, .WORLD]()
+        )
+        transformed.validate()
+        builder.scene.delta_lights.append(transformed^)
+    except error:
+        raise PbrtError.invalid_input(error, source=params.source)
 
 
 def _color_texture_parameter(
@@ -1367,11 +1553,18 @@ def _texture(
             else:
                 allowed.extend(_radiometric_declarations(name))
     elif implementation == "imagemap":
-        allowed.append("string filename")
+        allowed.extend(
+            [
+                String("string filename"),
+                "string filter",
+                "string wrap",
+                "float maxanisotropy",
+                "string encoding",
+                "float scale",
+            ]
+        )
         if value_type == "float":
-            allowed.extend(
-                [String("float scale"), "float uscale", "float vscale"]
-            )
+            allowed.extend([String("float uscale"), "float vscale"])
     else:
         raise PbrtError.unsupported(
             t"unsupported PBRT texture: {implementation}",
@@ -1420,11 +1613,16 @@ def _texture(
                 var image_path = std.os.path.join(
                     std.os.path.dirname(source_path), String(filename)
                 )
-                var image_index = builder.image_index(image_path)
+                var image_index = builder.image_index(
+                    image_path, options=_imagemap_options(params)
+                )
                 value = _ColorTexture(
-                    Color(1.0),
+                    Color(params.f32("float scale", 1)),
                     image_index,
-                    _append_spectrum(builder, SpectrumSource.constant(1)),
+                    _append_spectrum(
+                        builder,
+                        SpectrumSource.constant(params.f32("float scale", 1)),
+                    ),
                 )
             case _:
                 raise PbrtError.unsupported(
@@ -1472,7 +1670,9 @@ def _texture(
                 var image_path = std.os.path.join(
                     std.os.path.dirname(source_path), String(filename)
                 )
-                var image_index = builder.image_index(image_path)
+                var image_index = builder.image_index(
+                    image_path, options=_imagemap_options(params)
+                )
                 value = _FloatTexture(
                     params.f32("float scale", 1.0),
                     image_index,
@@ -2729,25 +2929,24 @@ def _parse_scene_directives[
             case "LightSource":
                 var model = lexer.next().value
                 var params = _parse_params(lexer)
+                if model == "point" or model == "spot" or model == "distant":
+                    _delta_light(builder, model, params)
+                    continue
                 if not model == "infinite":
                     raise PbrtError.unsupported(
-                        "only infinite PBRT non-area lights are supported",
+                        t"unsupported PBRT light: {model}",
                         source=lexer.source,
                     )
                 var allowed = _radiometric_declarations("L")
                 allowed.extend([String("string filename"), "float scale"])
                 params.require_supported("infinite light", allowed)
-                if builder.has_environment:
-                    raise PbrtError.unsupported(
-                        "multiple PBRT infinite lights are not supported",
-                        source=lexer.source,
-                    )
+                var environment: Environment
                 var multiplier = params.color("L", Color(1.0)) * params.f32(
                     "float scale", 1.0
                 )
                 var filename = params.string_or_empty("string filename")
                 if filename.byte_length() == 0:
-                    builder.environment = Environment.uniform(multiplier)
+                    environment = Environment.uniform(multiplier)
                 else:
                     var image_path = std.os.path.join(
                         std.os.path.dirname(path), String(filename)
@@ -2759,7 +2958,7 @@ def _parse_scene_directives[
                             "PBRT infinite light transform is singular",
                             source=lexer.source,
                         )
-                    builder.environment = Environment.image(
+                    environment = Environment.image(
                         image_index,
                         multiplier,
                         inverse.inv,
@@ -2773,12 +2972,16 @@ def _parse_scene_directives[
                     SpectrumSource.constant(params.f32("float scale", 1)),
                 )
                 if params.has("spectrum L"):
-                    builder.environment.scale = source.scale * params.f32(
+                    environment.scale = source.scale * params.f32(
                         "float scale", 1
                     )
-                builder.environment.spectrum = _append_spectrum(
+                environment.spectrum = _append_spectrum(
                     builder, SpectrumSource.product(source.spectrum, scale)
                 )
+                if builder.has_environment:
+                    builder.scene.add_environment(environment)
+                else:
+                    builder.scene.set_environment(environment)
                 builder.has_environment = True
 
             case "AreaLightSource":

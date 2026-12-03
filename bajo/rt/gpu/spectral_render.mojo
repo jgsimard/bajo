@@ -45,7 +45,15 @@ from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.spectral_bsdf import load_spectral_material
 from bajo.rt.gpu.light_sampling import sample_gpu_light
 from bajo.rt.gpu.sampling import GpuRtSamplingConfig
-from bajo.rt.gpu.scene_trace import _trace_scene_any, _gpu_environment_radiance
+from bajo.rt.gpu.scene_trace import _trace_scene_any
+from bajo.rt.gpu.environment import (
+    _gpu_environment_radiance,
+    _gpu_environment_component,
+    _gpu_environment_component_radiance,
+    _gpu_environment_pdf,
+)
+from bajo.rt.environment_footprint import environment_texture_coordinates
+from bajo.rt.texture_footprint import TextureRayContext
 from bajo.rt.gpu.emission import gpu_emitter
 from bajo.rt.gpu.opacity import gpu_opacity_value
 from bajo.rt.gpu.textures import _GpuImageTextureView
@@ -80,35 +88,41 @@ def _environment(
     scene: GpuRtSceneView,
     direction: Vec3f32[.WORLD],
     wavelengths: SampledWavelengths[1],
+    context: TextureRayContext[1] = {},
 ) -> SampledSpectrum[1]:
     var spectral = scene.spectral.value()
-    var descs = scene.texture_descs
-    var pixels = scene.texture_pixels
-    if scene.environment_kind == .BLACK:
-        return {}
-    var rgb = Color(
-        scene.environment_scale_x,
-        scene.environment_scale_y,
-        scene.environment_scale_z,
-    )
-    if spectral.environment == NO_SPECTRUM and scene.environment_kind != .IMAGE:
-        rgb = _gpu_environment_radiance(scene, descs, pixels, direction)
-    var texel = Color(1)
-    if scene.environment_kind == .IMAGE:
-        var uv = equal_area_sphere_to_square(
-            scene.environment_world_to_light.vector(direction)
+    var result = SampledSpectrum[1]()
+    for index in range(scene.environments.count):
+        var environment = _gpu_environment_component(scene, index)
+        if environment.kind == .BLACK:
+            continue
+        var rgb = environment.scale
+        if environment.spectrum == NO_SPECTRUM and environment.kind != .IMAGE:
+            rgb = _gpu_environment_component_radiance(
+                scene,
+                scene.texture_descs,
+                scene.texture_pixels,
+                direction,
+                environment,
+                context,
+            )
+        var texel = Color(1)
+        if environment.kind == .IMAGE:
+            var uv, footprint = environment_texture_coordinates(
+                environment.world_to_light, direction, context
+            )
+            texel = _GpuImageTextureView.load(
+                environment.texture, scene.texture_descs, scene.texture_pixels
+            ).sample_environment_filtered(uv.u, uv.v, footprint)
+        result += spectral_environment_radiance(
+            environment.kind,
+            environment.spectrum,
+            spectral.sources,
+            rgb,
+            texel,
+            wavelengths,
         )
-        texel = _GpuImageTextureView.load(
-            scene.environment_texture_index, descs, pixels
-        ).sample_environment(uv.u, uv.v)
-    return spectral_environment_radiance(
-        scene.environment_kind,
-        spectral.environment,
-        spectral.sources,
-        rgb,
-        texel,
-        wavelengths,
-    )
+    return result
 
 
 def _absorption(
@@ -153,7 +167,12 @@ def _shade[
 ):
     var index = Int(path.path_id - state.sample_base)
     var material = load_spectral_material[kind](
-        scene, Int(hit.surface.index()), hit.uv_u, hit.uv_v, wavelengths
+        scene,
+        Int(hit.surface.index()),
+        hit.uv_u,
+        hit.uv_v,
+        wavelengths,
+        hit.footprint,
     )
     var throughput = beta
     comptime for channel in range(4):
@@ -180,15 +199,30 @@ def _shade[
             if not _trace_scene_any[
                 scene_kind,
                 Formats,
-            ](scene, shadow, False):
+            ](
+                scene,
+                shadow,
+                False,
+                sampling.textures.shadow_context(
+                    path.path_id, shadow.d, shadow.t_max, SIMD[.bool, 1](True)
+                ),
+            ):
                 var emission: SampledSpectrum[1]
-                if light.primitive == UInt32.max:
-                    emission = _environment(scene, light.direction, wavelengths)
+                if light.is_environment:
+                    emission = _environment(
+                        scene,
+                        light.direction,
+                        wavelengths,
+                        sampling.textures.environment_context(),
+                    )
                 else:
-                    var source = _emitter_source(scene, light.primitive)
+                    var source = light.spectrum_ids[0]
                     if source != NO_SPECTRUM:
-                        emission = scene.spectral.value().sources.emission(
-                            source, wavelengths
+                        emission = (
+                            scene.spectral.value().sources.emission(
+                                source, wavelengths
+                            )
+                            * light.radiance_scale
                         )
                     else:
                         emission = (
@@ -208,7 +242,11 @@ def _shade[
                     hit.front_face,
                 )
                 var scale = _direct_light_scale[integrator, 1](
-                    light.surface_cosine, light.light_pdf, evaluated.pdf, True
+                    light.surface_cosine,
+                    light.light_pdf,
+                    evaluated.pdf,
+                    True,
+                    light.is_delta,
                 )
                 var medium = continuation_medium(
                     SIMD[.uint32, 1](path.medium_id),
@@ -257,6 +295,7 @@ def _shade[
         material.parameter,
         hit.front_face,
         hit.geometric_normal,
+        ray.d,
         True,
     )
     fields[16, index] = finished.eta_scale
@@ -359,29 +398,22 @@ def spectral_bounce_kernel[
             scene, path.medium_id, hit.t * length(ray.d), wavelengths
         )
         if not hit.hit:
-            var rgb = _gpu_environment_radiance(
-                scene,
-                scene.texture_descs,
-                scene.texture_pixels,
-                ray.d,
-            )
-            if scene.environment_kind == .IMAGE:
-                var uv = equal_area_sphere_to_square(
-                    scene.environment_world_to_light.vector(ray.d)
-                )
-                rgb = _GpuImageTextureView.load(
-                    scene.environment_texture_index,
-                    scene.texture_descs,
-                    scene.texture_pixels,
-                ).sample_environment(uv.u, uv.v)
-            var light_pdf = scene.spectral.value().lighting.environment_pdf(
-                scene.environment_kind, rgb
-            )
+            var light_pdf = _gpu_environment_pdf[True](scene, ray.d)
             var weight = _emissive_hit_weight_from_pdf[integrator](
                 bounce, path.delta, path.bsdf_pdf, light_pdf
             )
             state.accumulate(
-                index, beta * _environment(scene, ray.d, wavelengths) * weight
+                index,
+                beta
+                * _environment(
+                    scene,
+                    ray.d,
+                    wavelengths,
+                    sampling.textures.context(
+                        path.path_id, SIMD[.bool, 1](True)
+                    ),
+                )
+                * weight,
             )
         else:
             var emitter = gpu_emitter(scene, primitive, hit.surface.value)
@@ -395,7 +427,9 @@ def spectral_bounce_kernel[
                     or source != NO_SPECTRUM,
                 ).value()
             if (hit.front_face or emitter.two_sided) and opacity_accepts(
-                gpu_opacity_value(scene.opacity, primitive, hit.uv_u, hit.uv_v),
+                gpu_opacity_value(
+                    scene.opacity, primitive, hit.uv_u, hit.uv_v, hit.footprint
+                ),
                 opacity_point_sample(ray.at(hit.t)),
             ):
                 var emission = (

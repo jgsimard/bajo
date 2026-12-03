@@ -6,6 +6,20 @@ from std.sys import simd_width_of
 from std.sys import Endian
 from std.sys.info import size_of
 from bajo.core.color import Color, color_to_byte
+from .exr_output import write_exr_from_colors
+
+
+def write_image_from_colors(
+    path: String, width: Int, height: Int, pixels: ImmSpan[Color, _]
+) raises:
+    """Save linear EXR or a display-encoded PPM, selected by filename."""
+    var suffix = path.lower()
+    if suffix.endswith(".exr"):
+        write_exr_from_colors(path, width, height, pixels)
+    elif suffix.endswith(".ppm"):
+        write_ppm_from_colors(path, width, height, pixels)
+    else:
+        raise Error("image output filename must end in .exr or .ppm")
 
 
 def write_linear_rgb(path: String, pixels: ImmSpan[Color, _]) raises:

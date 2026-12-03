@@ -11,17 +11,28 @@ from bajo.core.geometry import normal_from_slopes as bump_normal
 from bajo.rt.texture_math import (
     mapped_normal,
     albedo_from_texture,
-    roughness_from_texture,
-    bump_slope,
+    roughness_from_scalar,
+    bump_slope_scalar,
+)
+from bajo.core.texture_filter import (
+    TextureFilter,
+    TextureFootprint,
+    TexturePyramid,
+    MipDimensions,
+    sample_texture,
+    image_coordinates,
+    TextureSampling,
+    TextureWrap,
 )
 from std.memory import bitcast
 from std.math import floor
-from bajo.core import Vec3f32
+from bajo.core import Vec3, Vec3f32
 from bajo.core.color import Color
 from bajo.core.optics import conductor_k_from_reflectance
 from bajo.rt.material_types import NO_TEXTURE, SurfaceId
 from bajo.rt.gpu.material_layout import (
     GpuRgbMaterialLayout,
+    GpuMetalLayout,
     GpuDielectricLayout,
     _GpuCoatedDiffuseParameters,
     _load_gpu_coated_parameters,
@@ -38,6 +49,12 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
     var width: Int
     var height: Int
     var format: UInt32
+    var descriptors: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var storage: Pointer[Float32, Self.origin]
+    var mip_first: Int
+    var mip_count: Int
+    var sampling: TextureSampling
+    var scalar_index: UInt32
 
     @staticmethod
     def load(
@@ -58,9 +75,88 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
             Int(descs[index, GpuTextureDescLayout.WIDTH]),
             Int(descs[index, GpuTextureDescLayout.HEIGHT]),
             descs[index, GpuTextureDescLayout.FORMAT],
+            texture_descs.unsafe_origin_cast[ImmUntrackedOrigin](),
+            texture_pixels,
+            Int(descs[index, GpuTextureDescLayout.mip_first]),
+            max(Int(descs[index, GpuTextureDescLayout.mip_count]), 1),
+            TextureSampling(
+                TextureFilter(descs[index, GpuTextureDescLayout.filter]),
+                TextureWrap(descs[index, GpuTextureDescLayout.wrap]),
+                bitcast[.float32](
+                    descs[index, GpuTextureDescLayout.max_anisotropy]
+                ),
+            ),
+            descs[index, GpuTextureDescLayout.scalar_index],
         }
 
+    def level(self, index: Int) -> Self:
+        if index == 0:
+            return self
+        return Self.load(
+            UInt32(self.mip_first + index - 1), self.descriptors, self.storage
+        )
+
+    def sample_filtered(
+        self, u: Float32, v: Float32, footprint: TextureFootprint[1]
+    ) -> Color:
+        return self.sample_filtered(
+            u, v, footprint, self.sampling.filter, self.sampling.max_anisotropy
+        )
+
+    def sample_filtered(
+        self,
+        u: Float32,
+        v: Float32,
+        footprint: TextureFootprint[1],
+        filter: TextureFilter,
+        max_anisotropy: Float32 = 8,
+    ) -> Color:
+        var reader = _GpuPyramidView(self, False)
+        var s, t = self.sampling.coordinates(u, v)
+        return sample_texture(
+            reader, s, t, footprint.scale(1, -1), filter, max_anisotropy
+        )
+
+    def sample_scalar_filtered(
+        self, u: Float32, v: Float32, footprint: TextureFootprint[1]
+    ) -> Float32:
+        var image = self
+        if self.scalar_index != NO_TEXTURE:
+            image = Self.load(self.scalar_index, self.descriptors, self.storage)
+        var reader = _GpuPyramidView(
+            image, False, image.format != GpuTextureDescLayout.scalar_f32
+        )
+        var s, t = image.sampling.coordinates(u, v)
+        return sample_texture(
+            reader,
+            s,
+            t,
+            footprint.scale(1, -1),
+            image.sampling.filter,
+            image.sampling.max_anisotropy,
+        ).x
+
+    def sample_environment_filtered(
+        self, u: Float32, v: Float32, footprint: TextureFootprint[1]
+    ) -> Color:
+        return self.sample_environment_filtered(
+            u, v, footprint, self.sampling.filter, self.sampling.max_anisotropy
+        )
+
+    def sample_environment_filtered(
+        self,
+        u: Float32,
+        v: Float32,
+        footprint: TextureFootprint[1],
+        filter: TextureFilter,
+        max_anisotropy: Float32 = 8,
+    ) -> Color:
+        var reader = _GpuPyramidView(self, True)
+        return sample_texture(reader, u, v, footprint, filter, max_anisotropy)
+
     def texel(self, index: Int) -> Color:
+        if self.format == GpuTextureDescLayout.scalar_f32:
+            return Color(self.pixels[unsafe_offset=index])
         if self.format == GpuTextureDescLayout.PALETTE_RGB8:
             var indices = self.pixels.unsafe_bitcast[UInt32]()[
                 unsafe_offset=256 + index
@@ -80,7 +176,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
         return Color(texels.ptr_at_offset((index, 0)))
 
     def sample(self, u: Float32, v: Float32) -> Color:
-        if self.format == GpuTextureDescLayout.PALETTE_RGB8:
+        if self.format != GpuTextureDescLayout.RGB_F32:
             return self.texel(
                 Int(image_pixel_index(self.width, self.height, u, v))
             )
@@ -96,7 +192,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
         )
 
     def sample_bilinear(self, u: Float32, v: Float32) -> Color:
-        if self.format == GpuTextureDescLayout.PALETTE_RGB8:
+        if self.format != GpuTextureDescLayout.RGB_F32:
             var x = (u - floor(u)) * Float32(self.width) - 0.5
             var y = (1.0 - (v - floor(v))) * Float32(self.height) - 0.5
             var fx = floor(x)
@@ -139,6 +235,88 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
         return self.environment_texel(y * self.width + x)
 
 
+struct _GpuPyramidView[origin: ImmOrigin](
+    TexturePyramid, TrivialRegisterPassable
+):
+    var image: _GpuImageTextureView[Self.origin]
+    var environment: Bool
+    var scalar: Bool
+
+    def __init__(
+        out self,
+        image: _GpuImageTextureView[Self.origin],
+        environment: Bool,
+        scalar: Bool = False,
+    ):
+        self.image = image
+        self.environment = environment
+        self.scalar = scalar
+
+    def level_count(self) -> Int:
+        return self.image.mip_count
+
+    def dimensions[
+        width: SIMDLength
+    ](self, level: SIMD[.int32, width]) -> MipDimensions[width]:
+        comptime assert width == 1
+        var image = self.image.level(Int(level[0]))
+        return MipDimensions[width](
+            SIMD[.int32, width](Int32(image.width)),
+            SIMD[.int32, width](Int32(image.height)),
+        )
+
+    def texel[
+        width: SIMDLength
+    ](
+        self,
+        level: SIMD[.int32, width],
+        x: SIMD[.int32, width],
+        y: SIMD[.int32, width],
+    ) -> Vec3[.float32, .WORLD, width]:
+        comptime assert width == 1
+        var image = self.image.level(Int(level[0]))
+        var sx, sy = image_coordinates(
+            x,
+            y,
+            SIMD[.int32, width](Int32(image.width)),
+            SIMD[.int32, width](Int32(image.height)),
+            self.environment,
+            self.image.sampling.wrap,
+        )
+        var color = image.texel(
+            Int(sy[0]) * image.width + Int(sx[0])
+        ).broadcast[width]()
+        if self.scalar:
+            var value = (color.x + color.y + color.z) / 3
+            color = Vec3[.float32, .WORLD, width](value, value, value)
+        if not self.environment and self.image.sampling.wrap == .black:
+            var inside = (
+                x.ge(0)
+                & x.lt(Int32(image.width))
+                & y.ge(0)
+                & y.lt(Int32(image.height))
+            )
+            return Vec3.select(inside, color, Vec3[.float32, .WORLD, width](0))
+        return color
+
+
+def _gpu_normal_map_texture(
+    surface: UInt32, maps: ImmPointer[UInt32, _], count: Int
+) -> UInt32:
+    var records = TileTensor(ptr=maps, layout=row_major(count, 2))
+    var begin = 0
+    var end = count
+    while begin < end:
+        var middle = (begin + end) // 2
+        if records[middle, 0] < surface:
+            begin = middle + 1
+        else:
+            end = middle
+    if begin >= count or records[begin, 0] != surface:
+        return NO_TEXTURE
+    return records[begin, 1]
+
+
 def _gpu_normal_map(
     surface: UInt32,
     normal: Vec3f32[.WORLD],
@@ -150,24 +328,20 @@ def _gpu_normal_map(
     count: Int,
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Vec3f32[.WORLD]:
-    var records = TileTensor(ptr=maps, layout=row_major(count, 2))
-    var begin = 0
-    var end = count
-    while begin < end:
-        var middle = (begin + end) // 2
-        var key = records[middle, 0]
-        if key < surface:
-            begin = middle + 1
-        else:
-            end = middle
-    if begin >= count or records[begin, 0] != surface:
+    var texture_index = _gpu_normal_map_texture(surface, maps, count)
+    if texture_index == NO_TEXTURE:
         return normal
     var texture = _GpuImageTextureView.load(
-        records[begin, 1], texture_descs, texture_pixels
+        texture_index, texture_descs, texture_pixels
     )
     var outward = normal if front_face else -normal
-    var result = mapped_normal(outward, tangent, texture.sample_bilinear(u, v))
+    var result = mapped_normal(
+        outward,
+        tangent,
+        texture.sample_filtered(u, v, footprint),
+    )
     return result if front_face else -result
 
 
@@ -177,10 +351,11 @@ def _sample_gpu_image_texture(
     v: Float32,
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Color:
     return _GpuImageTextureView.load(
         texture_idx, texture_descs, texture_pixels
-    ).sample(u, v)
+    ).sample_filtered(u, v, footprint)
 
 
 def _sample_gpu_lambertian(
@@ -191,6 +366,7 @@ def _sample_gpu_lambertian(
     texture_indices: ImmPointer[UInt32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Color:
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))
     var records = TileTensor(
@@ -204,7 +380,32 @@ def _sample_gpu_lambertian(
     return albedo_from_texture(
         albedo,
         _sample_gpu_image_texture(
-            texture_idx, u, v, texture_descs, texture_pixels
+            texture_idx, u, v, texture_descs, texture_pixels, footprint
+        ),
+    )
+
+
+def _sample_gpu_metal(
+    surface_value: UInt32,
+    u: Float32,
+    v: Float32,
+    metals: ImmPointer[Float32, _],
+    texture_descs: ImmPointer[UInt32, _],
+    texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
+) -> Color:
+    var index = Int(SurfaceId.index_from_raw(surface_value))
+    var records = TileTensor(
+        ptr=metals, layout=row_major(index + 1, GpuMetalLayout.STRIDE)
+    )
+    var albedo = Color(records.ptr_at_offset((index, GpuMetalLayout.ALBEDO)))
+    var texture = bitcast[.uint32](records[index, GpuMetalLayout.texture])
+    if texture == NO_TEXTURE:
+        return albedo
+    return albedo_from_texture(
+        albedo,
+        _sample_gpu_image_texture(
+            texture, u, v, texture_descs, texture_pixels, footprint
         ),
     )
 
@@ -217,6 +418,7 @@ def _sample_gpu_coated_albedo(
     texture_indices: ImmPointer[UInt32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Color:
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))
     var records = TileTensor(
@@ -240,7 +442,7 @@ def _sample_gpu_coated_albedo(
     return albedo_from_texture(
         albedo,
         _sample_gpu_image_texture(
-            texture_idx, u, v, texture_descs, texture_pixels
+            texture_idx, u, v, texture_descs, texture_pixels, footprint
         ),
     )
 
@@ -254,6 +456,7 @@ def _gpu_coated_shading_normal(
     texture_indices: ImmPointer[UInt32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Vec3f32[.WORLD]:
     if SurfaceId.kind_from_raw(surface_value) != .COATED_DIFFUSE:
         return normal
@@ -292,6 +495,7 @@ def _gpu_coated_shading_normal(
         v_scale,
         texture_descs,
         texture_pixels,
+        footprint,
     )
 
 
@@ -305,6 +509,7 @@ def _gpu_bump_normal(
     v_scale: Float32,
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Vec3f32[.WORLD]:
     if texture_idx == NO_TEXTURE or scale == 0.0:
         return normal
@@ -313,14 +518,23 @@ def _gpu_bump_normal(
     )
     var width = Float32(texture.width)
     var height = Float32(texture.height)
+    var fp = footprint.scale(u_scale, v_scale)
     var texture_u = u * u_scale
     var texture_v = v * v_scale
-    var color_u0 = texture.sample(texture_u - 0.5 / width, texture_v)
-    var color_u1 = texture.sample(texture_u + 0.5 / width, texture_v)
-    var color_v0 = texture.sample(texture_u, texture_v - 0.5 / height)
-    var color_v1 = texture.sample(texture_u, texture_v + 0.5 / height)
-    var slope_u = bump_slope(color_u0, color_u1, width, u_scale, scale)
-    var slope_v = bump_slope(color_v0, color_v1, height, v_scale, scale)
+    var color_u0 = texture.sample_scalar_filtered(
+        texture_u - 0.5 / width, texture_v, fp
+    )
+    var color_u1 = texture.sample_scalar_filtered(
+        texture_u + 0.5 / width, texture_v, fp
+    )
+    var color_v0 = texture.sample_scalar_filtered(
+        texture_u, texture_v - 0.5 / height, fp
+    )
+    var color_v1 = texture.sample_scalar_filtered(
+        texture_u, texture_v + 0.5 / height, fp
+    )
+    var slope_u = bump_slope_scalar(color_u0, color_u1, width, u_scale, scale)
+    var slope_v = bump_slope_scalar(color_v0, color_v1, height, v_scale, scale)
     return bump_normal(normal, slope_u, slope_v)
 
 
@@ -332,6 +546,7 @@ def _gpu_dielectric_shading_normal(
     data: ImmPointer[Float32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> Vec3f32[.WORLD]:
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))
     var records = TileTensor(
@@ -352,6 +567,7 @@ def _gpu_dielectric_shading_normal(
         records[material_idx, GpuDielectricLayout.DISPLACEMENT_V_SCALE],
         texture_descs,
         texture_pixels,
+        footprint,
     )
 
 
@@ -363,6 +579,7 @@ def _sample_gpu_coated_parameters(
     texture_indices: ImmPointer[UInt32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> _GpuCoatedDiffuseParameters:
     var value = _load_gpu_coated_parameters(data, material_idx)
     var textures = TileTensor(
@@ -381,14 +598,17 @@ def _sample_gpu_coated_parameters(
                 Coord(material_idx + 1, Idx[GpuCoatedDiffuseLayout.STRIDE])
             ),
         )
-        var color = _sample_gpu_image_texture(
-            texture_idx,
+        var color = _GpuImageTextureView.load(
+            texture_idx, texture_descs, texture_pixels
+        ).sample_scalar_filtered(
             u * records[material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_U_SCALE],
             v * records[material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_V_SCALE],
-            texture_descs,
-            texture_pixels,
+            footprint.scale(
+                records[material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_U_SCALE],
+                records[material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_V_SCALE],
+            ),
         )
-        value.conductor_roughness = roughness_from_texture(
+        value.conductor_roughness = roughness_from_scalar(
             color,
             records[material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_SCALE],
             records[material_idx, GpuCoatedDiffuseLayout.REMAP_ROUGHNESS].ne(
@@ -413,6 +633,7 @@ def _sample_gpu_coated_parameters(
             texture_indices,
             texture_descs,
             texture_pixels,
+            footprint,
         )
         value.conductor_eta = Color(1.0) / value.eta
         value.conductor_k = (

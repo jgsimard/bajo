@@ -174,7 +174,7 @@ def enqueue_gpu_rt_primary_bounce[
         scene_kind,
         Formats,
         SHADOW_MAX_BLOCKS,
-    ](ctx, scene, queues, arena.capacity)
+    ](ctx, scene, queues, arena.capacity, sampling)
 
 
 def enqueue_gpu_rt_bounce[
@@ -270,4 +270,4 @@ def enqueue_gpu_rt_bounce[
         scene_kind,
         Formats,
         SHADOW_MAX_BLOCKS,
-    ](ctx, scene, queues, arena.capacity, bounce)
+    ](ctx, scene, queues, arena.capacity, sampling, bounce)

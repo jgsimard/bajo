@@ -7,6 +7,8 @@ import test.parser.obj.test_obj as obj_test_obj
 import test.parser.pbrt.test_bistro as pbrt_test_bistro
 import test.parser.pbrt.test_bmw as pbrt_test_bmw
 import test.parser.pbrt.test_crown as pbrt_test_crown
+import test.parser.pbrt.test_imagemap as pbrt_test_imagemap
+import test.parser.pbrt.test_lights as pbrt_test_lights
 import test.parser.pbrt.test_instancing as pbrt_test_instancing
 import test.parser.pbrt.test_pbrt as pbrt_test_pbrt
 import test.parser.ply.test_ply as ply_test_ply
@@ -17,6 +19,10 @@ import test.parser.test_deflate_interop as test_deflate_interop
 
 def main() raises:
     var tests = TestRunner()
+    comptime if module_selected["pbrt_test_lights"]():
+        tests.run_functions[pbrt_test_lights.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_lights.mojo"
+        )
     comptime if module_selected["exr_test_exr"]():
         tests.run_functions[exr_test_exr.TEST_FUNCTIONS](
             "test/parser/exr/test_exr.mojo"
@@ -36,6 +42,10 @@ def main() raises:
     comptime if module_selected["pbrt_test_crown"]():
         tests.run_functions[pbrt_test_crown.TEST_FUNCTIONS](
             "test/parser/pbrt/test_crown.mojo"
+        )
+    comptime if module_selected["pbrt_test_imagemap"]():
+        tests.run_functions[pbrt_test_imagemap.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_imagemap.mojo"
         )
     comptime if module_selected["pbrt_test_instancing"]():
         tests.run_functions[pbrt_test_instancing.TEST_FUNCTIONS](

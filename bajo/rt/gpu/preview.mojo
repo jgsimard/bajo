@@ -6,7 +6,7 @@ from layout import TileTensor, row_major
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from std.math import ceildiv, fma
-from bajo.core.color import color_to_byte
+from bajo.core.color import Color, color_to_byte
 from bajo.rt.wavefront_contract import WAVE_COUNTER, WAVE_STATUS
 from bajo.rt.gpu.resources import GpuRtRenderTarget
 from bajo.postprocess.gpu import (
@@ -225,3 +225,23 @@ struct GpuRtPreviewAccumulator:
     ) raises -> List[UInt8]:
         self.enqueue_add(ctx, target, generation, samples)
         return self.present(ctx, target)
+
+    def linear_pixels(self) raises -> List[Color]:
+        """Download the completed linear accumulation before display encoding.
+        """
+        if self.samples <= 0 or self.pending_samples:
+            raise Error(
+                "GPU preview requires a completed accumulation to export"
+            )
+        var pixels = List[Color](capacity=self.pixel_count)
+        with self.sums.map_to_host() as values:
+            for index in range(self.pixel_count):
+                pixels.append(
+                    Color(
+                        values[3 * index],
+                        values[3 * index + 1],
+                        values[3 * index + 2],
+                    )
+                    / Float32(self.samples)
+                )
+        return pixels^

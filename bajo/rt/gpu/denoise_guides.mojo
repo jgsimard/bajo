@@ -11,6 +11,7 @@ from bajo.core.camera import Camera
 from bajo.core.color import Color
 from bajo.rt.denoise_guides import (
     denoise_guide_ray,
+    denoise_guide_context,
     store_denoise_guide,
     denoise_component,
 )
@@ -20,16 +21,14 @@ from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.textures import (
     _sample_gpu_lambertian,
     _sample_gpu_coated_albedo,
-    _sample_gpu_image_texture,
+    _sample_gpu_metal,
 )
-from bajo.rt.material_types import NO_TEXTURE
-from bajo.rt.material_storage import MetalLayout
 from bajo.rt.render_types import SamplingConfig
 from bajo.postprocess.gpu import GpuDenoiseGuides
 from bajo.postprocess.types import GuideLayout
 from bajo.postprocess.samples import DenoiseComponent
 from bajo.rt.gpu.emission import gpu_emitter
-from bajo.rt.texture_math import albedo_from_texture
+from bajo.rt.texture_footprint import TextureRayContext
 
 
 def _guide_kernel[
@@ -39,9 +38,9 @@ def _guide_kernel[
     camera_data: ImmPointer[Float32, ImmUntrackedOrigin],
     fields: MutPointer[Float32, MutUntrackedOrigin],
     surfaces: MutPointer[UInt32, MutUntrackedOrigin],
-    metal_textures: ImmPointer[UInt32, ImmUntrackedOrigin],
     width: Int32,
     height: Int32,
+    sequence_length: UInt32,
 ):
     var i = global_idx.x
     if i >= Int(width) * Int(height):
@@ -54,11 +53,16 @@ def _guide_kernel[
     )
     var camera = Camera(ImmSpan(unsafe_ptr=camera_data, length=Camera.STRIDE))
     var ray = denoise_guide_ray(camera, i, Int(width), Int(height))
+    var context = TextureRayContext[1]()
+    if scene.has_textures:
+        context = denoise_guide_context(
+            camera, ray, i, Int(width), Int(height), sequence_length
+        )
     var sampling = SamplingConfig(
         0, .INDEPENDENT, 1, 0, 1, UInt32(width), image_height=UInt32(height)
     )
     var hit, primitive = gpu_trace_surface[.NORMALS, kind, Formats](
-        scene, ray, sampling, UInt32(i), 0, 1, 0.5
+        scene, ray, sampling, UInt32(i), 0, 1, 0.5, context
     )
     surfaces[unsafe_offset=i] = GuideLayout.MISS
     # Initialize misses too: guide buffers are reused and publicly inspectable.
@@ -79,6 +83,7 @@ def _guide_kernel[
             scene.lambertian_texture_indices,
             texture_descs,
             texture_pixels,
+            hit.footprint,
         )
     elif hit.surface.kind() == .COATED_DIFFUSE:
         albedo = _sample_gpu_coated_albedo(
@@ -89,25 +94,18 @@ def _guide_kernel[
             scene.coated_diffuse_texture_indices,
             texture_descs,
             texture_pixels,
+            hit.footprint,
         )
     elif hit.surface.kind() == .METAL:
-        var index = Int(hit.surface.index())
-        var metals = TileTensor(
-            ptr=scene.metals, layout=row_major(index + 1, MetalLayout.STRIDE)
+        albedo = _sample_gpu_metal(
+            surface,
+            hit.uv_u[0],
+            hit.uv_v[0],
+            scene.metals,
+            texture_descs,
+            texture_pixels,
+            hit.footprint,
         )
-        albedo = Color(metals.ptr_at_offset((index, 0)))
-        var texture = metal_textures[unsafe_offset=index]
-        if texture != NO_TEXTURE:
-            albedo = albedo_from_texture(
-                albedo,
-                _sample_gpu_image_texture(
-                    texture,
-                    hit.uv_u[0],
-                    hit.uv_v[0],
-                    texture_descs,
-                    texture_pixels,
-                ),
-            )
     surfaces[unsafe_offset=i] = surface
     var emitter = gpu_emitter(scene, primitive, surface)
     records[i, GuideLayout.DIFFUSE] = Float32(
@@ -136,8 +134,8 @@ def enqueue_gpu_denoise_guides[
     ctx: DeviceContext,
     scene: GpuRtSceneView,
     camera: DeviceBuffer[.float32],
-    metal_textures: DeviceBuffer[.uint32],
     mut guides: GpuDenoiseGuides,
+    sequence_length: UInt32 = 1,
 ) raises:
     enqueue_rt_function[_guide_kernel[kind, Formats]](
         ctx,
@@ -145,9 +143,9 @@ def enqueue_gpu_denoise_guides[
         camera,
         guides.fields,
         guides.surfaces,
-        metal_textures,
         Int32(guides.width),
         Int32(guides.height),
+        sequence_length,
         grid_dim=ceildiv(guides.width * guides.height, 128),
         block_dim=128,
     )

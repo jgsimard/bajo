@@ -14,6 +14,7 @@ from bajo.core.camera import Camera
 from bajo.rt.material_types import Integrator
 from bajo.core.color import Color
 from bajo.rt.render_types import RenderSettings, RenderResult
+from bajo.rt.image_output import write_image_from_colors
 from bajo.rt.cpu.wavefront import (
     render_wavefront_configured,
     CpuWavefrontWorkspace,
@@ -193,6 +194,8 @@ struct _WorkerState[gpu_enabled: Bool]:
     var notification: c_int
     var result: Optional[CompletedFrame]
     var error: String
+    var export_path: String
+    var exported_path: String
     var build_method: Int
     var traversal: Int
     var debug_requested: Bool
@@ -228,6 +231,8 @@ struct _WorkerState[gpu_enabled: Bool]:
         self.notification = -1
         self.result = {}
         self.error = ""
+        self.export_path = ""
+        self.exported_path = ""
         self.debug_requested = False
         self.trace_requested = True
         self.boxes = {}
@@ -333,6 +338,32 @@ struct _WorkerState[gpu_enabled: Bool]:
             result.work_ns = self.operation_ns
 
     def _render(mut self) raises:
+        if self.export_path:
+            var pixels: List[Color]
+            if self.backend == 0:
+                guard case .some(ref preview) = self.cpu_preview;
+                  preview.generation == self.generation else:
+                    raise Error("CPU preview generation is no longer available")
+                pixels = preview.linear_pixels()
+            else:
+                comptime if not Self.gpu_enabled:
+                    raise Error(
+                        "GPU tracing is disabled for this CPU-only worker"
+                    )
+                else:
+                    if not self.gpu.renderer:
+                        raise Error("GPU preview is not available")
+                    pixels = self.gpu.renderer.value().preview_pixels(
+                        self.generation
+                    )
+            write_image_from_colors(
+                self.export_path,
+                self.settings.image_width,
+                self.settings.image_height,
+                pixels,
+            )
+            self.exported_path = self.export_path.copy()
+            return
         if self.debug_requested:
             self.prepare_cpu()
             self.boxes = cpu_bvh_boxes(self.scene.cpu_scene())
@@ -410,6 +441,7 @@ struct _WorkerState[gpu_enabled: Bool]:
                 self.scene.cpu_scene(),
                 self.camera,
                 self.denoise_enabled and self.integrator != 3,
+                UInt32(self.settings.sample_sequence_length),
             )
         except error:
             if not self.denoise_enabled:
@@ -547,10 +579,44 @@ struct _RenderWorker[gpu_enabled: Bool]:
         self.state[].denoise_enabled = denoise
         self.state[].presentation_revision = presentation_revision
         self.state[].error = ""
+        self.state[].export_path = ""
+        self.state[].exported_path = ""
         Atomic.store[ordering=Ordering.release](
             Pointer(to=self.state[].status), UInt32(1)
         )
         notify(self.state[].notification)
+
+    def submit_export(
+        self, path: String, generation: UInt64, backend: Int
+    ) raises:
+        if not self.idle():
+            raise Error("render worker is busy")
+        self.state[].generation = generation
+        self.state[].backend = backend
+        self.state[].export_path = path
+        self.state[].exported_path = ""
+        self.state[].error = ""
+        self.state[].result = {}
+        Atomic.store[ordering=Ordering.release](
+            Pointer(to=self.state[].status), UInt32(1)
+        )
+        notify(self.state[].notification)
+
+    def save_image(self, path: String, generation: UInt64, backend: Int) raises:
+        """Finish in-flight work and export before a native viewer closes."""
+        while not self.idle():
+            if self.ready():
+                self.state[].result = {}
+                self.acknowledge()
+                break
+            _ = external_call["usleep", c_int](UInt32(1000))
+        self.submit_export(path, generation, backend)
+        while not self.ready():
+            _ = external_call["usleep", c_int](UInt32(1000))
+        var error = self.state[].error.copy()
+        self.acknowledge()
+        if error:
+            raise Error(error)
 
     def submit_preview(
         self,

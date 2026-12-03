@@ -1,8 +1,10 @@
 """GPU setup of the shared four-wavelength BSDF register values."""
 
+from std.memory import bitcast
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.core.color import Color
 from bajo.core.sampled_spectrum import SampledWavelengths
+from bajo.core.texture_filter import TextureFootprint
 from bajo.core.rgb_spectrum import RgbSpectrumView
 from bajo.rt.spectral_material import (
     SpectralMaterialParameters,
@@ -33,6 +35,7 @@ def load_spectral_material[
     u: Float32,
     v: Float32,
     mut wavelengths: SampledWavelengths[1],
+    footprint: TextureFootprint[1] = TextureFootprint[1].point(),
 ) -> SpectralMaterialParameters[1]:
     var result = SpectralMaterialParameters[1]()
     var spectral = scene.spectral.value()
@@ -59,6 +62,7 @@ def load_spectral_material[
         result.parameter = records.load[invariant=False](
             (index, MetalLayout.FUZZ)
         )
+        texture = bitcast[.uint32](records[index, MetalLayout.texture])
         source = spectral.metals[unsafe_offset=index]
     elif kind == .DIELECTRIC:
         var records = TileTensor(
@@ -95,6 +99,7 @@ def load_spectral_material[
             scene.coated_diffuse_texture_indices,
             texture_descs,
             texture_pixels,
+            footprint,
         )
         var records = TileTensor(
             ptr=scene.coated_diffuses,
@@ -116,7 +121,7 @@ def load_spectral_material[
     )
     if texture != NO_TEXTURE:
         var texel = _sample_gpu_image_texture(
-            texture, u, v, texture_descs, texture_pixels
+            texture, u, v, texture_descs, texture_pixels, footprint
         )
         result.albedo = modulate_spectral_albedo(
             result.albedo, texel, spectra.rgb, wavelengths

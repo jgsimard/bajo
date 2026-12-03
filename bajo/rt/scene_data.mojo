@@ -13,6 +13,8 @@ from bajo.core.geometry import Sphere, triangle_area, triangle_is_valid
 from bajo.bvh.constants import PrimitiveKind
 
 from bajo.rt.lighting_types import LightRecord, LightStore, _light_importance
+from bajo.rt.delta_lights import DeltaLight
+from bajo.core import length2
 from bajo.core.sampling import build_alias_distribution
 from bajo.rt.material_types import (
     NO_TEXTURE,
@@ -47,9 +49,11 @@ struct SceneBuilder(
     var triangle_instance_surfaces: List[SurfaceId[1]]
     var surfaces: SurfaceStore
     var environment: Environment
+    var additional_environments: List[Environment]
     var media: SceneMedia
     var opacity: SceneOpacity
     var emission: SceneEmission
+    var delta_lights: List[DeltaLight]
 
     def __init__(
         out self,
@@ -76,12 +80,20 @@ struct SceneBuilder(
         self.triangle_instance_surfaces = triangle_instance_surfaces^
         self.surfaces = surfaces^
         self.environment = environment.copy()
+        self.additional_environments = {}
         self.media = {}
         self.opacity = {}
         self.emission = {}
+        self.delta_lights = {}
 
     def set_environment(mut self, environment: Environment):
+        """Replace the scene's environment lights with one environment."""
         self.environment = environment.copy()
+        self.additional_environments.clear()
+
+    def add_environment(mut self, environment: Environment):
+        """Add radiance and an independent sampling proposal to the sky."""
+        self.additional_environments.append(environment.copy())
 
     def add_lambertian(mut self, albedo: Color) -> SurfaceId[1]:
         return self.surfaces.add_lambertian(albedo)
@@ -286,6 +298,8 @@ struct SceneBuilder(
             self.media^,
             self.opacity^,
             self.emission^,
+            self.delta_lights^,
+            self.additional_environments^,
         )
 
     def abort(deinit self):
@@ -311,10 +325,11 @@ struct SceneData:
     var _media: SceneMedia
     var _opacity: SceneOpacity
     var _emission: SceneEmission
-    var _environment: Environment
+    var _environments: List[Environment]
     var _environment_weight: Float32
-    var _environment_alias_probabilities: List[Float32]
-    var _environment_alias_indices: List[UInt32]
+    var _environment_weights: List[Float32]
+    var _environment_alias_probabilities: List[List[Float32]]
+    var _environment_alias_indices: List[List[UInt32]]
 
     def __init__(
         out self,
@@ -332,6 +347,8 @@ struct SceneData:
         var media: SceneMedia = {},
         var opacity: SceneOpacity = {},
         var emission: SceneEmission = {},
+        var delta_lights: List[DeltaLight] = {},
+        var additional_environments: List[Environment] = {},
     ) raises:
         self._spheres = spheres^
         self._sphere_surfaces = sphere_surfaces^
@@ -348,8 +365,12 @@ struct SceneData:
         self._media.prepare_spectral_bindings()
         self._opacity = opacity^
         self._emission = emission^
-        self._environment = environment.copy()
+        self._environments = {}
+        self._environments.append(environment.copy())
+        for extra in additional_environments:
+            self._environments.append(extra.copy())
         self._environment_weight = 0.0
+        self._environment_weights = {}
         self._environment_alias_probabilities = {}
         self._environment_alias_indices = {}
         self._validate()
@@ -364,6 +385,30 @@ struct SceneData:
                 self._lights.spectrum_ids[index] = self.emitter(
                     light.primitive.value, light.surface
                 ).spectrum
+        var radius_squared = Float32(1)
+        for light in delta_lights:
+            if light.kind == .distant:
+                var bounds = AABB[.WORLD].invalid()
+                for sphere in self._spheres:
+                    var sphere_bounds = sphere.bounds()
+                    bounds.grow(sphere_bounds)
+                for point in self._triangle_vertices:
+                    bounds.grow(point)
+                for instance in self._triangle_instances:
+                    bounds.grow(instance.bounds)
+                if bounds.is_valid()[0]:
+                    radius_squared = max(length2(bounds.extent()) * 0.25, 1e-6)
+                break
+        for light in delta_lights:
+            light.validate()
+            if light.spectrum != UInt32.max and light.spectrum >= UInt32(
+                len(self._surfaces.spectrum_sources)
+            ):
+                raise Error("delta light spectrum is out of range")
+            self._append_light(
+                LightRecord.delta(light, light.measure(radius_squared))
+            )
+            self._lights.spectrum_ids.append(light.spectrum)
         if not isfinite(self.total_light_weight()):
             raise Error("combined light weight must be finite")
         self._lights.build_alias_table()
@@ -435,21 +480,37 @@ struct SceneData:
     def lights(self) -> ref[self._lights] LightStore:
         return self._lights
 
-    def environment(self) -> ref[self._environment] Environment:
-        return self._environment
+    def environment(
+        self, index: Int = 0
+    ) -> ref[self._environments[0]] Environment:
+        return self._environments[index]
+
+    def environment_count(self) -> Int:
+        return len(self._environments)
+
+    def environment_component_weight(self, index: Int) -> Float32:
+        return self._environment_weights[index]
 
     def environment_weight(self) -> Float32:
         return self._environment_weight
 
     def environment_alias_probabilities(
         self,
-    ) -> ref[self._environment_alias_probabilities] List[Float32]:
-        return self._environment_alias_probabilities
+        index: Int = 0,
+    ) -> ref[self._environment_alias_probabilities[0]] List[Float32]:
+        return self._environment_alias_probabilities[index]
 
     def environment_alias_indices(
         self,
-    ) -> ref[self._environment_alias_indices] List[UInt32]:
-        return self._environment_alias_indices
+        index: Int = 0,
+    ) -> ref[self._environment_alias_indices[0]] List[UInt32]:
+        return self._environment_alias_indices[index]
+
+    def has_image_environment(self) -> Bool:
+        for environment in self._environments:
+            if environment.kind == .IMAGE:
+                return True
+        return False
 
     def total_light_weight(self) -> Float32:
         return self._lights.total_weight + self._environment_weight
@@ -505,26 +566,27 @@ struct SceneData:
                 raise Error("opacity primitive index is out of range")
             entry.value.validate(len(self._surfaces.image_textures))
 
-        if not self._environment.world_to_light.is_finite()[0]:
-            raise Error("environment transform must be finite")
-        if not self._environment.light_to_world.is_finite()[0]:
-            raise Error("inverse environment transform must be finite")
-        if not self._environment.scale.is_finite()[0]:
-            raise Error("environment scale must be finite")
-        if (
-            self._environment.scale.x[0] < 0.0
-            or self._environment.scale.y[0] < 0.0
-            or self._environment.scale.z[0] < 0.0
-        ):
-            raise Error("environment scale must be non-negative")
-        match self._environment.kind:
-            case .IMAGE:
-                if self._environment.texture_index >= UInt32(
-                    len(self._surfaces.image_textures)
-                ):
-                    raise Error("environment texture index is out of range")
-            case .BLACK | .PROCEDURAL | .UNIFORM:
-                pass
+        for environment in self._environments:
+            if not environment.world_to_light.is_finite()[0]:
+                raise Error("environment transform must be finite")
+            if not environment.light_to_world.is_finite()[0]:
+                raise Error("inverse environment transform must be finite")
+            if not environment.scale.is_finite()[0]:
+                raise Error("environment scale must be finite")
+            if (
+                environment.scale.x[0] < 0.0
+                or environment.scale.y[0] < 0.0
+                or environment.scale.z[0] < 0.0
+            ):
+                raise Error("environment scale must be non-negative")
+            match environment.kind:
+                case .IMAGE:
+                    if environment.texture_index >= UInt32(
+                        len(self._surfaces.image_textures)
+                    ):
+                        raise Error("environment texture index is out of range")
+                case .BLACK | .PROCEDURAL | .UNIFORM:
+                    pass
 
         for i, sphere in enumerate(self._spheres):
             if not sphere.center.is_finite()[0]:
@@ -756,15 +818,34 @@ struct SceneData:
                     raise Error(
                         "image texture channels must be finite and non-negative"
                     )
+            texture.prepare_mipmaps()
 
     def _build_environment_distribution(mut self) raises:
-        var average_radiance = self._environment.scale
-        match self._environment.kind:
+        for environment in self._environments:
+            var weight, probabilities, aliases = self._environment_distribution(
+                environment
+            )
+            self._environment_weights.append(weight)
+            self._environment_alias_probabilities.append(probabilities^)
+            self._environment_alias_indices.append(aliases^)
+            self._environment_weight += weight
+        if not isfinite(self._environment_weight):
+            raise Error("combined environment light weight must be finite")
+
+    def _environment_distribution(
+        self,
+        environment: Environment,
+    ) raises -> Tuple[Float32, List[Float32], List[UInt32]]:
+        var weight = Float32(0)
+        var probabilities = List[Float32]()
+        var aliases = List[UInt32]()
+        var average_radiance = environment.scale
+        match environment.kind:
             case .BLACK:
-                return
+                return weight, probabilities^, aliases^
             case .IMAGE:
                 ref texture = self._surfaces.image_textures[
-                    Int(self._environment.texture_index)
+                    Int(environment.texture_index)
                 ]
                 var count = texture.width * texture.height
                 if count > Int(UInt32.max):
@@ -776,7 +857,7 @@ struct SceneData:
                 for pixel_idx in range(count):
                     var importance = _light_importance(
                         Color.load(texture.pixels, 3 * pixel_idx)
-                        * self._environment.scale
+                        * environment.scale
                     )
                     weights[pixel_idx] = importance
                     total += Float64(importance)
@@ -787,27 +868,24 @@ struct SceneData:
                 build_alias_distribution(
                     weights,
                     total,
-                    self._environment_alias_probabilities,
-                    self._environment_alias_indices,
+                    probabilities,
+                    aliases,
                 )
                 if total > 0.0:
-                    self._environment_weight = Float32(
-                        4.0 * Float64(pi) * total / Float64(count)
-                    )
-                if not isfinite(self._environment_weight):
+                    weight = Float32(4.0 * Float64(pi) * total / Float64(count))
+                if not isfinite(weight):
                     raise Error("environment light weight must be finite")
-                return
+                return weight, probabilities^, aliases^
             case .PROCEDURAL:
                 # The procedural sky is linear in direction.y, whose sphere-wide
                 # average is zero.
                 average_radiance = Color(0.75, 0.85, 1.0)
             case .UNIFORM:
                 pass
-        self._environment_weight = (
-            4.0 * pi * _light_importance(average_radiance)
-        )
-        if not isfinite(self._environment_weight):
+        weight = 4.0 * pi * _light_importance(average_radiance)
+        if not isfinite(weight):
             raise Error("environment light weight must be finite")
+        return weight, probabilities^, aliases^
 
     def _prepare_instance_light_records(self) -> List[LightRecord]:
         var count = len(self.triangle_instances())

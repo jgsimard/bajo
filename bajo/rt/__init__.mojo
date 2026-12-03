@@ -12,6 +12,7 @@ from .cpu import (
     write_ppm_from_colors,
 )
 from .gpu import render_gpu
+from .image_output import write_exr_from_colors, write_image_from_colors
 from .scene_description import SceneDescription
 from bajo.core.color import Color
 from .render_types import (
@@ -35,6 +36,7 @@ from .material_types import (
     SurfaceStore,
 )
 from .lighting_types import LightRecord, LightStore
+from .delta_lights import DeltaLight, LightKind
 from .shading_types import (
     BsdfEvaluation,
     BsdfSample,

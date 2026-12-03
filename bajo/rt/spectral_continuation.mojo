@@ -34,6 +34,7 @@ def finish_spectral_continuation[
     eta: SIMD[.float32, width],
     front_face: SIMD[.bool, width],
     geometric_normal: Vec3[.float32, .WORLD, width],
+    incident: Vec3[.float32, .WORLD, width],
     active: SIMD[.bool, width],
 ) -> SpectralContinuation[width]:
     var continued = throughput * sampled.weight
@@ -60,4 +61,12 @@ def finish_spectral_continuation[
         )
         survived &= importance.gt(0) & roulette.f32().lt(probability)
         continued = continued / survived.select(probability, 1)
+    sampling.textures.continue_specular(
+        path_ids,
+        incident,
+        sampled.direction,
+        sampled.relative_eta,
+        sampled.delta,
+        survived,
+    )
     return SpectralContinuation[width](continued, eta_scale, survived)

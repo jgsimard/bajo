@@ -32,13 +32,29 @@ struct SpectralCoatedParameters[length: SIMDLength = 1](
         self.conductor_roughness = 0.0
 
 
-@fieldwise_init
 struct SpectralBsdfSample[length: SIMDLength = 1](Copyable, Writable):
     var direction: Vec3[.float32, .WORLD, Self.length]
     var weight: SampledSpectrum[Self.length]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
     var ok: SIMD[.bool, Self.length]
+    var relative_eta: SIMD[.float32, Self.length]
+
+    def __init__(
+        out self,
+        direction: Vec3[.float32, .WORLD, Self.length],
+        weight: SampledSpectrum[Self.length],
+        pdf: SIMD[.float32, Self.length],
+        delta: SIMD[.bool, Self.length],
+        ok: SIMD[.bool, Self.length],
+        relative_eta: SIMD[.float32, Self.length] = 1,
+    ):
+        self.direction = direction
+        self.weight = weight
+        self.pdf = pdf
+        self.delta = delta
+        self.ok = ok
+        self.relative_eta = relative_eta
 
 
 @fieldwise_init

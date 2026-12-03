@@ -51,6 +51,14 @@ def finish_continuation[
         var roulette = russian_roulette(sampling, path_ids, depth, weight)
         survived &= roulette.survived
         weight = roulette.throughput
+    sampling.textures.continue_specular(
+        path_ids,
+        incident,
+        sampled.direction,
+        sampled.relative_eta,
+        sampled.delta,
+        survived,
+    )
     return ContinuationBatch[length](
         PathContinuation[length](
             path_ids,

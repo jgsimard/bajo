@@ -2,6 +2,7 @@
 
 from std.utils import Variant
 from bajo.core.camera import Camera
+from bajo.core.color import Color
 from bajo.rt.scene_data import SceneData
 from bajo.rt.render_types import RenderResult, RenderSettings
 from bajo.rt.preview_types import PreviewResult
@@ -94,6 +95,15 @@ struct GpuRtAutoRenderer[rgb_only: Bool = False]:
                 return self._renderer[Renderer].preview[integrator](
                     settings, camera, generation, denoise
                 )
+        raise Error("invalid automatic GPU renderer state")
+
+    def preview_pixels(mut self, generation: UInt64) raises -> List[Color]:
+        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
+            comptime Renderer = GpuRtPreparedRenderer[
+                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
+            ]
+            if self._renderer.isa[Renderer]():
+                return self._renderer[Renderer].preview_pixels(generation)
         raise Error("invalid automatic GPU renderer state")
 
     def refresh_preview(

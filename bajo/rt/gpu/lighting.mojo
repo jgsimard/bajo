@@ -23,9 +23,11 @@ from bajo.rt.scene_data import SceneData
 from bajo.rt.wavefront_contract import DeviceWavePath, wavefront_rng_stage
 from bajo.rt.gpu.views import GpuRtSceneView
 from bajo.rt.gpu.upload import _upload_nonempty
+from bajo.rt.delta_lights import LightKind
 from bajo.rt.gpu.material_layout import GpuMetalLayout, GpuDielectricLayout
 from bajo.rt.gpu.textures import (
     _sample_gpu_lambertian,
+    _sample_gpu_metal,
     _sample_gpu_coated_albedo,
     _sample_gpu_coated_parameters,
 )
@@ -45,6 +47,10 @@ struct GpuRtLights:
     var environment_alias_indices: DeviceBuffer[.uint32]
     var environment_alias_count: Int
     var uniform_sampling_kind: PrimitiveKind
+    var environment_metadata: DeviceBuffer[.uint32]
+    var environment_fields: DeviceBuffer[.float32]
+    var environment_components: Int
+    var image_environment: Bool
 
     def __init__(
         out self,
@@ -75,7 +81,8 @@ struct GpuRtLights:
         for light_idx, light in enumerate(world.lights().records):
             var kind = light.primitive.kind()
             var sampling_kind = (
-                PrimitiveKind.SPHERE if kind
+                PrimitiveKind.UNKNOWN if light.kind()
+                != .area else PrimitiveKind.SPHERE if kind
                 == PrimitiveKind.SPHERE else PrimitiveKind.TRIANGLE
             )
             if light_idx == 0:
@@ -85,7 +92,7 @@ struct GpuRtLights:
             var radiance = light.radiance
             kinds.append(
                 (world.lights().alias_indices[light_idx] << UInt32(4))
-                | kind.value()
+                | (kind.value() & UInt32(15))
             )
             var record = records[light_idx, :]
             comptime for axis in range(3):
@@ -107,6 +114,17 @@ struct GpuRtLights:
                 light.primitive.value
             )
             record[GPU_RT_LIGHT.FLAGS] = bitcast[.float32](light.flags)
+            record[GPU_RT_LIGHT.spectrum] = bitcast[.float32](
+                world.lights().spectrum_ids[light_idx]
+            )
+            record[GPU_RT_LIGHT.selection_weight] = light.weight
+            comptime for row in range(3):
+                comptime for column in range(3):
+                    record[
+                        GPU_RT_LIGHT.spot_inverse + row * 3 + column
+                    ] = Pointer(to=light.spot_inverse.m00)[
+                        unsafe_offset=row * 4 + column
+                    ]
         self.kinds = _upload_nonempty(ctx, kinds)
         self.fields = _upload_nonempty(ctx, fields)
         self.count = len(world.lights().records)
@@ -117,12 +135,55 @@ struct GpuRtLights:
         )
         if self.environment_alias_count > Int(Int32.max):
             raise Error("GPU environment table exceeds Int32 indexing")
+        var probabilities = List[Float32]()
+        var aliases = List[UInt32]()
+        var metadata = List[UInt32]()
+        var environment_fields = List[Float32]()
+        for index in range(world.environment_count()):
+            ref environment = world.environment(index)
+            metadata.extend(
+                [
+                    environment.kind.value(),
+                    environment.texture_index,
+                    environment.spectrum,
+                    UInt32(len(probabilities)),
+                    UInt32(len(world.environment_alias_probabilities(index))),
+                ]
+            )
+            environment_fields.extend(
+                [
+                    environment.scale.x,
+                    environment.scale.y,
+                    environment.scale.z,
+                    world.environment_component_weight(index),
+                ]
+            )
+            comptime for field in range(12):
+                environment_fields.append(
+                    Pointer(to=environment.world_to_light.m00)[
+                        unsafe_offset=field
+                    ]
+                )
+            comptime for field in range(12):
+                environment_fields.append(
+                    Pointer(to=environment.light_to_world.m00)[
+                        unsafe_offset=field
+                    ]
+                )
+            probabilities.extend(
+                Span(world.environment_alias_probabilities(index))
+            )
+            aliases.extend(Span(world.environment_alias_indices(index)))
+        if len(probabilities) > Int(Int32.max):
+            raise Error("combined GPU environment tables exceed Int32 indexing")
         self.environment_alias_probabilities = _upload_nonempty(
-            ctx, world.environment_alias_probabilities()
+            ctx, probabilities
         )
-        self.environment_alias_indices = _upload_nonempty(
-            ctx, world.environment_alias_indices()
-        )
+        self.environment_alias_indices = _upload_nonempty(ctx, aliases)
+        self.environment_metadata = _upload_nonempty(ctx, metadata)
+        self.environment_fields = _upload_nonempty(ctx, environment_fields)
+        self.environment_components = world.environment_count()
+        self.image_environment = world.has_image_environment()
         self.uniform_sampling_kind = (
             uniform_kind if homogeneous
             and self.environment_weight <= 0.0 else PrimitiveKind.UNKNOWN
@@ -269,6 +330,9 @@ def _sample_direct_light_candidate[
                         scene.lambertian_texture_indices,
                         scene.texture_descs,
                         scene.texture_pixels,
+                        sampling.textures.footprint(
+                            path.path_id, SIMD[.bool, 1](True)
+                        ),
                     ),
                     1.0,
                     geometry.direction,
@@ -288,10 +352,16 @@ def _sample_direct_light_candidate[
                 var evaluation = _evaluate_material[.METAL, 1](
                     incoming_ray.d,
                     normal,
-                    Color(
-                        material.ptr_at_offset(
-                            (material_idx, GpuMetalLayout.ALBEDO)
-                        )
+                    _sample_gpu_metal(
+                        surface_value,
+                        uv_u,
+                        uv_v,
+                        scene.metals,
+                        scene.texture_descs,
+                        scene.texture_pixels,
+                        sampling.textures.footprint(
+                            path.path_id, SIMD[.bool, 1](True)
+                        ),
                     ),
                     material.load[invariant=False](
                         (material_idx, GpuMetalLayout.FUZZ)
@@ -312,6 +382,9 @@ def _sample_direct_light_candidate[
                     scene.coated_diffuse_texture_indices,
                     scene.texture_descs,
                     scene.texture_pixels,
+                    sampling.textures.footprint(
+                        path.path_id, SIMD[.bool, 1](True)
+                    ),
                 )
                 var evaluation = _evaluate_coated_diffuse(
                     incoming_ray.d,
@@ -324,6 +397,9 @@ def _sample_direct_light_candidate[
                         scene.coated_diffuse_texture_indices,
                         scene.texture_descs,
                         scene.texture_pixels,
+                        sampling.textures.footprint(
+                            path.path_id, SIMD[.bool, 1](True)
+                        ),
                     ),
                     coated,
                     geometry.direction,
@@ -343,6 +419,7 @@ def _sample_direct_light_candidate[
         geometry.light_pdf,
         bsdf_pdf,
         True,
+        candidate.is_delta,
     )
     return GpuDirectLightSample(
         scale > 0.0,

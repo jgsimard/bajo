@@ -15,6 +15,10 @@ from bajo.rt.wavefront_contract import DeviceWavePath, WaveSampleFloatAbi
 from bajo.rt.gpu.queue_layout import gpu_rt_radiance_tile
 from bajo.rt.gpu.wavefront_contract import store_gpu_rt_path_values
 from bajo.rt.camera_sampling import sample_camera
+from bajo.rt.texture_footprint import (
+    RayDifferentials,
+    differential_sample_spacing,
+)
 
 
 comptime GPU_RT_BLOCK_SIZE = 64
@@ -67,6 +71,39 @@ def make_gpu_rt_primary_path(
         samples.lens_u,
         samples.lens_v,
     )
+    if sampling.textures.data:
+        var x_ray = make_camera_ray_from_samples(
+            camera,
+            Float32(px + 1),
+            Float32(py),
+            Float32(width),
+            Float32(height),
+            samples.pixel_u,
+            samples.pixel_v,
+            samples.lens_u,
+            samples.lens_v,
+        )
+        var y_ray = make_camera_ray_from_samples(
+            camera,
+            Float32(px),
+            Float32(py + 1),
+            Float32(width),
+            Float32(height),
+            samples.pixel_u,
+            samples.pixel_v,
+            samples.lens_u,
+            samples.lens_v,
+        )
+        sampling.textures.store_ray(
+            path_id,
+            RayDifferentials[1].from_neighbors(
+                ray,
+                x_ray,
+                y_ray,
+                differential_sample_spacing(sampling.sequence_length),
+            ),
+            SIMD[.bool, 1](True),
+        )
     return DeviceWavePath(
         path_id,
         ray.o.x,

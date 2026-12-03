@@ -2,6 +2,7 @@
 
 
 from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
+from bajo.core.texture_filter import TextureFootprint
 from bajo.core.rgb_spectrum import RgbSpectrumView
 from bajo.rt.material_types import (
     SurfaceStore,
@@ -30,12 +31,15 @@ def load_spectral_material[
     active: SIMD[.bool, width],
     mut wavelengths: SampledWavelengths[width],
     fields: ImmSpan[Float32, _],
+    footprint: TextureFootprint[width] = TextureFootprint[width].point(),
 ) -> SpectralMaterialParameters[width]:
     var result = SpectralMaterialParameters[width]()
     if not active.reduce_or():
         return result^
     var base = _MaterialParameters[width]()
-    base.load[kind, False, False](surfaces, indices, u, v, active, fields)
+    base.load[kind, False, False](
+        surfaces, indices, u, v, active, fields, footprint
+    )
     result.parameter = base.parameter
     result.roughness = base.roughness
     var source_ids = SIMD[.uint32, width](NO_SPECTRUM)
@@ -104,7 +108,9 @@ def load_spectral_material[
         )
         var textured = active & metadata[1].ne(NO_TEXTURE)
         if textured.reduce_or():
-            var texel = surfaces.sample_image_textures(metadata[1], u, v)
+            var texel = surfaces.sample_filtered_textures(
+                metadata[1], u, v, footprint
+            )
             albedo = modulate_spectral_albedo(
                 albedo, texel, spectra.rgb, wavelengths, textured
             )

@@ -27,7 +27,13 @@ from bajo.rt.gpu.config import (
     GPU_RT_BVH_WIDE4,
     GPU_RT_BVH_TLAS4,
 )
-from bajo.rt.gpu.views import GpuRtSceneView
+from bajo.rt.gpu.views import GpuRtSceneView, GpuOpacityView
+from bajo.rt.gpu.opacity_tables import GpuOpacityTables
+from bajo.rt.gpu.opacity import gpu_opacity_value
+from bajo.core.texture_filter import TextureFootprint
+from bajo.rt.texture_footprint import RayDifferentials, TextureRayContext
+from bajo.rt.material_types import PrimitiveId
+from test.rt.opacity_fixtures import make_filtered_opacity_scene
 from bajo.rt.gpu.opacity import (
     trace_gpu_opacity_triangles,
     trace_gpu_opacity_instances,
@@ -38,6 +44,92 @@ from test.rt.opacity_fixtures import (
     _coplanar_textured_source,
     _textured_emitter_source,
 )
+
+
+def _minified_opacity_kernel[
+    format: GpuRtBvhFormat
+](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUntrackedOrigin],):
+    var index = global_idx.x
+    if index >= 1024:
+        return
+    var ray = Rayf32[.WORLD](
+        Point3f32[.WORLD](0.046875 + Float32(index) / 1048576, 0.015625, 2),
+        Vec3f32[.WORLD](0, 0, -1),
+    )
+    var zero = Vec3f32[.WORLD](0)
+    var context = TextureRayContext[1](
+        RayDifferentials[1](
+            zero,
+            zero,
+            Vec3f32[.WORLD](0.2, 0, 0),
+            Vec3f32[.WORLD](0, 0.2, 0),
+            True,
+        )
+    )
+    var hit = trace_gpu_opacity_instances[
+        GPU_RT_BVH_TLAS4, format, .CLOSEST_HIT
+    ](scene, ray, context)
+    var shadow = trace_gpu_opacity_instances[
+        GPU_RT_BVH_TLAS4, format, .ANY_HIT
+    ](scene, ray, context)
+    var point = trace_gpu_opacity_instances[
+        GPU_RT_BVH_TLAS4, format, .CLOSEST_HIT
+    ](scene, ray)
+    output[unsafe_offset=3 * index] = UInt32(hit.is_hit())
+    output[unsafe_offset=3 * index + 1] = UInt32(shadow.is_occluded())
+    output[unsafe_offset=3 * index + 2] = UInt32(point.is_hit())
+
+
+def test_minified_opacity_candidates_match_cpu_and_share_texture_storage() raises:
+    from test.rt.texture_filter_fixtures import make_texture_plane
+
+    var world = CpuScene[4, 4](make_texture_plane(True, .point, opacity=True))
+    comptime for compressed in [False, True]:
+        comptime format = GPU_RT_BVH_CWBVH8 if compressed else GPU_RT_BVH_WIDE4
+        with DeviceContext() as ctx:
+            var scene = prepare_gpu_scene[.INSTANCES, blas_format=format](
+                ctx, world.scene_data()
+            )
+            assert_true(scene.materials.opacity.view().shared)
+            assert_equal(
+                Int(scene.materials.opacity.pixels.unsafe_ptr()),
+                Int(scene.materials.texture_pixels.unsafe_ptr()),
+            )
+            assert_equal(
+                Int(scene.materials.opacity.view().texture_descs),
+                Int(scene.materials.texture_descs.unsafe_ptr()),
+            )
+            var output = ctx.enqueue_create_buffer[.uint32](1024 * 3)
+            ctx.enqueue_function[_minified_opacity_kernel[format]](
+                scene.view(), output, grid_dim=8, block_dim=128
+            )
+            with output.map_to_host() as values:
+                var accepted = 0
+                for index in range(1024):
+                    var ray = Rayf32[.WORLD](
+                        Point3f32[.WORLD](
+                            0.046875 + Float32(index) / 1048576, 0.015625, 2
+                        ),
+                        Vec3f32[.WORLD](0, 0, -1),
+                    )
+                    var zero = Vec3f32[.WORLD](0)
+                    var context = TextureRayContext[1](
+                        RayDifferentials[1](
+                            zero,
+                            zero,
+                            Vec3f32[.WORLD](0.2, 0, 0),
+                            Vec3f32[.WORLD](0, 0.2, 0),
+                            True,
+                        )
+                    )
+                    var hit = UInt32(
+                        world.trace_surface(ray, texture_context=context).hit[0]
+                    )
+                    assert_equal(values[3 * index], hit)
+                    assert_equal(values[3 * index + 1], hit)
+                    assert_equal(values[3 * index + 2], UInt32(0))
+                    accepted += Int(hit)
+                assert_true(accepted > 450 and accepted < 575)
 
 
 def _opacity_trace_kernel[
@@ -253,3 +345,62 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 0 1 2 1 -1 2]
                 assert_pixels_close(gpu, expected, atol=1e-4, rtol=1e-4)
             else:
                 expected = gpu^
+
+
+def _filtered_alpha_kernel[
+    _device: Bool = True
+](
+    keys: ImmPointer[UInt32, ImmUntrackedOrigin],
+    descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
+    parameters: ImmPointer[Float32, ImmUntrackedOrigin],
+    pixels: ImmPointer[Float32, ImmUntrackedOrigin],
+    output: MutPointer[Float32, MutUntrackedOrigin],
+):
+    var view = GpuOpacityView(keys, descriptors, parameters, pixels, 13)
+    var index = global_idx.x
+    if index >= 13 * 12:
+        return
+    var shape = index // 12
+    var sample = index % 12
+    var u = Float32(sample) / 7 - 0.3
+    var v = Float32(sample % 5) / 3 - 0.2
+    var footprint = TextureFootprint[1](Float32(sample) / 17, 0.04, -0.03, 0.07)
+    output[unsafe_offset=index] = gpu_opacity_value(
+        view, PrimitiveId(.SPHERE, UInt32(shape)).value, u, v, footprint
+    )
+
+
+def test_device_scalar_mip_filters_match_cpu_alpha_and_rgb_channels() raises:
+    var data = make_filtered_opacity_scene()
+    with DeviceContext() as ctx:
+        var tables = GpuOpacityTables(ctx, data)
+        var output = ctx.enqueue_create_buffer[.float32](13 * 12)
+        ctx.enqueue_function[_filtered_alpha_kernel[True]](
+            tables.keys,
+            tables.descriptors,
+            tables.parameters,
+            tables.pixels,
+            output,
+            grid_dim=2,
+            block_dim=128,
+        )
+        with output.map_to_host() as values:
+            for shape in range(13):
+                ref opacity = data.opacity().records[
+                    PrimitiveId(.SPHERE, UInt32(shape)).value
+                ]
+                for sample in range(12):
+                    var u = Float32(sample) / 7 - 0.3
+                    var v = Float32(sample % 5) / 3 - 0.2
+                    var footprint = TextureFootprint[1](
+                        Float32(sample) / 17, 0.04, -0.03, 0.07
+                    )
+                    var expected = opacity.evaluate(
+                        data.surfaces(), u, v, footprint
+                    )
+                    assert_almost_equal(
+                        values[shape * 12 + sample],
+                        expected,
+                        atol=5e-6,
+                        rtol=5e-6,
+                    )

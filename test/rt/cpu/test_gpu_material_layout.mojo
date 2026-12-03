@@ -68,7 +68,14 @@ def test_scene_kind_masks_preserve_external_ids() raises:
 
 def test_texture_view_offsets_wrapping_and_bump_gradients() raises:
     # A second 2x2 texture follows an unrelated 1x1 texture in packed storage.
-    var descs: List[UInt32] = [0, 1, 1, 0, 3, 2, 2, 0]
+    # Fixed rows pin pixel offset, dimensions, format, mip range, filter,
+    # addressing and Float32 anisotropy bits independently of layout constants.
+    # fmt: off
+    var descs: List[UInt32] = [
+        0, 1, 1, 0, 0, 1, 1, 0, 0x41000000, 0xffffffff,
+        3, 2, 2, 0, 0, 1, 1, 0, 0x41000000, 0xffffffff,
+    ]
+    # fmt: on
     # fmt: off
     var pixels: List[Float32] = [
         10, 11, 12,  # 1x1 prefix texture
@@ -90,7 +97,7 @@ def test_texture_view_offsets_wrapping_and_bump_gradients() raises:
     var bumped = _gpu_bump_normal(
         normal, 0.25, 0.5, 1, 0.125, 1, 1, desc_ptr, pixel_ptr
     )
-    assert_vec_equal(bumped, normalize(Vec3f32[.WORLD](-0.25, 0.5, 1)))
+    assert_vec_equal(bumped, normalize(Vec3f32[.WORLD](0, 0.5, 1)))
     assert_vec_equal(
         _gpu_bump_normal(
             normal, 0.25, 0.5, NO_TEXTURE, 0.125, 1, 1, desc_ptr, pixel_ptr
@@ -177,7 +184,18 @@ def test_material_upload_keeps_packed_abi() raises:
         )
 
     var metals = _flatten_metals(world)
-    expected = [0.25, 0.5, 0.75, 0.125, 0.75, 0.5, 0.25, 0.5]
+    expected = [
+        Float32(0.25),
+        0.5,
+        0.75,
+        0.125,
+        bitcast[.float32](NO_TEXTURE),
+        0.75,
+        0.5,
+        0.25,
+        0.5,
+        bitcast[.float32](NO_TEXTURE),
+    ]
     assert_equal(len(metals), len(expected))
     for index in range(len(expected)):
         assert_equal(
@@ -217,7 +235,12 @@ def test_material_texture_tables_address_second_record() raises:
     assert_equal(len(indices), len(expected_indices))
     for index in range(len(expected_indices)):
         assert_equal(indices[index], expected_indices[index])
-    var expected_descs: List[UInt32] = [0, 1, 1, 0, 3, 1, 1, 0]
+    # fmt: off
+    var expected_descs: List[UInt32] = [
+        0, 1, 1, 0, 2, 1, 1, 0, 0x41000000, 0xffffffff,
+        3, 1, 1, 0, 2, 1, 1, 0, 0x41000000, 0xffffffff,
+    ]
+    # fmt: on
     assert_equal(len(descs), len(expected_descs))
     for index in range(len(expected_descs)):
         assert_equal(descs[index], expected_descs[index])

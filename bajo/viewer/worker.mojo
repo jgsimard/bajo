@@ -341,10 +341,12 @@ struct _WorkerState[gpu_enabled: Bool]:
         if self.export_path:
             var pixels: List[Color]
             if self.backend == 0:
-                guard case .some(ref preview) = self.cpu_preview;
-                  preview.generation == self.generation else:
+                guard (
+                    self.cpu_preview
+                    and self.cpu_preview.value().generation == self.generation
+                ) else:
                     raise Error("CPU preview generation is no longer available")
-                pixels = preview.linear_pixels()
+                pixels = self.cpu_preview.value().linear_pixels()
             else:
                 comptime if not Self.gpu_enabled:
                     raise Error(
@@ -370,8 +372,10 @@ struct _WorkerState[gpu_enabled: Bool]:
         if not self.trace_requested:
             return
         if self.refresh_requested and self.backend == 0:
-            guard case .some(ref preview) = self.cpu_preview;
-              preview.generation == self.generation else:
+            guard (
+                self.cpu_preview
+                and self.cpu_preview.value().generation == self.generation
+            ) else:
                 raise Error("CPU preview generation is no longer available")
             self._publish_cpu_preview(
                 RenderTimings(
@@ -398,7 +402,8 @@ struct _WorkerState[gpu_enabled: Bool]:
                 result = self.render_integrator[.AO]()
             case _:
                 raise Error("unknown integrator")
-        if self.backend == 1; case .some(ref preview) = self.gpu.preview_result:
+        if self.backend == 1 and self.gpu.preview_result:
+            ref preview = self.gpu.preview_result.value()
             self.error = preview.postprocess_error.copy()
             self.result = CompletedFrame.from_preview(
                 self.gpu.preview_result.take(), self.generation, self.settings

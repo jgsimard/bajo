@@ -495,17 +495,19 @@ struct GpuRtPreparedRenderer[
             self._guide_sequence_length = self._preview_sequence_length
 
     def preview_pixels(mut self, generation: UInt64) raises -> List[Color]:
-        guard case .some(ref preview) = self._preview;
-          preview.generation == generation else:
+        guard (
+            self._preview and self._preview.value().generation == generation
+        ) else:
             raise Error("GPU preview generation is no longer available")
-        return preview.linear_pixels()
+        return self._preview.value().linear_pixels()
 
     def refresh_preview(
         mut self, camera: Camera, generation: UInt64, denoise: Bool = False
     ) raises -> GpuRtPreviewResult:
         """Re-present retained samples without submitting transport work."""
-        guard case .some(ref preview) = self._preview;
-          preview.generation == generation else:
+        guard (
+            self._preview and self._preview.value().generation == generation
+        ) else:
             raise Error("GPU preview generation is no longer available")
         var t0 = perf_counter_ns()
         var rgba, postprocess_error = self._present_preview(

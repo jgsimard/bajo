@@ -90,7 +90,7 @@ struct ViewerScene[
 
     def cpu_scene(
         self,
-    ) raises -> ref[self._cpu] CpuScene[
+    ) raises -> ref[self._cpu.value()] CpuScene[
         Self.world_bvh_width, Self.instance_bvh_width
     ]:
         """Borrow prepared acceleration without transferring ownership."""

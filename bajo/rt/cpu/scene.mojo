@@ -528,11 +528,17 @@ struct CpuScene[
             else:
                 result |= _blas_occluded(triangle_bvh, rays, active)
             active &= ~result
-        if active.reduce_or();
-          case .some(ref tlas) = self.triangle_tlas;
-          case .some(ref blases) = self.triangle_mesh_blases:
+        if (
+            active.reduce_or()
+            and self.triangle_tlas
+            and self.triangle_mesh_blases
+        ):
             result |= self._instances_occluded(
-                tlas, blases, rays, active, texture_context
+                self.triangle_tlas.value(),
+                self.triangle_mesh_blases.value(),
+                rays,
+                active,
+                texture_context,
             )
         return result
 
@@ -764,8 +770,9 @@ struct CpuScene[
                 ),
             )
 
-        if case .some(ref tlas) = self.triangle_tlas;
-          case .some(ref blases) = self.triangle_mesh_blases:
+        if self.triangle_tlas and self.triangle_mesh_blases:
+            ref tlas = self.triangle_tlas.value()
+            ref blases = self.triangle_mesh_blases.value()
             var bounded_rays = Ray[.float32, .WORLD, length](
                 rays.o, rays.d, rays.t_min, result.t
             )

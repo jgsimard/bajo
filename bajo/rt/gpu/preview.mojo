@@ -165,13 +165,16 @@ struct GpuRtPreviewAccumulator:
         if denoise:
             guard case .some(ref guides) = self.guides else:
                 raise Error("GPU denoising requires surface guides")
-            guard not self.statistics_error;
-              case .some(ref statistics) = self.statistics;
-              statistics.samples == total else:
+            guard (
+                not self.statistics_error
+                and self.statistics
+                and self.statistics.value().samples == total
+            ) else:
                 raise Error(
                     "denoising requires complete sample statistics: "
                     + self.statistics_error
                 )
+            ref statistics = self.statistics.value()
             if not self.workspace:
                 self.workspace = GpuAtrousWorkspace(
                     ctx, target.image_width, target.image_height

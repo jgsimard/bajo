@@ -8,7 +8,7 @@ from std.atomic import Atomic, Ordering
 from std.time import perf_counter_ns
 from std.ffi import external_call, c_int
 from std.memory import Pointer
-from std.memory.alloc import unsafe_alloc
+from std.memory.alloc import Allocation, Layout, alloc, dealloc
 from std.sys import has_accelerator
 from bajo.core.camera import Camera
 from bajo.rt.material_types import Integrator
@@ -496,6 +496,9 @@ def _bajo_viewer_cpu_render_thread(address: UInt) abi("C") -> UInt:
 
 
 struct _RenderWorker[gpu_enabled: Bool]:
+    # The owning handle stays alive until the thread has joined. `state` is a
+    # non-owning view shared with the pthread callback under the status protocol.
+    var _allocation: Allocation[_WorkerState[Self.gpu_enabled]]
     var state: Pointer[_WorkerState[Self.gpu_enabled], MutUntrackedOrigin]
     var thread: UInt
 
@@ -505,7 +508,8 @@ struct _RenderWorker[gpu_enabled: Bool]:
         build_method: Int = 0,
         traversal: Int = 0,
     ) raises:
-        var state = unsafe_alloc[_WorkerState[Self.gpu_enabled]](1)
+        var allocation = alloc(Layout[_WorkerState[Self.gpu_enabled]].single())
+        var state = allocation.unsafe_ptr()
         state.unsafe_write(
             _WorkerState[Self.gpu_enabled](scene^, build_method, traversal)
         )
@@ -530,9 +534,10 @@ struct _RenderWorker[gpu_enabled: Bool]:
             if state[].notification >= 0:
                 _ = external_call["close", c_int](state[].notification)
             state.unsafe_deinit_pointee()
-            state.unsafe_free()
+            dealloc(allocation^)
             raise Error("could not start native rendering thread")
         self.state = state.unsafe_origin_cast[MutUntrackedOrigin]()
+        self._allocation = allocation^
         self.thread = thread
 
     def idle(self) -> Bool:
@@ -683,7 +688,7 @@ struct _RenderWorker[gpu_enabled: Bool]:
         if self.state[].notification >= 0:
             _ = external_call["close", c_int](self.state[].notification)
         self.state.unsafe_deinit_pointee()
-        self.state.unsafe_free()
+        dealloc(self._allocation^)
 
 
 # Preserve the default worker interface and GPU support. CPU-only clients use

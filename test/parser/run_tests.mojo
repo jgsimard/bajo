@@ -7,6 +7,7 @@ import test.parser.obj.test_obj as obj_test_obj
 import test.parser.pbrt.test_bistro as pbrt_test_bistro
 import test.parser.pbrt.test_bmw as pbrt_test_bmw
 import test.parser.pbrt.test_crown as pbrt_test_crown
+import test.parser.pbrt.test_instancing as pbrt_test_instancing
 import test.parser.pbrt.test_pbrt as pbrt_test_pbrt
 import test.parser.ply.test_ply as ply_test_ply
 import test.parser.png.test_png as png_test_png
@@ -35,6 +36,10 @@ def main() raises:
     comptime if module_selected["pbrt_test_crown"]():
         tests.run_functions[pbrt_test_crown.TEST_FUNCTIONS](
             "test/parser/pbrt/test_crown.mojo"
+        )
+    comptime if module_selected["pbrt_test_instancing"]():
+        tests.run_functions[pbrt_test_instancing.TEST_FUNCTIONS](
+            "test/parser/pbrt/test_instancing.mojo"
         )
     comptime if module_selected["pbrt_test_pbrt"]():
         tests.run_functions[pbrt_test_pbrt.TEST_FUNCTIONS](

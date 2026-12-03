@@ -77,7 +77,7 @@ def _assert_unsupported(
     var caught = False
     try:
         _ = parse_pbrt(source, "scene.pbrt")
-    except PbrtError __as error:
+    except PbrtError as error:
         caught = True
         assert_true(
             error.kind == PbrtErrorKind.unsupported_feature, String(error)
@@ -103,7 +103,6 @@ def test_unsupported_implementations_raise_typed_errors() raises:
         ('WorldBegin\nMaterial "hair"', "Material"),
         ('WorldBegin\nShape "curve"', "Shape"),
         ('WorldBegin\nLightSource "point"', "LightSource"),
-        ('WorldBegin\nObjectBegin "tree"', "ObjectBegin"),
         ('WorldBegin\nTexture "t" "float" "checkerboard"', "Texture"),
     ]:
         _assert_unsupported(source, directive)
@@ -244,7 +243,7 @@ def test_unsupported_include_retains_parameter_line_and_file() raises:
     var caught = False
     try:
         _ = read_pbrt("scene/main.pbrt", loader)
-    except PbrtError __as error:
+    except PbrtError as error:
         caught = True
         assert_true(error.kind == .unsupported_feature)
         assert_equal(error.path, "scene/parts/material.pbrt")
@@ -270,7 +269,7 @@ def test_nested_invalid_input_keeps_its_source_at_construction() raises:
     var caught = False
     try:
         _ = read_pbrt("scene/main.pbrt", loader)
-    except PbrtError __as error:
+    except PbrtError as error:
         caught = True
         assert_true(error.kind == .invalid_input)
         assert_equal(error.path, "scene/parts/child.pbrt")
@@ -291,7 +290,7 @@ def test_read_failure_has_complete_source_for_both_entrypoints() raises:
                 _ = read_pbrt_camera("missing.pbrt", loader)
             else:
                 _ = read_pbrt("missing.pbrt", loader)
-        except PbrtError __as error:
+        except PbrtError as error:
             caught = True
             assert_true(error.kind == .invalid_input)
             assert_equal(error.path, "missing.pbrt")
@@ -304,7 +303,7 @@ def test_scene_finalization_failure_has_root_source() raises:
     var caught = False
     try:
         _ = parse_pbrt("WorldBegin", "empty.pbrt")
-    except PbrtError __as error:
+    except PbrtError as error:
         caught = True
         assert_true(error.kind == .invalid_input)
         assert_equal(error.path, "empty.pbrt")
@@ -329,7 +328,7 @@ def test_invalid_input_is_distinct_from_unsupported_features() raises:
         var caught = False
         try:
             _ = parse_pbrt(source)
-        except PbrtError __as error:
+        except PbrtError as error:
             caught = True
             assert_true(error.kind == .invalid_input, String(error))
         assert_true(caught)
@@ -343,7 +342,7 @@ def test_camera_only_unsupported_camera_retains_typed_error() raises:
     var caught = False
     try:
         _ = read_pbrt_camera("camera.pbrt", loader)
-    except PbrtError __as error:
+    except PbrtError as error:
         caught = True
         assert_true(error.kind == .unsupported_feature)
         assert_equal(error.path, "camera.pbrt")

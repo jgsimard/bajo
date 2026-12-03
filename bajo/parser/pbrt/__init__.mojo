@@ -14,6 +14,19 @@ meshes with vertex attributes. Constant/image/restricted-scale textures and
 homogeneous absorption media are supported. Opt-in spectral rendering retains
 authored spectra and dispersion; RGB remains the rendering default.
 
+`ObjectBegin` / `ObjectEnd` define reusable groups, placed by `ObjectInstance`.
+Mesh instances share geometry and preserve definition-time materials, vertex
+attributes, opacity, emission and medium interfaces. Definitions inherit the
+current transform; placements compose their transform with each shape's saved
+transform. Forward references and definitions in included files are supported.
+Nested object definitions and instances inside definitions are invalid PBRT.
+Sphere placements require a uniform scale without shear, as ordinary spheres do.
+
+`CoordinateSystem` saves the current transform globally, and `CoordSysTransform`
+restores it. The predefined `world` system is identity at `WorldBegin`; `camera`
+is camera-to-world at the last `Camera` declaration. Both readers support named
+systems before `WorldBegin`. Unknown names raise `invalid_input`.
+
 Film output filenames are retained as `SceneDescription.output_filename`;
 loading a scene does not write the declared output. CIE 1931, Canon EOS 5D Mark IV,
 and Canon EOS 100D sensors are supported, with measured response integration in

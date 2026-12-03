@@ -16,6 +16,26 @@ from bajo.rt.material_types import Integrator
 from bajo.rt.gpu import prepare_gpu_scene
 
 from test.rt.reflectance_fixtures import make_reflectance_scene
+from test.parser.instancing_fixtures import object_scene
+
+
+def test_pbrt_shared_objects_render_with_composed_transforms_on_gpu() raises:
+    var parsed = parse_pbrt(object_scene)
+    assert_true(len(parsed.data.triangle_meshes()) == 1)
+    assert_true(len(parsed.data.triangle_instances()) == 2)
+    var settings = parsed.settings.copy()
+    var camera = parsed.camera
+    var world = CpuScene[16, 16](parsed^.take_data())
+    with DeviceContext() as ctx:
+        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var gpu = render_and_compare[.NORMALS](
+            ctx, settings, camera, world, scene, 2 * 4, atol=1e-5, rtol=1e-5
+        )
+        var energy: Float32 = 0
+        for pixel in gpu:
+            assert_true(pixel.is_finite()[0])
+            energy += pixel.max_component()
+        assert_true(energy > 0)
 
 
 def test_rough_dielectric_cpu_gpu_path_nee_and_mis() raises:

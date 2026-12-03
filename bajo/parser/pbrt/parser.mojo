@@ -6,6 +6,14 @@ from std.utils.numerics import isfinite
 from std.memory import pack_bits
 from std.sys import num_logical_cores, simd_width_of
 from .errors import PbrtError, PbrtSource
+from .objects import (
+    _ObjectBindings,
+    _ObjectDefinition,
+    _ObjectMesh,
+    _ObjectSphere,
+    _ObjectUse,
+    _sphere_scale,
+)
 from bajo.core.random import Sampler
 
 from bajo.core.camera import Camera
@@ -441,7 +449,9 @@ struct _CameraOptions(Copyable):
     var image_height: Int
     var transform: _Transform
     var camera_transform: _Transform
-    var has_look_at: Bool
+    var has_camera_transform: Bool
+    var camera_declared: Bool
+    var coordinate_systems: Dict[String, _Transform]
 
     def __init__(out self, source: PbrtSource):
         self.source = source.copy()
@@ -455,7 +465,9 @@ struct _CameraOptions(Copyable):
         self.image_height = 480
         self.transform = _Transform.identity()
         self.camera_transform = _Transform.identity()
-        self.has_look_at = False
+        self.has_camera_transform = False
+        self.camera_declared = False
+        self.coordinate_systems = {}
 
     def parse_look_at(mut self, mut lexer: _Lexer) raises PbrtError:
         self.source = lexer.source.copy()
@@ -470,7 +482,9 @@ struct _CameraOptions(Copyable):
                 _VecL(values[6], values[7], values[8]),
             )
         )
-        self.has_look_at = True
+        if not self.camera_declared:
+            self.camera_transform = self.transform.copy()
+            self.has_camera_transform = True
 
     def parse_camera(mut self, mut lexer: _Lexer) raises PbrtError:
         self.source = lexer.source.copy()
@@ -489,6 +503,17 @@ struct _CameraOptions(Copyable):
         self.lens_radius = params.f32("float lensradius", 0.0)
         self.focal_distance = params.f32("float focaldistance", 1.0)
         self.camera_transform = self.transform.copy()
+        self.has_camera_transform = True
+        self.camera_declared = True
+        var inverse = self.camera_transform.inverse()
+        if not inverse.mask[0] or not inverse.inv.is_finite()[0]:
+            raise PbrtError.invalid_input(
+                "PBRT camera transform must be finite and invertible",
+                source=self.source,
+            )
+        self.coordinate_systems["camera"] = inverse.inv.unsafe_convert_frames[
+            .LOCAL, .WORLD
+        ]()
         if not isfinite(self.fov) or self.fov <= 0.0 or self.fov >= 180.0:
             raise PbrtError.invalid_input(
                 "perspective fov must be within (0, 180)", source=self.source
@@ -504,10 +529,19 @@ struct _CameraOptions(Copyable):
                 source=self.source,
             )
 
+    def coordinate_transform(
+        self, name: String, *, source: PbrtSource
+    ) raises PbrtError -> _Transform:
+        if name not in self.coordinate_systems:
+            raise PbrtError.invalid_input(
+                t"unknown PBRT coordinate system: '{name}'", source=source
+            )
+        return _lookup(self.coordinate_systems, name, source=source)
+
     def to_camera(self) raises PbrtError -> Camera:
         try:
             var camera: Camera
-            if self.has_look_at:
+            if self.has_camera_transform:
                 # The parser's current-transform storage is relabeled at the
                 # format boundary: a declared camera transform maps world to view.
                 camera = Camera.from_world_to_camera(
@@ -543,6 +577,19 @@ struct _GraphicsState(Copyable):
     var emission_spectrum: UInt32
     var reverse_orientation: Bool
     var medium_boundary: UInt32
+
+
+__enum _ScopeKind(Equatable, ImplicitlyCopyable, Writable):
+    case attribute
+    case transform
+    case object
+
+
+@fieldwise_init
+struct _Scope(Copyable):
+    var kind: _ScopeKind
+    var state: _GraphicsState
+    var source: PbrtSource
 
 
 struct _ColorTexture(Copyable):
@@ -593,8 +640,12 @@ struct _Builder(
     var ply_paths: List[String]
     var optical_indices: Dict[String, UInt32]
     var state: _GraphicsState
-    var attribute_stack: List[_GraphicsState]
-    var transform_stack: List[_Transform]
+    var scopes: List[_Scope]
+    var object_definitions: Dict[String, _ObjectDefinition]
+    var object_uses: List[_ObjectUse]
+    var object_name: String
+    var object_definition: _ObjectDefinition
+    var in_world: Bool
     var camera_options: _CameraOptions
     var image_width: Int
     var image_height: Int
@@ -634,8 +685,12 @@ struct _Builder(
             False,
             UInt32(0),
         )
-        self.attribute_stack = {}
-        self.transform_stack = {}
+        self.scopes = {}
+        self.object_definitions = {}
+        self.object_uses = {}
+        self.object_name = ""
+        self.object_definition = {}
+        self.in_world = False
         self.camera_options = _CameraOptions(source)
         self.image_width = 640
         self.image_height = 480
@@ -652,6 +707,103 @@ struct _Builder(
         self.film_uses_cie1931 = True
         self.filter = ReconstructionFilter.gaussian()
         self.has_environment = False
+
+    def push_scope(mut self, kind: _ScopeKind):
+        self.scopes.append(_Scope(kind, self.state.copy(), self.source.copy()))
+
+    def pop_scope(mut self, kind: _ScopeKind) raises PbrtError:
+        if not len(self.scopes):
+            raise PbrtError.invalid_input(
+                t"PBRT {self.source.directive} without a matching begin",
+                source=self.source,
+            )
+        ref scope = self.scopes[len(self.scopes) - 1]
+        if scope.kind != kind:
+            raise PbrtError.invalid_input(
+                (
+                    t"PBRT {self.source.directive} does not close"
+                    t" {scope.source.directive}"
+                ),
+                source=self.source,
+            )
+        var closed = self.scopes.pop()
+        var restored = closed.state.copy()
+        if kind == .transform:
+            restored = _GraphicsState(
+                closed.state.transform.copy(),
+                self.state.surface.copy(),
+                self.state.area_light,
+                self.state.emission,
+                self.state.emission_two_sided,
+                self.state.emission_spectrum,
+                self.state.reverse_orientation,
+                self.state.medium_boundary,
+            )
+        self.state = restored^
+
+    def begin_object(mut self, name: String) raises PbrtError:
+        if not self.in_world:
+            raise PbrtError.invalid_input(
+                "PBRT ObjectBegin requires WorldBegin", source=self.source
+            )
+        if self.object_name:
+            raise PbrtError.invalid_input(
+                "nested PBRT ObjectBegin is not allowed", source=self.source
+            )
+        if not name or name in self.object_definitions:
+            raise PbrtError.invalid_input(
+                t"invalid or duplicate PBRT object name: '{name}'",
+                source=self.source,
+            )
+        self.push_scope(.object)
+        self.object_name = name
+
+    def end_object(mut self) raises PbrtError:
+        if not self.object_name:
+            raise PbrtError.invalid_input(
+                "PBRT ObjectEnd without ObjectBegin", source=self.source
+            )
+        self.pop_scope(.object)
+        self.object_definitions[self.object_name] = self.object_definition^
+        self.object_definition = {}
+        self.object_name = ""
+
+    def capture_object_shape(
+        mut self,
+        sphere_begin: Int,
+        instance_begin: Int,
+        bindings: _ObjectBindings,
+    ):
+        while len(self.scene.spheres) > sphere_begin:
+            self.object_definition.spheres.append(
+                _ObjectSphere(self.scene.spheres.pop(), bindings.copy())
+            )
+            _ = self.scene.sphere_surfaces.pop()
+        while len(self.scene.triangle_instances) > instance_begin:
+            var instance = self.scene.triangle_instances.pop()
+            self.object_definition.meshes.append(
+                _ObjectMesh(
+                    instance.blas_idx,
+                    instance.transform.copy(),
+                    bindings.copy(),
+                )
+            )
+            _ = self.scene.triangle_instance_surfaces.pop()
+
+    def finish_object_uses(mut self) raises PbrtError:
+        for use in self.object_uses:
+            if use.name not in self.object_definitions:
+                raise PbrtError.invalid_input(
+                    t"unknown PBRT object: '{use.name}'", source=use.source
+                )
+            try:
+                self.object_definitions[use.name].append_to(
+                    self.scene, use.transform, source=use.source
+                )
+            except PbrtError as error:
+                raise error^
+            except error:
+                raise PbrtError.invalid_input(error, source=use.source)
 
     def image_index(
         mut self, path: String, data_encoding: Bool = False
@@ -843,10 +995,15 @@ struct _Builder(
     ](mut self, loader: Loader) raises PbrtError -> Tuple[
         Camera, RenderSettings
     ]:
-        if len(self.attribute_stack) != 0 or len(self.transform_stack) != 0:
+        if len(self.scopes) != 0:
             raise PbrtError.invalid_input(
-                "unclosed PBRT attribute or transform scope", source=self.source
+                (
+                    t"unclosed PBRT"
+                    t" {self.scopes[len(self.scopes) - 1].source.directive} scope"
+                ),
+                source=self.scopes[len(self.scopes) - 1].source,
             )
+        self.finish_object_uses()
         if (
             len(self.scene.spheres) == 0
             and len(self.scene.triangle_vertices) == 0
@@ -1930,20 +2087,18 @@ def _shape[
     match kind:
         case "sphere":
             var center = builder.state.transform.point(_PointL(0.0))
-            var x_axis = builder.state.transform.vector(_VecL(1.0, 0.0, 0.0))
-            var y_axis = builder.state.transform.vector(_VecL(0.0, 1.0, 0.0))
-            var z_axis = builder.state.transform.vector(_VecL(0.0, 0.0, 1.0))
-            var sx = length(x_axis)
-            var sy = length(y_axis)
-            var sz = length(z_axis)
-            if abs(sx - sy) > 1e-5 or abs(sx - sz) > 1e-5:
-                raise PbrtError.unsupported(
-                    "non-uniformly transformed PBRT spheres are not supported",
+            var scale = _sphere_scale(
+                builder.state.transform, source=params.source
+            )
+            var radius = params.f32("float radius", 1.0) * scale
+            if not isfinite(radius) or radius == 0:
+                raise PbrtError.invalid_input(
+                    "PBRT sphere radius must be finite and non-zero",
                     source=params.source,
                 )
             builder.scene.add_sphere(
                 center,
-                params.f32("float radius", 1.0) * sx,
+                -radius if builder.state.reverse_orientation else radius,
                 surface,
             )
             return
@@ -2001,7 +2156,11 @@ def _shape[
                     "PBRT trianglemesh uv must match the vertex count",
                     source=params.source,
                 )
-            var attributed = len(normals) != 0 or len(texcoords) != 0
+            var attributed = (
+                len(normals) != 0
+                or len(texcoords) != 0
+                or builder.object_name.byte_length() != 0
+            )
             var local_vertices = List[_PointL]()
             var packed_normals = List[Float32]()
             var packed_texcoords = List[Float32]()
@@ -2132,6 +2291,16 @@ def _fixed_f32(mut lexer: _Lexer, count: Int) raises PbrtError -> List[Float32]:
     for _ in range(count):
         values.append(_parse_f32(lexer.next().value, source=lexer.source))
     return values^
+
+
+def _quoted_name(mut lexer: _Lexer) raises PbrtError -> String:
+    var token = lexer.next()
+    if not token.quoted:
+        raise PbrtError.invalid_input(
+            t"PBRT {lexer.source.directive} requires a quoted name",
+            source=lexer.source,
+        )
+    return String(token.value)
 
 
 def _bracket_values(
@@ -2420,28 +2589,59 @@ def _parse_scene_directives[
 
             case "WorldBegin":
                 builder.state.transform = _Transform.identity()
+                builder.camera_options.coordinate_systems[
+                    "world"
+                ] = _Transform.identity()
+                builder.in_world = True
+
+            case "CoordinateSystem":
+                var name = _quoted_name(lexer)
+                builder.camera_options.coordinate_systems[
+                    name
+                ] = builder.state.transform.copy()
+
+            case "CoordSysTransform":
+                builder.state.transform = (
+                    builder.camera_options.coordinate_transform(
+                        _quoted_name(lexer), source=lexer.source
+                    )
+                )
+
+            case "ObjectBegin":
+                builder.begin_object(_quoted_name(lexer))
+
+            case "ObjectEnd":
+                builder.end_object()
+
+            case "ObjectInstance":
+                var name = _quoted_name(lexer)
+                if not builder.in_world or builder.object_name:
+                    raise PbrtError.invalid_input(
+                        (
+                            "PBRT ObjectInstance requires the world outside an"
+                            " object definition"
+                        ),
+                        source=lexer.source,
+                    )
+                builder.object_uses.append(
+                    _ObjectUse(
+                        name,
+                        builder.state.transform.copy(),
+                        lexer.source.copy(),
+                    )
+                )
 
             case "AttributeBegin":
-                builder.attribute_stack.append(builder.state.copy())
+                builder.push_scope(.attribute)
 
             case "AttributeEnd":
-                if len(builder.attribute_stack) == 0:
-                    raise PbrtError.invalid_input(
-                        "PBRT AttributeEnd without AttributeBegin",
-                        source=lexer.source,
-                    )
-                builder.state = builder.attribute_stack.pop()
+                builder.pop_scope(.attribute)
 
             case "TransformBegin":
-                builder.transform_stack.append(builder.state.transform.copy())
+                builder.push_scope(.transform)
 
             case "TransformEnd":
-                if len(builder.transform_stack) == 0:
-                    raise PbrtError.invalid_input(
-                        "PBRT TransformEnd without TransformBegin",
-                        source=lexer.source,
-                    )
-                builder.state.transform = builder.transform_stack.pop()
+                builder.pop_scope(.transform)
 
             case "Identity":
                 builder.state.transform = _Transform.identity()
@@ -2735,6 +2935,28 @@ def _parse_scene_directives[
                     path,
                     loader,
                 )
+                if builder.object_name:
+                    builder.capture_object_shape(
+                        sphere_begin,
+                        instance_begin,
+                        _ObjectBindings(
+                            builder.state.surface.copy(),
+                            Opacity(
+                                alpha.scale,
+                                alpha.image_index,
+                                alpha.u_scale,
+                                alpha.v_scale,
+                            ),
+                            AreaEmitter(
+                                builder.state.emission,
+                                builder.state.emission_two_sided,
+                                builder.state.emission_spectrum,
+                            ),
+                            builder.state.area_light,
+                            builder.state.medium_boundary,
+                        ),
+                    )
+                    continue
                 if builder.state.area_light:
                     var emitter = AreaEmitter(
                         builder.state.emission,
@@ -2901,6 +3123,15 @@ def _parse_camera_directives[
 
             case "Camera":
                 options.parse_camera(lexer)
+
+            case "CoordinateSystem":
+                var name = _quoted_name(lexer)
+                options.coordinate_systems[name] = options.transform.copy()
+
+            case "CoordSysTransform":
+                options.transform = options.coordinate_transform(
+                    _quoted_name(lexer), source=lexer.source
+                )
 
             case "Film":
                 var params = _named_params(lexer)

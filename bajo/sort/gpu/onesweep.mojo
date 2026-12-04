@@ -277,7 +277,9 @@ struct OneSweepWorkspace[
     var pass_hist: DeviceBuffer[.uint32]
     var index: DeviceBuffer[.uint32]
 
-    def __init__(out self, ctx: DeviceContext, size: Int) raises:
+    def __init__(
+        out self, ctx: DeviceContext, size: Int, with_values: Bool = True
+    ) raises:
         comptime RADIX = 256
         comptime BIN_PART_SIZE = Self.BLOCK_SIZE * Self.KEYS_PER_THREAD
         comptime NUM_PASSES = bit_width_of[Self.keys_dtype]() / 8
@@ -292,7 +294,9 @@ struct OneSweepWorkspace[
         )
 
         self.keys_alternate = ctx.enqueue_create_buffer[Self.keys_dtype](size)
-        self.vals_alternate = ctx.enqueue_create_buffer[Self.vals_dtype](size)
+        self.vals_alternate = ctx.enqueue_create_buffer[Self.vals_dtype](
+            size if with_values else 0
+        )
         var global_size = RADIX * NUM_PASSES
         var hist = ctx.enqueue_create_buffer[.uint32](
             global_size + histogram_size + NUM_PASSES

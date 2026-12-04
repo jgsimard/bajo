@@ -130,6 +130,11 @@ def test_gpu_wavefront_contract_atomic_roundtrip() raises:
 
     with DeviceContext() as ctx:
         var arena = GpuWavefrontArena(ctx, CAPACITY)
+        assert_equal(Int(arena.path_a.fields.unsafe_ptr()) % 256, 0)
+        assert_equal(Int(arena.path_b.fields.unsafe_ptr()) % 256, 0)
+        assert_equal(Int(arena.shade.surface_values.unsafe_ptr()) % 256, 0)
+        assert_equal(Int(arena.shade.fields.unsafe_ptr()) % 256, 0)
+        assert_equal(Int(arena.shadow.fields.unsafe_ptr()) % 256, 0)
         assert_equal(len(arena.path_a.path_ids), CAPACITY)
         assert_equal(
             len(arena.path_a.fields), CAPACITY * WavePathFloatAbi.PLANES

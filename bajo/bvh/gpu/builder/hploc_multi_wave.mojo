@@ -754,14 +754,13 @@ struct GpuHplocBuildState[
         self.cluster_indices = ctx.enqueue_create_buffer[.uint32](
             self.leaf_count
         )
-        self.root = ctx.enqueue_create_buffer[.uint32](
-            self.segments.segment_count()
-        )
-        self.status = ctx.enqueue_create_buffer[.uint32](
-            self.segments.segment_count()
-        )
-        self.node_counter = ctx.enqueue_create_buffer[.uint32](
-            self.segments.segment_count()
+        var count = self.segments.segment_count()
+        var stride = ceildiv(count, 64) * 64
+        var counters = ctx.enqueue_create_buffer[.uint32](3 * stride)
+        self.root = counters.create_sub_buffer[.uint32](0, count)
+        self.status = counters.create_sub_buffer[.uint32](stride, count)
+        self.node_counter = counters.create_sub_buffer[.uint32](
+            2 * stride, count
         )
 
         self.enqueue(

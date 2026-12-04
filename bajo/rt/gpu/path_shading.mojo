@@ -59,6 +59,7 @@ from bajo.rt.gpu.wavefront_contract import (
 from bajo.rt.gpu.queue_layout import gpu_rt_shade_tile, gpu_rt_radiance_tile
 from bajo.rt.gpu.materials import GpuRtMaterials
 from bajo.rt.gpu.material_layout import (
+    _GpuCoatedDiffuseParameters,
     GpuRgbMaterialLayout,
     GpuDielectricLayout,
     GpuMetalLayout,
@@ -216,7 +217,8 @@ def _continue_gpu_path[
     )
 
 
-def _shade_lambertian_inline[
+def _shade_diffuse_inline[
+    kind: MaterialKind,
     integrator: Integrator,
 ](
     path: DeviceWavePath,
@@ -226,8 +228,8 @@ def _shade_lambertian_inline[
     uv_v: Float32,
     hit_t: Float32,
     surface_value: UInt32,
-    lambertians: ImmPointer[Float32, _],
-    lambertian_texture_indices: ImmPointer[UInt32, _],
+    materials: ImmPointer[Float32, _],
+    texture_indices: ImmPointer[UInt32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     dst_path_ids: MutPointer[UInt32, _],
@@ -237,21 +239,46 @@ def _shade_lambertian_inline[
     sampling: SamplingConfig,
     bounce: UInt32,
 ):
-    """Fuse the dominant diffuse shade operation into closest-hit routing."""
-    var albedo = _sample_gpu_lambertian(
-        surface_value,
-        uv_u,
-        uv_v,
-        lambertians,
-        lambertian_texture_indices,
-        texture_descs,
-        texture_pixels,
-        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
-    )
+    comptime assert kind == .LAMBERTIAN or kind == .COATED_DIFFUSE
+    var albedo: Color
+    var coated = _GpuCoatedDiffuseParameters()
+    comptime if kind == .LAMBERTIAN:
+        albedo = _sample_gpu_lambertian(
+            surface_value,
+            uv_u,
+            uv_v,
+            materials,
+            texture_indices,
+            texture_descs,
+            texture_pixels,
+            sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
+        )
+    else:
+        var material_idx = Int(SurfaceId.index_from_raw(surface_value))
+        coated = _sample_gpu_coated_parameters(
+            materials,
+            material_idx,
+            uv_u,
+            uv_v,
+            texture_indices,
+            texture_descs,
+            texture_pixels,
+            sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
+        )
+        albedo = _sample_gpu_coated_albedo(
+            surface_value,
+            uv_u,
+            uv_v,
+            materials,
+            texture_indices,
+            texture_descs,
+            texture_pixels,
+            sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
+        )
     var rng = path_stage_rng(
         sampling, path.path_id, wavefront_rng_stage(bounce)
     )
-    var draws = draw_bsdf_samples[.LAMBERTIAN, 1](
+    var draws = draw_bsdf_samples[kind, 1](
         ray_direction,
         normal,
         SIMD[.float32, 1](1),
@@ -259,92 +286,29 @@ def _shade_lambertian_inline[
         SIMD[.bool, 1](True),
         rng,
     )
-    var sampled = _sample_material[.LAMBERTIAN, 1](
-        ray_direction,
-        normal,
-        albedo,
-        1.0,
-        True,
-        draws.u,
-        draws.v,
-    )
-    _continue_gpu_path[integrator](
-        path,
-        hit_t,
-        sampled,
-        dst_path_ids,
-        dst_path_fields,
-        counters,
-        capacity,
-        sampling,
-        bounce,
-    )
-
-
-def _shade_coated_diffuse_inline[
-    integrator: Integrator,
-](
-    path: DeviceWavePath,
-    ray_direction: Vec3f32[.WORLD],
-    normal: Vec3f32[.WORLD],
-    uv_u: Float32,
-    uv_v: Float32,
-    hit_t: Float32,
-    surface_value: UInt32,
-    coated_diffuses: ImmPointer[Float32, _],
-    coated_diffuse_texture_indices: ImmPointer[UInt32, _],
-    texture_descs: ImmPointer[UInt32, _],
-    texture_pixels: ImmPointer[Float32, _],
-    dst_path_ids: MutPointer[UInt32, _],
-    dst_path_fields: MutPointer[Float32, _],
-    counters: MutPointer[UInt32, _],
-    capacity: Int,
-    sampling: SamplingConfig,
-    bounce: UInt32,
-):
-    var material_idx = Int(SurfaceId.index_from_raw(surface_value))
-    var coated = _sample_gpu_coated_parameters(
-        coated_diffuses,
-        material_idx,
-        uv_u,
-        uv_v,
-        coated_diffuse_texture_indices,
-        texture_descs,
-        texture_pixels,
-        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
-    )
-    var albedo = _sample_gpu_coated_albedo(
-        surface_value,
-        uv_u,
-        uv_v,
-        coated_diffuses,
-        coated_diffuse_texture_indices,
-        texture_descs,
-        texture_pixels,
-        sampling.textures.footprint(path.path_id, SIMD[.bool, 1](True)),
-    )
-    var rng = path_stage_rng(
-        sampling, path.path_id, wavefront_rng_stage(bounce)
-    )
-    var draws = draw_bsdf_samples[.COATED_DIFFUSE, 1](
-        ray_direction,
-        normal,
-        SIMD[.float32, 1](1),
-        SIMD[.float32, 1](0),
-        SIMD[.bool, 1](True),
-        rng,
-    )
-    var sampled = _sample_coated_diffuse(
-        ray_direction,
-        normal,
-        albedo,
-        coated,
-        draws.u,
-        draws.v,
-        estimator_seed=path_stage_seed(
-            sampling, path.path_id, wavefront_rng_stage(bounce)
-        ),
-    )
+    var sampled: BsdfSample[1]
+    comptime if kind == .LAMBERTIAN:
+        sampled = _sample_material[.LAMBERTIAN, 1](
+            ray_direction,
+            normal,
+            albedo,
+            1.0,
+            True,
+            draws.u,
+            draws.v,
+        )
+    else:
+        sampled = _sample_coated_diffuse(
+            ray_direction,
+            normal,
+            albedo,
+            coated,
+            draws.u,
+            draws.v,
+            estimator_seed=path_stage_seed(
+                sampling, path.path_id, wavefront_rng_stage(bounce)
+            ),
+        )
     _continue_gpu_path[integrator](
         path,
         hit_t,
@@ -447,7 +411,7 @@ def _route_surface_hit[
             return
 
         case .LAMBERTIAN:
-            _shade_lambertian_inline[integrator](
+            _shade_diffuse_inline[.LAMBERTIAN, integrator](
                 path,
                 ray_direction,
                 normal,

@@ -149,7 +149,7 @@ def store_gpu_rt_shadow[
         shadow_tile[(WaveShadowFloatAbi.B, idx)] = work.b
 
 
-struct GpuWavePathQueue:
+struct _GpuWaveRayQueue[planes: Int]:
     var capacity: Int
     var path_ids: DeviceBuffer[.uint32]
     var fields: DeviceBuffer[.float32]
@@ -157,10 +157,18 @@ struct GpuWavePathQueue:
     def __init__(out self, mut ctx: DeviceContext, capacity: Int) raises:
         debug_assert["safe", _use_compiler_assume=True](capacity > 0)
         self.capacity = capacity
-        self.path_ids = ctx.enqueue_create_buffer[.uint32](capacity)
-        self.fields = ctx.enqueue_create_buffer[.float32](
-            capacity * WavePathFloatAbi.PLANES
+        var stride = ceildiv(capacity, 64) * 64
+        var storage = ctx.enqueue_create_buffer[.float32](
+            stride + capacity * Self.planes
         )
+        self.path_ids = storage.create_sub_buffer[.uint32](0, capacity)
+        self.fields = storage.create_sub_buffer[.float32](
+            stride, capacity * Self.planes
+        )
+
+
+comptime GpuWavePathQueue = _GpuWaveRayQueue[WavePathFloatAbi.PLANES]
+comptime GpuWaveShadowQueue = _GpuWaveRayQueue[WaveShadowFloatAbi.PLANES]
 
 
 struct GpuWaveShadeQueue:
@@ -172,24 +180,16 @@ struct GpuWaveShadeQueue:
     def __init__(out self, mut ctx: DeviceContext, capacity: Int) raises:
         debug_assert["safe", _use_compiler_assume=True](capacity > 0)
         self.capacity = capacity
-        self.path_refs = ctx.enqueue_create_buffer[.uint32](capacity)
-        self.surface_values = ctx.enqueue_create_buffer[.uint32](capacity)
-        self.fields = ctx.enqueue_create_buffer[.float32](
-            capacity * GPU_SHADE_PLANES
+        var stride = ceildiv(capacity, 64) * 64
+        var storage = ctx.enqueue_create_buffer[.float32](
+            2 * stride + capacity * GPU_SHADE_PLANES
         )
-
-
-struct GpuWaveShadowQueue:
-    var capacity: Int
-    var path_ids: DeviceBuffer[.uint32]
-    var fields: DeviceBuffer[.float32]
-
-    def __init__(out self, mut ctx: DeviceContext, capacity: Int) raises:
-        debug_assert["safe", _use_compiler_assume=True](capacity > 0)
-        self.capacity = capacity
-        self.path_ids = ctx.enqueue_create_buffer[.uint32](capacity)
-        self.fields = ctx.enqueue_create_buffer[.float32](
-            capacity * WaveShadowFloatAbi.PLANES
+        self.path_refs = storage.create_sub_buffer[.uint32](0, capacity)
+        self.surface_values = storage.create_sub_buffer[.uint32](
+            stride, capacity
+        )
+        self.fields = storage.create_sub_buffer[.float32](
+            2 * stride, capacity * GPU_SHADE_PLANES
         )
 
 

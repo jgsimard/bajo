@@ -496,7 +496,7 @@ def _check_piecewise_packets[width: SIMDLength]() raises:
             SampledSpectrum[width](1),
         )
         var actual = table.sample(ids, wavelengths, fallback)
-        comptime for channel in range(4):
+        for channel in range(4):
             for lane in range(Int(width)):
                 var expected = fallback[lane]
                 if ids[lane] < UInt32(len(curves)):
@@ -626,7 +626,7 @@ def _check_rgb_lookup_packets[
                     wavelengths.get(lane),
                     UInt32(kind),
                 )
-                comptime for channel in range(4):
+                for channel in range(4):
                     assert_almost_equal(
                         actual[channel][lane], scalar[channel], atol=2e-6
                     )
@@ -723,7 +723,7 @@ def _sensor_table_digest[
 ](values: Array[Color, count], initial: UInt64) -> UInt64:
     var digest = initial
     for color in values:
-        comptime for axis in range(3):
+        for axis in range(3):
             digest = (digest ^ UInt64(bitcast[.uint32](color[axis]))) * UInt64(
                 1099511628211
             )

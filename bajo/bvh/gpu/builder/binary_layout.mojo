@@ -318,11 +318,14 @@ struct GpuBinaryBuildWorkspace:
         self.internal_capacity = internal_segments.item_count()
         self.segments = segments.copy()
         self.segment_offsets = upload_list(ctx, self.segments.offsets)
-        self.bounds_scratch_a = ctx.enqueue_create_buffer[.float32](
+        var count = (
             max(partial_segments.item_count(), 1) * REDUCED_BOUNDS_STRIDE
         )
-        self.bounds_scratch_b = ctx.enqueue_create_buffer[.float32](
-            max(partial_segments.item_count(), 1) * REDUCED_BOUNDS_STRIDE
+        var stride = ceildiv(count, 64) * 64
+        var bounds = ctx.enqueue_create_buffer[.float32](stride + count)
+        self.bounds_scratch_a = bounds.create_sub_buffer[.float32](0, count)
+        self.bounds_scratch_b = bounds.create_sub_buffer[.float32](
+            stride, count
         )
         self.sort = {}
         self.sort32 = {}

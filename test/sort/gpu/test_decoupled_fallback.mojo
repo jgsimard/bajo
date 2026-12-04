@@ -75,37 +75,39 @@ def test_full_width_pairs_stability_tails_and_workspace_reuse() raises:
 
 def test_keys_only_and_allocating_pairs_agree() raises:
     with DeviceContext() as ctx:
-        var size = 20003
-        var keys = ctx.enqueue_create_buffer[.uint64](size)
-        var pairs = ctx.enqueue_create_buffer[.uint64](size)
-        var ids = ctx.enqueue_create_buffer[.uint32](size)
-        with keys.map_to_host() as k, pairs.map_to_host() as p, ids.map_to_host() as v:
-            for i in range(size):
-                k[i] = _full_width_key(UInt32(i))
-                p[i] = k[i]
-                v[i] = UInt32(i)
-        var workspace = DecoupledFallbackWorkspace[
-            .uint64, .uint64, BLOCK_SIZE=512, KEYS_PER_THREAD=9
-        ](ctx, size)
-        decoupled_fallback_radix_sort_keys[
-            .uint64,
-            BINNING_TPB=512,
-            KEYS_PER_THREAD=9,
-            G_HIST_TPB=64,
-            G_HIST_ITEMS_PER_THREAD=64,
-            VEC_WIDTH=2,
-        ](ctx, workspace, keys, size)
-        decoupled_fallback_radix_sort_pairs[
-            BLOCK_SIZE=256,
-            KEYS_PER_THREAD=7,
-            G_HIST_TPB=256,
-            G_HIST_ITEMS_PER_THREAD=32,
-            VEC_WIDTH=8,
-        ](ctx, pairs, ids, size)
-        ctx.synchronize()
-        with keys.map_to_host() as k, pairs.map_to_host() as p:
-            for i in range(size):
-                assert_equal(k[i], p[i])
+        comptime for dtype in [DType.uint32, DType.uint64]:
+            var size = 20003
+            var keys = ctx.enqueue_create_buffer[dtype](size)
+            var pairs = ctx.enqueue_create_buffer[dtype](size)
+            var ids = ctx.enqueue_create_buffer[.uint32](size)
+            with keys.map_to_host() as k, pairs.map_to_host() as p, ids.map_to_host() as v:
+                for i in range(size):
+                    k[i] = Scalar[dtype](_full_width_key(UInt32(i)))
+                    p[i] = k[i]
+                    v[i] = UInt32(i)
+            var workspace = DecoupledFallbackWorkspace[
+                dtype, dtype, BLOCK_SIZE=512, KEYS_PER_THREAD=9
+            ](ctx, size, with_values=False)
+            assert_equal(len(workspace.vals_alternate), 0)
+            decoupled_fallback_radix_sort_keys[
+                dtype,
+                BINNING_TPB=512,
+                KEYS_PER_THREAD=9,
+                G_HIST_TPB=64,
+                G_HIST_ITEMS_PER_THREAD=64,
+                VEC_WIDTH=2,
+            ](ctx, workspace, keys, size)
+            decoupled_fallback_radix_sort_pairs[
+                BLOCK_SIZE=256,
+                KEYS_PER_THREAD=7,
+                G_HIST_TPB=256,
+                G_HIST_ITEMS_PER_THREAD=32,
+                VEC_WIDTH=8,
+            ](ctx, pairs, ids, size)
+            ctx.synchronize()
+            with keys.map_to_host() as k, pairs.map_to_host() as p:
+                for i in range(size):
+                    assert_equal(k[i], p[i])
 
 
 def test_custom_histogram_configuration_pairs_and_workspace_reuse() raises:

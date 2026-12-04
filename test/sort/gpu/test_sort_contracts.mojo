@@ -88,10 +88,8 @@ def _reject_onesweep_workspace[
 ) raises:
     var workspace = OneSweepWorkspace[
         .uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=15
-    ](ctx, 1 if damage == 0 else 32)
-    comptime if damage == 1:
-        workspace.vals_alternate = ctx.enqueue_create_buffer[.uint32](0)
-    elif damage == 2:
+    ](ctx, 1 if damage == 0 else 32, with_values=damage != 1)
+    comptime if damage == 2:
         workspace.global_hist = ctx.enqueue_create_buffer[.uint32](0)
     elif damage == 3:
         workspace.pass_hist = ctx.enqueue_create_buffer[.uint32](0)
@@ -142,10 +140,8 @@ def _reject_fallback_workspace[
 ) raises:
     var workspace = DecoupledFallbackWorkspace[
         .uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=15
-    ](ctx, 1 if damage == 0 else 32)
-    comptime if damage == 1:
-        workspace.vals_alternate = ctx.enqueue_create_buffer[.uint32](0)
-    elif damage == 2:
+    ](ctx, 1 if damage == 0 else 32, with_values=damage != 1)
+    comptime if damage == 2:
         workspace.global_hist = ctx.enqueue_create_buffer[.uint32](0)
     elif damage == 3:
         workspace.pass_hist = ctx.enqueue_create_buffer[.uint32](0)

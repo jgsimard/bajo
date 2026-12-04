@@ -27,7 +27,7 @@ from bajo.rt.gpu.material_layout import GpuCoatedDiffuseLayout
 from bajo.rt.gpu.lighting import _sample_direct_light_candidate
 from bajo.rt.gpu.path_shading import (
     _append_direct_light_shadow,
-    _shade_coated_diffuse_inline,
+    _shade_diffuse_inline,
     GPU_RT_SHADE_BLOCK_SIZE,
 )
 from bajo.rt.gpu.queue_order import (
@@ -140,7 +140,7 @@ def _gpu_rt_coated_shade_shared_kernel[
                     direct, path, ray.at(work.t), scene, queues
                 )
             comptime if continuation:
-                _shade_coated_diffuse_inline[integrator](
+                _shade_diffuse_inline[.COATED_DIFFUSE, integrator](
                     path,
                     ray.d,
                     normal,

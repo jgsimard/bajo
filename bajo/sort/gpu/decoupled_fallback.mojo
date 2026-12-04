@@ -383,7 +383,9 @@ struct DecoupledFallbackWorkspace[
     var pass_hist: DeviceBuffer[.uint32]
     var index: DeviceBuffer[.uint32]
 
-    def __init__(out self, ctx: DeviceContext, size: Int) raises:
+    def __init__(
+        out self, ctx: DeviceContext, size: Int, with_values: Bool = True
+    ) raises:
         comptime assert (
             Self.keys_dtype == DType.uint32 or Self.keys_dtype == DType.uint64
         )
@@ -402,7 +404,9 @@ struct DecoupledFallbackWorkspace[
         var hist_blocks = binning_blocks + 1
 
         self.keys_alternate = ctx.enqueue_create_buffer[Self.keys_dtype](size)
-        self.vals_alternate = ctx.enqueue_create_buffer[Self.vals_dtype](size)
+        self.vals_alternate = ctx.enqueue_create_buffer[Self.vals_dtype](
+            size if with_values else 0
+        )
         var global_size = RADIX * NUM_PASSES
         var pass_size = hist_blocks * global_size * 2
         var hist = ctx.enqueue_create_buffer[.uint32](

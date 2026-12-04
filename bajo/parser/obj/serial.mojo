@@ -1,9 +1,7 @@
 from .lines import _ObjLines
 from .types import ObjGroup, ObjMaterial, ObjMesh
 from .mtl import _read_mtl_file
-from .primitives import _is_ws_or_line_cut
-from .constants import *
-from .cursor import ObjIndexLimit, ObjLineCursor
+from .cursor import ObjIndexLimit, ObjLineCursor, _record_kind, _next_corner
 from bajo.parser.asset_loader import AssetLoader
 
 
@@ -93,82 +91,43 @@ def _push_color(mut mesh: ObjMesh, r: Float32, g: Float32, b: Float32):
     mesh.colors.extend([r, g, b])
 
 
-@inline(.always)
-def _word_ends_here(bytes: ImmSpan[UInt8, _], p: Int) -> Bool:
-    if p >= len(bytes):
-        return True
-    return _is_ws_or_line_cut(bytes.unsafe_get(p))
+def _parse_coordinates[
+    count: Int
+](
+    mut values: List[Float32], mut cur: ObjLineCursor, label: StringSpan
+) raises -> Bool:
+    var coordinates = Array[Float32, count](fill=0)
+    comptime for lane in range(count):
+        if not cur.has_next():
+            return False
+        coordinates[lane] = cur._next_f32_at_pos()
+    values.extend(coordinates)
+    if len(values) // count - 1 > _MAX_OBJ_INDEX:
+        raise Error(
+            "OBJ " + String(label) + " count exceeds the supported index range"
+        )
+    return True
 
 
 def _parse_v_cursor(mut mesh: ObjMesh, mut cur: ObjLineCursor) raises:
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var x = cur._next_f32_at_pos()
-
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var y = cur._next_f32_at_pos()
-
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var z = cur._next_f32_at_pos()
-
-    mesh.positions.append(x)
-    mesh.positions.append(y)
-    mesh.positions.append(z)
-    if mesh.position_count(include_dummy=False) > _MAX_OBJ_INDEX:
-        raise Error("OBJ position count exceeds the supported index range")
-
-    cur.skip_ws()
-    if cur.pos < len(cur.bytes):
+    if (
+        _parse_coordinates[3](mesh.positions, cur, "position")
+        and cur.has_next()
+    ):
         var r = cur._next_f32_at_pos()
-        cur.skip_ws()
-        if cur.pos < len(cur.bytes):
+        if cur.has_next():
             var g = cur._next_f32_at_pos()
-            cur.skip_ws()
-            if cur.pos < len(cur.bytes):
+            if cur.has_next():
                 var b = cur._next_f32_at_pos()
                 _push_color(mesh, r, g, b)
 
 
 def _parse_vt_cursor(mut mesh: ObjMesh, mut cur: ObjLineCursor) raises:
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var u = cur._next_f32_at_pos()
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var v = cur._next_f32_at_pos()
-    mesh.texcoords.append(u)
-    mesh.texcoords.append(v)
-    if mesh.texcoord_count(include_dummy=False) > _MAX_OBJ_INDEX:
-        raise Error(
-            "OBJ texture coordinate count exceeds the supported index range"
-        )
+    _ = _parse_coordinates[2](mesh.texcoords, cur, "texture coordinate")
 
 
 def _parse_vn_cursor(mut mesh: ObjMesh, mut cur: ObjLineCursor) raises:
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var x = cur._next_f32_at_pos()
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var y = cur._next_f32_at_pos()
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return
-    var z = cur._next_f32_at_pos()
-    mesh.normals.append(x)
-    mesh.normals.append(y)
-    mesh.normals.append(z)
-    if mesh.normal_count(include_dummy=False) > _MAX_OBJ_INDEX:
-        raise Error("OBJ normal count exceeds the supported index range")
+    _ = _parse_coordinates[3](mesh.normals, cur, "normal")
 
 
 def _finish_face_parse(
@@ -178,16 +137,10 @@ def _finish_face_parse(
     count: Int,
     is_line: Bool,
 ):
-    if not is_line:
-        if count >= 3:
-            state.push_element_meta(mesh, count, is_line=False)
-        else:
-            mesh.indices.shrink(index_start)
+    if count >= (2 if is_line else 3):
+        state.push_element_meta(mesh, count, is_line)
     else:
-        if count >= 2:
-            state.push_element_meta(mesh, count, is_line=True)
-        else:
-            mesh.indices.shrink(index_start)
+        mesh.indices.shrink(index_start)
 
 
 def _parse_face_cursor(
@@ -216,49 +169,17 @@ def _parse_face_cursor(
     mesh.indices.append(first.idx)
     count += 1
 
-    match shape:
-        case 1:
-            while True:
-                cur.skip_ws()
-                if cur.pos >= len(cur.bytes):
-                    break
+    comptime for corner_shape in range(1, 5):
+        if shape == corner_shape:
+            while cur.has_next():
                 mesh.indices.append(
-                    cur.next_index_p_only_at_token(position_limit)
-                )
-                count += 1
-        case 2:
-            while True:
-                cur.skip_ws()
-                if cur.pos >= len(cur.bytes):
-                    break
-                mesh.indices.append(
-                    cur.next_index_p_t_at_token(position_limit, texcoord_limit)
-                )
-                count += 1
-        case 3:
-            while True:
-                cur.skip_ws()
-                if cur.pos >= len(cur.bytes):
-                    break
-                mesh.indices.append(
-                    cur.next_index_p_n_at_token(position_limit, normal_limit)
-                )
-                count += 1
-        case _:
-            while True:
-                cur.skip_ws()
-                if cur.pos >= len(cur.bytes):
-                    break
-                mesh.indices.append(
-                    cur.next_index_p_t_n_at_token(
-                        position_limit,
-                        texcoord_limit,
-                        normal_limit,
+                    _next_corner[corner_shape](
+                        cur, position_limit, texcoord_limit, normal_limit
                     )
                 )
                 count += 1
-
-    _finish_face_parse(mesh, state, index_start, count, is_line)
+            _finish_face_parse(mesh, state, index_start, count, is_line)
+            return
 
 
 def _parse_obj_serial[
@@ -284,59 +205,30 @@ def _parse_obj_serial[
             var line_end = lines.next_end()
 
             var cur = ObjLineCursor(bytes[line_start:line_end])
-            cur.skip_ws()
-            if cur.pos < len(cur.bytes):
-                var p = cur.pos
-                var c0 = cur.bytes.unsafe_get(p)
-                if c0 == CHAR_v:
-                    if _word_ends_here(cur.bytes, p + 1):
-                        cur.pos = p + 1
-                        _parse_v_cursor(mesh, cur)
-                    elif (
-                        p + 1 < len(cur.bytes)
-                        and cur.bytes.unsafe_get(p + 1) == CHAR_t
-                    ):
-                        if _word_ends_here(cur.bytes, p + 2):
-                            cur.pos = p + 2
-                            _parse_vt_cursor(mesh, cur)
-                    elif (
-                        p + 1 < len(cur.bytes)
-                        and cur.bytes.unsafe_get(p + 1) == CHAR_n
-                    ):
-                        if _word_ends_here(cur.bytes, p + 2):
-                            cur.pos = p + 2
-                            _parse_vn_cursor(mesh, cur)
-                elif c0 == CHAR_f and _word_ends_here(cur.bytes, p + 1):
-                    cur.pos = p + 1
-                    _parse_face_cursor(mesh, state, cur, is_line=False)
-                elif c0 == CHAR_l and _word_ends_here(cur.bytes, p + 1):
-                    cur.pos = p + 1
-                    _parse_face_cursor(mesh, state, cur, is_line=True)
-                elif c0 == CHAR_g and _word_ends_here(cur.bytes, p + 1):
-                    cur.pos = p + 1
-                    state.begin_group(mesh, cur.joined_rest_of_line())
-                elif c0 == CHAR_o and _word_ends_here(cur.bytes, p + 1):
-                    cur.pos = p + 1
+            var kind = _record_kind(cur)
+            match kind:
+                case 1:
+                    _parse_v_cursor(mesh, cur)
+                case 2:
+                    _parse_vt_cursor(mesh, cur)
+                case 3:
+                    _parse_vn_cursor(mesh, cur)
+                case 4 | 5:
+                    _parse_face_cursor(mesh, state, cur, is_line=kind == 5)
+                case 6:
                     state.begin_object(mesh, cur.joined_rest_of_line())
-                else:
-                    var tag_start = p
-                    var tag_end = p
-                    while tag_end < len(cur.bytes) and not _is_ws_or_line_cut(
-                        cur.bytes.unsafe_get(tag_end)
-                    ):
-                        tag_end += 1
-                    var tag = StringSpan(
-                        unsafe_from_utf8=cur.bytes[tag_start:tag_end]
-                    )
-                    cur.pos = tag_end
-                    if tag == "usemtl":
-                        var name = cur.joined_rest_of_line()
-                        if name.byte_length() > 0:
-                            state.ensure_material(mesh, name, fallback=True)
-                    elif tag == "mtllib":
-                        var mtl_name = cur.joined_rest_of_line()
-                        if mtl_name.byte_length() > 0:
-                            _read_mtl_file(mesh, path, mtl_name, loader)
+                case 7:
+                    state.begin_group(mesh, cur.joined_rest_of_line())
+                case 8:
+                    var name = cur.joined_rest_of_line()
+                    if name.byte_length() > 0:
+                        state.ensure_material(mesh, name, fallback=True)
+                case 9:
+                    var name = cur.joined_rest_of_line()
+                    if name.byte_length() > 0:
+                        _read_mtl_file(mesh, path, name, loader)
+                case _:
+                    pass
             line_start = line_end + 1
     except error:
         state^.abort()

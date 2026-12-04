@@ -12,7 +12,7 @@ from bajo.parser.checksum import crc32
 from bajo.parser.deflate import inflate_zlib
 from bajo.parser.png.filters import _unfilter_rgb
 from bajo.core.image import ImageTexture
-from bajo.parser.png.data import parse_data_png
+from bajo.parser.png.data import parse_data_png, _u32 as _png_u32
 
 
 from bajo.core.color import (
@@ -24,16 +24,6 @@ from bajo.core.image import (
     SRGB_CHANNELS_PER_TASK as _SRGB_CHANNELS_PER_TASK,
     linearize_srgb_u8 as _linearize_srgb_u8,
 )
-
-
-@inline(.always)
-def _png_u32(bytes: ImmSpan[UInt8, _], offset: Int) -> UInt32:
-    return (
-        (UInt32(bytes[offset]) << 24)
-        | (UInt32(bytes[offset + 1]) << 16)
-        | (UInt32(bytes[offset + 2]) << 8)
-        | UInt32(bytes[offset + 3])
-    )
 
 
 def _linearize_png_rows(

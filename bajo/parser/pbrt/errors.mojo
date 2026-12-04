@@ -14,6 +14,28 @@ struct PbrtSource(Copyable):
     var line: Int
     var directive: String
 
+    def invalid_input(self, message: Some[Writable]) -> PbrtError:
+        return PbrtError(
+            .invalid_input,
+            String(message),
+            self.path,
+            self.line,
+            self.directive,
+            "",
+        )
+
+    def unsupported(
+        self, message: Some[Writable], parameter: String = ""
+    ) -> PbrtError:
+        return PbrtError(
+            .unsupported_feature,
+            String(message),
+            self.path,
+            self.line,
+            self.directive,
+            parameter,
+        )
+
 
 @fieldwise_init
 struct PbrtError(Copyable, Writable):
@@ -33,27 +55,13 @@ struct PbrtError(Copyable, Writable):
 
     @staticmethod
     def invalid_input(message: Some[Writable], *, source: PbrtSource) -> Self:
-        return Self(
-            .invalid_input,
-            String(message),
-            source.path,
-            source.line,
-            source.directive,
-            "",
-        )
+        return source.invalid_input(message)
 
     @staticmethod
     def unsupported(
         message: Some[Writable], parameter: String = "", *, source: PbrtSource
     ) -> Self:
-        return Self(
-            .unsupported_feature,
-            String(message),
-            source.path,
-            source.line,
-            source.directive,
-            parameter,
-        )
+        return source.unsupported(message, parameter)
 
     def write_to(self, mut writer: Some[Writer]):
         if self.directive:

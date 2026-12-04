@@ -5,7 +5,7 @@ from std.bit import byte_swap
 from std.memory import bitcast
 from max.algorithm import parallelize
 from std.math import ceildiv, iota
-from std.sys import Endian, num_logical_cores, simd_width_of
+from std.sys import size_of, Endian, num_logical_cores, simd_width_of
 from std.utils.numerics import isfinite
 
 from bajo.parser.mmap import MMap
@@ -34,35 +34,18 @@ struct _Cursor[origin: ImmOrigin]:
         if count < 0 or self.pos > len(self.bytes) - count:
             raise Error("truncated OpenEXR file")
 
-    def read_u8(mut self) raises -> UInt8:
-        self.require(1)
-        var value = self.bytes[self.pos]
-        self.pos += 1
-        return value
-
-    def read_u32(mut self) raises -> UInt32:
-        self.require(4)
-        var value = UInt32(self.bytes[self.pos])
-        value |= UInt32(self.bytes[self.pos + 1]) << UInt32(8)
-        value |= UInt32(self.bytes[self.pos + 2]) << UInt32(16)
-        value |= UInt32(self.bytes[self.pos + 3]) << UInt32(24)
-        self.pos += 4
-        return value
-
-    def read_i32(mut self) raises -> Int32:
-        return bitcast[.int32](self.read_u32())
-
-    def read_u64(mut self) raises -> UInt64:
-        self.require(8)
+    def read[dtype: DType](mut self) raises -> Scalar[dtype]:
+        comptime count = size_of[Scalar[dtype]]()
+        self.require(count)
         var value = (
             self.bytes.unsafe_ptr()
             .unsafe_offset(self.pos)
-            .unsafe_bitcast[UInt64]()
+            .unsafe_bitcast[Scalar[dtype]]()
             .unsafe_load[alignment=1]()
         )
         comptime if Endian.native() == .big:
             value = byte_swap(value)
-        self.pos += 8
+        self.pos += count
         return value
 
     def read_string(mut self) raises -> StringSpan[Self.origin]:
@@ -137,17 +120,17 @@ def _parse_channels(mut header: _Header, payload: ImmSpan[UInt8, _]) raises:
             if cursor.pos != len(payload):
                 raise Error("unexpected data after OpenEXR channel list")
             return
-        var pixel_type = cursor.read_i32()
+        var pixel_type = cursor.read[.int32]()
         if (
             pixel_type != _UINT_PIXEL
             and pixel_type != _HALF_PIXEL
             and pixel_type != _FLOAT_PIXEL
         ):
             raise Error("unsupported OpenEXR channel pixel type")
-        _ = cursor.read_u8()  # pLinear
+        _ = cursor.read[.uint8]()  # pLinear
         cursor.skip(3)  # reserved
-        var x_sampling = cursor.read_i32()
-        var y_sampling = cursor.read_i32()
+        var x_sampling = cursor.read[.int32]()
+        var y_sampling = cursor.read[.int32]()
         if x_sampling != 1 or y_sampling != 1:
             raise Error("subsampled OpenEXR channels are not supported")
         var byte_width = 2 if pixel_type == _HALF_PIXEL else 4
@@ -168,9 +151,9 @@ def _parse_channels(mut header: _Header, payload: ImmSpan[UInt8, _]) raises:
 
 def _parse_header(bytes: ImmSpan[UInt8, _]) raises -> _Header:
     var cursor = _Cursor(bytes)
-    if cursor.read_u32() != _EXR_MAGIC:
+    if cursor.read[.uint32]() != _EXR_MAGIC:
         raise Error("invalid OpenEXR magic number")
-    var version = cursor.read_u32()
+    var version = cursor.read[.uint32]()
     if (version & UInt32(0xFF)) != UInt32(2):
         raise Error("only OpenEXR version 2 files are supported")
     if (version & UInt32(0xFFFFFF00)) != 0:
@@ -185,7 +168,7 @@ def _parse_header(bytes: ImmSpan[UInt8, _]) raises -> _Header:
             header.data_offset = cursor.pos
             break
         var attribute_type = cursor.read_string()
-        var size = Int(cursor.read_u32())
+        var size = Int(cursor.read[.uint32]())
         cursor.require(size)
         var payload = bytes[cursor.pos : cursor.pos + size]
         match name:
@@ -201,10 +184,10 @@ def _parse_header(bytes: ImmSpan[UInt8, _]) raises -> _Header:
                 if attribute_type != StringSpan("box2i") or size != 16:
                     raise Error("invalid OpenEXR dataWindow attribute")
                 var window = _Cursor(payload)
-                header.min_x = Int(window.read_i32())
-                header.min_y = Int(window.read_i32())
-                header.max_x = Int(window.read_i32())
-                header.max_y = Int(window.read_i32())
+                header.min_x = Int(window.read[.int32]())
+                header.min_y = Int(window.read[.int32]())
+                header.max_x = Int(window.read[.int32]())
+                header.max_y = Int(window.read[.int32]())
             case _:
                 pass
         cursor.skip(size)
@@ -298,29 +281,6 @@ def _half_to_float(bits: UInt16) -> Float32:
     return bitcast[.float16](bits).cast[.float32]()
 
 
-def _read_channel_value(
-    bytes: ImmSpan[UInt8, _], mut offset: Int, pixel_type: Int32
-) raises -> Float32:
-    if pixel_type == _HALF_PIXEL:
-        if offset > len(bytes) - 2:
-            raise Error("truncated OpenEXR channel data")
-        var bits = UInt16(bytes[offset]) | (
-            UInt16(bytes[offset + 1]) << UInt16(8)
-        )
-        offset += 2
-        return _half_to_float(bits)
-    if offset > len(bytes) - 4:
-        raise Error("truncated OpenEXR channel data")
-    var bits = UInt32(bytes[offset])
-    bits |= UInt32(bytes[offset + 1]) << UInt32(8)
-    bits |= UInt32(bytes[offset + 2]) << UInt32(16)
-    bits |= UInt32(bytes[offset + 3]) << UInt32(24)
-    offset += 4
-    if pixel_type == _UINT_PIXEL:
-        return Float32(bits)
-    return bitcast[.float32](bits)
-
-
 def _decode_chunk(
     mut pixels: List[Float32],
     header: _Header,
@@ -339,23 +299,13 @@ def _decode_chunk(
     if len(chunk) != bytes_per_line * line_count:
         raise Error("unexpected OpenEXR scanline chunk size")
 
-    var channel_offset = 0
-    for line in range(line_count):
-        var pixel_y = chunk_y + line - header.min_y
-        for channel in header.channels:
-            var output_channel = channel.output_channel
-            for x in range(width):
-                var value = _read_channel_value(
-                    chunk, channel_offset, channel.pixel_type
-                )
-                if output_channel != _OutputChannel.IGNORE:
-                    if not isfinite(value):
-                        raise Error(
-                            "OpenEXR environment contains a non-finite value"
-                        )
-                    pixels[
-                        3 * (pixel_y * width + x) + Int(output_channel)
-                    ] = value
+    var begin = 3 * width * (chunk_y - header.min_y)
+    _decode_scanlines(
+        pixels[begin : begin + 3 * width * line_count],
+        header,
+        chunk,
+        line_count,
+    )
 
 
 def _parse_exr_serial(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
@@ -376,27 +326,17 @@ def _parse_exr_serial(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
     var table = _Cursor(bytes)
     table.pos = header.data_offset
     table.require(8 * chunk_count)
-    var offsets = List[UInt64](
-        length=chunk_count,
-        fill_with=lambda (index: Int) -> UInt64: (
-            bytes.unsafe_ptr()
-            .unsafe_offset(header.data_offset + 8 * index)
-            .unsafe_bitcast[UInt64]()
-            .unsafe_load[alignment=1]()
-        ),
-    )
-
     var pixels = List[Float32](
         length=header.width() * header.height() * 3, fill=0.0
     )
-    for chunk_idx in range(chunk_count):
-        var chunk_offset = offsets[chunk_idx]
+    for _ in range(chunk_count):
+        var chunk_offset = table.read[.uint64]()
         if chunk_offset > UInt64(len(bytes) - 8):
             raise Error("OpenEXR chunk offset is out of range")
         var cursor = _Cursor(bytes)
         cursor.pos = Int(chunk_offset)
-        var chunk_y = Int(cursor.read_i32())
-        var packed_size = Int(cursor.read_u32())
+        var chunk_y = Int(cursor.read[.int32]())
+        var packed_size = Int(cursor.read[.uint32]())
         cursor.require(packed_size)
         var packed = bytes[cursor.pos : cursor.pos + packed_size]
 
@@ -440,13 +380,13 @@ def _plan_chunks(
     for channel in header.channels:
         bytes_per_line += header.width() * channel.byte_width
     for _ in range(count):
-        var offset = table.read_u64()
+        var offset = table.read[.uint64]()
         if len(bytes) < 8 or offset > UInt64(len(bytes) - 8):
             raise Error("OpenEXR chunk offset is out of range")
         var cursor = _Cursor(bytes)
         cursor.pos = Int(offset)
-        var y = Int(cursor.read_i32())
-        var size = Int(cursor.read_u32())
+        var y = Int(cursor.read[.int32]())
+        var size = Int(cursor.read[.uint32]())
         cursor.require(size)
         var row = y - header.min_y
         if row < 0 or row >= header.height():
@@ -482,17 +422,17 @@ def _decode_channel[
     width: Int,
 ) raises:
     comptime vector_width = simd_width_of[Float32]()
-    var vector_end = width - width % vector_width
     var pixels = TileTensor(output, row_major(Coord(width, Idx[3])))
-    comptime offsets = iota[.int32, vector_width]() * Int32(3)
-    for x in range(0, vector_end, vector_width):
-        var values: SIMD[.float32, vector_width]
+
+    @inline(.always)
+    def decode[lanes: Int](x: Int) raises {bytes, lane, mut pixels}:
+        var values: SIMD[.float32, lanes]
         comptime if pixel_type == 1:
             var bits = (
                 bytes.unsafe_ptr()
                 .unsafe_offset(2 * x)
                 .unsafe_bitcast[UInt16]()
-                .unsafe_load[width=vector_width, alignment=1]()
+                .unsafe_load[width=lanes, alignment=1]()
             )
             values = bitcast[.float16](bits).cast[.float32]()
         else:
@@ -500,7 +440,7 @@ def _decode_channel[
                 bytes.unsafe_ptr()
                 .unsafe_offset(4 * x)
                 .unsafe_bitcast[UInt32]()
-                .unsafe_load[width=vector_width, alignment=1]()
+                .unsafe_load[width=lanes, alignment=1]()
             )
             comptime if pixel_type == 0:
                 values = bits.cast[.float32]()
@@ -508,31 +448,14 @@ def _decode_channel[
                 values = bitcast[.float32](bits)
         if not isfinite(values).reduce_and():
             raise Error("OpenEXR environment contains a non-finite value")
+        comptime offsets = iota[.int32, lanes]() * Int32(3)
         pixels.ptr_at_offset(Coord(x, lane)).unsafe_scatter(offsets, values)
+
+    var vector_end = width - width % vector_width
+    for x in range(0, vector_end, vector_width):
+        decode[vector_width](x)
     for x in range(vector_end, width):
-        var value: Float32
-        comptime if pixel_type == 1:
-            var bits = (
-                bytes.unsafe_ptr()
-                .unsafe_offset(2 * x)
-                .unsafe_bitcast[UInt16]()
-                .unsafe_load[alignment=1]()
-            )
-            value = _half_to_float(bits)
-        else:
-            var bits = (
-                bytes.unsafe_ptr()
-                .unsafe_offset(4 * x)
-                .unsafe_bitcast[UInt32]()
-                .unsafe_load[alignment=1]()
-            )
-            comptime if pixel_type == 0:
-                value = Float32(bits)
-            else:
-                value = bitcast[.float32](bits)
-        if not isfinite(value):
-            raise Error("OpenEXR environment contains a non-finite value")
-        pixels[x, lane] = value
+        decode[1](x)
 
 
 def _decode_scanlines(

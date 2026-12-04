@@ -46,6 +46,13 @@ def _add_texture(
     return index
 
 
+@inline(.always)
+def _next_color(
+    mut cur: ObjLineCursor,
+) raises -> Tuple[Float32, Float32, Float32]:
+    return cur.next_f32(), cur.next_f32(), cur.next_f32()
+
+
 def _read_mtl_text(mut mesh: ObjMesh, base: String, text: String) raises:
     var current = ObjMaterial()
     var have_current = False
@@ -78,41 +85,17 @@ def _read_mtl_text(mut mesh: ObjMesh, base: String, text: String) raises:
         elif have_current:
             match tag:
                 case "Ka":
-                    current.Ka = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Ka = _next_color(cur)
                 case "Kd":
-                    current.Kd = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Kd = _next_color(cur)
                 case "Ks":
-                    current.Ks = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Ks = _next_color(cur)
                 case "Ke":
-                    current.Ke = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Ke = _next_color(cur)
                 case "Kt":
-                    current.Kt = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Kt = _next_color(cur)
                 case "Tf":
-                    current.Tf = (
-                        cur.next_f32(),
-                        cur.next_f32(),
-                        cur.next_f32(),
-                    )
+                    current.Tf = _next_color(cur)
                 case "Ns":
                     current.Ns = cur.next_f32()
                 case "Ni":

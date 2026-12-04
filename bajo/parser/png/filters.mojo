@@ -83,80 +83,8 @@ def _undo_predictive[
 
 
 @inline(.always)
-def _average_diagonal[
-    steady: Bool
-](
-    raw: MutSpan[UInt8, _],
-    first_row: Int,
-    width: Int,
-    diagonal: Int,
-    mut left: SIMD[.int16, 16],
-):
-    var stride = width * 3 + 1
-    var scanlines = TileTensor(raw, row_major(len(raw) // stride, stride))
-    var packed = SIMD[.uint32, 4](0)
-    var addresses = SIMD[.int, 4](0)
-    var active = SIMD[.bool, 4](fill=False)
-    comptime if steady:
-        # Four ordinary accesses are faster in the interior on the measured CPU.
-        comptime for row in range(4):
-            packed[row] = bitcast[.uint32, 1](
-                scanlines.load[width=4, alignment=1](
-                    Coord(first_row + row, 1 + (diagonal - row) * 3)
-                )
-            )
-    else:
-        var rows = iota[.int, 4]()
-        var x = SIMD[.int, 4](diagonal) - rows
-        active = x.ge(0) & x.lt(width)
-        # RGB words are unaligned: use byte addresses rather than word offsets.
-        var base = Int(raw.unsafe_ptr()) + first_row * stride + 1 + diagonal * 3
-        addresses = SIMD[.int, 4](base) + rows * (stride - 3)
-        packed = gather[alignment=1](addresses, active, SIMD[.uint32, 4](0))
-    var above = UInt32(0)
-    if steady or diagonal < width:
-        above = bitcast[.uint32, 1](
-            scanlines.load[width=4, alignment=1](
-                Coord(first_row - 1, 1 + diagonal * 3)
-            )
-        )
-    var top = bitcast[.uint8, 16](SIMD[.uint32, 4](above, 0, 0, 0)).cast[
-        .int16
-    ]()
-    # A diagonal makes both left and up available from the previous step.
-    # The four RGB pixels occupy independent four-lane groups (RGB + padding).
-    var up = left.shuffle[16, 17, 18, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11](
-        top
-    )
-    var value = bitcast[.uint8, 16](packed) + ((left + up) >> 1).cast[.uint8]()
-    left = value.cast[.int16]()
-    var output = (bitcast[.uint32, 4](value) & UInt32(0xFFFFFF)) | (
-        packed & UInt32(0xFF000000)
-    )
-    comptime if steady:
-        comptime for row in range(4):
-            scanlines.store[width=4, alignment=1](
-                Coord(first_row + row, 1 + (diagonal - row) * 3),
-                bitcast[.uint8, 4](output[row]),
-            )
-    else:
-        scatter[alignment=1](output, addresses, active)
-    _ = len(raw)
-
-
-def _undo_average_four(raw: MutSpan[UInt8, _], first_row: Int, width: Int):
-    var left = SIMD[.int16, 16](0)
-    for diagonal in range(3):
-        _average_diagonal[False](raw, first_row, width, diagonal, left)
-    for diagonal in range(3, width):
-        _average_diagonal[True](raw, first_row, width, diagonal, left)
-    for diagonal in range(width, width + 3):
-        _average_diagonal[False](raw, first_row, width, diagonal, left)
-
-
-@inline(.always)
-def _paeth_diagonal[
-    steady: Bool
+def _predictive_diagonal[
+    paeth: Bool, steady: Bool
 ](
     raw: MutSpan[UInt8, _],
     first_row: Int,
@@ -201,14 +129,18 @@ def _paeth_diagonal[
     var up = left.shuffle[16, 17, 18, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11](
         top
     )
-    var a = abs(up - upper_left)
-    var b = abs(left - upper_left)
-    var c = abs(left + up - 2 * upper_left)
-    var predictor = (a.le(b) & a.le(c)).select(
-        left, b.le(c).select(up, upper_left)
-    )
+    var predictor: SIMD[.int16, 16]
+    comptime if paeth:
+        var a = abs(up - upper_left)
+        var b = abs(left - upper_left)
+        var c = abs(left + up - 2 * upper_left)
+        predictor = (a.le(b) & a.le(c)).select(
+            left, b.le(c).select(up, upper_left)
+        )
+        upper_left = up
+    else:
+        predictor = (left + up) >> 1
     var value = bitcast[.uint8, 16](packed) + predictor.cast[.uint8]()
-    upper_left = up
     left = value.cast[.int16]()
     var output = (bitcast[.uint32, 4](value) & UInt32(0xFFFFFF)) | (
         packed & UInt32(0xFF000000)
@@ -224,17 +156,21 @@ def _paeth_diagonal[
     _ = len(raw)
 
 
-def _undo_paeth_four(raw: MutSpan[UInt8, _], first_row: Int, width: Int):
+def _undo_predictive_four[
+    paeth: Bool
+](raw: MutSpan[UInt8, _], first_row: Int, width: Int):
     var left = SIMD[.int16, 16](0)
     var upper_left = SIMD[.int16, 16](0)
     for diagonal in range(3):
-        _paeth_diagonal[False](
+        _predictive_diagonal[paeth, False](
             raw, first_row, width, diagonal, left, upper_left
         )
     for diagonal in range(3, width):
-        _paeth_diagonal[True](raw, first_row, width, diagonal, left, upper_left)
+        _predictive_diagonal[paeth, True](
+            raw, first_row, width, diagonal, left, upper_left
+        )
     for diagonal in range(width, width + 3):
-        _paeth_diagonal[False](
+        _predictive_diagonal[paeth, False](
             raw, first_row, width, diagonal, left, upper_left
         )
 
@@ -264,24 +200,22 @@ def _unfilter_rgb(mut raw: List[UInt8], width: Int, height: Int) raises:
     var y = 0
     while y < height:
         var offset = y * stride
-        if width >= 4 and y > 0 and y + 4 <= height:
+        var filter = raw[offset]
+        if (
+            width >= 4
+            and y > 0
+            and y + 4 <= height
+            and (filter == 3 or filter == 4)
+        ):
             if (
-                raw[offset] == 3
-                and raw[offset + stride] == 3
-                and raw[offset + 2 * stride] == 3
-                and raw[offset + 3 * stride] == 3
+                raw[offset + stride] == filter
+                and raw[offset + 2 * stride] == filter
+                and raw[offset + 3 * stride] == filter
             ):
-                _undo_average_four(raw, y, width)
-                y += 4
-                continue
-        if width >= 4 and y > 0 and y + 4 <= height:
-            if (
-                raw[offset] == 4
-                and raw[offset + stride] == 4
-                and raw[offset + 2 * stride] == 4
-                and raw[offset + 3 * stride] == 4
-            ):
-                _undo_paeth_four(raw, y, width)
+                if filter == 3:
+                    _undo_predictive_four[False](raw, y, width)
+                else:
+                    _undo_predictive_four[True](raw, y, width)
                 y += 4
                 continue
         var row = raw[offset + 1 : offset + stride]

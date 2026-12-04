@@ -30,8 +30,8 @@ def _sphere_scale(
         or sy == 0
         or sz == 0
     ):
-        raise PbrtError.invalid_input(
-            "PBRT sphere transform must be finite and invertible", source=source
+        raise source.invalid_input(
+            "PBRT sphere transform must be finite and invertible"
         )
     var tolerance = 1e-5 * max(sx, max(sy, sz))
     if (
@@ -41,9 +41,8 @@ def _sphere_scale(
         or abs(dot(x / sx, z / sz)) > 1e-5
         or abs(dot(y / sy, z / sz)) > 1e-5
     ):
-        raise PbrtError.unsupported(
-            "non-uniformly transformed PBRT spheres are not supported",
-            source=source,
+        raise source.unsupported(
+            "non-uniformly transformed PBRT spheres are not supported"
         )
     return sx
 
@@ -56,6 +55,14 @@ struct _ObjectBindings(Copyable):
     var has_emission: Bool
     var medium_boundary: UInt32
 
+    def has_overrides(self) -> Bool:
+        return (
+            self.opacity.scale != 1
+            or self.opacity.texture_index != NO_TEXTURE
+            or self.has_emission
+            or self.medium_boundary != 0
+        )
+
     def apply(self, mut scene: SceneBuilder, primitive: PrimitiveId):
         if self.opacity.scale != 1 or self.opacity.texture_index != NO_TEXTURE:
             scene.opacity.records[primitive.value] = self.opacity.copy()
@@ -64,6 +71,12 @@ struct _ObjectBindings(Copyable):
         if primitive.kind() == .SPHERE:
             SceneMedia.set_boundary(
                 scene.media.spheres,
+                Int(primitive.index()),
+                self.medium_boundary,
+            )
+        elif primitive.kind() == .TRIANGLE:
+            SceneMedia.set_boundary(
+                scene.media.triangles,
                 Int(primitive.index()),
                 self.medium_boundary,
             )
@@ -105,9 +118,8 @@ struct _ObjectDefinition(Copyable, Defaultable):
             or not inverse.mask[0]
             or not inverse.inv.is_finite()[0]
         ):
-            raise PbrtError.invalid_input(
-                "PBRT object instance transform must be finite and invertible",
-                source=source,
+            raise source.invalid_input(
+                "PBRT object instance transform must be finite and invertible"
             )
         if len(self.spheres):
             var scale = _sphere_scale(transform, source=source)

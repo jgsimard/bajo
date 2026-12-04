@@ -7,7 +7,7 @@ from .primitives import (
     _is_ws,
     _is_ws_or_line_cut,
 )
-from .constants import MINUS, PLUS, SLASH, ZERO
+from .constants import *
 
 
 @fieldwise_init
@@ -306,3 +306,73 @@ struct ObjLineCursor[origin: ImmOrigin]:
         return StringSpan[Self.origin](
             unsafe_from_utf8=self.bytes[start : self.pos]
         )
+
+
+@inline(.always)
+def _word_ends_here(bytes: ImmSpan[UInt8, _], p: Int) -> Bool:
+    if p >= len(bytes):
+        return True
+    return _is_ws_or_line_cut(bytes.unsafe_get(p))
+
+
+@inline(.always)
+def _record_kind(mut cur: ObjLineCursor) -> Int:
+    # 1=v, 2=vt, 3=vn, 4=f, 5=l; 6=o, 7=g, 8=usemtl, 9=mtllib.
+    cur.skip_ws()
+    if cur.pos >= len(cur.bytes):
+        return 0
+    var p = cur.pos
+    var first = cur.bytes.unsafe_get(p)
+    if first == CHAR_v:
+        if _word_ends_here(cur.bytes, p + 1):
+            cur.pos = p + 1
+            return 1
+        if p + 1 < len(cur.bytes) and _word_ends_here(cur.bytes, p + 2):
+            var second = cur.bytes.unsafe_get(p + 1)
+            cur.pos = p + 2
+            if second == CHAR_t:
+                return 2
+            if second == CHAR_n:
+                return 3
+        return 0
+    if _word_ends_here(cur.bytes, p + 1):
+        cur.pos = p + 1
+        # Character literals are numeric byte patterns; names in a case
+        # pattern would bind a variable instead of comparing the constant.
+        match first:
+            case 102:
+                return 4
+            case 108:
+                return 5
+            case 111:
+                return 6
+            case 103:
+                return 7
+            case _:
+                return 0
+    var tag = cur.next_word()
+    if tag == "usemtl":
+        return 8
+    if tag == "mtllib":
+        return 9
+    return 0
+
+
+@inline(.always)
+def _next_corner[
+    shape: Int
+](
+    mut cur: ObjLineCursor,
+    positions: ObjIndexLimit,
+    texcoords: ObjIndexLimit,
+    normals: ObjIndexLimit,
+) raises -> ObjIndex:
+    comptime match shape:
+        case 1:
+            return cur.next_index_p_only_at_token(positions)
+        case 2:
+            return cur.next_index_p_t_at_token(positions, texcoords)
+        case 3:
+            return cur.next_index_p_n_at_token(positions, normals)
+        case _:
+            return cur.next_index_p_t_n_at_token(positions, texcoords, normals)

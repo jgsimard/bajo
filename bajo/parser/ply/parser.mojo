@@ -5,7 +5,7 @@ from max.algorithm import parallelize
 from std.bit import byte_swap
 from std.math import ceildiv
 from std.memory import bitcast, pack_bits
-from std.sys import Endian, num_logical_cores, simd_width_of
+from std.sys import size_of, Endian, num_logical_cores, simd_width_of
 
 from bajo.parser.ply.types import PlyMesh
 
@@ -147,65 +147,43 @@ struct _BinaryCursor[origin: ImmOrigin]:
         if count < 0 or self.pos > len(self.bytes) - count:
             raise Error("truncated PLY binary payload")
 
-    def read_u8(mut self) raises -> UInt8:
-        self._require(1)
-        var value = self.bytes.unsafe_get(self.pos)
-        self.pos += 1
-        return value
-
-    def read_u16(mut self) raises -> UInt16:
-        self._require(2)
-        var value = UInt16(self.bytes.unsafe_get(self.pos)) | (
-            UInt16(self.bytes.unsafe_get(self.pos + 1)) << UInt16(8)
-        )
-        self.pos += 2
-        return value
-
-    def read_u32(mut self) raises -> UInt32:
-        self._require(4)
-        var value = UInt32(self.bytes.unsafe_get(self.pos))
-        value |= UInt32(self.bytes.unsafe_get(self.pos + 1)) << UInt32(8)
-        value |= UInt32(self.bytes.unsafe_get(self.pos + 2)) << UInt32(16)
-        value |= UInt32(self.bytes.unsafe_get(self.pos + 3)) << UInt32(24)
-        self.pos += 4
-        return value
-
-    def read_u64(mut self) raises -> UInt64:
-        self._require(8)
+    def read[dtype: DType](mut self) raises -> Scalar[dtype]:
+        comptime count = size_of[Scalar[dtype]]()
+        self._require(count)
         var value = (
             self.bytes.unsafe_ptr()
             .unsafe_offset(self.pos)
-            .unsafe_bitcast[UInt64]()
+            .unsafe_bitcast[Scalar[dtype]]()
             .unsafe_load[alignment=1]()
         )
         comptime if Endian.native() == .big:
             value = byte_swap(value)
-        self.pos += 8
+        self.pos += count
         return value
 
     def read_integer(mut self, kind: _ScalarType) raises -> Int:
         match kind:
             case .I8:
-                return Int(bitcast[.int8](self.read_u8()))
+                return Int(self.read[.int8]())
             case .U8:
-                return Int(self.read_u8())
+                return Int(self.read[.uint8]())
             case .I16:
-                return Int(bitcast[.int16](self.read_u16()))
+                return Int(self.read[.int16]())
             case .U16:
-                return Int(self.read_u16())
+                return Int(self.read[.uint16]())
             case .I32:
-                return Int(bitcast[.int32](self.read_u32()))
+                return Int(self.read[.int32]())
             case .U32:
-                return Int(self.read_u32())
+                return Int(self.read[.uint32]())
             case .F32 | .F64:
                 raise Error("PLY list sizes and indices must use integer types")
 
     def read_number(mut self, kind: _ScalarType) raises -> Float32:
         match kind:
             case .F32:
-                return bitcast[.float32](self.read_u32())
+                return bitcast[.float32](self.read[.uint32]())
             case .F64:
-                return Float32(bitcast[.float64](self.read_u64()))
+                return Float32(bitcast[.float64](self.read[.uint64]()))
             case .I8 | .U8 | .I16 | .U16 | .I32 | .U32:
                 return Float32(self.read_integer(kind))
 

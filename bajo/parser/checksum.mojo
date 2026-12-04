@@ -14,22 +14,12 @@ from std.sys.intrinsics import llvm_intrinsic
 def _adler_sum[
     width: Int
 ](values: SIMD[.uint8, width]) -> SIMD[.uint32, width // 4]:
-    comptime if width == 64:
-        return bitcast[.uint32, width // 4](
-            llvm_intrinsic[
-                "llvm.x86.avx512.psad.bw.512",
-                SIMD[.uint64, width // 8],
-                has_side_effect=False,
-            ](values, SIMD[.uint8, width](0))
-        )
-    else:
-        return bitcast[.uint32, width // 4](
-            llvm_intrinsic[
-                "llvm.x86.avx2.psad.bw",
-                SIMD[.uint64, width // 8],
-                has_side_effect=False,
-            ](values, SIMD[.uint8, width](0))
-        )
+    comptime instruction = "llvm.x86.avx512.psad.bw.512" if width == 64 else "llvm.x86.avx2.psad.bw"
+    return bitcast[.uint32, width // 4](
+        llvm_intrinsic[
+            instruction, SIMD[.uint64, width // 8], has_side_effect=False
+        ](values, SIMD[.uint8, width](0))
+    )
 
 
 @inline(.always)
@@ -46,32 +36,16 @@ def _adler_dot[
             SIMD[.uint32, width // 4],
             has_side_effect=False,
         ](accumulator, values, weights)
-    elif width == 64:
-        var pairs = llvm_intrinsic[
-            "llvm.x86.avx512.pmaddubs.w.512",
-            SIMD[.int16, width // 2],
-            has_side_effect=False,
-        ](values, weights)
-        return (
-            accumulator
-            + llvm_intrinsic[
-                "llvm.x86.avx512.pmaddw.d.512",
-                SIMD[.int32, width // 4],
-                has_side_effect=False,
-            ](pairs, SIMD[.int16, width // 2](1)).cast[.uint32]()
-        )
     else:
+        comptime multiply_bytes = "llvm.x86.avx512.pmaddubs.w.512" if width == 64 else "llvm.x86.avx2.pmadd.ub.sw"
+        comptime multiply_words = "llvm.x86.avx512.pmaddw.d.512" if width == 64 else "llvm.x86.avx2.pmadd.wd"
         var pairs = llvm_intrinsic[
-            "llvm.x86.avx2.pmadd.ub.sw",
-            SIMD[.int16, width // 2],
-            has_side_effect=False,
+            multiply_bytes, SIMD[.int16, width // 2], has_side_effect=False
         ](values, weights)
         return (
             accumulator
             + llvm_intrinsic[
-                "llvm.x86.avx2.pmadd.wd",
-                SIMD[.int32, width // 4],
-                has_side_effect=False,
+                multiply_words, SIMD[.int32, width // 4], has_side_effect=False
             ](pairs, SIMD[.int16, width // 2](1)).cast[.uint32]()
         )
 
@@ -207,22 +181,10 @@ def _crc32_portable(bytes: ImmSpan[UInt8, _], initial: UInt32 = 0) -> UInt32:
 def _clmul[
     select: Int, lanes: SIMDLength
 ](a: SIMD[.uint64, lanes], b: SIMD[.uint64, lanes]) -> SIMD[.uint64, lanes]:
-    comptime if lanes == 8:
-        return llvm_intrinsic[
-            "llvm.x86.pclmulqdq.512",
-            SIMD[.uint64, lanes],
-            has_side_effect=False,
-        ](a, b, Int8(select))
-    elif lanes == 4:
-        return llvm_intrinsic[
-            "llvm.x86.pclmulqdq.256",
-            SIMD[.uint64, lanes],
-            has_side_effect=False,
-        ](a, b, Int8(select))
-    else:
-        return llvm_intrinsic[
-            "llvm.x86.pclmulqdq", SIMD[.uint64, lanes], has_side_effect=False
-        ](a, b, Int8(select))
+    comptime instruction = "llvm.x86.pclmulqdq.512" if lanes == 8 else "llvm.x86.pclmulqdq.256" if lanes == 4 else "llvm.x86.pclmulqdq"
+    return llvm_intrinsic[
+        instruction, SIMD[.uint64, lanes], has_side_effect=False
+    ](a, b, Int8(select))
 
 
 @inline(.always)

@@ -38,7 +38,5 @@ def _load_named_optical_spectrum(
             try:
                 return named_optical_spectrum(name)
             except error:
-                raise PbrtError.invalid_input(error, source=source)
-    raise PbrtError.unsupported(
-        t"unsupported PBRT optical spectrum: {name}", source=source
-    )
+                raise source.invalid_input(error)
+    raise source.unsupported(t"unsupported PBRT optical spectrum: {name}")

@@ -230,12 +230,9 @@ struct _Lexer[origin: ImmOrigin]:
     def next(mut self) raises PbrtError -> _Token[Self.origin]:
         self._skip_space()
         if self.pos >= len(self.bytes):
-            raise PbrtError.invalid_input(
-                "unexpected end of PBRT input",
-                source=PbrtSource(
-                    self.source.path, self.line, self.source.directive
-                ),
-            )
+            raise PbrtSource(
+                self.source.path, self.line, self.source.directive
+            ).invalid_input("unexpected end of PBRT input")
 
         var token_line = self.line
         var quoted = self.bytes.unsafe_get(self.pos) == UInt8(34)
@@ -260,9 +257,8 @@ struct _Lexer[origin: ImmOrigin]:
                 )
                 self.pos += 1
                 return _Token(value, True, token_line)
-            raise PbrtError.invalid_input(
-                t"unterminated PBRT string at line {token_line}",
-                source=self.source,
+            raise self.source.invalid_input(
+                t"unterminated PBRT string at line {token_line}"
             )
 
         var start = self.pos
@@ -306,20 +302,18 @@ struct _Parameters[origin: ImmOrigin]:
             for declaration in allowed:
                 supported |= entry.declaration == declaration
             if not supported:
-                raise PbrtError.unsupported(
+                raise PbrtSource(
+                    self.source.path, entry.line, self.source.directive
+                ).unsupported(
                     t"unsupported {context} parameter '{entry.declaration}'",
                     String(entry.declaration),
-                    source=PbrtSource(
-                        self.source.path, entry.line, self.source.directive
-                    ),
                 )
             for previous in range(index):
                 if self.entries[previous].declaration == entry.declaration:
-                    raise PbrtError.invalid_input(
-                        t"duplicate PBRT parameter: {entry.declaration}",
-                        source=PbrtSource(
-                            self.source.path, entry.line, self.source.directive
-                        ),
+                    raise PbrtSource(
+                        self.source.path, entry.line, self.source.directive
+                    ).invalid_input(
+                        t"duplicate PBRT parameter: {entry.declaration}"
                     )
             var count = 1
             if entry.declaration.startswith(
@@ -338,24 +332,18 @@ struct _Parameters[origin: ImmOrigin]:
             ):
                 continue
             if entry.count != count:
-                raise PbrtError.invalid_input(
-                    (
-                        t"invalid value count for PBRT parameter:"
-                        t" {entry.declaration}"
-                    ),
-                    source=PbrtSource(
-                        self.source.path, entry.line, self.source.directive
-                    ),
+                raise PbrtSource(
+                    self.source.path, entry.line, self.source.directive
+                ).invalid_input(
+                    t"invalid value count for PBRT parameter:"
+                    t" {entry.declaration}"
                 )
             if entry.declaration.startswith("bool "):
                 var value = self.tokens[entry.begin]
                 if value != "true" and value != "false":
-                    raise PbrtError.invalid_input(
-                        "PBRT bool parameter must be true or false",
-                        source=PbrtSource(
-                            self.source.path, entry.line, self.source.directive
-                        ),
-                    )
+                    raise PbrtSource(
+                        self.source.path, entry.line, self.source.directive
+                    ).invalid_input("PBRT bool parameter must be true or false")
 
     def has(self, declaration: StringSpan) -> Bool:
         for entry in self.entries:
@@ -413,9 +401,8 @@ struct _Parameters[origin: ImmOrigin]:
                     self.source.path, entry.line, self.source.directive
                 )
                 if entry.count != 3:
-                    raise PbrtError.invalid_input(
-                        "PBRT color parameter requires three values",
-                        source=source,
+                    raise source.invalid_input(
+                        "PBRT color parameter requires three values"
                     )
                 return Color(
                     _parse_f32(self.tokens[entry.begin], source=source),
@@ -494,9 +481,8 @@ struct _CameraOptions(Copyable):
         self.source = lexer.source.copy()
         var kind = lexer.next().value
         if not kind == "perspective":
-            raise PbrtError.unsupported(
-                "only PBRT perspective cameras are supported",
-                source=self.source,
+            raise self.source.unsupported(
+                "only PBRT perspective cameras are supported"
             )
         var params = _parse_params(lexer)
         params.require_supported(
@@ -511,16 +497,15 @@ struct _CameraOptions(Copyable):
         self.camera_declared = True
         var inverse = self.camera_transform.inverse()
         if not inverse.mask[0] or not inverse.inv.is_finite()[0]:
-            raise PbrtError.invalid_input(
-                "PBRT camera transform must be finite and invertible",
-                source=self.source,
+            raise self.source.invalid_input(
+                "PBRT camera transform must be finite and invertible"
             )
         self.coordinate_systems["camera"] = inverse.inv.unsafe_convert_frames[
             .LOCAL, .WORLD
         ]()
         if not isfinite(self.fov) or self.fov <= 0.0 or self.fov >= 180.0:
-            raise PbrtError.invalid_input(
-                "perspective fov must be within (0, 180)", source=self.source
+            raise self.source.invalid_input(
+                "perspective fov must be within (0, 180)"
             )
         if (
             not isfinite(self.lens_radius)
@@ -528,17 +513,16 @@ struct _CameraOptions(Copyable):
             or not isfinite(self.focal_distance)
             or self.focal_distance <= 0.0
         ):
-            raise PbrtError.invalid_input(
-                "camera lens radius and focal distance are invalid",
-                source=self.source,
+            raise self.source.invalid_input(
+                "camera lens radius and focal distance are invalid"
             )
 
     def coordinate_transform(
         self, name: String, *, source: PbrtSource
     ) raises PbrtError -> _Transform:
         if name not in self.coordinate_systems:
-            raise PbrtError.invalid_input(
-                t"unknown PBRT coordinate system: '{name}'", source=source
+            raise source.invalid_input(
+                t"unknown PBRT coordinate system: '{name}'"
             )
         return _lookup(self.coordinate_systems, name, source=source)
 
@@ -568,7 +552,7 @@ struct _CameraOptions(Copyable):
             camera.set_lens_radius(self.lens_radius)
             return camera
         except error:
-            raise PbrtError.invalid_input(error, source=self.source)
+            raise self.source.invalid_input(error)
 
 
 @fieldwise_init
@@ -637,9 +621,8 @@ def _imagemap_options(params: _Parameters) raises PbrtError -> _ImageOptions:
         case "ewa":
             options.sampling.filter = .ewa
         case _:
-            raise PbrtError.unsupported(
-                t"unsupported PBRT imagemap filter: {filter}",
-                source=params.source,
+            raise params.source.unsupported(
+                t"unsupported PBRT imagemap filter: {filter}"
             )
     var wrap = params.string_or_empty("string wrap")
     match wrap:
@@ -650,14 +633,14 @@ def _imagemap_options(params: _Parameters) raises PbrtError -> _ImageOptions:
         case "black":
             options.sampling.wrap = .black
         case _:
-            raise PbrtError.unsupported(
-                t"unsupported PBRT imagemap wrap: {wrap}", source=params.source
+            raise params.source.unsupported(
+                t"unsupported PBRT imagemap wrap: {wrap}"
             )
     options.sampling.max_anisotropy = params.f32("float maxanisotropy", 8)
     try:
         options.sampling.validate()
     except error:
-        raise PbrtError.invalid_input(error, source=params.source)
+        raise params.source.invalid_input(error)
     var encoding = String(params.string_or_empty("string encoding")).lower()
     if encoding == "" or encoding == "linear" or encoding == "srgb":
         options.encoding = encoding
@@ -667,14 +650,12 @@ def _imagemap_options(params: _Parameters) raises PbrtError -> _ImageOptions:
             StringSpan(encoding)[byte=6:], source=params.source
         )
         if not isfinite(options.gamma) or options.gamma <= 0:
-            raise PbrtError.invalid_input(
-                "PBRT image gamma must be finite and positive",
-                source=params.source,
+            raise params.source.invalid_input(
+                "PBRT image gamma must be finite and positive"
             )
     else:
-        raise PbrtError.unsupported(
-            t"unsupported PBRT imagemap encoding: {encoding}",
-            source=params.source,
+        raise params.source.unsupported(
+            t"unsupported PBRT imagemap encoding: {encoding}"
         )
     return options^
 
@@ -799,18 +780,14 @@ struct _Builder(
 
     def pop_scope(mut self, kind: _ScopeKind) raises PbrtError:
         if not len(self.scopes):
-            raise PbrtError.invalid_input(
-                t"PBRT {self.source.directive} without a matching begin",
-                source=self.source,
+            raise self.source.invalid_input(
+                t"PBRT {self.source.directive} without a matching begin"
             )
         ref scope = self.scopes[len(self.scopes) - 1]
         if scope.kind != kind:
-            raise PbrtError.invalid_input(
-                (
-                    t"PBRT {self.source.directive} does not close"
-                    t" {scope.source.directive}"
-                ),
-                source=self.source,
+            raise self.source.invalid_input(
+                t"PBRT {self.source.directive} does not close"
+                t" {scope.source.directive}"
             )
         var closed = self.scopes.pop()
         var restored = closed.state.copy()
@@ -829,25 +806,24 @@ struct _Builder(
 
     def begin_object(mut self, name: String) raises PbrtError:
         if not self.in_world:
-            raise PbrtError.invalid_input(
-                "PBRT ObjectBegin requires WorldBegin", source=self.source
+            raise self.source.invalid_input(
+                "PBRT ObjectBegin requires WorldBegin"
             )
         if self.object_name:
-            raise PbrtError.invalid_input(
-                "nested PBRT ObjectBegin is not allowed", source=self.source
+            raise self.source.invalid_input(
+                "nested PBRT ObjectBegin is not allowed"
             )
         if not name or name in self.object_definitions:
-            raise PbrtError.invalid_input(
-                t"invalid or duplicate PBRT object name: '{name}'",
-                source=self.source,
+            raise self.source.invalid_input(
+                t"invalid or duplicate PBRT object name: '{name}'"
             )
         self.push_scope(.object)
         self.object_name = name
 
     def end_object(mut self) raises PbrtError:
         if not self.object_name:
-            raise PbrtError.invalid_input(
-                "PBRT ObjectEnd without ObjectBegin", source=self.source
+            raise self.source.invalid_input(
+                "PBRT ObjectEnd without ObjectBegin"
             )
         self.pop_scope(.object)
         self.object_definitions[self.object_name] = self.object_definition^
@@ -879,8 +855,8 @@ struct _Builder(
     def finish_object_uses(mut self) raises PbrtError:
         for use in self.object_uses:
             if use.name not in self.object_definitions:
-                raise PbrtError.invalid_input(
-                    t"unknown PBRT object: '{use.name}'", source=use.source
+                raise use.source.invalid_input(
+                    t"unknown PBRT object: '{use.name}'"
                 )
             try:
                 self.object_definitions[use.name].append_to(
@@ -889,7 +865,7 @@ struct _Builder(
             except PbrtError as error:
                 raise error^
             except error:
-                raise PbrtError.invalid_input(error, source=use.source)
+                raise use.source.invalid_input(error)
 
     def image_index(
         mut self,
@@ -976,7 +952,7 @@ struct _Builder(
                 min(num_logical_cores(), 8),
             )
         except error:
-            raise PbrtError.invalid_input(error, source=self.source)
+            raise self.source.invalid_input(error)
         var vertices = List[_PointL]()
         var normals = List[Float32]()
         var texcoords = List[Float32]()
@@ -1059,12 +1035,9 @@ struct _Builder(
             load(0)
         for index in range(count):
             if errors[index].byte_length():
-                raise PbrtError.invalid_input(
-                    (
-                        t"failed to load PBRT PLY '{self.ply_paths[index]}':"
-                        t" {errors[index]}"
-                    ),
-                    source=self.source,
+                raise self.source.invalid_input(
+                    t"failed to load PBRT PLY '{self.ply_paths[index]}':"
+                    t" {errors[index]}"
                 )
             var packed = loaded[index].take()
             var vertices = List[_PointL]()
@@ -1089,12 +1062,9 @@ struct _Builder(
         Camera, RenderSettings
     ]:
         if len(self.scopes) != 0:
-            raise PbrtError.invalid_input(
-                (
-                    t"unclosed PBRT"
-                    t" {self.scopes[len(self.scopes) - 1].source.directive} scope"
-                ),
-                source=self.scopes[len(self.scopes) - 1].source,
+            raise self.scopes[len(self.scopes) - 1].source.invalid_input(
+                t"unclosed PBRT"
+                t" {self.scopes[len(self.scopes) - 1].source.directive} scope"
             )
         self.finish_object_uses()
         if (
@@ -1102,8 +1072,8 @@ struct _Builder(
             and len(self.scene.triangle_vertices) == 0
             and len(self.scene.triangle_instances) == 0
         ):
-            raise PbrtError.invalid_input(
-                "PBRT scene contains no supported shapes", source=self.source
+            raise self.source.invalid_input(
+                "PBRT scene contains no supported shapes"
             )
         comptime if Loader == PathAssetLoader:
             self._finish_ply_assets(loader)
@@ -1137,17 +1107,14 @@ struct _Builder(
 
         for image_idx in range(len(self.image_paths)):
             if image_errors[image_idx].byte_length() != 0:
-                raise PbrtError.invalid_input(
-                    (
-                        t"failed to load PBRT image"
-                        t" '{self.image_paths[image_idx]}':"
-                        t" {image_errors[image_idx]}"
-                    ),
-                    source=self.source,
+                raise self.source.invalid_input(
+                    t"failed to load PBRT image"
+                    t" '{self.image_paths[image_idx]}':"
+                    t" {image_errors[image_idx]}"
                 )
             if not loaded_images[image_idx]:
-                raise PbrtError.invalid_input(
-                    "PBRT image loader returned no image", source=self.source
+                raise self.source.invalid_input(
+                    "PBRT image loader returned no image"
                 )
             var stored_idx = self.scene.surfaces.add_image_texture(
                 loaded_images[image_idx].take()
@@ -1184,7 +1151,7 @@ struct _Builder(
         try:
             data = self.scene^.finish()
         except error:
-            raise PbrtError.invalid_input(error, source=self.source)
+            raise self.source.invalid_input(error)
         return SceneDescription(
             data^,
             prepared[0],
@@ -1207,7 +1174,7 @@ def _parse_f32(
             raise Error(t"invalid PBRT number: {text}")
         return parsed.value
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _parse_params(
@@ -1218,17 +1185,16 @@ def _parse_params(
         var declaration_token = lexer.next()
         var declaration = declaration_token.value
         if not lexer.has_next():
-            raise PbrtError.invalid_input(
-                t"missing value for PBRT parameter {declaration}",
-                source=lexer.source,
+            raise lexer.source.invalid_input(
+                t"missing value for PBRT parameter {declaration}"
             )
         var begin = len(params.tokens)
         var first = lexer.next()
         if first.value == "[":
             while True:
                 if not lexer.has_next():
-                    raise PbrtError.invalid_input(
-                        "unterminated PBRT parameter array", source=lexer.source
+                    raise lexer.source.invalid_input(
+                        "unterminated PBRT parameter array"
                     )
                 var item = lexer.next()
                 if item.value == "]":
@@ -1253,9 +1219,7 @@ def _parse_transform_matrix[
     values: ImmSpan[StringSpan[_], _], *, source: PbrtSource
 ) raises PbrtError -> Affine3f32[.LOCAL, To]:
     if len(values) != 16:
-        raise PbrtError.invalid_input(
-            "PBRT transform matrix requires 16 values", source=source
-        )
+        raise source.invalid_input("PBRT transform matrix requires 16 values")
     var matrix = Mat[.float32, 4, 4, .LOCAL](uninitialized=True)
     for row in range(4):
         for column in range(4):
@@ -1265,7 +1229,7 @@ def _parse_transform_matrix[
     try:
         return Affine3f32[.LOCAL, To].from_matrix(matrix)
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _pbrt_spectral_curve(
@@ -1284,7 +1248,7 @@ def _pbrt_spectral_curve(
         return PiecewiseLinearSpectrum(extended^)
 
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _append_spectrum(mut builder: _Builder, source: SpectrumSource) -> UInt32:
@@ -1297,12 +1261,9 @@ def _radiometric_parameter(
     mut builder: _Builder, params: _Parameters, name: StringSpan, default: Color
 ) raises PbrtError -> _ColorTexture:
     if params.has("texture " + name):
-        raise PbrtError.unsupported(
-            (
-                t"texture binding is not supported for radiometric parameter:"
-                t" {name}"
-            ),
-            source=params.source,
+        raise params.source.unsupported(
+            t"texture binding is not supported for radiometric parameter:"
+            t" {name}"
         )
     var values = params.values("spectrum " + name)
     var source: SpectrumSource
@@ -1351,24 +1312,20 @@ def _radiometric_parameter(
             builder.scene.surfaces.optical_spectra.append(curve^)
             source = SpectrumSource.curve(index)
         else:
-            raise PbrtError.invalid_input(
-                (
-                    "spectral parameter requires a named spectrum or"
-                    " wavelength/value pairs"
-                ),
-                source=params.source,
+            raise params.source.invalid_input(
+                "spectral parameter requires a named spectrum or"
+                " wavelength/value pairs"
             )
     elif params.has("blackbody " + name):
         var blackbody = params.values("blackbody " + name)
         if len(blackbody) != 1:
-            raise PbrtError.invalid_input(
-                "PBRT blackbody requires one temperature", source=params.source
+            raise params.source.invalid_input(
+                "PBRT blackbody requires one temperature"
             )
         var temperature = _parse_f32(blackbody[0], source=params.source)
         if not isfinite(temperature) or temperature <= 0:
-            raise PbrtError.invalid_input(
-                "blackbody temperature must be finite and positive",
-                source=params.source,
+            raise params.source.invalid_input(
+                "blackbody temperature must be finite and positive"
             )
         source = SpectrumSource.blackbody(temperature)
         rgb = _pbrt_blackbody(temperature, source=params.source)
@@ -1379,9 +1336,8 @@ def _radiometric_parameter(
     else:
         source = SpectrumSource.rgb(rgb)
     if not rgb.is_finite()[0] or (rgb.x < 0 or rgb.y < 0 or rgb.z < 0):
-        raise PbrtError.invalid_input(
-            "spectral parameters must be finite and non-negative",
-            source=params.source,
+        raise params.source.invalid_input(
+            "spectral parameters must be finite and non-negative"
         )
     return _ColorTexture(rgb, NO_TEXTURE, _append_spectrum(builder, source))
 
@@ -1399,8 +1355,8 @@ def _light_point(
     ):
         return default
     if len(values) != 3:
-        raise PbrtError.invalid_input(
-            t"light '{name}' requires three coordinates", source=params.source
+        raise params.source.invalid_input(
+            t"light '{name}' requires three coordinates"
         )
     return _PointL(
         _parse_f32(values[0], source=params.source),
@@ -1433,12 +1389,9 @@ def _delta_light(
         "float illuminance" if model == "distant" else "float power", -1
     )
     if not isfinite(scale) or scale < 0 or not isfinite(target):
-        raise PbrtError.invalid_input(
-            (
-                "light scale must be finite and non-negative and"
-                " power/illuminance must be finite"
-            ),
-            source=params.source,
+        raise params.source.invalid_input(
+            "light scale must be finite and non-negative and"
+            " power/illuminance must be finite"
         )
     if target > 0:
         if model == "point":
@@ -1448,8 +1401,8 @@ def _delta_light(
             var inner = cos((cone_angle - cone_delta) * (pi / 180))
             var solid_angle = 2 * pi * ((1 - inner) + (inner - outer) / 2)
             if solid_angle <= 0:
-                raise PbrtError.invalid_input(
-                    "spot power requires a nonempty cone", source=params.source
+                raise params.source.invalid_input(
+                    "spot power requires a nonempty cone"
                 )
             scale *= target / solid_angle
         else:
@@ -1481,7 +1434,7 @@ def _delta_light(
         transformed.validate()
         builder.scene.delta_lights.append(transformed^)
     except error:
-        raise PbrtError.invalid_input(error, source=params.source)
+        raise params.source.invalid_input(error)
 
 
 def _color_texture_parameter(
@@ -1494,9 +1447,8 @@ def _color_texture_parameter(
     if token.byte_length() != 0:
         var texture_name = String(token)
         if texture_name not in builder.color_textures:
-            raise PbrtError.invalid_input(
-                t"unknown PBRT spectrum texture: {texture_name}",
-                source=params.source,
+            raise params.source.invalid_input(
+                t"unknown PBRT spectrum texture: {texture_name}"
             )
         return _lookup(
             builder.color_textures, texture_name, source=params.source
@@ -1514,9 +1466,8 @@ def _scalar_parameter(
     if token.byte_length() != 0:
         var texture_name = String(token)
         if texture_name not in builder.scalar_textures:
-            raise PbrtError.invalid_input(
-                t"unknown PBRT float texture: {texture_name}",
-                source=params.source,
+            raise params.source.invalid_input(
+                t"unknown PBRT float texture: {texture_name}"
             )
         return _lookup(
             builder.scalar_textures, texture_name, source=params.source
@@ -1566,57 +1517,77 @@ def _texture(
         if value_type == "float":
             allowed.extend([String("float uscale"), "float vscale"])
     else:
-        raise PbrtError.unsupported(
-            t"unsupported PBRT texture: {implementation}",
-            source=params.source,
+        raise params.source.unsupported(
+            t"unsupported PBRT texture: {implementation}"
         )
     params.require_supported(t"texture '{implementation}'", allowed)
-    if value_type == "spectrum" or value_type == "color":
-        var value: _ColorTexture
-        match implementation:
-            case "constant":
-                value = _radiometric_parameter(
-                    builder, params, "value", Color(1.0)
+    var scalar = value_type == "float"
+    if not scalar and value_type != "spectrum" and value_type != "color":
+        raise params.source.unsupported(
+            t"unsupported PBRT texture value type: {value_type}"
+        )
+    match implementation:
+        case "constant":
+            if scalar:
+                builder.scalar_textures[name] = _FloatTexture(
+                    params.f32("float value", 1.0), NO_TEXTURE, 1.0, 1.0
                 )
-            case "scale":
+            else:
+                builder.color_textures[name] = _radiometric_parameter(
+                    builder, params, "value", Color(1)
+                )
+        case "scale":
+            if scalar:
+                var tex = _scalar_parameter(builder, params, "tex", 1.0)
+                var scale = _scalar_parameter(builder, params, "scale", 1.0)
+                _validate_texture_product(
+                    tex.image_index, scale.image_index, params.source
+                )
+                tex.scale *= scale.scale
+                if tex.image_index == NO_TEXTURE:
+                    tex.image_index = scale.image_index
+                    tex.u_scale = scale.u_scale
+                    tex.v_scale = scale.v_scale
+                builder.scalar_textures[name] = tex^
+            else:
                 var tex = _color_texture_parameter(
-                    builder, params, "tex", Color(1.0)
+                    builder, params, "tex", Color(1)
                 )
                 var scale = _color_texture_parameter(
-                    builder, params, "scale", Color(1.0)
+                    builder, params, "scale", Color(1)
                 )
-                if (
-                    tex.image_index != NO_TEXTURE
-                    and scale.image_index != NO_TEXTURE
-                ):
-                    raise PbrtError.unsupported(
-                        "PBRT scale of two image textures is not supported",
-                        source=params.source,
-                    )
-                value = _ColorTexture(
-                    tex.scale * scale.scale,
-                    tex.image_index,
-                    _append_spectrum(
-                        builder,
-                        SpectrumSource.product(tex.spectrum, scale.spectrum),
-                    ),
+                _validate_texture_product(
+                    tex.image_index, scale.image_index, params.source
                 )
-                if value.image_index == NO_TEXTURE:
-                    value.image_index = scale.image_index
-            case "imagemap":
-                var filename = params.string_or_empty("string filename")
-                if filename.byte_length() == 0:
-                    raise PbrtError.invalid_input(
-                        "PBRT imagemap texture requires a filename",
-                        source=params.source,
-                    )
-                var image_path = std.os.path.join(
-                    std.os.path.dirname(source_path), String(filename)
+                tex.scale *= scale.scale
+                tex.spectrum = _append_spectrum(
+                    builder,
+                    SpectrumSource.product(tex.spectrum, scale.spectrum),
                 )
-                var image_index = builder.image_index(
-                    image_path, options=_imagemap_options(params)
+                if tex.image_index == NO_TEXTURE:
+                    tex.image_index = scale.image_index
+                builder.color_textures[name] = tex^
+        case "imagemap":
+            var filename = params.string_or_empty("string filename")
+            if filename.byte_length() == 0:
+                raise params.source.invalid_input(
+                    "PBRT imagemap texture requires a filename"
                 )
-                value = _ColorTexture(
+            var image_path = std.os.path.join(
+                std.os.path.dirname(source_path), String(filename)
+            )
+            var image_index = builder.image_index(
+                image_path, options=_imagemap_options(params)
+            )
+            if scalar:
+                builder.scalar_textures[name] = _FloatTexture(
+                    params.f32("float scale", 1.0),
+                    image_index,
+                    params.f32("float uscale", 1.0),
+                    params.f32("float vscale", 1.0),
+                )
+            else:
+                builder.color_textures[name] = _ColorTexture(
                     Color(params.f32("float scale", 1)),
                     image_index,
                     _append_spectrum(
@@ -1624,73 +1595,20 @@ def _texture(
                         SpectrumSource.constant(params.f32("float scale", 1)),
                     ),
                 )
-            case _:
-                raise PbrtError.unsupported(
-                    t"unsupported PBRT spectrum texture: {implementation}",
-                    source=params.source,
-                )
-        builder.color_textures[name] = value^
-        return
+        case _:
+            var label = "float" if scalar else "spectrum"
+            raise params.source.unsupported(
+                t"unsupported PBRT {label} texture: {implementation}"
+            )
 
-    if value_type == "float":
-        var value: _FloatTexture
-        match implementation:
-            case "constant":
-                value = _FloatTexture(
-                    params.f32("float value", 1.0), NO_TEXTURE, 1.0, 1.0
-                )
-            case "scale":
-                var tex = _scalar_parameter(builder, params, "tex", 1.0)
-                var scale = _scalar_parameter(builder, params, "scale", 1.0)
-                if (
-                    tex.image_index != NO_TEXTURE
-                    and scale.image_index != NO_TEXTURE
-                ):
-                    raise PbrtError.unsupported(
-                        "PBRT scale of two image textures is not supported",
-                        source=params.source,
-                    )
-                value = _FloatTexture(
-                    tex.scale * scale.scale,
-                    tex.image_index,
-                    tex.u_scale,
-                    tex.v_scale,
-                )
-                if value.image_index == NO_TEXTURE:
-                    value.image_index = scale.image_index
-                    value.u_scale = scale.u_scale
-                    value.v_scale = scale.v_scale
-            case "imagemap":
-                var filename = params.string_or_empty("string filename")
-                if filename.byte_length() == 0:
-                    raise PbrtError.invalid_input(
-                        "PBRT imagemap texture requires a filename",
-                        source=params.source,
-                    )
-                var image_path = std.os.path.join(
-                    std.os.path.dirname(source_path), String(filename)
-                )
-                var image_index = builder.image_index(
-                    image_path, options=_imagemap_options(params)
-                )
-                value = _FloatTexture(
-                    params.f32("float scale", 1.0),
-                    image_index,
-                    params.f32("float uscale", 1.0),
-                    params.f32("float vscale", 1.0),
-                )
-            case _:
-                raise PbrtError.unsupported(
-                    t"unsupported PBRT float texture: {implementation}",
-                    source=params.source,
-                )
-        builder.scalar_textures[name] = value^
-        return
 
-    raise PbrtError.unsupported(
-        t"unsupported PBRT texture value type: {value_type}",
-        source=params.source,
-    )
+def _validate_texture_product(
+    first: UInt32, second: UInt32, source: PbrtSource
+) raises PbrtError:
+    if first != NO_TEXTURE and second != NO_TEXTURE:
+        raise source.unsupported(
+            "PBRT scale of two image textures is not supported"
+        )
 
 
 def _optical_constant(
@@ -1723,14 +1641,12 @@ def _optical_constant(
                     or samples[i] <= 0.0
                     or samples[i + 1] < 0.0
                 ):
-                    raise PbrtError.invalid_input(
-                        "optical spectrum samples must be non-negative",
-                        source=params.source,
+                    raise params.source.invalid_input(
+                        "optical spectrum samples must be non-negative"
                     )
                 if i > 0 and samples[i] <= samples[i - 2]:
-                    raise PbrtError.invalid_input(
-                        "optical spectrum wavelengths must increase",
-                        source=params.source,
+                    raise params.source.invalid_input(
+                        "optical spectrum wavelengths must increase"
                     )
             var result = Color(0.0)
             for channel in range(3):
@@ -1752,12 +1668,9 @@ def _optical_constant(
                 result[channel] = value
             return result
         case _:
-            raise PbrtError.invalid_input(
-                (
-                    "PBRT optical constants require a named spectrum or"
-                    " wavelength/value pairs"
-                ),
-                source=params.source,
+            raise params.source.invalid_input(
+                "PBRT optical constants require a named spectrum or"
+                " wavelength/value pairs"
             )
 
 
@@ -1798,10 +1711,9 @@ def _material_roughness(
     var u = params.f32("float " + prefix + "uroughness", roughness)
     var v = params.f32("float " + prefix + "vroughness", roughness)
     if u != v:
-        raise PbrtError.unsupported(
+        raise params.source.unsupported(
             "anisotropic material roughness is not supported",
             "float " + prefix + "uroughness",
-            source=params.source,
         )
     var alpha = sqrt(max(u, 0.0) * max(v, 0.0)).clamp(0.0, 1.0)
     var remap = params.string("bool remaproughness")
@@ -1906,9 +1818,7 @@ def _validate_material(
             allowed.extend(_radiometric_declarations("reflectance"))
             allowed.extend([String("texture reflectance"), "float roughness"])
     else:
-        raise PbrtError.unsupported(
-            t"unsupported PBRT material: {model}", source=params.source
-        )
+        raise params.source.unsupported(t"unsupported PBRT material: {model}")
     if model != "mix":
         allowed.append("string normalmap")
     params.require_supported(t"material '{model}'", allowed)
@@ -1936,9 +1846,8 @@ def _surface(
             or params.has("texture " + interface_name)
             or params.has("blackbody " + interface_name)
         ):
-            raise PbrtError.unsupported(
-                "coating interface IOR currently requires a float constant",
-                source=params.source,
+            raise params.source.unsupported(
+                "coating interface IOR currently requires a float constant"
             )
     _validate_material(model, params, named)
     var surface = _surface_parameters(builder, model, params)
@@ -1972,9 +1881,8 @@ def _surface(
                 Int(material.eta_spectrum)
             ]
             if curve.evaluate(360) <= 0 or curve.evaluate(830) <= 0:
-                raise PbrtError.invalid_input(
-                    "dielectric IOR must be positive across the visible domain",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "dielectric IOR must be positive across the visible domain"
                 )
             for index in range(0, len(curve.samples), 2):
                 if (
@@ -1982,12 +1890,9 @@ def _surface(
                     and curve.samples[index] <= 830
                     and curve.samples[index + 1] <= 0
                 ):
-                    raise PbrtError.invalid_input(
-                        (
-                            "dielectric IOR must be positive across the visible"
-                            " domain"
-                        ),
-                        source=params.source,
+                    raise params.source.invalid_input(
+                        "dielectric IOR must be positive across the visible"
+                        " domain"
                     )
             source = SpectrumSource.curve(material.eta_spectrum)
         elif (
@@ -2027,9 +1932,8 @@ def _surface_parameters(
         case "mix":
             var names = params.values("string materials")
             if len(names) != 2:
-                raise PbrtError.invalid_input(
-                    "PBRT mix requires two named materials",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT mix requires two named materials"
                 )
             var first = String(names[0])
             var second = String(names[1])
@@ -2037,8 +1941,8 @@ def _surface_parameters(
                 first not in builder.named_materials
                 or second not in builder.named_materials
             ):
-                raise PbrtError.invalid_input(
-                    "unknown PBRT mix material reference", source=params.source
+                raise params.source.invalid_input(
+                    "unknown PBRT mix material reference"
                 )
             var amount = _scalar_parameter(builder, params, "amount", 0.5)
             var first_surface = _lookup(
@@ -2057,7 +1961,7 @@ def _surface_parameters(
                     amount.v_scale,
                 )
             except error:
-                raise PbrtError.invalid_input(error, source=params.source)
+                raise params.source.invalid_input(error)
         case "coatedconductor":
             var interface_eta = params.f32("float interface.eta", 1.5)
             var has_reflectance = (
@@ -2081,12 +1985,9 @@ def _surface_parameters(
                 or params.has("float conductor.k")
             )
             if has_reflectance and (has_eta or has_k):
-                raise PbrtError.invalid_input(
-                    (
-                        "coatedconductor reflectance cannot be combined with"
-                        " conductor eta/k"
-                    ),
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "coatedconductor reflectance cannot be combined with"
+                    " conductor eta/k"
                 )
             if has_reflectance:
                 var r = _color_texture_parameter(
@@ -2245,8 +2146,8 @@ def _surface_parameters(
             material.displacement_v_scale = bump.v_scale
             return surface^
         case _:
-            raise PbrtError.unsupported(
-                t"unsupported PBRT material: {model}", source=params.source
+            raise params.source.unsupported(
+                t"unsupported PBRT material: {model}"
             )
 
 
@@ -2278,9 +2179,7 @@ def _shape[
             ]
         )
     else:
-        raise PbrtError.unsupported(
-            t"unsupported PBRT shape: {kind}", source=params.source
-        )
+        raise params.source.unsupported(t"unsupported PBRT shape: {kind}")
     params.require_supported(t"shape '{kind}'", allowed)
     var surface = builder.state.surface.copy()
 
@@ -2292,9 +2191,8 @@ def _shape[
             )
             var radius = params.f32("float radius", 1.0) * scale
             if not isfinite(radius) or radius == 0:
-                raise PbrtError.invalid_input(
-                    "PBRT sphere radius must be finite and non-zero",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT sphere radius must be finite and non-zero"
                 )
             builder.scene.add_sphere(
                 center,
@@ -2306,9 +2204,8 @@ def _shape[
         case "plymesh":
             var filename = params.string_or_empty("string filename")
             if filename.byte_length() == 0:
-                raise PbrtError.invalid_input(
-                    "PBRT plymesh requires a string filename",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT plymesh requires a string filename"
                 )
             var mesh_path = std.os.path.join(
                 std.os.path.dirname(source_path), String(filename)
@@ -2321,21 +2218,18 @@ def _shape[
             if len(points) == 0:
                 points = params.values("point P")
             if len(points) % 3 != 0:
-                raise PbrtError.invalid_input(
-                    "PBRT trianglemesh P must contain xyz triples",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT trianglemesh P must contain xyz triples"
                 )
             var indices = params.values("integer indices")
             var indexed = len(indices) != 0
             if indexed and len(indices) % 3 != 0:
-                raise PbrtError.invalid_input(
-                    "PBRT trianglemesh indices must contain triples",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT trianglemesh indices must contain triples"
                 )
             if not indexed and len(points) % 9 != 0:
-                raise PbrtError.invalid_input(
-                    "unindexed PBRT trianglemesh must contain triangles",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "unindexed PBRT trianglemesh must contain triangles"
                 )
             var point_count = len(points) / 3
             var normals = params.values("normal N")
@@ -2347,14 +2241,12 @@ def _shape[
             if len(texcoords) == 0:
                 texcoords = params.values("float st")
             if len(normals) != 0 and len(normals) != 3 * point_count:
-                raise PbrtError.invalid_input(
-                    "PBRT trianglemesh N must match the vertex count",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT trianglemesh N must match the vertex count"
                 )
             if len(texcoords) != 0 and len(texcoords) != 2 * point_count:
-                raise PbrtError.invalid_input(
-                    "PBRT trianglemesh uv must match the vertex count",
-                    source=params.source,
+                raise params.source.invalid_input(
+                    "PBRT trianglemesh uv must match the vertex count"
                 )
             var attributed = (
                 len(normals) != 0
@@ -2419,9 +2311,8 @@ def _shape[
                     or i2 < 0
                     or i2 >= point_count
                 ):
-                    raise PbrtError.invalid_input(
-                        "PBRT trianglemesh index is out of range",
-                        source=params.source,
+                    raise params.source.invalid_input(
+                        "PBRT trianglemesh index is out of range"
                     )
                 if attributed:
                     # Store source-space attributes with the source-space mesh.
@@ -2481,9 +2372,7 @@ def _shape[
             return
 
         case _:
-            raise PbrtError.unsupported(
-                t"unsupported PBRT shape: {kind}", source=params.source
-            )
+            raise params.source.unsupported(t"unsupported PBRT shape: {kind}")
 
 
 def _fixed_f32(mut lexer: _Lexer, count: Int) raises PbrtError -> List[Float32]:
@@ -2496,9 +2385,8 @@ def _fixed_f32(mut lexer: _Lexer, count: Int) raises PbrtError -> List[Float32]:
 def _quoted_name(mut lexer: _Lexer) raises PbrtError -> String:
     var token = lexer.next()
     if not token.quoted:
-        raise PbrtError.invalid_input(
-            t"PBRT {lexer.source.directive} requires a quoted name",
-            source=lexer.source,
+        raise lexer.source.invalid_input(
+            t"PBRT {lexer.source.directive} requires a quoted name"
         )
     return String(token.value)
 
@@ -2507,9 +2395,7 @@ def _bracket_values(
     mut lexer: _Lexer,
 ) raises PbrtError -> List[StringSpan[lexer.origin]]:
     if not lexer.next().value == "[":
-        raise PbrtError.invalid_input(
-            "expected '[' in PBRT transform", source=lexer.source
-        )
+        raise lexer.source.invalid_input("expected '[' in PBRT transform")
     var values = List[StringSpan[lexer.origin]]()
     while True:
         var token = lexer.next()
@@ -2542,9 +2428,7 @@ def _parse_text[
 ) raises PbrtError:
     var source = PbrtSource(path, 1, "scene")
     if depth > 32:
-        raise PbrtError.invalid_input(
-            "PBRT Include nesting exceeds 32 files", source=source
-        )
+        raise source.invalid_input("PBRT Include nesting exceeds 32 files")
     var span = StringSpan(text)
     var lexer = _Lexer(span.as_bytes(), source)
     var command_token = _Token(span[byte=0:0], False, 1)
@@ -2569,9 +2453,8 @@ def _parse_scene_directives[
         )
         builder.source = lexer.source.copy()
         if command_token.quoted:
-            raise PbrtError.invalid_input(
-                t"expected PBRT directive at line {command_token.line}",
-                source=lexer.source,
+            raise lexer.source.invalid_input(
+                t"expected PBRT directive at line {command_token.line}"
             )
 
         match command_token.value:
@@ -2593,9 +2476,8 @@ def _parse_scene_directives[
             case "Film":
                 var film_name = lexer.next().value
                 if film_name != "rgb":
-                    raise PbrtError.unsupported(
-                        t"unsupported PBRT film: {film_name}",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        t"unsupported PBRT film: {film_name}"
                     )
                 var params = _parse_params(lexer)
                 params.require_supported(
@@ -2615,9 +2497,8 @@ def _parse_scene_directives[
                 )
                 var iso = params.f32("float iso", 100.0)
                 if not isfinite(iso) or iso <= 0.0:
-                    raise PbrtError.invalid_input(
-                        "film ISO must be finite and positive",
-                        source=lexer.source,
+                    raise lexer.source.invalid_input(
+                        "film ISO must be finite and positive"
                     )
                 var sensor = params.string_or_empty("string sensor")
                 builder.film = FilmResponse(iso / 100.0)
@@ -2651,16 +2532,15 @@ def _parse_scene_directives[
                     and sensor != StringSpan("cie1931")
                     and sensor != StringSpan("canon_eos_100d")
                 ):
-                    raise PbrtError.unsupported(
-                        t"unsupported PBRT sensor: {sensor}",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        t"unsupported PBRT sensor: {sensor}"
                     )
                 try:
                     if builder.film.sensor_kind == .canon_eos_100d:
                         builder.film = builder.film.prepared_rgb_sensor()
                     builder.film.validate()
                 except error:
-                    raise PbrtError.invalid_input(error, source=lexer.source)
+                    raise lexer.source.invalid_input(error)
                 builder.image_width = params.integer("integer xresolution", 640)
                 builder.image_height = params.integer(
                     "integer yresolution", 480
@@ -2679,9 +2559,8 @@ def _parse_scene_directives[
                     case "independent":
                         builder.sampler = .INDEPENDENT
                     case _:
-                        raise PbrtError.unsupported(
-                            t"unsupported PBRT sampler: {sampler_name}",
-                            source=lexer.source,
+                        raise lexer.source.unsupported(
+                            t"unsupported PBRT sampler: {sampler_name}"
                         )
                 var params = _parse_params(lexer)
                 var allowed = List[String](["integer pixelsamples"])
@@ -2701,15 +2580,13 @@ def _parse_scene_directives[
                         randomization.byte_length()
                         and randomization != "fastowen"
                     ):
-                        raise PbrtError.unsupported(
-                            "Z-Sobol supports fastowen randomization",
-                            source=lexer.source,
+                        raise lexer.source.unsupported(
+                            "Z-Sobol supports fastowen randomization"
                         )
                     var seed = params.integer("integer seed", 0)
                     if seed < Int(Int32.min) or seed > Int(Int32.max):
-                        raise PbrtError.invalid_input(
-                            "Z-Sobol seed must fit a signed 32-bit integer",
-                            source=lexer.source,
+                        raise lexer.source.invalid_input(
+                            "Z-Sobol seed must fit a signed 32-bit integer"
                         )
                     builder.rng_seed = UInt64(UInt32(seed))
 
@@ -2718,9 +2595,8 @@ def _parse_scene_directives[
                 if not (
                     integrator_name == "path" or integrator_name == "volpath"
                 ):
-                    raise PbrtError.unsupported(
-                        "only the PBRT path/volpath integrators are supported",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        "only the PBRT path/volpath integrators are supported"
                     )
                 builder.integrator = .MIS
                 var params = _parse_params(lexer)
@@ -2754,33 +2630,25 @@ def _parse_scene_directives[
                         params.f32("float yradius", 2),
                     )
                 else:
-                    raise PbrtError.unsupported(
-                        (
-                            t"unsupported PBRT reconstruction filter:"
-                            t" {filter_name}"
-                        ),
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        t"unsupported PBRT reconstruction filter: {filter_name}"
                     )
                 try:
                     builder.filter.validate()
                 except error:
-                    raise PbrtError.invalid_input(error, source=lexer.source)
+                    raise lexer.source.invalid_input(error)
 
             case "Accelerator":
-                raise PbrtError.unsupported(
-                    (
-                        "PBRT Accelerator declarations are not supported; Bajo"
-                        " selects its acceleration structure"
-                    ),
-                    source=lexer.source,
+                raise lexer.source.unsupported(
+                    "PBRT Accelerator declarations are not supported; Bajo"
+                    " selects its acceleration structure"
                 )
 
             case "ColorSpace":
                 var color_space = lexer.next().value
                 if not color_space == "srgb":
-                    raise PbrtError.unsupported(
-                        "only the PBRT sRGB color space is supported",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        "only the PBRT sRGB color space is supported"
                     )
 
             case "Option":
@@ -2816,12 +2684,9 @@ def _parse_scene_directives[
             case "ObjectInstance":
                 var name = _quoted_name(lexer)
                 if not builder.in_world or builder.object_name:
-                    raise PbrtError.invalid_input(
-                        (
-                            "PBRT ObjectInstance requires the world outside an"
-                            " object definition"
-                        ),
-                        source=lexer.source,
+                    raise lexer.source.invalid_input(
+                        "PBRT ObjectInstance requires the world outside an"
+                        " object definition"
                     )
                 builder.object_uses.append(
                     _ObjectUse(
@@ -2843,39 +2708,9 @@ def _parse_scene_directives[
             case "TransformEnd":
                 builder.pop_scope(.transform)
 
-            case "Identity":
-                builder.state.transform = _Transform.identity()
-
-            case "Translate":
-                var v = _fixed_f32(lexer, 3)
-                builder.state.transform = builder.state.transform.compose(
-                    _LocalTransform.from_translation(_VecL(v[0], v[1], v[2]))
-                )
-
-            case "Scale":
-                var v = _fixed_f32(lexer, 3)
-                builder.state.transform = builder.state.transform.compose(
-                    _LocalTransform.from_scale(_VecL(v[0], v[1], v[2]))
-                )
-
-            case "Rotate":
-                var v = _fixed_f32(lexer, 4)
-                builder.state.transform = builder.state.transform.compose(
-                    _rotation_transform(
-                        v[0], v[1], v[2], v[3], source=lexer.source
-                    )
-                )
-
-            case "Transform":
-                builder.state.transform = _parse_transform_matrix[.WORLD](
-                    _bracket_values(lexer), source=lexer.source
-                )
-
-            case "ConcatTransform":
-                builder.state.transform = builder.state.transform.compose(
-                    _parse_transform_matrix[.LOCAL](
-                        _bracket_values(lexer), source=lexer.source
-                    )
+            case "Identity" | "Translate" | "Scale" | "Rotate" | "Transform" | "ConcatTransform":
+                _transform_directive(
+                    builder.state.transform, command_token.value, lexer
                 )
 
             case "ReverseOrientation":
@@ -2918,9 +2753,8 @@ def _parse_scene_directives[
             case "NamedMaterial":
                 var name = String(lexer.next().value)
                 if name not in builder.named_materials:
-                    raise PbrtError.invalid_input(
-                        t"unknown PBRT named material: {name}",
-                        source=lexer.source,
+                    raise lexer.source.invalid_input(
+                        t"unknown PBRT named material: {name}"
                     )
                 builder.state.surface = _lookup(
                     builder.named_materials, name, source=lexer.source
@@ -2933,9 +2767,8 @@ def _parse_scene_directives[
                     _delta_light(builder, model, params)
                     continue
                 if not model == "infinite":
-                    raise PbrtError.unsupported(
-                        t"unsupported PBRT light: {model}",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        t"unsupported PBRT light: {model}"
                     )
                 var allowed = _radiometric_declarations("L")
                 allowed.extend([String("string filename"), "float scale"])
@@ -2954,9 +2787,8 @@ def _parse_scene_directives[
                     var image_index = builder.image_index(image_path)
                     var inverse = builder.state.transform.inverse()
                     if not inverse.mask[0]:
-                        raise PbrtError.invalid_input(
-                            "PBRT infinite light transform is singular",
-                            source=lexer.source,
+                        raise lexer.source.invalid_input(
+                            "PBRT infinite light transform is singular"
                         )
                     environment = Environment.image(
                         image_index,
@@ -2987,9 +2819,8 @@ def _parse_scene_directives[
             case "AreaLightSource":
                 var model = lexer.next().value
                 if not model == "diffuse":
-                    raise PbrtError.unsupported(
-                        "only diffuse PBRT area lights are supported",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        "only diffuse PBRT area lights are supported"
                     )
                 var params = _parse_params(lexer)
                 var allowed = _radiometric_declarations("L")
@@ -3028,9 +2859,8 @@ def _parse_scene_directives[
                 if params.string_or_empty("string type") != StringSpan(
                     "homogeneous"
                 ):
-                    raise PbrtError.unsupported(
-                        "only homogeneous absorption media are supported",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        "only homogeneous absorption media are supported"
                     )
                 var allowed = List[String](["string type", "float scale"])
                 allowed.extend(_radiometric_declarations("sigma_a"))
@@ -3064,19 +2894,16 @@ def _parse_scene_directives[
                                 ].samples[i]
                                 != 0
                             ):
-                                raise PbrtError.unsupported(
-                                    "medium scattering is not supported",
-                                    source=lexer.source,
+                                raise lexer.source.unsupported(
+                                    "medium scattering is not supported"
                                 )
                     elif node.kind == SpectrumSource.BLACKBODY:
-                        raise PbrtError.unsupported(
-                            "medium scattering is not supported",
-                            source=lexer.source,
+                        raise lexer.source.unsupported(
+                            "medium scattering is not supported"
                         )
                 if sigma_s.x != 0.0 or sigma_s.y != 0.0 or sigma_s.z != 0.0:
-                    raise PbrtError.unsupported(
-                        "medium scattering is not supported",
-                        source=lexer.source,
+                    raise lexer.source.unsupported(
+                        "medium scattering is not supported"
                     )
                 var absorption = _radiometric_parameter(
                     builder, params, "sigma_a", Color(0)
@@ -3095,7 +2922,7 @@ def _parse_scene_directives[
                         absorption.scale * medium_scale, spectrum
                     )
                 except error:
-                    raise PbrtError.invalid_input(error, source=lexer.source)
+                    raise lexer.source.invalid_input(error)
 
             case "MediumInterface":
                 var inside_name = String(lexer.next().value)
@@ -3104,18 +2931,16 @@ def _parse_scene_directives[
                 var outside = UInt32(0)
                 if inside_name:
                     if inside_name not in builder.named_media:
-                        raise PbrtError.invalid_input(
-                            t"unknown inside medium: {inside_name}",
-                            source=lexer.source,
+                        raise lexer.source.invalid_input(
+                            t"unknown inside medium: {inside_name}"
                         )
                     inside = _lookup(
                         builder.named_media, inside_name, source=lexer.source
                     )
                 if outside_name:
                     if outside_name not in builder.named_media:
-                        raise PbrtError.invalid_input(
-                            t"unknown outside medium: {outside_name}",
-                            source=lexer.source,
+                        raise lexer.source.invalid_input(
+                            t"unknown outside medium: {outside_name}"
                         )
                     outside = _lookup(
                         builder.named_media, outside_name, source=lexer.source
@@ -3138,99 +2963,45 @@ def _parse_scene_directives[
                     path,
                     loader,
                 )
-                if builder.object_name:
-                    builder.capture_object_shape(
-                        sphere_begin,
-                        instance_begin,
-                        _ObjectBindings(
-                            builder.state.surface.copy(),
-                            Opacity(
-                                alpha.scale,
-                                alpha.image_index,
-                                alpha.u_scale,
-                                alpha.v_scale,
-                            ),
-                            AreaEmitter(
-                                builder.state.emission,
-                                builder.state.emission_two_sided,
-                                builder.state.emission_spectrum,
-                            ),
-                            builder.state.area_light,
-                            builder.state.medium_boundary,
-                        ),
-                    )
-                    continue
-                if builder.state.area_light:
-                    var emitter = AreaEmitter(
-                        builder.state.emission,
-                        builder.state.emission_two_sided,
-                        builder.state.emission_spectrum,
-                    )
-                    for index in range(
-                        sphere_begin, len(builder.scene.spheres)
-                    ):
-                        builder.scene.emission.records[
-                            PrimitiveId(.SPHERE, UInt32(index)).value
-                        ] = emitter.copy()
-                    for index in range(
-                        triangle_begin, len(builder.scene.triangle_surfaces)
-                    ):
-                        builder.scene.emission.records[
-                            PrimitiveId(.TRIANGLE, UInt32(index)).value
-                        ] = emitter.copy()
-                    for index in range(
-                        instance_begin,
-                        len(builder.scene.triangle_instances),
-                    ):
-                        builder.scene.emission.records[
-                            PrimitiveId(.TRIANGLE_INSTANCE, UInt32(index)).value
-                        ] = emitter.copy()
-                if alpha.scale != 1.0 or alpha.image_index != NO_TEXTURE:
-                    var opacity = Opacity(
+                var bindings = _ObjectBindings(
+                    builder.state.surface.copy(),
+                    Opacity(
                         alpha.scale,
                         alpha.image_index,
                         alpha.u_scale,
                         alpha.v_scale,
+                    ),
+                    AreaEmitter(
+                        builder.state.emission,
+                        builder.state.emission_two_sided,
+                        builder.state.emission_spectrum,
+                    ),
+                    builder.state.area_light,
+                    builder.state.medium_boundary,
+                )
+                if builder.object_name:
+                    builder.capture_object_shape(
+                        sphere_begin, instance_begin, bindings
                     )
+                elif bindings.has_overrides():
                     for index in range(
                         sphere_begin, len(builder.scene.spheres)
                     ):
-                        builder.scene.opacity.records[
-                            PrimitiveId(.SPHERE, UInt32(index)).value
-                        ] = opacity.copy()
-                    for index in range(
-                        triangle_begin, len(builder.scene.triangle_surfaces)
-                    ):
-                        builder.scene.opacity.records[
-                            PrimitiveId(.TRIANGLE, UInt32(index)).value
-                        ] = opacity.copy()
-                    for index in range(
-                        instance_begin,
-                        len(builder.scene.triangle_instances),
-                    ):
-                        builder.scene.opacity.records[
-                            PrimitiveId(.TRIANGLE_INSTANCE, UInt32(index)).value
-                        ] = opacity.copy()
-                var boundary = builder.state.medium_boundary
-                if boundary != 0:
-                    for index in range(
-                        sphere_begin, len(builder.scene.spheres)
-                    ):
-                        SceneMedia.set_boundary(
-                            builder.scene.media.spheres, index, boundary
+                        bindings.apply(
+                            builder.scene, PrimitiveId(.SPHERE, UInt32(index))
                         )
                     for index in range(
                         triangle_begin, len(builder.scene.triangle_surfaces)
                     ):
-                        SceneMedia.set_boundary(
-                            builder.scene.media.triangles, index, boundary
+                        bindings.apply(
+                            builder.scene, PrimitiveId(.TRIANGLE, UInt32(index))
                         )
                     for index in range(
-                        instance_begin,
-                        len(builder.scene.triangle_instances),
+                        instance_begin, len(builder.scene.triangle_instances)
                     ):
-                        SceneMedia.set_boundary(
-                            builder.scene.media.instances, index, boundary
+                        bindings.apply(
+                            builder.scene,
+                            PrimitiveId(.TRIANGLE_INSTANCE, UInt32(index)),
                         )
 
             case "Include":
@@ -3247,12 +3018,9 @@ def _parse_scene_directives[
                 pass
 
             case _:
-                raise PbrtError.unsupported(
-                    (
-                        t"unsupported PBRT directive '{command_token.value}' at"
-                        t" line {command_token.line}"
-                    ),
-                    source=lexer.source,
+                raise lexer.source.unsupported(
+                    t"unsupported PBRT directive '{command_token.value}' at"
+                    t" line {command_token.line}"
                 )
 
 
@@ -3283,9 +3051,7 @@ def _parse_camera_text[
     """Parse only the PBRT options block, stopping before scene assets."""
     var source = PbrtSource(path, 1, "scene")
     if depth > 32:
-        raise PbrtError.invalid_input(
-            "PBRT Include nesting exceeds 32 files", source=source
-        )
+        raise source.invalid_input("PBRT Include nesting exceeds 32 files")
     var span = StringSpan(text)
     var lexer = _Lexer(span.as_bytes(), source)
     var command_token = _Token(span[byte=0:0], False, 1)
@@ -3312,9 +3078,8 @@ def _parse_camera_directives[
         )
         options.source = lexer.source.copy()
         if command_token.quoted:
-            raise PbrtError.invalid_input(
-                t"expected PBRT directive at line {command_token.line}",
-                source=lexer.source,
+            raise lexer.source.invalid_input(
+                t"expected PBRT directive at line {command_token.line}"
             )
 
         match command_token.value:
@@ -3357,39 +3122,9 @@ def _parse_camera_directives[
             case "Option":
                 _ = _parse_params(lexer)
 
-            case "Identity":
-                options.transform = _Transform.identity()
-
-            case "Translate":
-                var v = _fixed_f32(lexer, 3)
-                options.transform = options.transform.compose(
-                    _LocalTransform.from_translation(_VecL(v[0], v[1], v[2]))
-                )
-
-            case "Scale":
-                var v = _fixed_f32(lexer, 3)
-                options.transform = options.transform.compose(
-                    _LocalTransform.from_scale(_VecL(v[0], v[1], v[2]))
-                )
-
-            case "Rotate":
-                var v = _fixed_f32(lexer, 4)
-                options.transform = options.transform.compose(
-                    _rotation_transform(
-                        v[0], v[1], v[2], v[3], source=lexer.source
-                    )
-                )
-
-            case "Transform":
-                options.transform = _parse_transform_matrix[.WORLD](
-                    _bracket_values(lexer), source=lexer.source
-                )
-
-            case "ConcatTransform":
-                options.transform = options.transform.compose(
-                    _parse_transform_matrix[.LOCAL](
-                        _bracket_values(lexer), source=lexer.source
-                    )
+            case "Identity" | "Translate" | "Scale" | "Rotate" | "Transform" | "ConcatTransform":
+                _transform_directive(
+                    options.transform, command_token.value, lexer
                 )
 
             case "Include":
@@ -3403,12 +3138,9 @@ def _parse_camera_directives[
                 ):
                     return True
             case _:
-                raise PbrtError.unsupported(
-                    (
-                        t"unsupported PBRT options directive"
-                        t" '{command_token.value}' at line {command_token.line}"
-                    ),
-                    source=lexer.source,
+                raise lexer.source.unsupported(
+                    t"unsupported PBRT options directive"
+                    t" '{command_token.value}' at line {command_token.line}"
                 )
     return False
 
@@ -3427,7 +3159,7 @@ def _parse_integer(
     try:
         return _parse_int_f32(text, context)
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _lookup[
@@ -3438,7 +3170,7 @@ def _lookup[
     try:
         return values[key].copy()
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _read_pbrt_text[
@@ -3447,7 +3179,7 @@ def _read_pbrt_text[
     try:
         return loader.read_text(path)
     except error:
-        raise PbrtError.invalid_input(error, source=PbrtSource(path, 0, "read"))
+        raise PbrtSource(path, 0, "read").invalid_input(error)
 
 
 def _pbrt_blackbody(
@@ -3456,7 +3188,7 @@ def _pbrt_blackbody(
     try:
         return _blackbody_rgb(temperature)
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _rotation_transform(
@@ -3467,7 +3199,7 @@ def _rotation_transform(
             _VecL(x, y, z), degrees_to_radians(angle)
         )
     except error:
-        raise PbrtError.invalid_input(error, source=source)
+        raise source.invalid_input(error)
 
 
 def _spectrum_scalar(
@@ -3476,8 +3208,41 @@ def _spectrum_scalar(
     try:
         return _parse_f32(text, source=source)
     except PbrtError:
-        raise PbrtError.unsupported(
+        raise source.unsupported(
             t"unsupported named spectrum or spectrum file: {text}",
             "spectrum " + name,
-            source=source,
         )
+
+
+@inline(.always)
+def _transform_directive(
+    mut transform: _Transform, command: StringSpan, mut lexer: _Lexer
+) raises PbrtError:
+    match command:
+        case "Identity":
+            transform = _Transform.identity()
+        case "Translate" | "Scale":
+            var v = _fixed_f32(lexer, 3)
+            var local = _LocalTransform.from_translation(
+                _VecL(v[0], v[1], v[2])
+            ) if command == "Translate" else _LocalTransform.from_scale(
+                _VecL(v[0], v[1], v[2])
+            )
+            transform = transform.compose(local)
+        case "Rotate":
+            var v = _fixed_f32(lexer, 4)
+            transform = transform.compose(
+                _rotation_transform(v[0], v[1], v[2], v[3], source=lexer.source)
+            )
+        case "Transform":
+            transform = _parse_transform_matrix[.WORLD](
+                _bracket_values(lexer), source=lexer.source
+            )
+        case "ConcatTransform":
+            transform = transform.compose(
+                _parse_transform_matrix[.LOCAL](
+                    _bracket_values(lexer), source=lexer.source
+                )
+            )
+        case _:
+            debug_assert(False, "expected a transform directive")

@@ -7,9 +7,9 @@ from std.memory import pack_bits
 from std.sys import simd_width_of
 from .types import ObjMesh, ObjGroup, ObjIndex
 from .lines import _ObjLines
-from .cursor import ObjIndexLimit, ObjLineCursor
+from .cursor import ObjIndexLimit, ObjLineCursor, _record_kind, _next_corner
 from .constants import *
-from .serial import _ObjParserState, _word_ends_here, _parse_obj_serial
+from .serial import _ObjParserState, _parse_obj_serial
 from .mtl import _read_mtl_file
 from bajo.parser.asset_loader import AssetLoader
 
@@ -24,7 +24,7 @@ struct _MetadataEvent(Copyable):
     var index: Int
 
 
-struct _ObjChunk(Copyable):
+struct _ObjChunk(Copyable, Defaultable):
     var begin: Int
     var end: Int
     var positions: Int
@@ -40,66 +40,6 @@ struct _ObjChunk(Copyable):
     var face_offset: Int
     var index_offset: Int
     var events: List[_MetadataEvent]
-
-    def __init__(out self):
-        self.begin = 0
-        self.end = 0
-        self.positions = 0
-        self.texcoords = 0
-        self.normals = 0
-        self.faces = 0
-        self.indices = 0
-        self.has_colors = False
-        self.has_lines = False
-        self.position_offset = 0
-        self.texcoord_offset = 0
-        self.normal_offset = 0
-        self.face_offset = 0
-        self.index_offset = 0
-        self.events = {}
-
-
-@inline(.always)
-def _record_kind(mut cur: ObjLineCursor) -> Int:
-    # 1=v, 2=vt, 3=vn, 4=f, 5=l; 6=o, 7=g, 8=usemtl, 9=mtllib.
-    cur.skip_ws()
-    if cur.pos >= len(cur.bytes):
-        return 0
-    var p = cur.pos
-    var first = cur.bytes.unsafe_get(p)
-    if first == CHAR_v:
-        if _word_ends_here(cur.bytes, p + 1):
-            cur.pos = p + 1
-            return 1
-        if p + 1 < len(cur.bytes) and _word_ends_here(cur.bytes, p + 2):
-            var second = cur.bytes.unsafe_get(p + 1)
-            cur.pos = p + 2
-            if second == CHAR_t:
-                return 2
-            if second == CHAR_n:
-                return 3
-        return 0
-    if _word_ends_here(cur.bytes, p + 1):
-        cur.pos = p + 1
-        # Character literals are numeric byte patterns; names in a case
-        # pattern would bind a variable instead of comparing the constant.
-        match first:
-            case 102:
-                return 4
-            case 108:
-                return 5
-            case 111:
-                return 6
-            case 103:
-                return 7
-            case _:
-                return 0
-    var tag = cur.next_word()
-    if tag == "usemtl":
-        return 8
-    if tag == "mtllib":
-        return 9
-    return 0
 
 
 @inline(.always)
@@ -190,26 +130,6 @@ def _count_chunk(text: StringSpan, begin: Int, end: Int) -> _ObjChunk:
     return chunk^
 
 
-@inline(.always)
-def _next_corner[
-    shape: Int
-](
-    mut cur: ObjLineCursor,
-    positions: ObjIndexLimit,
-    texcoords: ObjIndexLimit,
-    normals: ObjIndexLimit,
-) raises -> ObjIndex:
-    comptime match shape:
-        case 1:
-            return cur.next_index_p_only_at_token(positions)
-        case 2:
-            return cur.next_index_p_t_at_token(positions, texcoords)
-        case 3:
-            return cur.next_index_p_n_at_token(positions, normals)
-        case _:
-            return cur.next_index_p_t_n_at_token(positions, texcoords, normals)
-
-
 def _decode_corners[
     shape: Int
 ](
@@ -264,9 +184,9 @@ def _decode_face(
     var first = cur.next_first_face_index_at_token(
         positions, texcoords, normals
     )
-    match first.shape:
-        case 1:
-            return _decode_corners[1](
+    comptime for shape in range(1, 5):
+        if first.shape == shape:
+            return _decode_corners[shape](
                 cur,
                 first.idx,
                 positions,
@@ -276,39 +196,7 @@ def _decode_face(
                 offset,
                 is_line,
             )
-        case 2:
-            return _decode_corners[2](
-                cur,
-                first.idx,
-                positions,
-                texcoords,
-                normals,
-                output,
-                offset,
-                is_line,
-            )
-        case 3:
-            return _decode_corners[3](
-                cur,
-                first.idx,
-                positions,
-                texcoords,
-                normals,
-                output,
-                offset,
-                is_line,
-            )
-        case _:
-            return _decode_corners[4](
-                cur,
-                first.idx,
-                positions,
-                texcoords,
-                normals,
-                output,
-                offset,
-                is_line,
-            )
+    return 0
 
 
 def _decode_numeric(

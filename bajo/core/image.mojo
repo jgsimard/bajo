@@ -142,6 +142,7 @@ def sample_environment_texture[
 @inline(.always)
 def sample_image_texture_bilinear[
     length: SIMDLength,
+    scalar: Bool = False,
 ](
     pixels: TileTensor[.float32, _, _],
     width: Int,
@@ -163,14 +164,18 @@ def sample_image_texture_bilinear[
     var y1 = ((y0 + 1) % h + h) % h
     x0 = (x0 % w + w) % w
     y0 = (y0 % h + h) % h
-    var top = (
-        gather_record_vec3(pixels, y0 * w + x0) * (1.0 - dx)
-        + gather_record_vec3(pixels, y0 * w + x1) * dx
-    )
-    var bottom = (
-        gather_record_vec3(pixels, y1 * w + x0) * (1.0 - dx)
-        + gather_record_vec3(pixels, y1 * w + x1) * dx
-    )
+
+    def load(
+        index: SIMD[.int64, length]
+    ) {pixels} -> Vec3[.float32, .WORLD, length]:
+        comptime if scalar:
+            var value = gather_record_field[0](pixels, index)
+            return Vec3[.float32, .WORLD, length](value, value, value)
+        else:
+            return gather_record_vec3(pixels, index)
+
+    var top = load(y0 * w + x0) * (1.0 - dx) + load(y0 * w + x1) * dx
+    var bottom = load(y1 * w + x0) * (1.0 - dx) + load(y1 * w + x1) * dx
     return top * (1.0 - dy) + bottom * dy
 
 
@@ -184,29 +189,9 @@ def sample_scalar_texture_bilinear[
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
 ) -> SIMD[.float32, length]:
-    var x = (u - floor(u)) * Float32(width) - 0.5
-    var y = (1.0 - (v - floor(v))) * Float32(height) - 0.5
-    var fx = floor(x)
-    var fy = floor(y)
-    var dx = x - fx
-    var dy = y - fy
-    var x0 = fx.cast[.int64]()
-    var y0 = fy.cast[.int64]()
-    var w = SIMD[.int64, length](width)
-    var h = SIMD[.int64, length](height)
-    var x1 = ((x0 + 1) % w + w) % w
-    var y1 = ((y0 + 1) % h + h) % h
-    x0 = (x0 % w + w) % w
-    y0 = (y0 % h + h) % h
-    var top = (
-        gather_record_field[0](pixels, y0 * w + x0) * (1.0 - dx)
-        + gather_record_field[0](pixels, y0 * w + x1) * dx
-    )
-    var bottom = (
-        gather_record_field[0](pixels, y1 * w + x0) * (1.0 - dx)
-        + gather_record_field[0](pixels, y1 * w + x1) * dx
-    )
-    return top * (1.0 - dy) + bottom * dy
+    return sample_image_texture_bilinear[length, True](
+        pixels, width, height, u, v
+    ).x
 
 
 struct ImageTexture:

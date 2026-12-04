@@ -193,33 +193,11 @@ struct DeviceWavePath(
         return self.delta
 
     def float_field[field: Int](self) -> SIMD[.float32, Self.WIDTH]:
-        comptime match field:
-            case WavePathFloatAbi.OX:
-                return self.ox
-            case WavePathFloatAbi.OY:
-                return self.oy
-            case WavePathFloatAbi.OZ:
-                return self.oz
-            case WavePathFloatAbi.T_MIN:
-                return self.t_min
-            case WavePathFloatAbi.DX:
-                return self.dx
-            case WavePathFloatAbi.DY:
-                return self.dy
-            case WavePathFloatAbi.DZ:
-                return self.dz
-            case WavePathFloatAbi.T_MAX:
-                return self.t_max
-            case WavePathFloatAbi.TX:
-                return self.tx
-            case WavePathFloatAbi.TY:
-                return self.ty
-            case WavePathFloatAbi.TZ:
-                return self.tz
-            case WavePathFloatAbi.BSDF_PDF:
-                return self.bsdf_pdf
-            case _:
-                comptime assert False, "not a floating-point path value"
+        comptime assert (
+            0 <= field < WavePathFloatAbi.VALUE_PLANES
+        ), "not a floating-point path value"
+        # The scalar float fields follow path_id in PathFloatField order.
+        return rebind[Float32](reflect[Self].field_ref[field + 1](self))
 
     comptime device_type: AnyType = Self
 

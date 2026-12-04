@@ -11,7 +11,11 @@ from std.testing import assert_almost_equal, assert_equal, assert_true
 from bajo.core.color import Color
 from bajo.core.vec import Vec3
 from bajo.core.cie_data import CIE_XYZ
-from bajo.core.sensor_data import CANON_RESPONSE
+from bajo.core.sensor_data import (
+    CANON_RESPONSE,
+    canon_eos_100d_response,
+    DAYLIGHT_BASIS,
+)
 from bajo.core.sampled_spectrum import (
     SampledSpectrum,
     SampledWavelengths,
@@ -712,3 +716,26 @@ def test_spectral_source_packets_preserve_mixed_products_roles_and_masks() raise
     _ = packed^
     _ = table^
     _ = rgb^
+
+
+def _sensor_table_digest[
+    count: Int
+](values: Array[Color, count], initial: UInt64) -> UInt64:
+    var digest = initial
+    for color in values:
+        comptime for axis in range(3):
+            digest = (digest ^ UInt64(bitcast[.uint32](color[axis]))) * UInt64(
+                1099511628211
+            )
+    return digest
+
+
+def test_sensor_tables_preserve_original_dense_bits() raises:
+    var digest = UInt64(14695981039346656037)
+    digest = _sensor_table_digest(global_constant[CANON_RESPONSE](), digest)
+    digest = _sensor_table_digest(
+        global_constant[canon_eos_100d_response](), digest
+    )
+    digest = _sensor_table_digest(global_constant[DAYLIGHT_BASIS](), digest)
+    digest = _sensor_table_digest(global_constant[CIE_XYZ](), digest)
+    assert_equal(digest, UInt64(7582841067111993843))

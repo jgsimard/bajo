@@ -19,6 +19,7 @@ comptime LAMBDA_MAX = Float32(830)
 comptime CIE_Y_INTEGRAL = Float32(106.856895)
 
 
+@fieldwise_init
 struct SampledSpectrum[width: SIMDLength = 1](
     Copyable, DevicePassable, TrivialRegisterPassable, Writable
 ):
@@ -34,18 +35,6 @@ struct SampledSpectrum[width: SIMDLength = 1](
         self.s1 = value
         self.s2 = value
         self.s3 = value
-
-    def __init__(
-        out self,
-        s0: SIMD[.float32, Self.width],
-        s1: SIMD[.float32, Self.width],
-        s2: SIMD[.float32, Self.width],
-        s3: SIMD[.float32, Self.width],
-    ):
-        self.s0 = s0
-        self.s1 = s1
-        self.s2 = s2
-        self.s3 = s3
 
     comptime device_type: AnyType = Self
 
@@ -247,19 +236,12 @@ def visible_wavelength_pdf[
     )
 
 
+@fieldwise_init
 struct SampledWavelengths[width: SIMDLength = 1](
     Copyable, DevicePassable, TrivialRegisterPassable, Writable
 ):
     var lambda_nm: SampledSpectrum[Self.width]
     var pdf: SampledSpectrum[Self.width]
-
-    def __init__(
-        out self,
-        lambda_nm: SampledSpectrum[Self.width],
-        pdf: SampledSpectrum[Self.width],
-    ):
-        self.lambda_nm = lambda_nm
-        self.pdf = pdf
 
     comptime device_type: AnyType = Self
 

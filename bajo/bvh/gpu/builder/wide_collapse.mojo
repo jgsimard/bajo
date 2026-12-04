@@ -768,93 +768,27 @@ def hploc_literature_to_wide_kernel[
             )
         var child_count = 2
 
-        # HIPRT first opens non-fat internal nodes using the paper's
-        # largest-area rule. This prevents an oversized subtree from becoming
-        # a leaf merely because the wide node filled.
-        while child_count < node_width:
-            var open_pos = -1
-            var largest_area = Float32(-1.0)
-            # Constant frontier indices avoid a dynamically indexed scan of
-            # the local arrays; the live-count guard preserves tie ordering.
-            comptime for candidate_pos in range(node_width):
-                if candidate_pos >= child_count:
-                    continue
-                var candidate = candidates[candidate_pos]
-                if is_leaf_ref(candidate):
-                    continue
-                comptime if fat_leaves and max_leaf_size > 1:
-                    if candidate_leaf_counts[candidate_pos] <= UInt32(
-                        fat_leaf_limit
-                    ):
-                        continue
-                var area: Float32
-                comptime if spatial_slots:
-                    area = candidate_areas[candidate_pos]
-                else:
-                    area = _collapse_encoded_bounds[
-                        compact_hploc, sorted_leaf_bounds
-                    ](
-                        candidate,
-                        leaf_bounds_span,
-                        leaf_ids_span,
-                        node_bounds_span,
-                        compact_bounds,
-                    ).surface_area()[
-                        0
-                    ]
-                if area > largest_area:
-                    largest_area = area
-                    open_pos = candidate_pos
-
-            if open_pos < 0:
-                break
-            var opened_idx = decode_ref_index(candidates[open_pos])
-            candidates[open_pos] = _collapse_node_left[compact_hploc](
-                node_meta, compact_children, opened_idx
-            )
-            candidates[child_count] = _collapse_node_right[compact_hploc](
-                node_meta, compact_children, opened_idx
-            )
-            comptime if fat_leaves and max_leaf_size > 1:
-                candidate_leaf_counts[open_pos] = _hploc_encoded_leaf_count(
-                    candidates[open_pos], node_leaf_counts
-                )
-                candidate_leaf_counts[child_count] = _hploc_encoded_leaf_count(
-                    candidates[child_count], node_leaf_counts
-                )
-            comptime if spatial_slots:
-                candidate_areas[open_pos] = _collapse_opening_area[
-                    compact_hploc, sorted_leaf_bounds
-                ](
-                    candidates[open_pos],
-                    leaf_bounds_span,
-                    leaf_ids_span,
-                    node_bounds_span,
-                    compact_bounds,
-                )
-                candidate_areas[child_count] = _collapse_opening_area[
-                    compact_hploc, sorted_leaf_bounds
-                ](
-                    candidates[child_count],
-                    leaf_bounds_span,
-                    leaf_ids_span,
-                    node_bounds_span,
-                    compact_bounds,
-                )
-            child_count += 1
-
-        # Once only legal fat leaves remain, open the largest ones until the
-        # node is full. This is HIPRT's second collapse pass.
-        comptime if fat_leaves and max_leaf_size > 1:
+        # HIPRT opens non-fat nodes first, then legal fat leaves. Both passes
+        # use the same largest-area rule and preserve frontier tie ordering.
+        comptime for collapse_pass in range(
+            2 if fat_leaves and max_leaf_size > 1 else 1
+        ):
             while child_count < node_width:
                 var open_pos = -1
                 var largest_area = Float32(-1.0)
+                # Constant frontier indices avoid a dynamically indexed scan of
+                # the local arrays; the live-count guard preserves tie ordering.
                 comptime for candidate_pos in range(node_width):
                     if candidate_pos >= child_count:
                         continue
                     var candidate = candidates[candidate_pos]
                     if is_leaf_ref(candidate):
                         continue
+                    comptime if collapse_pass == 0 and fat_leaves and max_leaf_size > 1:
+                        if candidate_leaf_counts[candidate_pos] <= UInt32(
+                            fat_leaf_limit
+                        ):
+                            continue
                     var area: Float32
                     comptime if spatial_slots:
                         area = candidate_areas[candidate_pos]
@@ -883,12 +817,15 @@ def hploc_literature_to_wide_kernel[
                 candidates[child_count] = _collapse_node_right[compact_hploc](
                     node_meta, compact_children, opened_idx
                 )
-                candidate_leaf_counts[open_pos] = _hploc_encoded_leaf_count(
-                    candidates[open_pos], node_leaf_counts
-                )
-                candidate_leaf_counts[child_count] = _hploc_encoded_leaf_count(
-                    candidates[child_count], node_leaf_counts
-                )
+                comptime if fat_leaves and max_leaf_size > 1:
+                    candidate_leaf_counts[open_pos] = _hploc_encoded_leaf_count(
+                        candidates[open_pos], node_leaf_counts
+                    )
+                    candidate_leaf_counts[
+                        child_count
+                    ] = _hploc_encoded_leaf_count(
+                        candidates[child_count], node_leaf_counts
+                    )
                 comptime if spatial_slots:
                     candidate_areas[open_pos] = _collapse_opening_area[
                         compact_hploc, sorted_leaf_bounds
@@ -1276,18 +1213,63 @@ struct GpuWideCollapseWorkspace:
             ctx, self.block_segments.offsets
         )
         self.index_pairs = ctx.enqueue_create_buffer[.uint64](leaf_capacity)
-        self.work_alloc_counter = ctx.enqueue_create_buffer[.uint32](
-            segments.segment_count()
+        var count = segments.segment_count()
+        var stride = ceildiv(count, 64) * 64
+        var counters = ctx.enqueue_create_buffer[.uint32](4 * stride)
+        self.work_alloc_counter = counters.create_sub_buffer[.uint32](0, count)
+        self.work_group_counter = counters.create_sub_buffer[.uint32](
+            stride, count
         )
-        self.work_group_counter = ctx.enqueue_create_buffer[.uint32](
-            segments.segment_count()
+        self.wide_node_counter = counters.create_sub_buffer[.uint32](
+            2 * stride, count
         )
-        self.wide_node_counter = ctx.enqueue_create_buffer[.uint32](
-            segments.segment_count()
+        self.status = counters.create_sub_buffer[.uint32](3 * stride, count)
+
+
+def _begin_collapse[
+    single_segment: Bool
+](
+    mut ctx: DeviceContext,
+    binary: GpuBinaryBoundsBvh,
+    leaf_block_counter_buffer: DeviceBuffer[.uint32],
+    wide_node_counter_buffer: DeviceBuffer[.uint32],
+    workspace: GpuWideCollapseWorkspace,
+) raises -> GpuWideCollapseState:
+    var state = GpuWideCollapseState(
+        binary.segments.copy(),
+        workspace.index_pairs.copy(),
+        workspace.work_alloc_counter.copy(),
+        workspace.work_group_counter.copy(),
+        leaf_block_counter_buffer.copy(),
+        wide_node_counter_buffer.copy(),
+        workspace.status.copy(),
+    )
+    var init_items = max(binary.leaf_count, binary.segments.segment_count())
+
+    ctx.enqueue_function[init_hploc_literature_wide_kernel[single_segment]](
+        _device_span[mut=False](binary.roots),
+        _device_span[mut=False](binary.segment_offsets),
+        _device_span[mut=True](state.index_pairs),
+        _device_span[mut=True](state.work_alloc_counter),
+        _device_span[mut=True](state.work_group_counter),
+        _device_span[mut=True](state.leaf_block_counter),
+        _device_span[mut=True](state.wide_node_counter),
+        _device_span[mut=True](state.status),
+        grid_dim=ceildiv(init_items, GPU_BOUNDS_BVH_BLOCK_SIZE),
+        block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
+    )
+    comptime if not single_segment:
+        ctx.enqueue_function[publish_hploc_literature_wide_roots_kernel](
+            _device_span[mut=False](binary.roots),
+            _device_span[mut=False](binary.segment_offsets),
+            _device_span[mut=True](state.index_pairs),
+            grid_dim=ceildiv(
+                binary.segments.segment_count(), GPU_BOUNDS_BVH_BLOCK_SIZE
+            ),
+            block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
         )
-        self.status = ctx.enqueue_create_buffer[.uint32](
-            segments.segment_count()
-        )
+
+    return state^
 
 
 def _enqueue_collapse_binary_to_packed[
@@ -1322,34 +1304,12 @@ def _enqueue_collapse_binary_to_packed[
         == binary.segments.segment_count(),
         "wide output ranges do not match the segmented input",
     )
-    var index_pairs = workspace.index_pairs.copy()
-    var work_alloc_counter = workspace.work_alloc_counter.copy()
-    var work_group_counter = workspace.work_group_counter.copy()
-    var leaf_block_counter = leaf_block_counter_buffer.copy()
-    var wide_node_counter = wide_node_counter_buffer.copy()
-    var status = workspace.status.copy()
-    var init_items = max(binary.leaf_count, binary.segments.segment_count())
-
-    ctx.enqueue_function[init_hploc_literature_wide_kernel[False]](
-        _device_span[mut=False](binary.roots),
-        _device_span[mut=False](binary.segment_offsets),
-        _device_span[mut=True](index_pairs),
-        _device_span[mut=True](work_alloc_counter),
-        _device_span[mut=True](work_group_counter),
-        _device_span[mut=True](leaf_block_counter),
-        _device_span[mut=True](wide_node_counter),
-        _device_span[mut=True](status),
-        grid_dim=ceildiv(init_items, GPU_BOUNDS_BVH_BLOCK_SIZE),
-        block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
-    )
-    ctx.enqueue_function[publish_hploc_literature_wide_roots_kernel](
-        _device_span[mut=False](binary.roots),
-        _device_span[mut=False](binary.segment_offsets),
-        _device_span[mut=True](index_pairs),
-        grid_dim=ceildiv(
-            binary.segments.segment_count(), GPU_BOUNDS_BVH_BLOCK_SIZE
-        ),
-        block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
+    var state = _begin_collapse[False](
+        ctx,
+        binary,
+        leaf_block_counter_buffer,
+        wide_node_counter_buffer,
+        workspace,
     )
     ctx.enqueue_function[
         hploc_literature_to_wide_kernel[
@@ -1378,29 +1338,21 @@ def _enqueue_collapse_binary_to_packed[
         _device_span[mut=False](workspace.block_segment_offsets),
         _device_span[mut=False](node_segment_offsets),
         _device_span[mut=False](leaf_block_segment_offsets),
-        index_pairs,
-        work_alloc_counter,
-        work_group_counter,
-        leaf_block_counter,
-        wide_node_counter,
-        status,
+        state.index_pairs,
+        state.work_alloc_counter,
+        state.work_group_counter,
+        state.leaf_block_counter,
+        state.wide_node_counter,
+        state.status,
         wide_nodes,
         leaf_block_indices,
         wide_nodes,
         leaf_block_indices,
-        leaf_block_counter,
+        state.leaf_block_counter,
         grid_dim=workspace.block_segments.item_count(),
         block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
     )
-    return GpuWideCollapseState(
-        binary.segments.copy(),
-        index_pairs^,
-        work_alloc_counter^,
-        work_group_counter^,
-        leaf_block_counter^,
-        wide_node_counter^,
-        status^,
-    )
+    return state^
 
 
 def enqueue_collapse_binary_to_wide_batch[
@@ -1465,36 +1417,14 @@ def enqueue_collapse_binary_to_cwbvh8[
             binary.segments.segment_count() == 1,
             "single-segment CWBVH8 collapse requires one segment",
         )
-    var index_pairs = workspace.index_pairs.copy()
-    var work_alloc_counter = workspace.work_alloc_counter.copy()
-    var work_group_counter = workspace.work_group_counter.copy()
-    var leaf_block_counter = leaf_block_counter_buffer.copy()
-    var wide_node_counter = wide_node_counter_buffer.copy()
-    var status = workspace.status.copy()
     ctx.enqueue_memset(triangle_counters, 0)
-    var init_items = max(binary.leaf_count, binary.segments.segment_count())
-    ctx.enqueue_function[init_hploc_literature_wide_kernel[single_segment]](
-        _device_span[mut=False](binary.roots),
-        _device_span[mut=False](binary.segment_offsets),
-        _device_span[mut=True](index_pairs),
-        _device_span[mut=True](work_alloc_counter),
-        _device_span[mut=True](work_group_counter),
-        _device_span[mut=True](leaf_block_counter),
-        _device_span[mut=True](wide_node_counter),
-        _device_span[mut=True](status),
-        grid_dim=ceildiv(init_items, GPU_BOUNDS_BVH_BLOCK_SIZE),
-        block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
+    var state = _begin_collapse[single_segment](
+        ctx,
+        binary,
+        leaf_block_counter_buffer,
+        wide_node_counter_buffer,
+        workspace,
     )
-    comptime if not single_segment:
-        ctx.enqueue_function[publish_hploc_literature_wide_roots_kernel](
-            _device_span[mut=False](binary.roots),
-            _device_span[mut=False](binary.segment_offsets),
-            _device_span[mut=True](index_pairs),
-            grid_dim=ceildiv(
-                binary.segments.segment_count(), GPU_BOUNDS_BVH_BLOCK_SIZE
-            ),
-            block_dim=GPU_BOUNDS_BVH_BLOCK_SIZE,
-        )
     ctx.enqueue_function[
         hploc_literature_to_wide_kernel[
             8,
@@ -1523,12 +1453,12 @@ def enqueue_collapse_binary_to_cwbvh8[
         _device_span[mut=False](workspace.block_segment_offsets),
         _device_span[mut=False](node_segment_offsets),
         _device_span[mut=False](leaf_block_segment_offsets),
-        index_pairs,
-        work_alloc_counter,
-        work_group_counter,
-        leaf_block_counter,
-        wide_node_counter,
-        status,
+        state.index_pairs,
+        state.work_alloc_counter,
+        state.work_group_counter,
+        state.leaf_block_counter,
+        state.wide_node_counter,
+        state.status,
         cwbvh_nodes,
         compact_primitive_ids,
         cwbvh_nodes,
@@ -1537,15 +1467,7 @@ def enqueue_collapse_binary_to_cwbvh8[
         grid_dim=workspace.block_segments.item_count(),
         block_dim=CWBVH_COLLAPSE_BLOCK_SIZE,
     )
-    return GpuWideCollapseState(
-        binary.segments.copy(),
-        index_pairs^,
-        work_alloc_counter^,
-        work_group_counter^,
-        leaf_block_counter^,
-        wide_node_counter^,
-        status^,
-    )
+    return state^
 
 
 def _enqueue_collapse_binary_to_wide_batch[

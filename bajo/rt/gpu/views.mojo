@@ -71,6 +71,7 @@ struct GpuRtInstanceView(TrivialRegisterPassable):
     var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
 
 
+@fieldwise_init
 struct GpuOpacityView(TrivialRegisterPassable):
     var keys: ImmPointer[UInt32, ImmUntrackedOrigin]
     var descriptors: ImmPointer[UInt32, ImmUntrackedOrigin]
@@ -92,24 +93,6 @@ struct GpuOpacityView(TrivialRegisterPassable):
         self = Self(
             keys, descriptors, parameters, pixels, count, False, descriptors
         )
-
-    def __init__(
-        out self,
-        keys: ImmPointer[UInt32, ImmUntrackedOrigin],
-        descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
-        parameters: ImmPointer[Float32, ImmUntrackedOrigin],
-        pixels: ImmPointer[Float32, ImmUntrackedOrigin],
-        count: Int32,
-        shared: Bool,
-        texture_descs: ImmPointer[UInt32, ImmUntrackedOrigin],
-    ):
-        self.keys = keys
-        self.descriptors = descriptors
-        self.parameters = parameters
-        self.pixels = pixels
-        self.count = count
-        self.shared = shared
-        self.texture_descs = texture_descs
 
 
 @fieldwise_init

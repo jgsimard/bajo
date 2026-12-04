@@ -26,6 +26,17 @@ from bajo.bvh.tagged_ref import decode_ref_index, encode_leaf_ref, is_leaf_ref
 from bajo.bvh.wide_meta import _wide_meta_count, _wide_meta_data
 
 
+comptime BoundsLeafFn[frame: Frame, leaf_width: SIMDLength] = def(
+    Rayf32[frame],
+    Point3[.float32, frame, leaf_width],
+    Vec3[.float32, frame, leaf_width],
+    SIMD[.float32, leaf_width],
+    SIMD[.float32, leaf_width],
+    UInt32,
+    mut Hit[frame],
+) -> Bool
+
+
 def _pack_pending_task(child_ref: UInt32, child_t: Float32) -> UInt64:
     # AABB entry distances are non-negative, so their Float32 bit patterns
     # preserve numeric ordering when placed in the high half of the task.
@@ -150,20 +161,12 @@ def _trace_bounds_bvh_impl[
     leaf_width: SIMDLength,
     mode: TraceMode,
     leaf_uses_rcp_direction: Bool,
-    single_child_fast_path: Bool,
-    terminal_mask_fast_path: Bool,
-    packed_meta: Bool,
-    use_precomputed_rcp: Bool,
-    reverse_any_order: Bool,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
+    single_child_fast_path: Bool = False,
+    terminal_mask_fast_path: Bool = False,
+    packed_meta: Bool = False,
+    use_precomputed_rcp: Bool = False,
+    reverse_any_order: Bool = False,
 ](
     nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],
     ray: Rayf32[frame],
@@ -522,73 +525,12 @@ def _trace_bounds_bvh_impl[
     return hit
 
 
-def _trace_bounds_bvh_octant[
-    frame: Frame,
-    bounds_width: SIMDLength,
-    leaf_width: SIMDLength,
-    mode: TraceMode,
-    leaf_uses_rcp_direction: Bool,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
-    packed_meta: Bool = False,
-    single_child_fast_path: Bool = False,
-    terminal_mask_fast_path: Bool = False,
-    use_precomputed_rcp: Bool = False,
-    reverse_any_order: Bool = False,
-](
-    nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],
-    ray: Rayf32[frame],
-    ray_a: SIMD[.float32, leaf_width],
-    ray_inv_a: SIMD[.float32, leaf_width],
-    precomputed_rcp: Vec3[.float32, frame, bounds_width],
-    initial_ref: UInt32,
-    initial_hit: Hit[frame],
-    ref leaf_fn: LeafFn,
-) -> Hit[frame]:
-    return _trace_bounds_bvh_impl[
-        frame=frame,
-        bounds_width=bounds_width,
-        leaf_width=leaf_width,
-        mode=mode,
-        leaf_uses_rcp_direction=leaf_uses_rcp_direction,
-        single_child_fast_path=single_child_fast_path,
-        terminal_mask_fast_path=terminal_mask_fast_path,
-        packed_meta=packed_meta,
-        use_precomputed_rcp=use_precomputed_rcp,
-        reverse_any_order=reverse_any_order,
-    ](
-        nodes,
-        ray,
-        ray_a,
-        ray_inv_a,
-        precomputed_rcp,
-        initial_ref,
-        initial_hit,
-        leaf_fn,
-    )
-
-
 def trace_bounds_bvh[
     frame: Frame,
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
     mode: TraceMode,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
 ](
     tree: BoundsBvh[frame, bounds_width],
     ray: Rayf32[frame],
@@ -596,7 +538,7 @@ def trace_bounds_bvh[
 ) -> Hit[frame]:
     var zero = SIMD[.float32, leaf_width](0.0)
     var zero_rcp = Vec3[.float32, frame, bounds_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
@@ -619,15 +561,7 @@ def trace_packed_bounds_bvh[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
     mode: TraceMode,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
 ](
     nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],
     ray: Rayf32[frame],
@@ -637,7 +571,7 @@ def trace_packed_bounds_bvh[
 
     var zero = SIMD[.float32, leaf_width](0.0)
     var zero_rcp = Vec3[.float32, frame, bounds_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
@@ -661,15 +595,7 @@ def trace_packed_bounds_bvh_rcp[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
     mode: TraceMode,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
     single_child_fast_path: Bool = False,
     terminal_mask_fast_path: Bool = False,
 ](
@@ -681,7 +607,7 @@ def trace_packed_bounds_bvh_rcp[
     """Traverse packed nodes using an already computed reciprocal direction."""
 
     var zero = SIMD[.float32, leaf_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
@@ -707,15 +633,7 @@ def trace_bounds_bvh_from_ref[
     frame: Frame,
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
     single_child_fast_path: Bool = False,
     terminal_mask_fast_path: Bool = False,
     packed_meta: Bool = False,
@@ -732,7 +650,7 @@ def trace_bounds_bvh_from_ref[
 
     var zero = SIMD[.float32, leaf_width](0.0)
     var zero_rcp = Vec3[.float32, frame, bounds_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
@@ -759,15 +677,7 @@ def trace_bounds_bvh_leaf_rcp[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
     mode: TraceMode,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
 ](
     tree: BoundsBvh[frame, bounds_width],
     ray: Rayf32[frame],
@@ -777,7 +687,7 @@ def trace_bounds_bvh_leaf_rcp[
 
     var zero = SIMD[.float32, leaf_width](0.0)
     var zero_rcp = Vec3[.float32, frame, bounds_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
@@ -800,15 +710,7 @@ def trace_packed_sphere_bounds_bvh[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
     mode: TraceMode,
-    LeafFn: def(
-        Rayf32[frame],
-        Point3[.float32, frame, leaf_width],
-        Vec3[.float32, frame, leaf_width],
-        SIMD[.float32, leaf_width],
-        SIMD[.float32, leaf_width],
-        UInt32,
-        mut Hit[frame],
-    ) -> Bool,
+    LeafFn: BoundsLeafFn[frame, leaf_width],
 ](
     nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],
     ray: Rayf32[frame],
@@ -820,7 +722,7 @@ def trace_packed_sphere_bounds_bvh[
     var ray_a = dot(leaf_D, leaf_D)
     var ray_inv_a = 1.0 / ray_a
     var zero_rcp = Vec3[.float32, frame, bounds_width](0.0)
-    return _trace_bounds_bvh_octant[
+    return _trace_bounds_bvh_impl[
         frame=frame,
         bounds_width=bounds_width,
         leaf_width=leaf_width,

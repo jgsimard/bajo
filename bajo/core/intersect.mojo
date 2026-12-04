@@ -300,35 +300,10 @@ def intersect_ray_sphere[
     t_max: SIMD[dtype, width],
     t_min: SIMD[dtype, width] = SIMD[dtype, width](1.0e-4),
 ) -> RayDistanceHit[dtype, width]:
-    comptime assert dtype.is_floating_point()
-
-    var oc = o - center
-
     var a = dot(d, d)
-    var half_b = dot(oc, d)
-    var c = dot(oc, oc) - radius * radius
-
-    var det = half_b * half_b - a * c
-    var det_ok = det.ge(0.0)
-
-    var sqrt_det = sqrt(max(det, 0.0))
-    var inv_a = Scalar[dtype](1.0) / a
-
-    var t0 = (-half_b - sqrt_det) * inv_a
-    var t1 = (-half_b + sqrt_det) * inv_a
-
-    var near_mask = det_ok & t0.gt(t_min) & t0.lt(t_max)
-
-    var far_mask = det_ok & (~near_mask) & t1.gt(t_min) & t1.lt(t_max)
-
-    var mask = near_mask | far_mask
-
-    var t = near_mask.select(
-        t0,
-        far_mask.select(t1, max_finite[dtype]()),
+    return intersect_ray_sphere_coefficients(
+        o, d, center, radius, a, Scalar[dtype](1.0) / a, t_max, t_min
     )
-
-    return RayDistanceHit(mask, t)
 
 
 def intersect_ray_sphere_coefficients[

@@ -403,13 +403,16 @@ struct DecoupledFallbackWorkspace[
 
         self.keys_alternate = ctx.enqueue_create_buffer[Self.keys_dtype](size)
         self.vals_alternate = ctx.enqueue_create_buffer[Self.vals_dtype](size)
-        self.global_hist = ctx.enqueue_create_buffer[.uint32](
-            RADIX * NUM_PASSES
+        var global_size = RADIX * NUM_PASSES
+        var pass_size = hist_blocks * global_size * 2
+        var hist = ctx.enqueue_create_buffer[.uint32](
+            global_size + pass_size + NUM_PASSES
         )
-        self.pass_hist = ctx.enqueue_create_buffer[.uint32](
-            hist_blocks * RADIX * NUM_PASSES * 2
+        self.global_hist = hist.create_sub_buffer[.uint32](0, global_size)
+        self.pass_hist = hist.create_sub_buffer[.uint32](global_size, pass_size)
+        self.index = hist.create_sub_buffer[.uint32](
+            global_size + pass_size, NUM_PASSES
         )
-        self.index = ctx.enqueue_create_buffer[.uint32](NUM_PASSES)
 
     def validate(self, size: Int) raises:
         _validate_size(size, len(self.keys_alternate), len(self.keys_alternate))

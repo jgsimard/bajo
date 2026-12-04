@@ -270,16 +270,18 @@ def _trace_packet_range[
                 count,
                 components,
             )
-            _reduce_spectral_pixels(
-                queues.spectral,
+            _reduce_pixels(
                 queues.weights,
-                film,
                 settings.samples_per_pixel,
                 pixels,
                 path_begin,
                 count,
                 sample_colors,
                 sample_weights,
+                lambda (index: Int) -> Color: film.apply_spectral_sample(
+                    queues.spectral.radiance[index],
+                    queues.spectral.wavelengths[index],
+                ),
             )
             return
     for index in range(count):
@@ -305,69 +307,40 @@ def _trace_packet_range[
         path_begin,
         components,
     )
-    _reduce_rgb_pixels(
-        queues.samples,
+    _reduce_pixels(
         queues.weights,
-        settings.film,
         settings.samples_per_pixel,
         pixels,
         path_begin,
         count,
         sample_colors,
         sample_weights,
+        lambda (index: Int) -> Color: settings.film.apply_sample(
+            queues.samples[index]
+        ),
     )
 
 
 @inline(.never)
-def _reduce_rgb_pixels(
-    samples: List[Color],
+def _reduce_pixels[
+    SampleFn: def(Int) -> Color
+](
     weights: List[Float32],
-    film: FilmResponse,
     spp: Int,
     pixels: MutSpan[Color, _],
     path_begin: Int,
     count: Int,
     sample_colors: Optional[MutPointer[Color, _]],
     sample_weights: Optional[MutPointer[Float32, _]],
+    ref sample_fn: SampleFn,
 ):
-    # Each worker owns complete pixels. Retain complete path radiance until
-    # sample-level sensor conversion/clamping, then reduce in sample order.
-    for first in range(0, count, spp):
-        var sum = Color(0.0)
-        var weight = Float32(0)
-        for index in range(first, first + spp):
-            var sample = film.apply_sample(samples[index])
-            sum += sample * weights[index]
-            weight += weights[index]
-            if sample_colors:
-                var id = path_begin + index
-                sample_colors.value()[unsafe_offset=id] = sample
-                sample_weights.value()[unsafe_offset=id] = weights[index]
-        pixels[
-            (path_begin + first) // spp
-        ] = sum / weight if weight != 0 else Color(0)
-
-
-@inline(.never)
-def _reduce_spectral_pixels(
-    spectral: SpectralSampleState,
-    weights: List[Float32],
-    film: FilmResponse,
-    spp: Int,
-    pixels: MutSpan[Color, _],
-    path_begin: Int,
-    count: Int,
-    sample_colors: Optional[MutPointer[Color, _]],
-    sample_weights: Optional[MutPointer[Float32, _]],
-):
+    # Each worker owns complete pixels. Apply the sensor before reducing samples
+    # in their original order, retaining the optional per-sample capture.
     for first in range(0, count, spp):
         var total = Color(0)
         var weight = Float32(0)
         for index in range(first, first + spp):
-            var sample = film.apply_spectral_sample(
-                spectral.radiance[index],
-                spectral.wavelengths[index],
-            )
+            var sample = sample_fn(index)
             total += sample * weights[index]
             weight += weights[index]
             if sample_colors:

@@ -195,74 +195,12 @@ struct SpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8](
     def _pack_triangle_range[
         update_bounds: Bool
     ](mut self, begin: Int, end: Int):
-        var has_cache = len(self.packed_triangles) > 0
-        comptime if not update_bounds:
-            if not has_cache:
-                return
-        var points = TileTensor(
-            self.points, row_major(len(self.points) // 3, 3)
+        self._pack_triangle_range_with_winding[update_bounds, False](
+            begin, end, MutSpan[AABB[Self.frame], MutUntrackedOrigin]()
         )
-        var indices = TileTensor(
-            self.indices, row_major(len(self.indices) // 3, 3)
-        )
-        var packed = TileTensor(
-            self.packed_triangles,
-            row_major(
-                Coord(
-                    len(self.packed_triangles) // (9 * Self.storage_width),
-                    Idx[3],
-                    Idx[3],
-                    Idx[Int(Self.storage_width)],
-                )
-            ),
-        )
-        comptime assert size_of[AABB[Self.frame]]() == 6 * size_of[Float32]()
-        var boxes = TileTensor(
-            ptr=self.bvh.item_bounds.unsafe_ptr().unsafe_bitcast[Float32](),
-            layout=row_major(len(self.bvh.item_bounds), 6),
-        )
-        var slots = self.winding.face_slots.unsafe_ptr()
-        var components = self.winding.face_components.unsafe_ptr()
-        var winding_boxes = self.winding.bvh.item_bounds.unsafe_ptr()
-        comptime if update_bounds:
-            for component in range(len(self.winding.bvh.item_bounds)):
-                winding_boxes[unsafe_offset=component] = AABB[
-                    Self.frame
-                ].invalid()
-        for face in range(begin, end):
-            var a = Point3f32[Self.frame](
-                points.ptr_at_offset((Int(indices[face, 0]), 0))
-            )
-            var b = Point3f32[Self.frame](
-                points.ptr_at_offset((Int(indices[face, 1]), 0))
-            )
-            var c = Point3f32[Self.frame](
-                points.ptr_at_offset((Int(indices[face, 2]), 0))
-            )
-            if has_cache:
-                var slot = Int(slots.unsafe_load(face))
-                var block = slot // Self.storage_width
-                var lane = slot % Self.storage_width
-                comptime for corner in range(3):
-                    var vertex = a if corner == 0 else b if corner == 1 else c
-                    comptime for axis in range(3):
-                        packed[block, corner, axis, lane] = vertex[axis]
-            comptime if update_bounds:
-                var box = AABB[Self.frame](a, b, c)
-                comptime for axis in range(3):
-                    boxes[face, axis] = box._min[axis]
-                    boxes[face, axis + 3] = box._max[axis]
-                if has_cache:
-                    var component = components.unsafe_load(face)
-                    if component != EMPTY_LANE:
-                        winding_boxes[unsafe_offset=Int(component)] = AABB[
-                            Self.frame
-                        ].merge(
-                            winding_boxes[unsafe_offset=Int(component)], box
-                        )
 
     def _pack_triangle_range_with_winding[
-        update_bounds: Bool
+        update_bounds: Bool, partial_winding: Bool = True
     ](mut self, begin: Int, end: Int, partials: MutSpan[AABB[Self.frame], _]):
         var has_cache = len(self.packed_triangles) > 0
         comptime if not update_bounds:
@@ -292,7 +230,9 @@ struct SpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8](
         )
         var slots = self.winding.face_slots.unsafe_ptr()
         var components = self.winding.face_components.unsafe_ptr()
-        var winding_boxes = partials.unsafe_ptr()
+        var winding_boxes = (
+            partials.unsafe_ptr() if partial_winding else self.winding.bvh.item_bounds.unsafe_ptr()
+        )
         comptime if update_bounds:
             for component in range(len(self.winding.bvh.item_bounds)):
                 winding_boxes[unsafe_offset=component] = AABB[

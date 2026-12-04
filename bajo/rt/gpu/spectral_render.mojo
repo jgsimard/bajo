@@ -460,10 +460,15 @@ def spectral_bounce_kernel[
                 )
                 state.accumulate(index, beta * emission * weight)
             if bounce < max_depth:
-                match hit.surface.kind():
-                    case .LAMBERTIAN:
+                comptime for kind in ParameterList.of[
+                    MaterialKind.LAMBERTIAN,
+                    MaterialKind.METAL,
+                    MaterialKind.DIELECTRIC,
+                    MaterialKind.COATED_DIFFUSE,
+                ]():
+                    if hit.surface.kind() == kind:
                         _shade[
-                            .LAMBERTIAN,
+                            kind,
                             integrator,
                             scene_kind,
                             Formats,
@@ -479,62 +484,6 @@ def spectral_bounce_kernel[
                             wavelengths,
                             bounce,
                         )
-                    case .METAL:
-                        _shade[
-                            .METAL,
-                            integrator,
-                            scene_kind,
-                            Formats,
-                        ](
-                            scene,
-                            queues,
-                            state,
-                            sampling,
-                            path,
-                            ray,
-                            hit,
-                            beta,
-                            wavelengths,
-                            bounce,
-                        )
-                    case .DIELECTRIC:
-                        _shade[
-                            .DIELECTRIC,
-                            integrator,
-                            scene_kind,
-                            Formats,
-                        ](
-                            scene,
-                            queues,
-                            state,
-                            sampling,
-                            path,
-                            ray,
-                            hit,
-                            beta,
-                            wavelengths,
-                            bounce,
-                        )
-                    case .COATED_DIFFUSE:
-                        _shade[
-                            .COATED_DIFFUSE,
-                            integrator,
-                            scene_kind,
-                            Formats,
-                        ](
-                            scene,
-                            queues,
-                            state,
-                            sampling,
-                            path,
-                            ray,
-                            hit,
-                            beta,
-                            wavelengths,
-                            bounce,
-                        )
-                    case .EMISSIVE | .MIX:
-                        pass
         slot += Int(grid_dim.x * block_dim.x)
 
 

@@ -438,8 +438,13 @@ struct RadixSortWorkspace[
             size if with_values else 0
         )
 
-        self.global_hist = ctx.enqueue_create_buffer[.uint32](GLOBAL_HIST)
-        self.pass_hist = ctx.enqueue_create_buffer[.uint32](gdim * RADIX)
+        var hist = ctx.enqueue_create_buffer[.uint32](
+            GLOBAL_HIST + gdim * RADIX
+        )
+        self.global_hist = hist.create_sub_buffer[.uint32](0, GLOBAL_HIST)
+        self.pass_hist = hist.create_sub_buffer[.uint32](
+            GLOBAL_HIST, gdim * RADIX
+        )
 
     def validate(self, size: Int) raises:
         validate_sort_size(size)
@@ -462,6 +467,113 @@ struct RadixSortWorkspace[
         self.pass_hist = other.pass_hist.copy()
 
 
+def _enqueue_device_radix_passes[
+    values_origin: MutOrigin,
+    keys_dtype: DType,
+    vals_dtype: DType,
+    BITS_PER_PASS: Int,
+    KEYS_PER_THREAD: Int,
+    //,
+    HAVE_PAYLOAD: Bool,
+](
+    ctx: DeviceContext,
+    mut workspace: RadixSortWorkspace[
+        keys_dtype, vals_dtype, BITS_PER_PASS, KEYS_PER_THREAD
+    ],
+    keys: MutPointer[Scalar[keys_dtype], _],
+    size: Int,
+    values: Optional[MutPointer[Scalar[vals_dtype], values_origin]],
+) raises:
+    comptime NUM_PASSES = bit_width_of[keys_dtype]() / BITS_PER_PASS
+    comptime RADIX = 2**BITS_PER_PASS
+    comptime VEC_WIDTH = 4
+    comptime PART_SIZE = 512 * KEYS_PER_THREAD  # = BLOCK_SIZE * KEYS_PER_THREAD = 512 * 8
+
+    var gdim = ceildiv(size, PART_SIZE)
+
+    var db_keys = DoubleBuffer(keys, workspace.keys_alternate.unsafe_ptr())
+    var db_vals = Optional[
+        DoubleBuffer[
+            values_origin, origin_of(workspace.vals_alternate), vals_dtype
+        ]
+    ]()
+    comptime if HAVE_PAYLOAD:
+        db_vals = DoubleBuffer(
+            values.unsafe_value(), workspace.vals_alternate.unsafe_ptr()
+        )
+
+    var global_hist = workspace.global_hist.unsafe_ptr()
+    var pass_hist = workspace.pass_hist.unsafe_ptr()
+
+    comptime UPSWEEP_BLOC_SIZE = 256
+    comptime SCAN_BLOCK_SIZE = 256
+    comptime DOWNSWEEP_BLOCK_SIZE = 512
+    comptime _upsweep = upsweep[
+        keys_dtype, UPSWEEP_BLOC_SIZE, RADIX, VEC_WIDTH, KEYS_PER_THREAD
+    ]
+    comptime _scan = scan[SCAN_BLOCK_SIZE]
+    comptime _downsweep = downsweep[
+        keys_dtype,
+        vals_dtype,
+        BITS_PER_PASS,
+        DOWNSWEEP_BLOCK_SIZE,
+        KEYS_PER_THREAD,
+        HAVE_PAYLOAD,
+    ]
+
+    workspace.global_hist.enqueue_fill(0)
+    comptime for pass_idx in range(NUM_PASSES):
+        var radix_shift = UInt32(pass_idx * BITS_PER_PASS)
+
+        # 1. Upsweep (Global Histogram)
+        ctx.enqueue_function[_upsweep](
+            db_keys.current,
+            global_hist,
+            pass_hist,
+            Int32(size),
+            Scalar[keys_dtype](radix_shift),
+            grid_dim=gdim,
+            block_dim=UPSWEEP_BLOC_SIZE,
+        )
+
+        # 2. Scan (Prefix Sum of histograms)
+        if gdim <= 64:
+            ctx.enqueue_function[scan[64]](
+                pass_hist, Int32(gdim), grid_dim=RADIX, block_dim=64
+            )
+        else:
+            ctx.enqueue_function[_scan](
+                pass_hist,
+                Int32(gdim),
+                grid_dim=RADIX,
+                block_dim=SCAN_BLOCK_SIZE,
+            )
+
+        # 3. Downsweep (Scatter)
+        ctx.enqueue_function[_downsweep](
+            db_keys.current,
+            db_keys.alternate,
+            Optional(db_vals.value().current) if HAVE_PAYLOAD else Optional[
+                MutPointer[Scalar[vals_dtype], values_origin]
+            ](),
+            Optional(db_vals.value().alternate) if HAVE_PAYLOAD else Optional[
+                MutPointer[
+                    Scalar[vals_dtype], origin_of(workspace.vals_alternate)
+                ]
+            ](),
+            global_hist,
+            pass_hist,
+            Int32(size),
+            radix_shift,
+            grid_dim=gdim,
+            block_dim=DOWNSWEEP_BLOCK_SIZE,
+        )
+
+        db_keys.swap()
+        comptime if HAVE_PAYLOAD:
+            db_vals.value().swap()
+
+
 def device_radix_sort_keys[
     dtype: DType, BITS_PER_PASS: Int = 8, KEYS_PER_THREAD: Int = 9
 ](
@@ -478,84 +590,13 @@ def device_radix_sort_keys[
     if size <= 1:
         return
     workspace.validate(size)
-    comptime NUM_PASSES = bit_width_of[dtype]() / BITS_PER_PASS
-    comptime RADIX = 2**BITS_PER_PASS
-    comptime RADIX_MASK = RADIX - 1
-    comptime GLOBAL_HIST = NUM_PASSES * RADIX
-    comptime VEC_WIDTH = 4
-    comptime PART_SIZE = 512 * KEYS_PER_THREAD  # = BLOCK_SIZE * KEYS_PER_THREAD = 512 * 8
-
-    var gdim = ceildiv(size, PART_SIZE)
-
-    var db_keys = DoubleBuffer(
-        keys.unsafe_ptr(), workspace.keys_alternate.unsafe_ptr()
+    _enqueue_device_radix_passes[False](
+        ctx,
+        workspace,
+        keys.unsafe_ptr(),
+        size,
+        Optional[MutPointer[Scalar[dtype], MutUntrackedOrigin]](),
     )
-
-    var global_hist = workspace.global_hist.copy()
-    var pass_hist = workspace.pass_hist.copy()
-
-    comptime UPSWEEP_BLOC_SIZE = 256
-    comptime SCAN_BLOCK_SIZE = 256
-    comptime DOWNSWEEP_BLOCK_SIZE = 512
-    comptime _upsweep = upsweep[
-        dtype, UPSWEEP_BLOC_SIZE, RADIX, VEC_WIDTH, KEYS_PER_THREAD
-    ]
-    comptime _scan = scan[SCAN_BLOCK_SIZE]
-    comptime _downsweep_keys = downsweep[
-        dtype,
-        dtype,
-        BITS_PER_PASS,
-        DOWNSWEEP_BLOCK_SIZE,
-        KEYS_PER_THREAD,
-        False,
-    ]
-    var _dummy_ptr = Optional[Pointer[Scalar[dtype], MutUntrackedOrigin]]()
-
-    global_hist.enqueue_fill(0)
-    comptime for pass_idx in range(NUM_PASSES):
-        var radix_shift = UInt32(pass_idx * BITS_PER_PASS)
-
-        # Upsweep (Global Histogram)
-        ctx.enqueue_function[_upsweep](
-            db_keys.current,
-            global_hist.unsafe_ptr(),
-            pass_hist.unsafe_ptr(),
-            Int32(size),
-            Scalar[dtype](radix_shift),
-            grid_dim=gdim,
-            block_dim=UPSWEEP_BLOC_SIZE,
-        )
-
-        # Scan (Prefix Sum of partial histograms)
-        if gdim <= 64:
-            ctx.enqueue_function[scan[64]](
-                pass_hist.unsafe_ptr(),
-                Int32(gdim),
-                grid_dim=RADIX,
-                block_dim=64,
-            )
-        else:
-            ctx.enqueue_function[_scan](
-                pass_hist.unsafe_ptr(),
-                Int32(gdim),
-                grid_dim=RADIX,
-                block_dim=SCAN_BLOCK_SIZE,
-            )
-
-        # Downsweep (Scatter keys only)
-        ctx.enqueue_function[_downsweep_keys](
-            db_keys.current,
-            db_keys.alternate,
-            _dummy_ptr,
-            _dummy_ptr,
-            global_hist.unsafe_ptr(),
-            pass_hist.unsafe_ptr(),
-            Int32(size),
-            radix_shift,
-            grid_dim=gdim,
-            block_dim=DOWNSWEEP_BLOCK_SIZE,
-        )
-        db_keys.swap()
 
 
 def device_radix_sort_keys[
@@ -592,85 +633,9 @@ def device_radix_sort_pairs[
         return
     workspace.validate(size)
     require_sort_capacity(size, len(workspace.vals_alternate), "value scratch")
-    comptime NUM_PASSES = bit_width_of[keys_dtype]() / BITS_PER_PASS
-    comptime RADIX = 2**BITS_PER_PASS
-    comptime RADIX_MASK = RADIX - 1
-    comptime GLOBAL_HIST = NUM_PASSES * RADIX
-    comptime VEC_WIDTH = 4
-    comptime PART_SIZE = 512 * KEYS_PER_THREAD  # = BLOCK_SIZE * KEYS_PER_THREAD = 512 * 8
-
-    var gdim = ceildiv(size, PART_SIZE)
-
-    var db_keys = DoubleBuffer(
-        keys.unsafe_ptr(), workspace.keys_alternate.unsafe_ptr()
+    _enqueue_device_radix_passes[True](
+        ctx, workspace, keys.unsafe_ptr(), size, Optional(values.unsafe_ptr())
     )
-    var db_vals = DoubleBuffer(
-        values.unsafe_ptr(), workspace.vals_alternate.unsafe_ptr()
-    )
-
-    var global_hist = workspace.global_hist.unsafe_ptr()
-    var pass_hist = workspace.pass_hist.unsafe_ptr()
-
-    comptime UPSWEEP_BLOC_SIZE = 256
-    comptime SCAN_BLOCK_SIZE = 256
-    comptime DOWNSWEEP_BLOCK_SIZE = 512
-    comptime _upsweep = upsweep[
-        keys_dtype, UPSWEEP_BLOC_SIZE, RADIX, VEC_WIDTH, KEYS_PER_THREAD
-    ]
-    comptime _scan = scan[SCAN_BLOCK_SIZE]
-    comptime _downsweep_pairs = downsweep[
-        keys_dtype,
-        vals_dtype,
-        BITS_PER_PASS,
-        DOWNSWEEP_BLOCK_SIZE,
-        KEYS_PER_THREAD,
-        True,
-    ]
-
-    workspace.global_hist.enqueue_fill(0)
-    comptime for pass_idx in range(NUM_PASSES):
-        var radix_shift = UInt32(pass_idx * BITS_PER_PASS)
-
-        # 1. Upsweep (Global Histogram)
-        ctx.enqueue_function[_upsweep](
-            db_keys.current,
-            global_hist,
-            pass_hist,
-            Int32(size),
-            Scalar[keys_dtype](radix_shift),
-            grid_dim=gdim,
-            block_dim=UPSWEEP_BLOC_SIZE,
-        )
-
-        # 2. Scan (Prefix Sum of histograms)
-        if gdim <= 64:
-            ctx.enqueue_function[scan[64]](
-                pass_hist, Int32(gdim), grid_dim=RADIX, block_dim=64
-            )
-        else:
-            ctx.enqueue_function[_scan](
-                pass_hist,
-                Int32(gdim),
-                grid_dim=RADIX,
-                block_dim=SCAN_BLOCK_SIZE,
-            )
-
-        # 3. Downsweep (Scatter)
-        ctx.enqueue_function[_downsweep_pairs](
-            db_keys.current,
-            db_keys.alternate,
-            Optional(db_vals.current),
-            Optional(db_vals.alternate),
-            global_hist,
-            pass_hist,
-            Int32(size),
-            radix_shift,
-            grid_dim=gdim,
-            block_dim=DOWNSWEEP_BLOCK_SIZE,
-        )
-
-        db_keys.swap()
-        db_vals.swap()
 
 
 def device_radix_sort_pairs[

@@ -61,7 +61,7 @@ def test_reflection_and_refraction_match_double_precision_perturbations() raises
                     SIMD[.bool, width](fill=True),
                 )
                 assert_true(result.valid.reduce_and())
-                comptime for axis in range(2):
+                for axis in range(2):
                     var dd = dx if axis == 0 else dy
                     var dn = nx if axis == 0 else ny
                     var direction_plus = normalize(
@@ -210,7 +210,7 @@ def test_sphere_normal_and_tangent_derivatives_match_perturbed_intersections() r
         )
         var hit = world.trace_surface(ray, texture_context=context)
         assert_true(hit.hit[0])
-        comptime for axis in range(2):
+        for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
                 Rayf32[.WORLD](ray.o + dp * 0.05, direction)
@@ -260,7 +260,7 @@ def test_rank_one_uv_instance_normals_keep_both_spatial_derivatives() raises:
             )
             > 1e-8
         )
-        comptime for axis in range(2):
+        for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
                 Rayf32[.WORLD](ray.o + dp * 0.05, ray.d)
@@ -320,7 +320,7 @@ def test_mapped_normal_derivatives_include_interpolated_frame_changes() raises:
             hit.shading_differentials,
             SIMD[.bool, 1](True),
         )
-        comptime for axis in range(2):
+        for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
                 Rayf32[.WORLD](ray.o + dp * 0.05, ray.d)

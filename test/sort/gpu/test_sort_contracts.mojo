@@ -27,15 +27,14 @@ from bajo.sort.gpu.decoupled_fallback import (
 )
 
 
-def _sort[
-    algorithm: Int
-](
+def _sort(
+    algorithm: Int,
     ctx: DeviceContext,
     mut keys: DeviceBuffer[.uint32],
     mut values: DeviceBuffer[.uint32],
     size: Int,
 ) raises:
-    comptime if algorithm == 0:
+    if algorithm == 0:
         gpu_sort_pairs(ctx, keys, values, size)
     elif algorithm == 1:
         bitonic_sort_pairs(ctx, keys, values, size)
@@ -55,11 +54,11 @@ def test_all_allocating_entry_points_validate_before_early_return() raises:
     with DeviceContext() as ctx:
         var keys = ctx.enqueue_create_buffer[.uint32](0)
         var values = ctx.enqueue_create_buffer[.uint32](0)
-        comptime for algorithm in range(7):
-            _sort[algorithm](ctx, keys, values, 0)
+        for algorithm in range(7):
+            _sort(algorithm, ctx, keys, values, 0)
             for size in [-1, 1, 2, Int(Int32.max) + 1]:
                 with assert_raises():
-                    _sort[algorithm](ctx, keys, values, size)
+                    _sort(algorithm, ctx, keys, values, size)
 
 
 def test_short_payload_is_rejected_before_dispatch() raises:
@@ -68,9 +67,9 @@ def test_short_payload_is_rejected_before_dispatch() raises:
         var values = ctx.enqueue_create_buffer[.uint32](31)
         keys.enqueue_fill(123)
         values.enqueue_fill(456)
-        comptime for algorithm in [0, 1, 2, 3, 5, 6]:
+        for algorithm in [0, 1, 2, 3, 5, 6]:
             with assert_raises():
-                _sort[algorithm](ctx, keys, values, 32)
+                _sort(algorithm, ctx, keys, values, 32)
         ctx.synchronize()
         with keys.map_to_host() as k, values.map_to_host() as v:
             for index in range(32):
@@ -79,9 +78,9 @@ def test_short_payload_is_rejected_before_dispatch() raises:
                 assert_equal(v[index], UInt32(456))
 
 
-def _reject_onesweep_workspace[
-    damage: Int, pairs: Bool
-](
+def _reject_onesweep_workspace(
+    damage: Int,
+    pairs: Bool,
     ctx: DeviceContext,
     mut keys: DeviceBuffer[.uint32],
     mut values: DeviceBuffer[.uint32],
@@ -89,7 +88,7 @@ def _reject_onesweep_workspace[
     var workspace = OneSweepWorkspace[
         .uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=15
     ](ctx, 1 if damage == 0 else 32, with_values=damage != 1)
-    comptime if damage == 2:
+    if damage == 2:
         workspace.global_hist = ctx.enqueue_create_buffer[.uint32](0)
     elif damage == 3:
         workspace.pass_hist = ctx.enqueue_create_buffer[.uint32](0)
@@ -97,7 +96,7 @@ def _reject_onesweep_workspace[
         workspace.index = ctx.enqueue_create_buffer[.uint32](0)
 
     with assert_raises():
-        comptime if pairs:
+        if pairs:
             onesweep_radix_sort_pairs[BINNING_TPB=512, KEYS_PER_THREAD=15](
                 ctx, workspace, keys, values, 32
             )
@@ -107,9 +106,9 @@ def _reject_onesweep_workspace[
             )
 
 
-def _reject_radix_workspace[
-    damage: Int, pairs: Bool
-](
+def _reject_radix_workspace(
+    damage: Int,
+    pairs: Bool,
     ctx: DeviceContext,
     mut keys: DeviceBuffer[.uint32],
     mut values: DeviceBuffer[.uint32],
@@ -117,7 +116,7 @@ def _reject_radix_workspace[
     var workspace = RadixSortWorkspace[.uint32, .uint32](
         ctx, 1 if damage == 0 else 32
     )
-    comptime if damage == 1:
+    if damage == 1:
         workspace.vals_alternate = ctx.enqueue_create_buffer[.uint32](0)
     elif damage == 2:
         workspace.global_hist = ctx.enqueue_create_buffer[.uint32](0)
@@ -125,15 +124,15 @@ def _reject_radix_workspace[
         workspace.pass_hist = ctx.enqueue_create_buffer[.uint32](0)
 
     with assert_raises():
-        comptime if pairs:
+        if pairs:
             device_radix_sort_pairs(ctx, workspace, keys, values, 32)
         else:
             device_radix_sort_keys(ctx, workspace, keys, 32)
 
 
-def _reject_fallback_workspace[
-    damage: Int, pairs: Bool
-](
+def _reject_fallback_workspace(
+    damage: Int,
+    pairs: Bool,
     ctx: DeviceContext,
     mut keys: DeviceBuffer[.uint32],
     mut values: DeviceBuffer[.uint32],
@@ -141,7 +140,7 @@ def _reject_fallback_workspace[
     var workspace = DecoupledFallbackWorkspace[
         .uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=15
     ](ctx, 1 if damage == 0 else 32, with_values=damage != 1)
-    comptime if damage == 2:
+    if damage == 2:
         workspace.global_hist = ctx.enqueue_create_buffer[.uint32](0)
     elif damage == 3:
         workspace.pass_hist = ctx.enqueue_create_buffer[.uint32](0)
@@ -149,7 +148,7 @@ def _reject_fallback_workspace[
         workspace.index = ctx.enqueue_create_buffer[.uint32](0)
 
     with assert_raises():
-        comptime if pairs:
+        if pairs:
             decoupled_fallback_radix_sort_pairs[
                 BINNING_TPB=512, KEYS_PER_THREAD=15
             ](ctx, workspace, keys, values, 32)
@@ -165,14 +164,14 @@ def test_every_retained_workspace_buffer_is_validated() raises:
         var values = ctx.enqueue_create_buffer[.uint32](32)
         keys.enqueue_fill(123)
         values.enqueue_fill(456)
-        comptime for pairs in [False, True]:
-            comptime for damage in range(5):
-                comptime if damage != 1 or pairs:
-                    _reject_onesweep_workspace[damage, pairs](ctx, keys, values)
-                    _reject_fallback_workspace[damage, pairs](ctx, keys, values)
-                    comptime if damage != 4:
-                        _reject_radix_workspace[damage, pairs](
-                            ctx, keys, values
+        for pairs in [False, True]:
+            for damage in range(5):
+                if damage != 1 or pairs:
+                    _reject_onesweep_workspace(damage, pairs, ctx, keys, values)
+                    _reject_fallback_workspace(damage, pairs, ctx, keys, values)
+                    if damage != 4:
+                        _reject_radix_workspace(
+                            damage, pairs, ctx, keys, values
                         )
         ctx.synchronize()
         with keys.map_to_host() as k, values.map_to_host() as v:

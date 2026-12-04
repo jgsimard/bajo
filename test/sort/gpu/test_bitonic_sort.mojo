@@ -10,7 +10,7 @@ from bajo.sort.gpu.bitonic_sort import (
 
 def test_bitonic_sort_pairs_match_expected() raises:
     with DeviceContext() as ctx:
-        comptime for naive in [False, True]:
+        for naive in [False, True]:
             comptime dtype = DType.uint32
             comptime SIZE = 8
 
@@ -23,7 +23,7 @@ def test_bitonic_sort_pairs_match_expected() raises:
                     host_keys[i] = _keys[i]
                     host_values[i] = UInt32(i)
 
-            comptime if naive:
+            if naive:
                 naive_bitonic_sort_pairs(ctx, keys, values, SIZE)
             else:
                 bitonic_sort_pairs(ctx, keys, values, SIZE)

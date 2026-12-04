@@ -81,7 +81,7 @@ def test_weighted_sample_variance_and_uneven_batches() raises:
         variance *= 5.0 / 4.0 / (norm * norm)
         assert_almost_equal(frame.variance[pixel], variance, atol=2e-5)
         assert_almost_equal(other.variance[pixel], variance, atol=2e-5)
-        comptime for c in range(3):
+        for c in range(3):
             assert_almost_equal(frame.diffuse[pixel][c], mean[c], atol=2e-6)
             assert_almost_equal(other.diffuse[pixel][c], mean[c], atol=2e-6)
     assert_equal(stats.samples, 5)
@@ -120,7 +120,7 @@ def test_converged_shadow_and_equal_luminance_glossy_detail() raises:
     atrous_denoise(frame, guides, workspace)
     for i in range(165):
         var expected = frame.diffuse[i] + frame.glossy[i]
-        comptime for c in range(3):
+        for c in range(3):
             assert_almost_equal(workspace.ping[i][c], expected[c], atol=2e-5)
 
 
@@ -131,7 +131,7 @@ def test_texture_demodulation_and_diffuse_noise_reduction() raises:
     for i in range(153):
         var a = Float32(0.2 if i % 2 else 0.8)
         var noise = Float32(-0.2 if (i // 17 + i % 17) % 2 else 0.2)
-        comptime for c in range(3):
+        for c in range(3):
             guides.fields[i * GuideLayout.STRIDE + GuideLayout.ALBEDO + c] = a
         frame.diffuse[i] = Color(a * (1 + noise))
         frame.variance[i] = 0.04
@@ -159,7 +159,7 @@ def test_signed_hdr_passthrough_and_zero_passes() raises:
     var workspace = AtrousWorkspace()
     atrous_denoise(frame, guides, workspace, AtrousSettings(passes=0))
     for i in range(3):
-        comptime for c in range(3):
+        for c in range(3):
             assert_almost_equal(
                 workspace.ping[i][c], batch.colors[i * 64][c], atol=2e-6
             )
@@ -229,7 +229,7 @@ def test_sample_sidecar_preserves_raw_transport_bits() raises:
         var collected = render_wavefront[.MIS, 4](settings, camera, world)
         assert_equal(len(collected.denoise_samples.value().colors), 30)
         for i in range(6):
-            comptime for c in range(3):
+            for c in range(3):
                 assert_equal(
                     bitcast[.uint32](raw.pixels[i][c]),
                     bitcast[.uint32](collected.pixels[i][c]),
@@ -259,7 +259,7 @@ def test_compact_components_survive_cascade_growth_and_mixed_coverage() raises:
     assert_equal(len(stats.bins), stats.n_bins * 2 * (27 + 4))
     assert_equal(len(stats.meta), 2 * 5)
     var frame = reconstruct_frame(stats, guides, False)
-    comptime for c in range(3):
+    for c in range(3):
         assert_almost_equal(frame.diffuse[0][c], Float32(0.8), atol=1e-6)
         assert_almost_equal(frame.passthrough[0][c], Float32(0.4), atol=1e-6)
         assert_almost_equal(
@@ -295,7 +295,7 @@ def _check_packet_postprocess[
     var scalar = reconstruct_frame[1](stats, guides, firefly)
     var wide = reconstruct_frame[packet](stats, guides, firefly)
     for i in range(85):
-        comptime for channel in range(3):
+        for channel in range(3):
             assert_almost_equal(
                 wide.diffuse[i][channel], scalar.diffuse[i][channel], atol=2e-5
             )
@@ -314,7 +314,7 @@ def _check_packet_postprocess[
     atrous_denoise[1](scalar, guides, expected, settings)
     atrous_denoise[packet](wide, guides, actual, settings)
     for i in range(85):
-        comptime for channel in range(3):
+        for channel in range(3):
             assert_almost_equal(
                 actual.ping[i][channel], expected.ping[i][channel], atol=3e-5
             )

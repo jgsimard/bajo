@@ -149,19 +149,19 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                     ),
                     atol=2e-6,
                 )
-                comptime for spectral in [False, True]:
+                for spectral in [False, True]:
                     var rng = path_stage_rng(
                         SamplingConfig(39, .INDEPENDENT, 1, 0, 1, 256),
                         UInt32(index),
                         wavefront_rng_light_stage(0),
                     )
                     var distribution = Optional[type_of(lighting)]()
-                    comptime if spectral:
+                    if spectral:
                         distribution = Optional(lighting)
                     var sample = _sample_direct_light_candidate(
                         world, point, rng, lighting=distribution
                     )
-                    comptime first = 12 if spectral else 5
+                    var first = 12 if spectral else 5
                     for channel in range(3):
                         assert_almost_equal(
                             values[index * 19 + first + channel],

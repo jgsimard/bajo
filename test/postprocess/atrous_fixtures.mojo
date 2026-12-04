@@ -12,7 +12,7 @@ def flat_guides(width: Int, height: Int) raises -> DenoiseGuides:
         result.fields[at] = Float32(i % width)
         result.fields[at + 1] = Float32(i // width)
         result.fields[at + GuideLayout.NORMAL + 2] = 1
-        comptime for c in range(3):
+        for c in range(3):
             result.fields[at + GuideLayout.ALBEDO + c] = 0.5
         result.fields[at + GuideLayout.FOOTPRINT] = 1
         result.fields[at + GuideLayout.DEPTH] = 1

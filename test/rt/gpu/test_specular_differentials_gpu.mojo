@@ -92,7 +92,7 @@ def _geometry_kernel[
         UInt32(1),
     )
     var continued = storage.context(id, SIMD[.bool, 1](True)).rays
-    comptime for c in range(3):
+    for c in range(3):
         output[unsafe_offset=16 * index + c] = hit.normal[c]
         output[
             unsafe_offset=16 * index + 3 + c

@@ -339,9 +339,9 @@ def test_cached_ray_slabs_match_division_at_boundaries_and_scales() raises:
                 Float32((q * 7) % 5 - 2) * scale,
             )
             var inverse = Vec3[.float64, .WORLD](0.0)
-            comptime for axis in range(3):
+            for axis in range(3):
                 var d = Float64(direction[axis])
-                inverse.__setitem__[axis](1.0 / d if d != 0.0 else 0.0)
+                inverse[axis] = 1.0 / d if d != 0.0 else 0.0
             for cutoff in cutoffs:
                 var ray = Rayf32[.WORLD](origin, direction, t_max=10.0)
                 for expanded in range(2):

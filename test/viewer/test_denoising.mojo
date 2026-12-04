@@ -111,7 +111,7 @@ def test_worker_refresh_preserves_raw_samples_and_restores_bytes() raises:
             for i in range(len(raw)):
                 assert_equal(frame.rgba[i], raw[i])
         for i in range(len(sums)):
-            comptime for c in range(3):
+            for c in range(3):
                 assert_equal(
                     bitcast[.uint32](
                         worker.state[].cpu_preview.value().sums[i][c]

@@ -31,7 +31,7 @@ def upload_samples(
     var result = GpuDenoiseSampleBatch(ctx, len(batch.colors))
     var words = List[Float32]()
     for color in batch.colors:
-        comptime for c in range(3):
+        for c in range(3):
             words.append(color[c])
     result.colors = upload_list(ctx, words)
     result.weights = upload_list(ctx, batch.weights)
@@ -74,7 +74,7 @@ def test_cpu_gpu_statistics_reweighting_filter_and_input_preservation() raises:
                         )
                         with gpu.ping.map_to_host() as actual:
                             for i in range(width * 3):
-                                comptime for c in range(3):
+                                for c in range(3):
                                     assert_almost_equal(
                                         actual[3 * i + c],
                                         cpu.ping[i][c],
@@ -91,7 +91,7 @@ def test_cpu_gpu_statistics_reweighting_filter_and_input_preservation() raises:
                                 )
                 with uploaded.colors.map_to_host() as unchanged:
                     for i in range(len(batch.colors)):
-                        comptime for c in range(3):
+                        for c in range(3):
                             assert_equal(
                                 bitcast[.uint32](unchanged[i * 3 + c]),
                                 bitcast[.uint32](batch.colors[i][c]),

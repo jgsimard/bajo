@@ -252,7 +252,7 @@ def _optical_scene_kernel[
     var wavelengths = SampledWavelengths[width](
         SampledSpectrum[width](nm), SampledSpectrum[width](1)
     )
-    comptime for channel in range(4):
+    for channel in range(4):
         var ids = SIMD[.uint32, width](0)
         for lane in range(Int(width)):
             var choice = (base + lane + channel) % 4

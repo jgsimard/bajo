@@ -1,8 +1,6 @@
 """CPU scalar and packet BSDF setup over shared host/device shading."""
 
 from layout import TileTensor, Coord, Idx, col_major, row_major
-from std.memory import Pointer
-from std.sys.info import size_of
 from bajo.core import Vec3, Vec3f32, Rayf32, dot
 from bajo.core.tensor_gather import gather_record_vec3
 from bajo.core.random import Rng
@@ -20,12 +18,11 @@ from bajo.core.texture_filter import TextureFootprint
 from bajo.rt.bsdf_sampling import draw_bsdf_samples
 from bajo.rt.material_types import (
     MaterialKind,
-    Metal,
-    Dielectric,
     NO_TEXTURE,
     SurfaceId,
     SurfaceStore,
     SURFACE_INDEX_MASK,
+    gather_material_field,
 )
 from bajo.rt.shading_types import BsdfEvaluation, BsdfSample, ShadingPoint
 
@@ -54,41 +51,27 @@ struct _MaterialParameters[length: SIMDLength]:
         comptime if kind == .METAL or kind == .DIELECTRIC:
             if not active.reduce_or():
                 return
-            # Borrow the actual field address and use the record's ABI stride;
-            # no hard-coded offsets or second prepared copy of the materials.
+            var ids = active.select(indices, 0)
             comptime if kind == .METAL:
-                self._gather_parameter(
-                    Pointer(to=surfaces.metals[0].fuzz),
-                    size_of[Metal]() // size_of[Float32](),
-                    indices,
-                    active,
+                self.parameter = active.select(
+                    gather_material_field[.float32, "fuzz"](
+                        surfaces.metals, ids
+                    ),
+                    1,
                 )
             else:
-                self._gather_parameter(
-                    Pointer(to=surfaces.dielectrics[0].refraction_index),
-                    size_of[Dielectric]() // size_of[Float32](),
-                    indices,
-                    active,
-                )
-                var offsets = active.select(indices, 0).cast[.int]() * (
-                    size_of[Dielectric]() // size_of[Float32]()
+                self.parameter = active.select(
+                    gather_material_field[.float32, "refraction_index"](
+                        surfaces.dielectrics, ids
+                    ),
+                    1,
                 )
                 self.roughness = active.select(
-                    Pointer(to=surfaces.dielectrics[0].roughness).unsafe_gather(
-                        offsets
+                    gather_material_field[.float32, "roughness"](
+                        surfaces.dielectrics, ids
                     ),
-                    0.0,
+                    0,
                 )
-
-    def _gather_parameter(
-        mut self,
-        fields: ImmPointer[Float32, _],
-        stride: Int,
-        indices: SIMD[.uint32, Self.length],
-        active: SIMD[.bool, Self.length],
-    ):
-        var offsets = active.select(indices, 0).cast[.int]() * stride
-        self.parameter = active.select(fields.unsafe_gather(offsets), 1.0)
 
     def load[
         kind: MaterialKind,
@@ -172,12 +155,9 @@ struct _MaterialParameters[length: SIMDLength]:
                 )
             self.albedo = Vec3.select(active, albedo, self.albedo)
         comptime if kind == .COATED_DIFFUSE and LOAD_CONDUCTOR:
-            var from_reflectance = SIMD[.bool, Self.length](fill=False)
-            for lane in range(Self.length):
-                if active[lane]:
-                    from_reflectance[lane] = surfaces.coated_diffuses[
-                        Int(indices[lane])
-                    ].conductor_reflectance
+            var from_reflectance = active & gather_material_field[
+                .uint8, "conductor_reflectance"
+            ](surfaces.coated_diffuses, active.select(indices, 0)).ne(0)
             if from_reflectance.reduce_or():
                 var r: Vec3[.float32, .WORLD, Self.length]
                 comptime if LOAD_ALBEDO:

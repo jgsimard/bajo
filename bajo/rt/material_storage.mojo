@@ -7,7 +7,13 @@ CPU tables keep materials adjacent so SIMD lanes can gather one field.
 from layout import TileTensor, TensorLayout, Coord, Idx, row_major, col_major
 from bajo.core.tensor_gather import gather_record_field, gather_record_vec3
 from bajo.rt.material_parameters import CoatedParameters
-from bajo.rt.material_types import SurfaceStore, CoatedDiffuse
+from bajo.rt.material_types import (
+    SurfaceStore,
+    CoatedDiffuse,
+    _material_field_index,
+)
+from bajo.core.color import Color
+from std.memory import bitcast
 
 
 struct RgbMaterialLayout:
@@ -45,6 +51,28 @@ struct CoatedDiffuseLayout:
     comptime ROUGHNESS_V_SCALE = 24
     comptime REMAP_ROUGHNESS = 25
     comptime CONDUCTOR_REFLECTANCE = 26
+
+    comptime FIELDS = ParameterList.of[
+        StaticString("albedo"),
+        StaticString("roughness"),
+        StaticString("eta"),
+        StaticString("thickness"),
+        StaticString("layer_albedo"),
+        StaticString("g"),
+        StaticString("max_depth"),
+        StaticString("n_samples"),
+        StaticString("displacement_scale"),
+        StaticString("displacement_u_scale"),
+        StaticString("displacement_v_scale"),
+        StaticString("conductor_eta"),
+        StaticString("conductor_k"),
+        StaticString("conductor_roughness"),
+        StaticString("roughness_scale"),
+        StaticString("roughness_u_scale"),
+        StaticString("roughness_v_scale"),
+        StaticString("remap_roughness"),
+        StaticString("conductor_reflectance"),
+    ]()
 
     comptime TEXTURE_STRIDE = 3
     comptime ALBEDO_TEXTURE = 0
@@ -123,6 +151,76 @@ def load_coated_parameters[
     )
 
 
+def _material_record_width[Material: Copyable, *names: StaticString]() -> Int:
+    var width = 0
+    comptime for index in range(len(names)):
+        comptime field = _material_field_index[Material, names[index]]()
+        comptime assert field >= 0, "unknown material record field"
+        width += 3 if reflect[Material].field_types()[field] == Color else 1
+    return width
+
+
+@inline(.always)
+def _store_material_record[
+    Material: Copyable,
+    origin: MutOrigin,
+    Layout: TensorLayout,
+    dtype: DType,
+    //,
+    *names: StaticString,
+](records: TileTensor[dtype, Layout, origin], row: Int, material: Material):
+    var offset = 0
+    comptime for index in range(len(names)):
+        comptime field = _material_field_index[Material, names[index]]()
+        comptime Value = reflect[Material].field_types()[field]
+        ref value = reflect[Material].field_ref[field](material)
+        comptime if Value == Color:
+            var color = rebind[Color](value)
+            comptime for axis in range(3):
+                records[row, offset + axis] = color[axis].cast[dtype]()
+        elif Value == UInt32:
+            var bits = rebind[UInt32](value)
+            comptime if dtype == .float32:
+                records[row, offset] = bitcast[.float32](bits).cast[dtype]()
+            else:
+                records[row, offset] = bits.cast[dtype]()
+        elif Value == Bool:
+            records[row, offset] = UInt32(1 if rebind[Bool](value) else 0).cast[
+                dtype
+            ]()
+        elif Value == Int:
+            records[row, offset] = Float32(rebind[Int](value)).cast[dtype]()
+        else:
+            comptime assert (
+                Value == Float32
+            ), "unsupported material record field"
+            records[row, offset] = rebind[Float32](value).cast[dtype]()
+        offset += 3 if Value == Color else 1
+
+
+def pack_material_records[
+    Material: Copyable,
+    //,
+    COLUMN_MAJOR: Bool,
+    dtype: DType,
+    *names: StaticString,
+](materials: ImmSpan[Material, _]) -> List[Scalar[dtype]]:
+    """Pack named authoring fields; all field selection is resolved at compile time.
+    """
+    comptime width = _material_record_width[Material, *names]()
+    var out = List[Scalar[dtype]](unsafe_uninit_length=len(materials) * width)
+    var shape = Coord(len(materials), Idx[width])
+    comptime if COLUMN_MAJOR:
+        var records = TileTensor(out, col_major(shape))
+        for row in range(len(materials)):
+            _store_material_record[*names](records, row, materials[row])
+    else:
+        var records = TileTensor(out, row_major(shape))
+        for row in range(len(materials)):
+            _store_material_record[*names](records, row, materials[row])
+    return out^
+
+
 def store_coated_material[
     origin: MutOrigin, Layout: TensorLayout
 ](
@@ -130,73 +228,16 @@ def store_coated_material[
     idx: Int,
     material: CoatedDiffuse,
 ):
-    records[(idx, CoatedDiffuseLayout.ALBEDO)] = material.albedo.x
-    records[(idx, CoatedDiffuseLayout.ALBEDO + 1)] = material.albedo.y
-    records[(idx, CoatedDiffuseLayout.ALBEDO + 2)] = material.albedo.z
-    records[(idx, CoatedDiffuseLayout.ROUGHNESS)] = material.roughness
-    records[(idx, CoatedDiffuseLayout.ETA)] = material.eta
-    records[(idx, CoatedDiffuseLayout.THICKNESS)] = material.thickness
-    records[(idx, CoatedDiffuseLayout.LAYER_ALBEDO)] = material.layer_albedo.x
-    records[
-        (idx, CoatedDiffuseLayout.LAYER_ALBEDO + 1)
-    ] = material.layer_albedo.y
-    records[
-        (idx, CoatedDiffuseLayout.LAYER_ALBEDO + 2)
-    ] = material.layer_albedo.z
-    records[(idx, CoatedDiffuseLayout.G)] = material.g
-    records[(idx, CoatedDiffuseLayout.MAX_DEPTH)] = Float32(material.max_depth)
-    records[(idx, CoatedDiffuseLayout.N_SAMPLES)] = Float32(material.n_samples)
-    records[
-        (idx, CoatedDiffuseLayout.DISPLACEMENT_SCALE)
-    ] = material.displacement_scale
-    records[
-        (idx, CoatedDiffuseLayout.DISPLACEMENT_U_SCALE)
-    ] = material.displacement_u_scale
-    records[
-        (idx, CoatedDiffuseLayout.DISPLACEMENT_V_SCALE)
-    ] = material.displacement_v_scale
-    records[(idx, CoatedDiffuseLayout.CONDUCTOR_ETA)] = material.conductor_eta.x
-    records[
-        (idx, CoatedDiffuseLayout.CONDUCTOR_ETA + 1)
-    ] = material.conductor_eta.y
-    records[
-        (idx, CoatedDiffuseLayout.CONDUCTOR_ETA + 2)
-    ] = material.conductor_eta.z
-    records[(idx, CoatedDiffuseLayout.CONDUCTOR_K)] = material.conductor_k.x
-    records[(idx, CoatedDiffuseLayout.CONDUCTOR_K + 1)] = material.conductor_k.y
-    records[(idx, CoatedDiffuseLayout.CONDUCTOR_K + 2)] = material.conductor_k.z
-    records[
-        (idx, CoatedDiffuseLayout.CONDUCTOR_ROUGHNESS)
-    ] = material.conductor_roughness
-    records[
-        (idx, CoatedDiffuseLayout.ROUGHNESS_SCALE)
-    ] = material.roughness_scale
-    records[
-        (idx, CoatedDiffuseLayout.ROUGHNESS_U_SCALE)
-    ] = material.roughness_u_scale
-    records[
-        (idx, CoatedDiffuseLayout.ROUGHNESS_V_SCALE)
-    ] = material.roughness_v_scale
-    records[(idx, CoatedDiffuseLayout.REMAP_ROUGHNESS)] = Float32(
-        1.0 if material.remap_roughness else 0.0
-    )
-    records[(idx, CoatedDiffuseLayout.CONDUCTOR_REFLECTANCE)] = Float32(
-        1.0 if material.conductor_reflectance else 0.0
-    )
+    _store_material_record[*CoatedDiffuseLayout.FIELDS](records, idx, material)
 
 
 def pack_coated_materials[
     COLUMN_MAJOR: Bool
 ](surfaces: SurfaceStore) -> List[Float32]:
-    var count = len(surfaces.coated_diffuses)
-    var out = List[Float32](length=count * CoatedDiffuseLayout.STRIDE, fill=0.0)
-    var shape = Coord(count, Idx[CoatedDiffuseLayout.STRIDE])
-    comptime if COLUMN_MAJOR:
-        var records = TileTensor(out, col_major(shape))
-        for idx in range(count):
-            store_coated_material(records, idx, surfaces.coated_diffuses[idx])
-    else:
-        var records = TileTensor(out, row_major(shape))
-        for idx in range(count):
-            store_coated_material(records, idx, surfaces.coated_diffuses[idx])
-    return out^
+    comptime assert (
+        _material_record_width[CoatedDiffuse, *CoatedDiffuseLayout.FIELDS]()
+        == CoatedDiffuseLayout.STRIDE
+    )
+    return pack_material_records[
+        COLUMN_MAJOR, .float32, *CoatedDiffuseLayout.FIELDS
+    ](surfaces.coated_diffuses)

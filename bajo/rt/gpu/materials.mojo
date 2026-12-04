@@ -2,11 +2,11 @@
 
 from bajo.rt.gpu.spectral_resources import GpuSpectralResources
 
-from layout import TileTensor, Coord, Idx, row_major
-from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from bajo.rt.material_storage import pack_coated_materials
-from bajo.rt.material_types import NO_TEXTURE
+from bajo.rt.material_storage import (
+    pack_coated_materials,
+    pack_material_records,
+)
 from bajo.rt.scene_data import SceneData
 from bajo.rt.gpu.opacity_tables import GpuOpacityTables
 from bajo.rt.gpu.emission import GpuEmissionTables
@@ -16,21 +16,12 @@ from bajo.rt.gpu.texture_storage import (
     upload_texture_pixels,
 )
 from bajo.rt.gpu.upload import _upload_nonempty
-from bajo.rt.gpu.material_layout import (
-    GpuRgbMaterialLayout,
-    GpuDielectricLayout,
-    GpuMetalLayout,
-    GpuCoatedDiffuseLayout,
-)
 
 
 def _flatten_lambertians(world: SceneData) -> List[Float32]:
-    var out = List[Float32](
-        capacity=len(world.surfaces().lambertians) * GpuRgbMaterialLayout.STRIDE
+    return pack_material_records[False, .float32, "albedo"](
+        world.surfaces().lambertians
     )
-    for material in world.surfaces().lambertians:
-        out.extend([material.albedo.x, material.albedo.y, material.albedo.z])
-    return out^
 
 
 def _flatten_lambertian_texture_indices(world: SceneData) -> List[UInt32]:
@@ -38,89 +29,38 @@ def _flatten_lambertian_texture_indices(world: SceneData) -> List[UInt32]:
 
 
 def _flatten_metals(world: SceneData) -> List[Float32]:
-    var out = List[Float32](
-        length=len(world.surfaces().metals) * GpuMetalLayout.STRIDE, fill=0.0
-    )
-    var records = TileTensor(
-        out,
-        row_major(
-            Coord(len(world.surfaces().metals), Idx[GpuMetalLayout.STRIDE])
-        ),
-    )
-    for material_idx in range(len(world.surfaces().metals)):
-        ref material = world.surfaces().metals[material_idx]
-        records[
-            material_idx, GpuMetalLayout.ALBEDO + GpuRgbMaterialLayout.R
-        ] = material.albedo.x
-        records[
-            material_idx, GpuMetalLayout.ALBEDO + GpuRgbMaterialLayout.G
-        ] = material.albedo.y
-        records[
-            material_idx, GpuMetalLayout.ALBEDO + GpuRgbMaterialLayout.B
-        ] = material.albedo.z
-        records[material_idx, GpuMetalLayout.FUZZ] = material.fuzz
-        records[material_idx, GpuMetalLayout.texture] = bitcast[.float32](
-            material.texture_index
-        )
-    return out^
+    return pack_material_records[
+        False, .float32, "albedo", "fuzz", "texture_index"
+    ](world.surfaces().metals)
 
 
 def _flatten_dielectrics(world: SceneData) -> List[Float32]:
-    var out = List[Float32](
-        capacity=len(world.surfaces().dielectrics) * GpuDielectricLayout.STRIDE
-    )
-    for material in world.surfaces().dielectrics:
-        out.extend(
-            [
-                material.refraction_index,
-                material.displacement_scale,
-                material.displacement_u_scale,
-                material.displacement_v_scale,
-                bitcast[.float32](material.displacement_texture_index),
-                material.roughness,
-            ]
-        )
-    return out^
+    return pack_material_records[
+        False,
+        .float32,
+        "refraction_index",
+        "displacement_scale",
+        "displacement_u_scale",
+        "displacement_v_scale",
+        "displacement_texture_index",
+        "roughness",
+    ](world.surfaces().dielectrics)
 
 
 def _flatten_emissives(world: SceneData) -> List[Float32]:
-    var out = List[Float32](
-        capacity=len(world.surfaces().emissives) * GpuRgbMaterialLayout.STRIDE
+    return pack_material_records[False, .float32, "radiance"](
+        world.surfaces().emissives
     )
-    for material in world.surfaces().emissives:
-        out.extend(
-            [material.radiance.x, material.radiance.y, material.radiance.z]
-        )
-    return out^
 
 
 def _flatten_coated_diffuse_texture_indices(world: SceneData) -> List[UInt32]:
-    var out = List[UInt32](
-        length=len(world.surfaces().coated_diffuses)
-        * GpuCoatedDiffuseLayout.TEXTURE_STRIDE,
-        fill=NO_TEXTURE,
-    )
-    var records = TileTensor(
-        out,
-        row_major(
-            Coord(
-                len(world.surfaces().coated_diffuses),
-                Idx[GpuCoatedDiffuseLayout.TEXTURE_STRIDE],
-            )
-        ),
-    )
-    for material_idx in range(len(world.surfaces().coated_diffuses)):
-        ref material = world.surfaces().coated_diffuses[material_idx]
-        records[
-            material_idx, GpuCoatedDiffuseLayout.ALBEDO_TEXTURE
-        ] = material.texture_index
-        records[
-            material_idx, GpuCoatedDiffuseLayout.DISPLACEMENT_TEXTURE
-        ] = material.displacement_texture_index
-        records[
-            material_idx, GpuCoatedDiffuseLayout.ROUGHNESS_TEXTURE
-        ] = material.roughness_texture_index
-    return out^
+    return pack_material_records[
+        False,
+        .uint32,
+        "texture_index",
+        "displacement_texture_index",
+        "roughness_texture_index",
+    ](world.surfaces().coated_diffuses)
 
 
 @fieldwise_init

@@ -241,6 +241,53 @@ struct SurfaceId[length: SIMDLength = 1](Copyable, Writable):
         return SurfaceId[1](self.value[lane])
 
 
+@inline(.always)
+def _color_in_range(value: Color, bounded: Bool = True) -> Bool:
+    return not (
+        value.x < 0
+        or (bounded and value.x > 1)
+        or value.y < 0
+        or (bounded and value.y > 1)
+        or value.z < 0
+        or (bounded and value.z > 1)
+    )
+
+
+@inline(.always)
+def _unit_interval(value: Float32) -> Bool:
+    return isfinite(value) and value >= 0 and value <= 1
+
+
+@inline(.always)
+def _validate_albedo[
+    label: StaticString
+](albedo: Color, texture: UInt32) raises:
+    if not albedo.is_finite()[0]:
+        comptime message = label + " albedo must be finite"
+        raise Error(message)
+    if not _color_in_range(albedo, texture == NO_TEXTURE):
+        comptime message = label + " albedo must be within [0, 1]"
+        raise Error(message)
+
+
+@inline(.always)
+def _validate_displacement[
+    label: StaticString
+](scale: Float32, u: Float32, v: Float32) raises:
+    if not isfinite(scale) or not isfinite(u) or not isfinite(v):
+        comptime message = label + " displacement parameters must be finite"
+        raise Error(message)
+
+
+@inline(.always)
+def _validate_material_index[
+    label: StaticString
+](index: UInt32, count: Int) raises:
+    if index != NO_TEXTURE and index >= UInt32(count):
+        comptime message = label + " index is out of range"
+        raise Error(message)
+
+
 struct Lambertian(Copyable, Writable):
     var albedo: Color
     var texture_index: UInt32
@@ -250,17 +297,7 @@ struct Lambertian(Copyable, Writable):
         self.texture_index = texture_index
 
     def validate(self) raises:
-        if not self.albedo.is_finite()[0]:
-            raise Error("lambertian albedo must be finite")
-        if (
-            self.albedo.x[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.x[0] > 1.0)
-            or self.albedo.y[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.y[0] > 1.0)
-            or self.albedo.z[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.z[0] > 1.0)
-        ):
-            raise Error("lambertian albedo must be within [0, 1]")
+        _validate_albedo["lambertian"](self.albedo, self.texture_index)
 
 
 struct Metal(Copyable, Writable):
@@ -279,17 +316,7 @@ struct Metal(Copyable, Writable):
         self.texture_index = texture_index
 
     def validate(self) raises:
-        if not self.albedo.is_finite()[0]:
-            raise Error("metal albedo must be finite")
-        if (
-            self.albedo.x[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.x[0] > 1.0)
-            or self.albedo.y[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.y[0] > 1.0)
-            or self.albedo.z[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.z[0] > 1.0)
-        ):
-            raise Error("metal albedo must be within [0, 1]")
+        _validate_albedo["metal"](self.albedo, self.texture_index)
         if not isfinite(self.fuzz):
             raise Error("metal fuzz must be finite")
         if self.fuzz < 0.0 or self.fuzz > 1.0:
@@ -378,16 +405,10 @@ struct CoatedDiffuse(Copyable, Writable):
             or not self.conductor_k.is_finite()[0]
         ):
             raise Error("conductor optical constants must be finite")
-        for value in [
-            self.conductor_eta.x[0],
-            self.conductor_eta.y[0],
-            self.conductor_eta.z[0],
-            self.conductor_k.x[0],
-            self.conductor_k.y[0],
-            self.conductor_k.z[0],
-        ]:
-            if value < 0.0:
-                raise Error("conductor optical constants must be non-negative")
+        if not _color_in_range(
+            self.conductor_eta, False
+        ) or not _color_in_range(self.conductor_k, False):
+            raise Error("conductor optical constants must be non-negative")
         if (
             not isfinite(self.roughness_scale)
             or not isfinite(self.roughness_u_scale)
@@ -395,41 +416,17 @@ struct CoatedDiffuse(Copyable, Writable):
             or self.roughness_scale < 0.0
         ):
             raise Error("conductor roughness texture parameters are invalid")
-        if (
-            not isfinite(self.conductor_roughness)
-            or self.conductor_roughness < 0.0
-            or self.conductor_roughness > 1.0
-        ):
+        if not _unit_interval(self.conductor_roughness):
             raise Error("conductor roughness must be within [0, 1]")
-        if not self.albedo.is_finite()[0]:
-            raise Error("coated diffuse albedo must be finite")
-        if (
-            self.albedo.x[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.x[0] > 1.0)
-            or self.albedo.y[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.y[0] > 1.0)
-            or self.albedo.z[0] < 0.0
-            or (self.texture_index == NO_TEXTURE and self.albedo.z[0] > 1.0)
-        ):
-            raise Error("coated diffuse albedo must be within [0, 1]")
-        if (
-            not isfinite(self.roughness)
-            or self.roughness < 0.0
-            or self.roughness > 1.0
-        ):
+        _validate_albedo["coated diffuse"](self.albedo, self.texture_index)
+        if not _unit_interval(self.roughness):
             raise Error("coated diffuse roughness must be within [0, 1]")
         if not isfinite(self.eta) or self.eta <= 0.0:
             raise Error("coated diffuse eta must be positive")
         if not isfinite(self.thickness) or self.thickness < 0.0:
             raise Error("coated diffuse thickness must be non-negative")
-        if (
-            not self.layer_albedo.is_finite()[0]
-            or self.layer_albedo.x[0] < 0.0
-            or self.layer_albedo.x[0] > 1.0
-            or self.layer_albedo.y[0] < 0.0
-            or self.layer_albedo.y[0] > 1.0
-            or self.layer_albedo.z[0] < 0.0
-            or self.layer_albedo.z[0] > 1.0
+        if not self.layer_albedo.is_finite()[0] or not _color_in_range(
+            self.layer_albedo
         ):
             raise Error("coated diffuse layer albedo must be within [0, 1]")
         if not isfinite(self.g) or self.g < -1.0 or self.g > 1.0:
@@ -438,12 +435,11 @@ struct CoatedDiffuse(Copyable, Writable):
             raise Error("coated diffuse max depth must be positive")
         if self.n_samples <= 0:
             raise Error("coated diffuse sample count must be positive")
-        if (
-            not isfinite(self.displacement_scale)
-            or not isfinite(self.displacement_u_scale)
-            or not isfinite(self.displacement_v_scale)
-        ):
-            raise Error("coated diffuse displacement parameters must be finite")
+        _validate_displacement["coated diffuse"](
+            self.displacement_scale,
+            self.displacement_u_scale,
+            self.displacement_v_scale,
+        )
 
 
 struct Dielectric(Copyable, Writable):
@@ -473,18 +469,13 @@ struct Dielectric(Copyable, Writable):
         self.displacement_v_scale = displacement_v_scale
 
     def validate(self) raises:
-        if (
-            not isfinite(self.roughness)
-            or self.roughness < 0.0
-            or self.roughness > 1.0
-        ):
+        if not _unit_interval(self.roughness):
             raise Error("dielectric roughness must be finite and within [0, 1]")
-        if (
-            not isfinite(self.displacement_scale)
-            or not isfinite(self.displacement_u_scale)
-            or not isfinite(self.displacement_v_scale)
-        ):
-            raise Error("dielectric displacement parameters must be finite")
+        _validate_displacement["dielectric"](
+            self.displacement_scale,
+            self.displacement_u_scale,
+            self.displacement_v_scale,
+        )
         if not isfinite(self.refraction_index):
             raise Error("dielectric refraction index must be finite")
         if self.refraction_index <= 0.0:
@@ -506,24 +497,75 @@ struct Emissive(Copyable, Writable):
             raise Error("emissive radiance must be non-negative")
 
 
+def _material_field_index[Material: Copyable, name: StaticString]() -> Int:
+    comptime fields = reflect[Material].field_names()
+    comptime for field in range(len(fields)):
+        comptime if StaticString(fields[field]) == name:
+            return field
+    return -1
+
+
+@inline(.always)
+def gather_material_field[
+    Material: Copyable, length: SIMDLength, //, dtype: DType, name: StaticString
+](
+    materials: ImmSpan[Material, _],
+    ids: SIMD[.uint32, length],
+    component: Int = 0,
+) -> SIMD[dtype, length]:
+    """Gather a typed authoring field using its actual address and record stride.
+    """
+    comptime field = _material_field_index[Material, name]()
+    comptime assert field >= 0, "unknown material field"
+    comptime assert size_of[Material]() % size_of[Scalar[dtype]]() == 0
+    comptime Field = reflect[Material].field_types()[field]
+    comptime assert (
+        Field == Scalar[dtype]
+        or (Field == Color and dtype == .float32)
+        or (Field == Bool and dtype == .uint8)
+    )
+    comptime assert size_of[Color]() == 3 * size_of[Float32]()
+    ref value = reflect[Material].field_ref[field](materials[0])
+    var pointer = Pointer(to=value).unsafe_bitcast[Scalar[dtype]]()
+    var offsets = ids.cast[.int64]() * Int64(
+        size_of[Material]() // size_of[Scalar[dtype]]()
+    ) + Int64(component)
+    return pointer.unsafe_gather(offsets)
+
+
 @inline(.always)
 def _gather_albedo_fields[
-    length: SIMDLength
-](
-    albedo: ImmPointer[Float32, _],
-    textures: ImmPointer[UInt32, _],
-    stride: Int,
-    indices: SIMD[.uint32, length],
-) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.uint32, length]]:
-    var offsets = indices.cast[.int64]() * Int64(stride)
+    Material: Copyable, length: SIMDLength
+](materials: ImmSpan[Material, _], ids: SIMD[.uint32, length]) -> Tuple[
+    Vec3[.float32, .WORLD, length], SIMD[.uint32, length]
+]:
     return (
         Vec3[.float32, .WORLD, length](
-            albedo.unsafe_gather(offsets),
-            albedo.unsafe_gather(offsets + 1),
-            albedo.unsafe_gather(offsets + 2),
+            gather_material_field[.float32, "albedo"](materials, ids, 0),
+            gather_material_field[.float32, "albedo"](materials, ids, 1),
+            gather_material_field[.float32, "albedo"](materials, ids, 2),
         ),
-        textures.unsafe_gather(offsets),
+        gather_material_field[.uint32, "texture_index"](materials, ids),
     )
+
+
+@inline(.always)
+def _sample_material_texture[
+    length: SIMDLength, filtered: Bool, scalar: Bool, bilinear: Bool
+](
+    image: ImageTexture,
+    u: SIMD[.float32, length],
+    v: SIMD[.float32, length],
+    footprint: TextureFootprint[length],
+) -> Vec3[.float32, .WORLD, length]:
+    comptime if filtered:
+        comptime if scalar:
+            var value = image.sample_scalar_filtered(u, v, footprint)
+            return Vec3[.float32, .WORLD, length](value, value, value)
+        else:
+            return image.sample_filtered(u, v, footprint)
+    else:
+        return image.sample_bilinear(u, v) if bilinear else image.sample(u, v)
 
 
 struct SurfaceStore(Defaultable):
@@ -591,32 +633,6 @@ struct SurfaceStore(Defaultable):
         surface: SurfaceId[length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     ) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.uint32, length]]:
-        comptime if length == 1:
-            if not active[0]:
-                return Vec3[.float32, .WORLD, length](0), SIMD[.uint32, length](
-                    NO_TEXTURE
-                )
-            var scalar = surface.get(0)
-            match scalar.kind():
-                case .LAMBERTIAN:
-                    ref material = self.lambertians[Int(scalar.index())]
-                    return material.albedo.broadcast[length](), SIMD[
-                        .uint32, length
-                    ](material.texture_index)
-                case .METAL:
-                    ref material = self.metals[Int(scalar.index())]
-                    return material.albedo.broadcast[length](), SIMD[
-                        .uint32, length
-                    ](material.texture_index)
-                case .COATED_DIFFUSE:
-                    ref material = self.coated_diffuses[Int(scalar.index())]
-                    return material.albedo.broadcast[length](), SIMD[
-                        .uint32, length
-                    ](material.texture_index)
-                case _:
-                    return Vec3[.float32, .WORLD, length](0), SIMD[
-                        .uint32, length
-                    ](NO_TEXTURE)
         var color = Vec3[.float32, .WORLD, length](0)
         var textures = SIMD[.uint32, length](NO_TEXTURE)
         comptime for kind in ParameterList.of[
@@ -634,26 +650,11 @@ struct SurfaceStore(Defaultable):
                 Vec3[.float32, .WORLD, length], SIMD[.uint32, length]
             ]
             comptime if kind == .LAMBERTIAN:
-                fields = _gather_albedo_fields(
-                    Pointer(to=self.lambertians[0].albedo.x),
-                    Pointer(to=self.lambertians[0].texture_index),
-                    size_of[Lambertian]() // size_of[Float32](),
-                    ids,
-                )
+                fields = _gather_albedo_fields(self.lambertians, ids)
             elif kind == .METAL:
-                fields = _gather_albedo_fields(
-                    Pointer(to=self.metals[0].albedo.x),
-                    Pointer(to=self.metals[0].texture_index),
-                    size_of[Metal]() // size_of[Float32](),
-                    ids,
-                )
+                fields = _gather_albedo_fields(self.metals, ids)
             else:
-                fields = _gather_albedo_fields(
-                    Pointer(to=self.coated_diffuses[0].albedo.x),
-                    Pointer(to=self.coated_diffuses[0].texture_index),
-                    size_of[CoatedDiffuse]() // size_of[Float32](),
-                    ids,
-                )
+                fields = _gather_albedo_fields(self.coated_diffuses, ids)
             color = Vec3.select(selected, fields[0], color)
             textures = selected.select(fields[1], textures)
         return color, textures
@@ -805,38 +806,43 @@ struct SurfaceStore(Defaultable):
         # An empty packet must not form pointers into an empty material list.
         if not active.reduce_or():
             return SIMD[.float32, length](0)
-        comptime assert size_of[CoatedDiffuse]() % size_of[Float32]() == 0
-        # Typed field pointers keep their actual offsets; the stride advances
-        # between records. Inactive lanes read record zero and retain defaults.
-        var ids = active.select(surface.value & SURFACE_INDEX_MASK, 0).cast[
-            .int64
-        ]()
-        var offsets = ids * Int64(
-            size_of[CoatedDiffuse]() // size_of[Float32]()
-        )
-        ref first = self.coated_diffuses[0]
+        var ids = active.select(surface.value & SURFACE_INDEX_MASK, 0)
         var roughness = active.select(
-            Pointer(to=first.conductor_roughness).unsafe_gather(offsets), 0
+            gather_material_field[.float32, "conductor_roughness"](
+                self.coated_diffuses, ids
+            ),
+            0,
         )
         var textures = active.select(
-            Pointer(to=first.roughness_texture_index).unsafe_gather(offsets),
+            gather_material_field[.uint32, "roughness_texture_index"](
+                self.coated_diffuses, ids
+            ),
             NO_TEXTURE,
         )
         if not textures.ne(NO_TEXTURE).reduce_or():
             return roughness
         var scale = active.select(
-            Pointer(to=first.roughness_scale).unsafe_gather(offsets), 1
+            gather_material_field[.float32, "roughness_scale"](
+                self.coated_diffuses, ids
+            ),
+            1,
         )
         var us = active.select(
-            Pointer(to=first.roughness_u_scale).unsafe_gather(offsets), 1
+            gather_material_field[.float32, "roughness_u_scale"](
+                self.coated_diffuses, ids
+            ),
+            1,
         )
         var vs = active.select(
-            Pointer(to=first.roughness_v_scale).unsafe_gather(offsets), 1
+            gather_material_field[.float32, "roughness_v_scale"](
+                self.coated_diffuses, ids
+            ),
+            1,
         )
         comptime assert size_of[Bool]() == size_of[UInt8]()
-        var remap = active & Pointer(to=first.remap_roughness).unsafe_bitcast[
-            UInt8
-        ]().unsafe_gather(ids * Int64(size_of[CoatedDiffuse]())).ne(0)
+        var remap = active & gather_material_field[.uint8, "remap_roughness"](
+            self.coated_diffuses, ids
+        ).ne(0)
         var mapped = roughness_from_scalar(
             self.sample_filtered_textures[length, True](
                 textures, u * us, v * vs, footprint.scale_lanes(us, vs)
@@ -892,10 +898,26 @@ struct SurfaceStore(Defaultable):
     ) -> Vec3[.float32, .WORLD, length]:
         """Share filtered work within each image group; missing maps are identity.
         """
+        return self._sample_texture_groups[length, True, scalar](
+            indices, u, v, footprint
+        )
+
+    def _sample_texture_groups[
+        length: SIMDLength,
+        filtered: Bool,
+        scalar: Bool = False,
+        bilinear: Bool = False,
+    ](
+        self,
+        indices: SIMD[.uint32, length],
+        u: SIMD[.float32, length],
+        v: SIMD[.float32, length],
+        footprint: TextureFootprint[length],
+    ) -> Vec3[.float32, .WORLD, length]:
         var result = Vec3[.float32, .WORLD, length](1)
         var pending = indices.ne(NO_TEXTURE)
+        var first = 0
         while pending.reduce_or():
-            var first = 0
             while not pending[first]:
                 first += 1
             var group = pending & indices.eq(indices[first])
@@ -903,30 +925,19 @@ struct SurfaceStore(Defaultable):
             var peers = group
             peers[first] = False
             if peers.reduce_or():
-                var tu = group.select(u, 0)
-                var tv = group.select(v, 0)
-                var fp = footprint.masked(group)
-                var sampled: Vec3[.float32, .WORLD, length]
-                comptime if scalar:
-                    var value = image.sample_scalar_filtered(tu, tv, fp)
-                    sampled = Vec3[.float32, .WORLD, length](
-                        value, value, value
-                    )
-                else:
-                    sampled = image.sample_filtered(tu, tv, fp)
+                var sampled = _sample_material_texture[
+                    length, filtered, scalar, bilinear
+                ](
+                    image,
+                    group.select(u, 0),
+                    group.select(v, 0),
+                    footprint.masked(group),
+                )
                 result = Vec3.select(group, sampled, result)
             else:
-                var sampled: Color
-                comptime if scalar:
-                    sampled = Color(
-                        image.sample_scalar_filtered(
-                            u[first], v[first], footprint.get(first)
-                        )
-                    )
-                else:
-                    sampled = image.sample_filtered(
-                        u[first], v[first], footprint.get(first)
-                    )
+                var sampled = _sample_material_texture[
+                    1, filtered, scalar, bilinear
+                ](image, u[first], v[first], footprint.get(first))
                 result.x[first] = sampled.x
                 result.y[first] = sampled.y
                 result.z[first] = sampled.z
@@ -985,34 +996,9 @@ struct SurfaceStore(Defaultable):
         safe_u: SIMD[.float32, length],
         safe_v: SIMD[.float32, length],
     ) -> Vec3[.float32, .WORLD, length]:
-        var mapped = indices.ne(NO_TEXTURE)
-        var result = Vec3[.float32, .WORLD, length](1)
-        var first = 0
-        var pending = mapped
-        while pending.reduce_or():
-            while not pending[first]:
-                first += 1
-            var group = pending & indices.eq(indices[first])
-            var peers = group
-            peers[first] = False
-            if peers.reduce_or():
-                ref texture = self.image_textures[Int(indices[first])]
-                var tu = group.select(safe_u, 0)
-                var tv = group.select(safe_v, 0)
-                var sampled = texture.sample_bilinear(
-                    tu, tv
-                ) if bilinear else texture.sample(tu, tv)
-                result = Vec3.select(group, sampled, result)
-            else:
-                ref texture = self.image_textures[Int(indices[first])]
-                var sampled = texture.sample_bilinear(
-                    safe_u[first], safe_v[first]
-                ) if bilinear else texture.sample(safe_u[first], safe_v[first])
-                result.x[first] = sampled.x
-                result.y[first] = sampled.y
-                result.z[first] = sampled.z
-            pending &= ~group
-        return result
+        return self._sample_texture_groups[length, False, False, bilinear](
+            indices, safe_u, safe_v, TextureFootprint[length].point()
+        )
 
     def sample_albedo[
         length: SIMDLength = 1

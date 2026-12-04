@@ -19,6 +19,9 @@ from bajo.rt.material_types import (
     NO_TEXTURE,
     SurfaceId,
     SurfaceStore,
+    Lambertian,
+    Dielectric,
+    Emissive,
 )
 from bajo.core.color import Color
 from bajo.rt.scene_data import SceneBuilder, SceneData
@@ -32,6 +35,9 @@ from bajo.rt.gpu.texture_storage import pack_texture_tables
 from bajo.rt.gpu.materials import (
     _flatten_coated_diffuse_texture_indices,
     _flatten_metals,
+    _flatten_lambertians,
+    _flatten_dielectrics,
+    _flatten_emissives,
 )
 from bajo.rt.gpu.textures import (
     _sample_gpu_coated_albedo,
@@ -406,3 +412,45 @@ def test_capture_comparison_preserves_float_bits_and_optional_presence() raises:
     assert_equal(_same_optional_capture(present, present), True)
     assert_equal(_same_optional_capture(empty, present), False)
     assert_equal(_same_optional_capture(present, empty), False)
+
+
+def test_numeric_material_tables_preserve_order_signed_zero_and_texture_bits() raises:
+    var world = _world()
+    # Exercise serialization independently of scene validation: identifiers
+    # can occupy NaN bit patterns in float tables and must never be converted.
+    world._surfaces.metals[0].albedo.x = bitcast[.float32](UInt32(0x80000000))
+    world._surfaces.metals[0].texture_index = UInt32(0x7FA12345)
+    world._surfaces.lambertians.append(Lambertian(Color(-0.0, 0.5, 1.25)))
+    world._surfaces.dielectrics.append(
+        Dielectric(1.5, UInt32(0xFFC01234), -0.0, 2.0, -3.0, 0.125)
+    )
+    world._surfaces.emissives.append(Emissive(Color(-0.0, 4.0, 8.0)))
+    var metals = _flatten_metals(world)
+    var diffuse = _flatten_lambertians(world)
+    var glass = _flatten_dielectrics(world)
+    var emission = _flatten_emissives(world)
+    # fmt: off
+    var expected_metals: List[UInt32] = [
+        0x80000000, 0x3F000000, 0x3F400000, 0x3E000000, 0x7FA12345,
+        0x3F400000, 0x3F000000, 0x3E800000, 0x3F000000, 0xFFFFFFFF,
+    ]
+    var expected_diffuse: List[UInt32] = [0x80000000, 0x3F000000, 0x3FA00000]
+    var expected_glass: List[UInt32] = [
+        0x3FC00000, 0x80000000, 0x40000000, 0xC0400000, 0xFFC01234, 0x3E000000,
+    ]
+    var expected_emission: List[UInt32] = [0x80000000, 0x40800000, 0x41000000]
+    # fmt: on
+    assert_equal(len(metals), len(expected_metals))
+    assert_equal(len(diffuse), len(expected_diffuse))
+    assert_equal(len(glass), len(expected_glass))
+    assert_equal(len(emission), len(expected_emission))
+    for index in range(len(metals)):
+        assert_equal(bitcast[.uint32](metals[index]), expected_metals[index])
+    for index in range(len(diffuse)):
+        assert_equal(bitcast[.uint32](diffuse[index]), expected_diffuse[index])
+    for index in range(len(glass)):
+        assert_equal(bitcast[.uint32](glass[index]), expected_glass[index])
+    for index in range(len(emission)):
+        assert_equal(
+            bitcast[.uint32](emission[index]), expected_emission[index]
+        )

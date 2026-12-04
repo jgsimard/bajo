@@ -22,6 +22,7 @@ from bajo.rt.material_types import (
     PrimitiveId,
     SurfaceId,
     SurfaceStore,
+    _validate_material_index,
 )
 from bajo.core.color import Color
 from bajo.rt.media import SceneMedia
@@ -671,116 +672,95 @@ struct SceneData:
             finalized_instance.bounds = world_bounds
 
     def _validate_materials(mut self) raises:
-        if len(self._surfaces.mix_texture_indices) != len(
-            self._surfaces.mix_amounts
-        ) or len(self._surfaces.mix_uv_scales) != 2 * len(
-            self._surfaces.mix_amounts
-        ):
+        ref surfaces = self._surfaces
+        if len(surfaces.mix_texture_indices) != len(
+            surfaces.mix_amounts
+        ) or len(surfaces.mix_uv_scales) != 2 * len(surfaces.mix_amounts):
             raise Error("mix texture sidecars have invalid lengths")
-        for scale in self._surfaces.mix_uv_scales:
+        for scale in surfaces.mix_uv_scales:
             if not isfinite(scale):
                 raise Error("mix UV scale must be finite")
-        for texture_index in self._surfaces.mix_texture_indices:
+        for texture_index in surfaces.mix_texture_indices:
             if texture_index != NO_TEXTURE and texture_index >= UInt32(
-                len(self._surfaces.image_textures)
+                len(surfaces.image_textures)
             ):
                 raise Error("mix texture index is out of range")
-        if len(self._surfaces.mix_surfaces) != 2 * len(
-            self._surfaces.mix_amounts
-        ):
+        if len(surfaces.mix_surfaces) != 2 * len(surfaces.mix_amounts):
             raise Error("mix material reference storage has an invalid length")
-        for index, amount in enumerate(self._surfaces.mix_amounts):
+        for index, amount in enumerate(surfaces.mix_amounts):
             if not isfinite(amount) or amount < 0.0 or amount > 1.0:
                 raise Error("mix amount must be within [0, 1]")
             for lane in range(2):
                 var surface = SurfaceId.from_raw(
-                    self._surfaces.mix_surfaces[2 * index + lane]
+                    surfaces.mix_surfaces[2 * index + lane]
                 )
                 if (
-                    not self._surfaces.contains(surface)
+                    not surfaces.contains(surface)
                     or surface.kind() == .EMISSIVE
                 ):
                     raise Error("mix material must reference an existing BSDF")
                 if surface.kind() == .MIX and Int(surface.index()) >= index:
                     raise Error("mix material references must be acyclic")
-        for entry in self._surfaces.normal_maps.items():
-            if not self._surfaces.contains(SurfaceId.from_raw(entry.key)):
+        for entry in surfaces.normal_maps.items():
+            if not surfaces.contains(SurfaceId.from_raw(entry.key)):
                 raise Error("normal map material is out of range")
-            if entry.value >= UInt32(len(self._surfaces.image_textures)):
+            if entry.value >= UInt32(len(surfaces.image_textures)):
                 raise Error("normal map image index is out of range")
-        for material in self._surfaces.lambertians:
+        for material in surfaces.lambertians:
             material.validate()
-            if (
-                material.texture_index != NO_TEXTURE
-                and material.texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error("lambertian texture index is out of range")
+            _validate_material_index["lambertian texture"](
+                material.texture_index,
+                len(surfaces.image_textures),
+            )
 
-        for material in self._surfaces.metals:
+        for material in surfaces.metals:
             material.validate()
-            if (
-                material.texture_index != NO_TEXTURE
-                and material.texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error("metal texture index is out of range")
+            _validate_material_index["metal texture"](
+                material.texture_index,
+                len(surfaces.image_textures),
+            )
 
-        for material in self._surfaces.dielectrics:
+        for material in surfaces.dielectrics:
             material.validate()
-            if (
-                material.eta_spectrum != NO_TEXTURE
-                and material.eta_spectrum
-                >= UInt32(len(self._surfaces.optical_spectra))
-            ):
-                raise Error("dielectric optical spectrum index is out of range")
-            if (
-                material.displacement_texture_index != NO_TEXTURE
-                and material.displacement_texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error(
-                    "dielectric displacement texture index is out of range"
-                )
+            _validate_material_index["dielectric optical spectrum"](
+                material.eta_spectrum,
+                len(surfaces.optical_spectra),
+            )
+            _validate_material_index["dielectric displacement texture"](
+                material.displacement_texture_index,
+                len(surfaces.image_textures),
+            )
 
-        for material in self._surfaces.coated_diffuses:
+        for material in surfaces.coated_diffuses:
             material.validate()
             for spectrum in [
                 material.conductor_eta_spectrum,
                 material.conductor_k_spectrum,
             ]:
                 if spectrum != NO_TEXTURE and spectrum >= UInt32(
-                    len(self._surfaces.optical_spectra)
+                    len(surfaces.optical_spectra)
                 ):
                     raise Error(
                         "conductor optical spectrum index is out of range"
                     )
-            if (
-                material.roughness_texture_index != NO_TEXTURE
-                and material.roughness_texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error("conductor roughness texture index is out of range")
-            if (
-                material.texture_index != NO_TEXTURE
-                and material.texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error("coated diffuse texture index is out of range")
-            if (
-                material.displacement_texture_index != NO_TEXTURE
-                and material.displacement_texture_index
-                >= UInt32(len(self._surfaces.image_textures))
-            ):
-                raise Error(
-                    "coated diffuse displacement texture index is out of range"
-                )
+            _validate_material_index["conductor roughness texture"](
+                material.roughness_texture_index,
+                len(surfaces.image_textures),
+            )
+            _validate_material_index["coated diffuse texture"](
+                material.texture_index,
+                len(surfaces.image_textures),
+            )
+            _validate_material_index["coated diffuse displacement texture"](
+                material.displacement_texture_index,
+                len(surfaces.image_textures),
+            )
 
-        for material in self._surfaces.emissives:
+        for material in surfaces.emissives:
             material.validate()
 
-        for texture_idx in range(len(self._surfaces.image_textures)):
-            ref texture = self._surfaces.image_textures[texture_idx]
+        for texture_idx in range(len(surfaces.image_textures)):
+            ref texture = surfaces.image_textures[texture_idx]
             if texture.width <= 0 or texture.height <= 0:
                 raise Error("image texture dimensions must be positive")
             if len(texture.pixels) != 3 * texture.width * texture.height:

@@ -1,5 +1,6 @@
 """Unified prepared and synchronous GPU RT entry points."""
 
+from bajo.gpu.buffers import _mut
 from .launch import enqueue_rt_function
 
 from bajo.rt.gpu.spectral_render import spectral_capture_samples_kernel
@@ -234,9 +235,7 @@ def _enqueue_scene_spectral_chunk[
         target.arena.sample_radiance.unsafe_ptr()
         .unsafe_mut_cast[False]()
         .unsafe_origin_cast[ImmUntrackedOrigin](),
-        target.pixels.unsafe_ptr()
-        .unsafe_mut_cast[True]()
-        .unsafe_origin_cast[MutUntrackedOrigin](),
+        _mut(target.pixels),
         Int32(settings.samples_per_pixel),
         Int32(count),
         film,

@@ -140,7 +140,7 @@ struct PiecewiseSpectrumTable:
             type_of(samples).origin, type_of(ranges).origin
         )
         return PiecewiseSpectrumView[origin](
-            samples.unsafe_origin_cast[origin](),
-            ranges.unsafe_origin_cast[origin](),
+            samples,
+            ranges,
             self.count,
         )

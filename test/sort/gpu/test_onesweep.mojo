@@ -18,23 +18,16 @@ def _assert_onesweep_full_width_pairs[
     with DeviceContext() as ctx:
         var keys = ctx.enqueue_create_buffer[keys_dtype](size)
         var values = ctx.enqueue_create_buffer[vals_dtype](size)
-        with keys.map_to_host() as host, values.map_to_host() as ids:
-            for i in range(size):
-                host[i] = Scalar[keys_dtype](_full_width_key(UInt32(i)))
-                ids[i] = Scalar[vals_dtype](
-                    (UInt64(0xFEDCBA98) << UInt64(32)) | UInt64(i)
-                )
         var workspace = OneSweepWorkspace[
             keys_dtype, vals_dtype, BLOCK_SIZE=512, KEYS_PER_THREAD=9
         ](ctx, size)
         for rebuild in range(3):
-            if rebuild > 0:
-                with keys.map_to_host() as host, values.map_to_host() as ids:
-                    for i in range(size):
-                        host[i] = Scalar[keys_dtype](_full_width_key(UInt32(i)))
-                        ids[i] = Scalar[vals_dtype](
-                            (UInt64(0xFEDCBA98) << UInt64(32)) | UInt64(i)
-                        )
+            with keys.map_to_host() as host, values.map_to_host() as ids:
+                for i in range(size):
+                    host[i] = Scalar[keys_dtype](_full_width_key(UInt32(i)))
+                    ids[i] = Scalar[vals_dtype](
+                        (UInt64(0xFEDCBA98) << UInt64(32)) | UInt64(i)
+                    )
             if rebuild == 2:
                 onesweep_radix_sort_pairs[keys_dtype, vals_dtype](
                     ctx, keys, values, size

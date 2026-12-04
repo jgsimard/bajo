@@ -114,8 +114,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
                     )
         var old = List[Float32]()
         with gpu.winding.value().tree.bounds.map_to_host() as data:
-            for i in range(len(data)):
-                old.append(data[i])
+            old = List[Float32](data.as_span())
         with input.map_to_host() as data:
             data[1] = bitcast[.float32](UInt32(0x7FC00000))
         graph.replay()

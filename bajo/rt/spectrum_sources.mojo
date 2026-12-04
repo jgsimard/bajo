@@ -331,24 +331,21 @@ struct PackedSpectrumSources:
                     integral += value.s0 * cie_xyz(Float32(nm)).y
             self.photometric[index] = 1 / integral if integral > 0 else 0
 
-    def view[
-        curves_origin: ImmOrigin, rgb_origin: ImmOrigin
-    ](
+    def view(
         self,
-        curves: PiecewiseSpectrumView[curves_origin],
-        rgb: RgbSpectrumView[rgb_origin],
+        curves: PiecewiseSpectrumView[_],
+        rgb: RgbSpectrumView[_],
     ) -> SpectrumSourcesView[
         origin_of(
             type_of(self.sources.unsafe_ptr()).origin,
             type_of(self.leaves.unsafe_ptr()).origin,
             type_of(self.ranges.unsafe_ptr()).origin,
             type_of(self.photometric.unsafe_ptr()).origin,
-            curves_origin,
-            rgb_origin,
+            curves.origin,
+            rgb.origin,
         )
     ]:
-        # Bind the raw buffers to their storage, including the borrowed
-        # curve/RGB tables. These casts join borrows rather than erase their lifetimes.
+        # Join the storage borrows with the borrowed curve/RGB tables.
         var sources = self.sources.unsafe_ptr()
         var leaves = self.leaves.unsafe_ptr()
         var ranges = self.ranges.unsafe_ptr()
@@ -358,19 +355,19 @@ struct PackedSpectrumSources:
             type_of(leaves).origin,
             type_of(ranges).origin,
             type_of(photometric).origin,
-            curves_origin,
-            rgb_origin,
+            curves.origin,
+            rgb.origin,
         )
         return SpectrumSourcesView[origin](
-            sources.unsafe_origin_cast[origin](),
-            leaves.unsafe_origin_cast[origin](),
-            ranges.unsafe_origin_cast[origin](),
+            sources,
+            leaves,
+            ranges,
             self.count,
             PiecewiseSpectrumView[origin](
-                curves.samples.unsafe_origin_cast[origin](),
-                curves.ranges.unsafe_origin_cast[origin](),
+                curves.samples,
+                curves.ranges,
                 curves.count,
             ),
-            RgbSpectrumView[origin](rgb.data.unsafe_origin_cast[origin]()),
-            photometric.unsafe_origin_cast[origin](),
+            RgbSpectrumView[origin](rgb.data),
+            photometric,
         )

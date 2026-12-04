@@ -187,45 +187,15 @@ struct GpuSpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8]:
         var result = MeshQueryView[
             origin_of(self), Self.frame, Self.storage_width
         ](
-            ImmSpan(
-                unsafe_ptr=self.points.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.points),
-            ),
-            ImmSpan(
-                unsafe_ptr=self.indices.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.indices),
-            ),
-            ImmSpan(
-                unsafe_ptr=self.velocities.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.velocities),
-            ),
+            _device_span[mut=False](self.points),
+            _device_span[mut=False](self.indices),
+            _device_span[mut=False](self.velocities),
             BoundsQueryView[origin_of(self), Self.frame](
-                ImmSpan(
-                    unsafe_ptr=self.bounds.unsafe_ptr().unsafe_origin_cast[
-                        origin_of(self)
-                    ](),
-                    length=len(self.bounds),
-                ),
-                ImmSpan(
-                    unsafe_ptr=self.nodes.unsafe_ptr().unsafe_origin_cast[
-                        origin_of(self)
-                    ](),
-                    length=len(self.nodes),
-                ),
+                _device_span[mut=False](self.bounds),
+                _device_span[mut=False](self.nodes),
             ),
         )
-        result.adjacency = ImmSpan(
-            unsafe_ptr=self.adjacency.unsafe_ptr().unsafe_origin_cast[
-                origin_of(self)
-            ](),
-            length=len(self.adjacency),
-        )
+        result.adjacency = _device_span[mut=False](self.adjacency)
         result.device_winding = self.device_winding_view()
         return result^
 

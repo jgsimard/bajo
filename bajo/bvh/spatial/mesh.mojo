@@ -314,53 +314,16 @@ struct SpatialMesh[frame: Frame = .WORLD, storage_width: SIMDLength = 8](
         var result = MeshQueryView[
             origin_of(self), Self.frame, Self.storage_width
         ](
-            ImmSpan(
-                unsafe_ptr=self.points.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.points),
-            ),
-            ImmSpan(
-                unsafe_ptr=self.indices.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.indices),
-            ),
-            ImmSpan(
-                unsafe_ptr=self.velocities.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.velocities),
-            ),
+            self.points,
+            self.indices,
+            self.velocities,
             BoundsQueryView[origin_of(self), Self.frame](
-                ImmSpan(
-                    unsafe_ptr=self.bvh.bounds.unsafe_ptr().unsafe_origin_cast[
-                        origin_of(self)
-                    ](),
-                    length=len(self.bvh.bounds),
-                ),
-                ImmSpan(
-                    unsafe_ptr=self.bvh.nodes.unsafe_ptr().unsafe_origin_cast[
-                        origin_of(self)
-                    ](),
-                    length=len(self.bvh.nodes),
-                ),
+                self.bvh.bounds, self.bvh.nodes
             ),
-            ImmSpan(
-                unsafe_ptr=self.packed_triangles.unsafe_ptr().unsafe_origin_cast[
-                    origin_of(self)
-                ](),
-                length=len(self.packed_triangles),
-            ),
+            self.packed_triangles,
             self.winding._view[origin_of(self)](),
         )
-
-        result.adjacency = ImmSpan(
-            unsafe_ptr=self.adjacency.unsafe_ptr().unsafe_origin_cast[
-                origin_of(self)
-            ](),
-            length=len(self.adjacency),
-        )
+        result.adjacency = self.adjacency
         return result^
 
     def group_root(self, group: UInt32) -> UInt32:

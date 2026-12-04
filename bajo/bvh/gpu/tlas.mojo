@@ -26,7 +26,6 @@ from bajo.bvh.gpu.builder.segmented_build import (
 from bajo.bvh.gpu.camera_launch import (
     validate_camera_launch,
     _camera_ray,
-    _camera_ray_single_view,
 )
 from bajo.bvh.gpu.sphere_bvh import _intersect_sphere_leaf
 from bajo.bvh.gpu.blas_trace import trace_gpu_blas_descriptor
@@ -289,23 +288,14 @@ def _trace_tlas_camera_kernel[
     if ray_idx >= ray_count_int:
         return
 
-    var ray: Rayf32[.WORLD]
-    comptime if single_view:
-        ray = _camera_ray_single_view(
-            camera_params,
-            Int32(ray_idx),
-            width,
-            inv_height,
-        )
-    else:
-        ray = _camera_ray(
-            camera_params,
-            ray_count_int,
-            ray_idx,
-            Int(width),
-            Int(height),
-            inv_height,
-        )
+    var ray = _camera_ray[single_view](
+        camera_params,
+        ray_count_int,
+        ray_idx,
+        Int(width),
+        Int(height),
+        inv_height,
+    )
 
     comptime assert kind == .TRIANGLE or kind == .SPHERE
     comptime if kind == .SPHERE:

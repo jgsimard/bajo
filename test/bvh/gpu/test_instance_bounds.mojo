@@ -112,8 +112,7 @@ def test_nonfinite_active_child_retains_the_entire_original_bound() raises:
         )
         var nodes = List[Float32]()
         with blases.nodes.map_to_host() as mapped:
-            for i in range(len(mapped)):
-                nodes.append(mapped[i])
+            nodes = List[Float32](mapped.as_span())
         # Root child zero is active. Invalidating its lower X endpoint must
         # not produce a bound formed from only the remaining valid children.
         nodes[0] = bitcast[.float32](UInt32(0x7FC00000))

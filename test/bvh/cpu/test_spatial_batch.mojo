@@ -109,11 +109,9 @@ def test_mesh_aabb_batch_keeps_original_face_ids_and_groups() raises:
             )
 
 
-def make_query[
-    origin: ImmOrigin
-](
-    view: BoundsQueryView[origin, .WORLD], kind: Int, root: UInt32
-) -> BoundsQuery[origin, .WORLD]:
+def make_query(
+    view: BoundsQueryView[_, .WORLD], kind: Int, root: UInt32
+) -> BoundsQuery[view.origin, .WORLD]:
     var p = Point3f32[.WORLD](0.23, 0.17, -0.25)
     var ray = Rayf32[.WORLD](
         p, Vec3f32[.WORLD](0.0, 0.0, 1.0), t_min=-1.0, t_max=4.0

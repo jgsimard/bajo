@@ -1,5 +1,6 @@
 """Lazy GPU spectral resources; RGB scenes retain only small host bindings."""
 
+from bajo.gpu.buffers import _immut
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.collections import Array
@@ -220,27 +221,19 @@ struct GpuSpectralResources:
     ) -> Optional[GpuSpectralSceneView]:
         guard case .some(ref device) = self.device else:
             return {}
-        var bindings = device.bindings.unsafe_ptr().unsafe_origin_cast[
-            ImmUntrackedOrigin
-        ]()
+        var bindings = _immut(device.bindings)
         return Optional(
             GpuSpectralSceneView(
                 SpectrumSourcesView(
                     device.nodes.unsafe_ptr()
                     .unsafe_bitcast[SpectrumSource]()
                     .unsafe_origin_cast[ImmUntrackedOrigin](),
-                    device.leaves.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.ranges.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
+                    _immut(device.leaves),
+                    _immut(device.ranges),
                     self.host.count,
                     curves,
                     device.rgb.view(),
-                    device.photometric.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
+                    _immut(device.photometric),
                 ),
                 bindings.unsafe_offset(self.offsets[0]),
                 bindings.unsafe_offset(self.offsets[1]),
@@ -253,45 +246,23 @@ struct GpuSpectralResources:
                 bindings.unsafe_offset(self.offsets[7]),
                 bindings.unsafe_offset(self.offsets[8]),
                 SpectralLightDistributionView(
-                    device.light_weights.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.light_probabilities.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.light_aliases.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.environment_probabilities.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.environment_aliases.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.source_power.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
+                    _immut(device.light_weights),
+                    _immut(device.light_probabilities),
+                    _immut(device.light_aliases),
+                    _immut(device.environment_probabilities),
+                    _immut(device.environment_aliases),
+                    _immut(device.source_power),
                     self.lighting.luminance,
                     self.lighting.environment_count,
                     self.lighting.environment_weight,
                     self.lighting.total_weight,
                     self.lighting.environment_floor,
-                    device.environment_factors.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
+                    _immut(device.environment_factors),
                     device.rgb.view(),
-                    device.environment_weights.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.environment_floors.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.environment_offsets.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
-                    device.environment_counts.unsafe_ptr().unsafe_origin_cast[
-                        ImmUntrackedOrigin
-                    ](),
+                    _immut(device.environment_weights),
+                    _immut(device.environment_floors),
+                    _immut(device.environment_offsets),
+                    _immut(device.environment_counts),
                     len(self.lighting.environments),
                 ),
             )

@@ -395,8 +395,7 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
 
         var adjacency = List[UInt32]()
         with gpu.adjacency.map_to_host() as values:
-            for i in range(len(values)):
-                adjacency.append(values[i])
+            adjacency = List[UInt32](values.as_span())
         with input.map_to_host() as values:
             values[0] = bitcast[.float32](UInt32(0x7FC00000))
         graph.replay()

@@ -110,8 +110,7 @@ def test_gpu_refresh_preserves_raw_accumulation_and_counts() raises:
     assert_true(first.postprocess_ns > 0)
     var words = List[Float32]()
     with renderer._preview.value().sums.map_to_host() as sums:
-        for i in range(len(sums)):
-            words.append(sums[i])
+        words = List[Float32](sums.as_span())
     for enabled in [True, False, True, False]:
         var refreshed = renderer.refresh_preview(camera, 4, enabled)
         assert_equal(refreshed.samples, 2)

@@ -12,11 +12,10 @@ from bajo.bvh.constants import (
 )
 from bajo.bvh.gpu.builder import GpuBvhBuildMethod
 from bajo.bvh.gpu.builder.segmented_build import enqueue_segmented_wide_build
+from bajo.bvh.types import Hit
 from bajo.bvh.gpu.ray_launch import _store_packed_hit
-from bajo.bvh.gpu.camera_launch import (
-    _camera_ray,
-    _camera_ray_single_view,
-)
+from bajo.bvh.gpu.camera_launch import _camera_ray_single_view
+from bajo.bvh.gpu.camera_trace import trace_bvh_camera_kernel
 from bajo.bvh.gpu.compressed_bounds_bvh import (
     CWBVH_NODE_WORDS,
     CWBVH_TRIANGLE_WORDS,
@@ -131,47 +130,27 @@ def build_cwbvh8_bench_bvh[
     return Cwbvh8BenchBvh(nodes^, triangles^, UInt32(0))
 
 
-def trace_cwbvh8_camera_kernel[
+def _trace_cwbvh8_camera_ray[
+    max_leaf_size: Int, stack_capacity: Int
+](
+    nodes: ImmPointer[Float32, ImmUntrackedOrigin],
+    triangles: ImmPointer[Float32, ImmUntrackedOrigin],
+    root_idx: UInt32,
+    ray: Rayf32[.WORLD],
+) -> Hit[.WORLD]:
+    return trace_cwbvh8_triangles[
+        .WORLD, .CLOSEST_HIT, max_leaf_size, stack_capacity
+    ](nodes, triangles, root_idx, ray)
+
+
+comptime trace_cwbvh8_camera_kernel[
     max_leaf_size: Int = 3,
     stack_capacity: Int = GPU_STACK_SIZE,
     single_view: Bool = True,
-](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    triangles: Pointer[Float32, ImmUntrackedOrigin],
-    root_idx: UInt32,
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
-    ray_count: Int32,
-    width_px: Int32,
-    height_px: Int32,
-    inv_height: Float32,
-):
-    """Trace closest hits through one CWBVH8 for generated camera rays."""
-    var ray_count_int = Int(ray_count)
-    var ray_idx = global_idx.x
-    if ray_idx >= ray_count_int:
-        return
-    var ray: Rayf32[.WORLD]
-    comptime if single_view:
-        ray = _camera_ray_single_view(
-            camera_params,
-            Int32(ray_idx),
-            width_px,
-            inv_height,
-        )
-    else:
-        ray = _camera_ray(
-            camera_params,
-            ray_count_int,
-            ray_idx,
-            Int(width_px),
-            Int(height_px),
-            inv_height,
-        )
-    var hit = trace_cwbvh8_triangles[
-        .WORLD, .CLOSEST_HIT, max_leaf_size, stack_capacity
-    ](nodes, triangles, root_idx, ray)
-    _store_packed_hit[.WORLD](hit, hits, ray_count_int, ray_idx)
+] = trace_bvh_camera_kernel[
+    _trace_cwbvh8_camera_ray[max_leaf_size, stack_capacity],
+    single_view,
+]
 
 
 def trace_cwbvh8_indexed_camera_kernel[

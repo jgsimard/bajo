@@ -4,11 +4,11 @@ from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceBuffer
 
 
-def _byte_pass_keys[pairs: Bool](size: Int) -> List[UInt32]:
+def _byte_pass_keys(size: Int, pairs: Bool) -> List[UInt32]:
     var keys = List[UInt32](capacity=size)
     for i in range(size):
         var key = (i * 17) ^ (i << 13)
-        comptime if not pairs:
+        if not pairs:
             key ^= i >> 5
         keys.append(UInt32(key))
     return keys^

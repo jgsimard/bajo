@@ -415,9 +415,9 @@ struct SpectralLightDistribution:
             self.probabilities.append(1)
             self.aliases.append(0)
 
-    def view[
-        rgb_origin: ImmOrigin
-    ](self, rgb: RgbSpectrumView[rgb_origin]) -> SpectralLightDistributionView[
+    def view(
+        self, rgb: RgbSpectrumView[_]
+    ) -> SpectralLightDistributionView[
         origin_of(
             type_of(self.weights.unsafe_ptr()).origin,
             type_of(self.probabilities.unsafe_ptr()).origin,
@@ -430,7 +430,7 @@ struct SpectralLightDistribution:
             type_of(self.environment_floors.unsafe_ptr()).origin,
             type_of(self.environment_offsets.unsafe_ptr()).origin,
             type_of(self.environment_counts.unsafe_ptr()).origin,
-            rgb_origin,
+            rgb.origin,
         )
     ]:
         var weights = self.weights.unsafe_ptr()
@@ -460,25 +460,25 @@ struct SpectralLightDistribution:
             type_of(environment_floors).origin,
             type_of(environment_offsets).origin,
             type_of(environment_counts).origin,
-            rgb_origin,
+            rgb.origin,
         )
         return SpectralLightDistributionView[origin](
-            weights.unsafe_origin_cast[origin](),
-            probabilities.unsafe_origin_cast[origin](),
-            aliases.unsafe_origin_cast[origin](),
-            environment_probabilities.unsafe_origin_cast[origin](),
-            environment_aliases.unsafe_origin_cast[origin](),
-            source_power.unsafe_origin_cast[origin](),
+            weights,
+            probabilities,
+            aliases,
+            environment_probabilities,
+            environment_aliases,
+            source_power,
             self.luminance,
             self.environment_count,
             self.environment_weight,
             self.total_weight,
             self.environment_floor,
-            environment_factors.unsafe_origin_cast[origin](),
-            RgbSpectrumView[origin](rgb.data.unsafe_origin_cast[origin]()),
-            environment_weights.unsafe_origin_cast[origin](),
-            environment_floors.unsafe_origin_cast[origin](),
-            environment_offsets.unsafe_origin_cast[origin](),
-            environment_counts.unsafe_origin_cast[origin](),
+            environment_factors,
+            RgbSpectrumView[origin](rgb.data),
+            environment_weights,
+            environment_floors,
+            environment_offsets,
+            environment_counts,
             len(self.environments),
         )

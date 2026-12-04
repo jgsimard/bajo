@@ -80,11 +80,8 @@ def run_point_queries[
         block_dim=block_size,
     )
     ctx.synchronize()
-    var result = List[Float64](capacity=count * 8)
     with output.map_to_host() as actual:
-        for word in range(count * 8):
-            result.append(actual[word])
-    return result^
+        return List[Float64](actual.as_span())
 
 
 def point_precision_scales() -> List[Float32]:

@@ -1,5 +1,6 @@
 """Per-camera-sample spectral state, independent of compacted ray slots."""
 
+from bajo.gpu.buffers import _mut
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -67,9 +68,7 @@ struct GpuSpectralState:
 
     def view(self, sample_base: UInt32) -> GpuSpectralStateView:
         return GpuSpectralStateView(
-            self.fields.unsafe_ptr()
-            .unsafe_mut_cast[True]()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
+            _mut(self.fields),
             Int32(self.capacity),
             sample_base,
         )

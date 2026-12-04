@@ -141,11 +141,9 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
         var before_bounds = List[Float32]()
         var before_nodes = List[UInt32]()
         with gpu.bounds.map_to_host() as data:
-            for i in range(len(data)):
-                before_bounds.append(data[i])
+            before_bounds = List[Float32](data.as_span())
         with gpu.nodes.map_to_host() as data:
-            for i in range(len(data)):
-                before_nodes.append(data[i])
+            before_nodes = List[UInt32](data.as_span())
         ctx.enqueue_function[_invalid_input[1]](
             _device_span[mut=True](input), grid_dim=1, block_dim=1
         )

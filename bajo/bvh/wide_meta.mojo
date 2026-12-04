@@ -3,14 +3,11 @@ from bajo.bvh.constants import EMPTY_LANE, WideNode
 
 
 def wide_node_tile[
-    mut: Bool,
-    origin: Origin[mut=mut],
-    //,
     width: SIMDLength,
-](nodes: Pointer[Float32, origin], node_idx: UInt32) -> TileTensor[
+](nodes: Pointer[Float32, _], node_idx: UInt32) -> TileTensor[
     .float32,
     type_of(row_major(Coord(Idx[WideNode.CHILD_STRIDE], Idx[Int(width)]))),
-    origin,
+    nodes.origin,
 ]:
     return TileTensor(
         ptr=nodes.unsafe_offset(_wide_node_base[width](node_idx)),

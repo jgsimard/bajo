@@ -46,35 +46,35 @@ comptime GpuRtRadianceTile[origin: Origin] = TileTensor[
 ]
 
 
-def gpu_rt_path_tile[
-    mut: Bool, origin: Origin[mut=mut], //
-](fields: Pointer[Float32, origin], capacity: Int) -> GpuRtPathTile[origin]:
+def gpu_rt_path_tile(
+    fields: Pointer[Float32, _], capacity: Int
+) -> GpuRtPathTile[fields.origin]:
     return TileTensor(
         ptr=fields,
         layout=row_major(Coord(Idx[WavePathFloatAbi.PLANES], capacity)),
     )
 
 
-def gpu_rt_shade_tile[
-    mut: Bool, origin: Origin[mut=mut], //
-](fields: Pointer[Float32, origin], capacity: Int) -> GpuRtShadeTile[origin]:
+def gpu_rt_shade_tile(
+    fields: Pointer[Float32, _], capacity: Int
+) -> GpuRtShadeTile[fields.origin]:
     return TileTensor(
         ptr=fields, layout=row_major(Coord(Idx[GPU_SHADE_PLANES], capacity))
     )
 
 
-def gpu_rt_shadow_tile[
-    mut: Bool, origin: Origin[mut=mut], //
-](fields: Pointer[Float32, origin], capacity: Int) -> GpuRtShadowTile[origin]:
+def gpu_rt_shadow_tile(
+    fields: Pointer[Float32, _], capacity: Int
+) -> GpuRtShadowTile[fields.origin]:
     return TileTensor(
         ptr=fields,
         layout=row_major(Coord(Idx[WaveShadowFloatAbi.PLANES], capacity)),
     )
 
 
-def gpu_rt_radiance_tile[
-    mut: Bool, origin: Origin[mut=mut], //
-](fields: Pointer[Float32, origin], capacity: Int) -> GpuRtRadianceTile[origin]:
+def gpu_rt_radiance_tile(
+    fields: Pointer[Float32, _], capacity: Int
+) -> GpuRtRadianceTile[fields.origin]:
     return TileTensor(
         ptr=fields,
         layout=row_major(Coord(Idx[WaveSampleFloatAbi.PLANES], capacity)),

@@ -501,28 +501,17 @@ def _print_any_hit_result(
     )
 
 
-def _bench_camera_primary_triangle[
-    node_width: SIMDLength,
-    leaf_width: SIMDLength = node_width,
+def _bench_camera_primary[
+    Launch: def() raises -> None
 ](
     ctx: DeviceContext,
-    mut bvh: GpuTriangleBvh[.WORLD, node_width, leaf_width],
-    d_camera_params: DeviceBuffer[.float32],
+    ref launch: Launch,
     d_hits: DeviceBuffer[.float32],
     ray_count: Int,
-    image_width: Int,
-    image_height: Int,
     reference_checksum: Float64,
     repeats: Int,
 ) raises -> Tuple[Int, Float64, UInt32, Float64]:
-    bvh.launch_camera(
-        ctx,
-        d_camera_params,
-        d_hits,
-        ray_count,
-        image_width,
-        image_height,
-    )
+    launch()
     ctx.synchronize()
 
     var kernel_timings = List[Int](capacity=repeats)
@@ -531,14 +520,7 @@ def _bench_camera_primary_triangle[
 
     for _ in range(repeats):
         var t0 = perf_counter_ns()
-        bvh.launch_camera(
-            ctx,
-            d_camera_params,
-            d_hits,
-            ray_count,
-            image_width,
-            image_height,
-        )
+        launch()
         ctx.synchronize()
         var t1 = perf_counter_ns()
         kernel_timings.append(Int(t1 - t0))
@@ -798,16 +780,13 @@ def _run_width[
         ray_count * Hit[.WORLD].STRIDE
     )
 
-    var res = _bench_camera_primary_triangle[node_width, leaf_width](
-        ctx,
-        bvh,
-        d_camera_params,
-        d_hits,
-        ray_count,
-        image_width,
-        image_height,
-        reference_checksum,
-        repeats,
+    def launch() raises {imm}:
+        bvh.launch_camera(
+            ctx, d_camera_params, d_hits, ray_count, image_width, image_height
+        )
+
+    var res = _bench_camera_primary(
+        ctx, launch, d_hits, ray_count, reference_checksum, repeats
     )
 
     return GpuBenchResult(
@@ -842,60 +821,6 @@ def _make_sphere_grid_sized(grid_x: Int, grid_y: Int) -> List[Sphere[.WORLD]]:
 
 def _make_sphere_grid() -> List[Sphere[.WORLD]]:
     return _make_sphere_grid_sized(SPHERE_GRID_X, SPHERE_GRID_Y)
-
-
-def _bench_camera_primary_sphere[
-    node_width: SIMDLength,
-    leaf_width: SIMDLength = node_width,
-](
-    ctx: DeviceContext,
-    mut bvh: GpuSphereBvh[.WORLD, node_width, leaf_width],
-    d_camera_params: DeviceBuffer[.float32],
-    d_hits: DeviceBuffer[.float32],
-    ray_count: Int,
-    image_width: Int,
-    image_height: Int,
-    reference_checksum: Float64,
-    repeats: Int,
-) raises -> Tuple[Int, Float64, UInt32, Float64]:
-    bvh.launch_camera(
-        ctx,
-        d_camera_params,
-        d_hits,
-        ray_count,
-        image_width,
-        image_height,
-    )
-    ctx.synchronize()
-
-    var kernel_timings = List[Int](capacity=repeats)
-    var checksum = Float64(0.0)
-    var hit_count = UInt32(0)
-
-    for _ in range(repeats):
-        var t0 = perf_counter_ns()
-        bvh.launch_camera(
-            ctx,
-            d_camera_params,
-            d_hits,
-            ray_count,
-            image_width,
-            image_height,
-        )
-        ctx.synchronize()
-        var t1 = perf_counter_ns()
-        kernel_timings.append(Int(t1 - t0))
-
-        var downloaded = _download_full_hit_checksum(ctx, d_hits, ray_count)
-        checksum = downloaded[0]
-        hit_count = downloaded[1]
-
-    return (
-        _median_ns(kernel_timings),
-        checksum,
-        hit_count,
-        abs(checksum - reference_checksum),
-    )
 
 
 def _run_sphere_width[
@@ -934,16 +859,13 @@ def _run_sphere_width[
         ray_count * Hit[.WORLD].STRIDE
     )
 
-    var res = _bench_camera_primary_sphere[node_width, leaf_width](
-        ctx,
-        bvh,
-        d_camera_params,
-        d_hits,
-        ray_count,
-        image_width,
-        image_height,
-        reference_checksum,
-        repeats,
+    def launch() raises {imm}:
+        bvh.launch_camera(
+            ctx, d_camera_params, d_hits, ray_count, image_width, image_height
+        )
+
+    var res = _bench_camera_primary(
+        ctx, launch, d_hits, ray_count, reference_checksum, repeats
     )
 
     return GpuBenchResult(

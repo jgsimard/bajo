@@ -1,7 +1,7 @@
 """Original spectral reconstruction tables uploaded without quantization."""
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from bajo.gpu.buffers import upload_list
+from bajo.gpu.buffers import _immut, upload_list
 from bajo.core.rgb_spectrum import RgbSpectrumTable, RgbSpectrumView
 from bajo.core.spectrum_tables import (
     PiecewiseSpectrumTable,
@@ -61,20 +61,12 @@ struct GpuMaterialSpectra:
     def view(self) -> GpuMaterialSpectraView:
         return GpuMaterialSpectraView(
             PiecewiseSpectrumView(
-                self.samples.unsafe_ptr().unsafe_origin_cast[
-                    ImmUntrackedOrigin
-                ](),
-                self.ranges.unsafe_ptr().unsafe_origin_cast[
-                    ImmUntrackedOrigin
-                ](),
+                _immut(self.samples),
+                _immut(self.ranges),
                 self.count,
             ),
-            self.coated_eta_k.unsafe_ptr().unsafe_origin_cast[
-                ImmUntrackedOrigin
-            ](),
-            self.dielectric_eta.unsafe_ptr().unsafe_origin_cast[
-                ImmUntrackedOrigin
-            ](),
+            _immut(self.coated_eta_k),
+            _immut(self.dielectric_eta),
         )
 
 
@@ -87,6 +79,4 @@ struct GpuRgbSpectrumTable:
         self.data = upload_list(ctx, host.values)
 
     def view(self) -> RgbSpectrumView[]:
-        return RgbSpectrumView(
-            self.data.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
-        )
+        return RgbSpectrumView(_immut(self.data))

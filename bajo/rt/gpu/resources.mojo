@@ -10,7 +10,7 @@ from std.math import ceildiv, min
 from std.sys import size_of, align_of
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
-from bajo.gpu.buffers import upload_list
+from bajo.gpu.buffers import _mut, upload_list
 from bajo.core.camera import Camera
 from bajo.bvh.gpu.utils import upload_camera
 from bajo.core.color import Color
@@ -127,10 +127,7 @@ struct GpuRtRenderTarget:
         if not self.texture_state:
             return TexturePathView()
         return TexturePathView(
-            self.texture_state.value()
-            .unsafe_ptr()
-            .unsafe_mut_cast[True]()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
+            _mut(self.texture_state.value()),
             self.arena.capacity,
             base,
             self.camera.unsafe_ptr()

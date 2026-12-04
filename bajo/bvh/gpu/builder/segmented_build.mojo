@@ -276,14 +276,14 @@ struct GpuWideBuildArena[
         self.collapse.finish_batch_synchronized(self.wide, Self.fat_leaves)
 
 
-def _enqueue_segmented_wide_build[
+def enqueue_segmented_wide_build[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     max_leaf_size: Int,
     build_method: GpuBvhBuildMethod,
-    fat_leaves: Bool,
-    spatial_slots: Bool,
-    leaf_data_fn: HplocWideLeafDataFn,
+    fat_leaves: Bool = False,
+    spatial_slots: Bool = False,
+    leaf_data_fn: HplocWideLeafDataFn = _hploc_leaf_block_data,
 ](
     mut ctx: DeviceContext,
     segments: SegmentOffsets,
@@ -343,39 +343,6 @@ def _enqueue_segmented_wide_build[
     )
 
 
-def enqueue_segmented_wide_build[
-    node_width: SIMDLength,
-    leaf_width: SIMDLength,
-    max_leaf_size: Int,
-    build_method: GpuBvhBuildMethod,
-    fat_leaves: Bool = False,
-    spatial_slots: Bool = False,
-](
-    mut ctx: DeviceContext,
-    segments: SegmentOffsets,
-    var leaf_bounds: DeviceBuffer[.float32],
-    var leaf_payloads: DeviceBuffer[.uint32],
-    measure_stages: Bool = False,
-) raises -> GpuSegmentedWideBuildTicket[
-    node_width, leaf_width, max_leaf_size, fat_leaves
-]:
-    return _enqueue_segmented_wide_build[
-        node_width,
-        leaf_width,
-        max_leaf_size,
-        build_method,
-        fat_leaves,
-        spatial_slots,
-        _hploc_leaf_block_data,
-    ](
-        ctx,
-        segments,
-        leaf_bounds^,
-        leaf_payloads^,
-        measure_stages,
-    )
-
-
 def enqueue_segmented_wide_build_embedded_leaf1[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
@@ -394,7 +361,7 @@ def enqueue_segmented_wide_build_embedded_leaf1[
 ]:
     """Queue a leaf1 build whose payload is the leaf metadata data field."""
     comptime assert leaf_width == 1 and max_leaf_size == 1
-    return _enqueue_segmented_wide_build[
+    return enqueue_segmented_wide_build[
         node_width,
         leaf_width,
         max_leaf_size,

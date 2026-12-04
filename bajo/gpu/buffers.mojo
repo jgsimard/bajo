@@ -7,8 +7,8 @@ from bajo.core import Frame, Point3f32
 
 @inline(.always)
 def _packed_point3_span[
-    frame: Frame, origin: ImmOrigin
-](points: ImmSpan[Point3f32[frame], origin]) -> ImmSpan[Float32, origin]:
+    frame: Frame
+](points: ImmSpan[Point3f32[frame], _]) -> ImmSpan[Float32, points.origin]:
     """Borrow scalar XYZ words from tightly packed points, preserving bits."""
     comptime assert size_of[Point3f32[frame]]() == 3 * size_of[Float32]()
     comptime assert align_of[Point3f32[frame]]() >= align_of[Float32]()
@@ -89,3 +89,19 @@ def _download_u32(
     host.enqueue_copy_from(buffer)
     ctx.synchronize()
     return host^
+
+
+def _immut[
+    dtype: DType
+](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], ImmUntrackedOrigin]:
+    return buffer.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
+
+
+def _mut[
+    dtype: DType
+](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], MutUntrackedOrigin]:
+    return (
+        buffer.unsafe_ptr()
+        .unsafe_mut_cast[True]()
+        .unsafe_origin_cast[MutUntrackedOrigin]()
+    )

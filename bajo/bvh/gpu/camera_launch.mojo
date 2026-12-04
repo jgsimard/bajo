@@ -33,7 +33,9 @@ def validate_camera_launch(
         raise Error("hit output buffer is too short")
 
 
-def _camera_ray(
+def _camera_ray[
+    single_view: Bool = False
+](
     camera_params: ImmPointer[Float32, _],
     ray_count: Int,
     ray_idx: Int,
@@ -41,20 +43,25 @@ def _camera_ray(
     height: Int,
     inv_height: Float32,
 ) -> Rayf32[.WORLD]:
-    var pixels_per_view = width * height
-    var view_idx = ray_idx / pixels_per_view
-    var local_idx = ray_idx - view_idx * pixels_per_view
-    var camera_span = Span(
-        unsafe_ptr=camera_params,
-        length=ceildiv(ray_count, pixels_per_view) * Camera.STRIDE,
-    )
-    var camera = Camera(camera_span, view_idx * Camera.STRIDE)
-    return camera.make_ray_raster(
-        local_idx % width,
-        local_idx / width,
-        width,
-        inv_height,
-    )
+    comptime if single_view:
+        return _camera_ray_single_view(
+            camera_params, Int32(ray_idx), Int32(width), inv_height
+        )
+    else:
+        var pixels_per_view = width * height
+        var view_idx = ray_idx / pixels_per_view
+        var local_idx = ray_idx - view_idx * pixels_per_view
+        var camera_span = Span(
+            unsafe_ptr=camera_params,
+            length=ceildiv(ray_count, pixels_per_view) * Camera.STRIDE,
+        )
+        var camera = Camera(camera_span, view_idx * Camera.STRIDE)
+        return camera.make_ray_raster(
+            local_idx % width,
+            local_idx / width,
+            width,
+            inv_height,
+        )
 
 
 def _camera_ray_single_view(

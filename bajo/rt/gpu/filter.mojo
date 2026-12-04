@@ -1,7 +1,7 @@
 """Owned GPU reconstruction-filter tables, retained across compatible renders."""
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from bajo.gpu.buffers import upload_list
+from bajo.gpu.buffers import _immut, upload_list
 from bajo.rt.filter import ReconstructionFilter, FilterSampler, FilterView
 
 
@@ -31,9 +31,7 @@ struct GpuFilterTables:
     def view(self) -> FilterView:
         return FilterView(
             self.config,
-            Optional(
-                self.data.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
-            ),
+            Optional(_immut(self.data)),
             self.nx,
             self.ny,
         )

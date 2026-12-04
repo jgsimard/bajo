@@ -81,8 +81,7 @@ def _check[
             assert_equal(Int(gpu.points.unsafe_ptr()), points_address)
         var original_nodes = List[UInt32]()
         with gpu.nodes.map_to_host() as data:
-            for i in range(len(data)):
-                original_nodes.append(data[i])
+            original_nodes = List[UInt32](data.as_span())
         with input.map_to_host() as data:
             data[len(flat) - 1] = nan[.float32]()
         graph.replay()

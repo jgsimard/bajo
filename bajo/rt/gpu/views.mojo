@@ -2,28 +2,13 @@
 
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from max.gpu.host import DeviceBuffer
+from bajo.gpu.buffers import _immut, _mut
 
 from bajo.core import Affine3f32
 from bajo.rt.material_types import EnvironmentKind
 from bajo.rt.gpu.wavefront_contract import GpuWavefrontArena
 from bajo.rt.gpu.spectra import GpuMaterialSpectraView
 from bajo.rt.gpu.spectral_resources import GpuSpectralSceneView
-
-
-def _immut[
-    dtype: DType
-](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], ImmUntrackedOrigin]:
-    return buffer.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
-
-
-def _mut[
-    dtype: DType
-](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], MutUntrackedOrigin]:
-    return (
-        buffer.unsafe_ptr()
-        .unsafe_mut_cast[True]()
-        .unsafe_origin_cast[MutUntrackedOrigin]()
-    )
 
 
 @fieldwise_init

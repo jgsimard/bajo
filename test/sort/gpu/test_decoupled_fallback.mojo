@@ -157,7 +157,7 @@ def _forced_pass[
     """
     with DeviceContext() as ctx:
         var tiles = ceildiv(size, block_size * KEYS_PER_THREAD)
-        var original = _byte_pass_keys[pairs](size)
+        var original = _byte_pass_keys(size, pairs)
         var expected = _stable_byte_order(original)
         var keys = ctx.enqueue_create_buffer[.uint32](size)
         var output = ctx.enqueue_create_buffer[.uint32](size)

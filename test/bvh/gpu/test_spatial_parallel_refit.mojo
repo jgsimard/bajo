@@ -7,7 +7,6 @@ from std.math import nan
 from max.gpu.host import DeviceContext
 from bajo.core import Point3f32
 from bajo.bvh.spatial import SpatialMesh
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from test.bvh.construction_fixtures import check_forest
 from bajo.bvh.gpu.utils import upload_list
 
@@ -34,9 +33,9 @@ def _check[
         groups.append(UInt32(face % 3))
     # An unreferenced vertex must still be validated and copied.
     points.append(Point3f32[.WORLD](1000.0))
-    var cpu = SpatialMesh(points, indices, groups)
+    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy())
+        var gpu = SpatialMesh(ctx, points, indices, groups)
         var flat = List[Float32](length=len(points) * 3, fill=0.0)
         var input = upload_list(ctx, flat)
         var bounds_address = Int(gpu.bounds.unsafe_ptr())
@@ -57,7 +56,7 @@ def _check[
             if phase == 2:
                 # Rebuild changes leaf order while retaining the balanced shape.
                 cpu.rebuild(points)
-                gpu.rebuild(ctx, points)
+                gpu.rebuild(points)
             else:
                 cpu.refit(points)
             if phase == 1:

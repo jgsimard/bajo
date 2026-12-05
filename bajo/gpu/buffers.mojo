@@ -2,16 +2,15 @@
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.sys import align_of, size_of
-from bajo.core import Frame, Point3f32
 
 
 @inline(.always)
 def _packed_point3_span[
-    frame: Frame
-](points: ImmSpan[Point3f32[frame], _]) -> ImmSpan[Float32, points.origin]:
+    T: TrivialRegisterPassable
+](points: ImmSpan[T, _]) -> ImmSpan[Float32, points.origin]:
     """Borrow scalar XYZ words from tightly packed points, preserving bits."""
-    comptime assert size_of[Point3f32[frame]]() == 3 * size_of[Float32]()
-    comptime assert align_of[Point3f32[frame]]() >= align_of[Float32]()
+    comptime assert size_of[T]() == 3 * size_of[Float32]()
+    comptime assert align_of[T]() >= align_of[Float32]()
     return ImmSpan(
         unsafe_ptr=points.unsafe_ptr().unsafe_bitcast[Float32](),
         length=len(points) * 3,

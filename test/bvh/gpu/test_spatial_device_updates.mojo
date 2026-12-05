@@ -7,7 +7,6 @@ from max.gpu.host import DeviceContext
 from bajo.core import AABB, Point3f32, Vec3f32, Rayf32
 from bajo.bvh.spatial import SpatialBoundsBvh, SpatialMesh
 from bajo.bvh.spatial.gpu import GpuSpatialBoundsBvh
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import _device_span
 from test.bvh.gpu.bounds_query_fixtures import _query_kernel
 from test.bvh.gpu.mesh_query_fixtures import _mesh_kernel
@@ -159,10 +158,11 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
 
 def test_device_mesh_refit_rebuild_velocities_and_atomicity() raises:
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, tetrahedron())
+        var gpu = tetrahedron(ctx)
         var pp = Int(gpu.points.unsafe_ptr())
         var bp = Int(gpu.bounds.unsafe_ptr())
         var np = Int(gpu.nodes.unsafe_ptr())
+        var host_snapshot = List[Float32](gpu.view[host=True]().points)
         var input = ctx.enqueue_create_buffer[.float32](12)
         var output = ctx.enqueue_create_buffer[.float64](17)
         for phase in range(1, 5):
@@ -181,12 +181,17 @@ def test_device_mesh_refit_rebuild_velocities_and_atomicity() raises:
                     Point3f32[.WORLD](0.4, 1.4, 0.4),
                     Point3f32[.WORLD](0.4, 0.4, 1.4),
                 ]
-                gpu.refit(ctx, points)
+                gpu.refit(points)
             else:
                 gpu.refit_device(ctx, input)
             assert_equal(Int(gpu.points.unsafe_ptr()), pp)
             assert_equal(Int(gpu.bounds.unsafe_ptr()), bp)
             assert_equal(Int(gpu.nodes.unsafe_ptr()), np)
+            if phase < 4:
+                for i in range(len(host_snapshot)):
+                    assert_equal(
+                        gpu.view[host=True]().points[i], host_snapshot[i]
+                    )
             ctx.enqueue_function[_mesh_kernel[True]](
                 Int32(1),
                 _device_span[mut=False](gpu.points),
@@ -269,11 +274,13 @@ def test_device_update_invalid_counts_order_and_empty_mesh() raises:
         with gpu.bounds.map_to_host() as data:
             assert_equal(data[0], Float32(0.0))
             assert_equal(data[3], Float32(1.0))
-        var mesh = GpuSpatialMesh(ctx, tetrahedron())
+        var mesh = tetrahedron(ctx)
         with assert_raises():
             mesh.refit_device(ctx, input)
-        var empty_mesh = GpuSpatialMesh(
-            ctx, SpatialMesh[.WORLD](List[Point3f32[.WORLD]](), List[UInt32]())
+        var empty_mesh = SpatialMesh(
+            ctx,
+            List[Point3f32[.WORLD]](),
+            List[UInt32](),
         )
         empty_mesh.refit_device(ctx, empty)
         empty_mesh.rebuild_device(ctx, empty)

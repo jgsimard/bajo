@@ -7,7 +7,6 @@ from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from bajo.core import Point3f32
 from bajo.bvh.spatial import SpatialMesh
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import upload_list
 
 
@@ -27,8 +26,8 @@ def test_velocity_publication_rejection_alias_and_clear() raises:
             var indices = List[UInt32]()
             if count >= 3:
                 indices.extend([0, 1, 2])
-            var cpu = SpatialMesh(points, indices)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
+            var gpu = SpatialMesh(ctx, points, indices)
             var values = List[Float32]()
             for component in range(count * 3):
                 values.append(Float32((component * 13) % 127 - 63) * 0.125)

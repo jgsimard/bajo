@@ -214,6 +214,9 @@ struct WindingLayout[frame: Frame, width: SIMDLength](Copyable):
             cursors[bucket] += 1
         self.bvh = SpatialBoundsBvh(component_boxes)
 
+    def packed_size(self) -> Int:
+        return self.offsets[len(self.offsets) - 1] * Self.width * 9
+
     def _view[origin: ImmOrigin](self) -> WindingView[origin, Self.frame]:
         # The containing mesh supplies its owner origin, as for its other spans.
         return WindingView[origin, Self.frame](

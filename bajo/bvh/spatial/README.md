@@ -43,15 +43,17 @@ Spatial query and update coverage lives in the
 
 ## Indexed mesh queries
 
-`SpatialMesh(points, indices, groups?, velocities?)` snapshots finite indexed
+`SpatialMesh(ctx, points, indices, groups?, velocities?)` snapshots finite indexed
 vertices, triples of vertex IDs, optional per-face groups and per-vertex
 velocities. Shared vertices retain their original IDs. Missing velocities
 interpolate to zero; `set_velocities` updates or resets them in place.
 
 ```mojo
 from bajo.bvh.spatial import SpatialMesh
+from max.gpu.host import DeviceContext
 
-var mesh = SpatialMesh(points, indices)
+var ctx = DeviceContext.cpu()
+var mesh = SpatialMesh(ctx, points, indices)
 var view = mesh.view()
 var result = view.query_point_no_sign(point, max_dist)
 if result.result:
@@ -80,10 +82,13 @@ the normal method. Invalid query geometry yields a miss. Evaluation methods
 require valid face IDs and barycentrics provided by the caller.
 
 `refit(points)` and `rebuild(points)` require fixed vertex/index/group counts,
-validate before mutation and retain published buffers. The GPU owner is
-`bajo.bvh.spatial.gpu_mesh.GpuSpatialMesh(ctx, host_mesh^)`; kernels construct
+validate before mutation and retain published buffers. `SpatialMesh(ctx, points,
+indices)` selects CPU or GPU storage from `DeviceContext.cpu()` or a GPU
+`DeviceContext`. Geometry uses owning `DeviceBuffer`s on both targets. Meshes
+are move-only and use the same constructor on either target. Kernels construct
 `MeshQueryView` from its points, indices, velocities, bounds and nodes spans.
-Host-input mesh updates synchronize on return; device-input APIs are below.
+Host-input mesh updates reuse the construction context and synchronize on
+return; device-input APIs are below.
 
 ## Device-input updates and graphs
 
@@ -146,8 +151,9 @@ rebuild operations allocate no new storage. Bounds and smaller mesh rebuilds
 retain their single-block sorting path.
 The GPU bounds update benchmark `pixi run bench_bvh_gpu_spatial_bounds_updates`
 compares direct submissions and graph replay with full CPU-reference hashes.
-Device updates leave `host` as the last host-input snapshot, not a mirror of
-current device geometry. Subsequent host-input refit remains valid after a
+For meshes, `view[host=True]()` borrows the last host-input snapshot; `bvh` and
+`winding` retain its CPU construction metadata. Device updates preserve this
+snapshot. GPU bounds owners retain their snapshot in `host`. Subsequent host-input refit remains valid after a
 device reorder because it updates bounds using the current device topology.
 
 ## Query batches
@@ -241,12 +247,12 @@ original-ID ties. Balanced emission preserves the existing refit schedule.
 
 
 CPU `SpatialMesh` accepts optional `groups` and `velocities` spans. Pass cache
-controls by name: `SpatialMesh(points, indices, cache_winding=False)` skips
+controls by name: `SpatialMesh(ctx, points, indices, cache_winding=False)` skips
 closed-component metadata and triangle packing. The default remains `True`.
 Exact winding queries still work through indexed Float64 accumulation; refit and
-rebuild maintain geometry and bounds with either setting. A `GpuSpatialMesh`
-requesting `enable_winding=True` builds missing host winding metadata before
-publishing its device cache. Complete construction benchmarks match host and
+rebuild maintain geometry and bounds with either setting. A `SpatialMesh`
+requesting `enable_winding=True` builds its host layout and device cache
+during the shared construction path. Complete construction benchmarks match host and
 device winding-cache settings to Warp's disabled/enabled modes.
 
 When the global tree uses Morton order, every group preserves that same stable

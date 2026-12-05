@@ -19,7 +19,6 @@ from bajo.core.intersect import project_triangle
 from bajo.bvh.constants import EMPTY_LANE, f32_max
 from bajo.bvh.spatial import SpatialMesh
 from bajo.bvh.spatial.mesh_query import MeshPointResult
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 
 
 def exhaustive(
@@ -32,7 +31,7 @@ def exhaustive(
     if cutoff < 0.0:
         return result
     var best2 = Float64(cutoff) * Float64(cutoff)
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var hit = project_triangle(
@@ -75,7 +74,7 @@ def test_nearest_groups_ties_cutoffs_and_extreme_scales() raises:
                 scale * (Float32(1048576.0) if fixture % 2 else Float32(0.0))
             )
             var cpu = make_point_precision_mesh(scale, shift, True)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var gpu = make_point_precision_mesh(ctx, scale, shift, True)
             var params = List[Float32]()
             var roots = List[UInt32]()
             var expected = List[MeshPointResult[.WORLD]]()
@@ -120,7 +119,7 @@ def test_nearest_inclusive_cutoffs_surface_and_duplicate_faces() raises:
     ]
     var indices: List[UInt32] = [0, 1, 2, 0, 1, 2]
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, SpatialMesh(points, indices))
+        var gpu = SpatialMesh(ctx, points, indices)
         var bits = bitcast[.uint32](Float32(1.0))
         var params: List[Float32] = [
             0.0,
@@ -175,9 +174,9 @@ def test_nearest_mixed_magnitudes_preserve_canonical_projection() raises:
         Point3f32[.WORLD](1e-20, 0.0, -1e10),
         Point3f32[.WORLD](5e9, 5e9, 0.0),
     ]
-    var cpu = SpatialMesh(points, indices)
+    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy())
+        var gpu = SpatialMesh(ctx, points, indices)
         var params = List[Float32]()
         for p in probes:
             params.extend([p.x, p.y, p.z, Float32(f32_max)])

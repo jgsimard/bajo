@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from max.gpu.host import DeviceContext
 from std.testing import assert_equal, assert_almost_equal, assert_true
 from std.math import sqrt, atan2
 from bajo.core import Point3f32, AABB, Rayf32, Vec3f32, Vec3
@@ -31,7 +32,7 @@ def check_closest[
     var ev = Float32(0.0)
     var ep = Point3f32[.WORLD](0.0)
     var view = mesh.view()
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var projected = project_triangle(
@@ -81,7 +82,7 @@ def check_furthest[
     var ev = Float32(0.0)
     var ep = Point3f32[.WORLD](0.0)
     var view = mesh.view()
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         for corner in range(3):
@@ -125,7 +126,7 @@ def check_fixture[width: SIMDLength](mesh: SpatialMesh[.WORLD]) raises:
             for group in range(-1, 4):
                 check_closest[width](mesh, p, cutoff, group)
                 check_furthest[width](mesh, p, cutoff, group)
-    for vertex in range(len(mesh.points) // 3):
+    for vertex in range(len(mesh.view().points) // 3):
         check_closest[width](mesh, mesh.view().vertex(UInt32(vertex)), 0.0, -1)
 
 
@@ -165,7 +166,7 @@ def test_distance_pruning_widths_groups_updates_and_degenerate_ties() raises:
         ]
     )
     groups.extend([UInt32(0), UInt32(1), UInt32(2)])
-    var mesh = SpatialMesh(points, indices, groups)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
     for phase in range(3):
         if phase > 0:
             for i in range(len(points)):
@@ -200,8 +201,10 @@ def check_winding_cache[width: SIMDLength]() raises:
             groups.append(UInt32(tet % 2))
     indices.extend([UInt32(0), UInt32(0), UInt32(0)])
     groups.append(0)
-    var mesh = SpatialMesh[.WORLD, width](points, indices, groups)
-    var cache_address = Int(mesh.packed_triangles.unsafe_ptr())
+    var mesh = SpatialMesh[.WORLD, width](
+        DeviceContext.cpu(), points, indices, groups
+    )
+    var cache_address = Int(mesh.view().packed_triangles.unsafe_ptr())
     for phase in range(3):
         if phase > 0:
             for vertex in range(len(points)):
@@ -210,7 +213,9 @@ def check_winding_cache[width: SIMDLength]() raises:
                 mesh.refit(points)
             else:
                 mesh.rebuild(points)
-        assert_equal(Int(mesh.packed_triangles.unsafe_ptr()), cache_address)
+        assert_equal(
+            Int(mesh.view().packed_triangles.unsafe_ptr()), cache_address
+        )
         var roots: List[UInt32] = [
             0,
             mesh.group_root(0),
@@ -231,7 +236,7 @@ def check_winding_cache[width: SIMDLength]() raises:
                     atol=1e-12,
                     rtol=1e-12,
                 )
-    var previous = mesh.packed_triangles.copy()
+    var previous = List[Float32](mesh.view().packed_triangles)
     var invalid = points.copy()
     invalid.append(Point3f32[.WORLD](0.0))
     var failed = False
@@ -241,7 +246,7 @@ def check_winding_cache[width: SIMDLength]() raises:
         failed = True
     assert_true(failed)
     for i in range(len(previous)):
-        assert_equal(mesh.packed_triangles[i], previous[i])
+        assert_equal(mesh.view().packed_triangles[i], previous[i])
 
 
 def check_vector_angles[width: SIMDLength]() raises:
@@ -371,7 +376,7 @@ def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
         )
         indices.extend([base, base + 1, base + 2])
         groups.append(UInt32(face % 3))
-    var mesh = SpatialMesh(points, indices, groups=groups)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices, groups=groups)
     var view = mesh.view()
     for q in range(128):
         var ray = Rayf32[.WORLD](
@@ -432,7 +437,7 @@ def check_ordered_ray(
     var expected = EMPTY_LANE
     var expected_hits = UInt32(0)
     var best = Float64(ray.t_max)
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var hit = intersect_triangle(
@@ -483,7 +488,9 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
             )
             indices.extend([base, base + 1, base + 2])
             groups.append(UInt32(face % 3))
-        var mesh = SpatialMesh(points, indices, groups=groups)
+        var mesh = SpatialMesh(
+            DeviceContext.cpu(), points, indices, groups=groups
+        )
         for phase in range(3):
             if phase != 0:
                 for vertex in range(len(points)):

@@ -10,7 +10,6 @@ from max.gpu.host import DeviceContext
 from bajo.core import Point3f32, Vec3f32
 from bajo.bvh.spatial import SpatialMesh, MeshQueryView, BoundsQueryView
 from bajo.bvh.spatial.winding import DeviceWindingView
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import _device_span
 from test.bvh.winding_fixtures import append_tetra
 
@@ -57,9 +56,14 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
     append_tetra(
         points, indices, Point3f32[.WORLD](2.0), 1.0, bad_orientation=True
     )
-    var cpu = SpatialMesh(points, indices)
+    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy(), enable_winding=True)
+        var gpu = SpatialMesh(
+            ctx,
+            points,
+            indices,
+            enable_winding=True,
+        )
         var input = ctx.enqueue_create_buffer[.float32](len(points) * 3)
         var output = ctx.enqueue_create_buffer[.float64](77)
         var graph = gpu.create_update_graph[True](ctx, input)
@@ -82,9 +86,9 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
                     graph.replay()
                     gpu.check_update(ctx)
                 elif phase == 3:
-                    gpu.rebuild(ctx, points)
+                    gpu.rebuild(points)
                 else:
-                    gpu.refit(ctx, points)
+                    gpu.refit(points)
             var cache = gpu.device_winding_view()
             assert_equal(Int(cache.bvh.bounds.unsafe_ptr()), address)
             ctx.enqueue_function[_winding_kernel[77]](
@@ -113,7 +117,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
                         data[lane], cpu.view().winding_number(p), atol=1e-10
                     )
         var old = List[Float32]()
-        with gpu.winding.value().tree.bounds.map_to_host() as data:
+        with gpu.device_winding.value().tree.bounds.map_to_host() as data:
             old = List[Float32](data.as_span())
         with input.map_to_host() as data:
             data[1] = bitcast[.float32](UInt32(0x7FC00000))
@@ -124,7 +128,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
         except:
             rejected = True
         assert_true(rejected)
-        with gpu.winding.value().tree.bounds.map_to_host() as data:
+        with gpu.device_winding.value().tree.bounds.map_to_host() as data:
             for i in range(len(old)):
                 assert_equal(data[i], old[i])
 
@@ -146,9 +150,14 @@ def check_parallel_winding_refit[
     # Validation must include vertices that no face references.
     points.append(Point3f32[.WORLD](100.0))
     var original = points.copy()
-    var cpu = SpatialMesh(points, indices)
+    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy(), enable_winding=True)
+        var gpu = SpatialMesh(
+            ctx,
+            points,
+            indices,
+            enable_winding=True,
+        )
         var input = ctx.enqueue_create_buffer[.float32](len(points) * 3)
         var output = ctx.enqueue_create_buffer[.float64](77)
         var graph = gpu.create_update_graph[rebuild, block_size](ctx, input)
@@ -174,7 +183,7 @@ def check_parallel_winding_refit[
                     for i in range(len(cpu.bvh.nodes)):
                         cpu.bvh.nodes[i] = data[i]
                 cpu.refit(points)
-            with gpu.winding.value().tree.bounds.map_to_host() as data:
+            with gpu.device_winding.value().tree.bounds.map_to_host() as data:
                 for i in range(len(data)):
                     assert_equal(data[i], cpu.winding.bvh.bounds[i])
             var cache = gpu.device_winding_view()
@@ -212,7 +221,7 @@ def check_parallel_winding_refit[
         except:
             rejected = True
         assert_true(rejected)
-        with gpu.winding.value().tree.bounds.map_to_host() as data:
+        with gpu.device_winding.value().tree.bounds.map_to_host() as data:
             for i in range(len(data)):
                 assert_equal(data[i], cpu.winding.bvh.bounds[i])
         with gpu.bounds.map_to_host() as data:
@@ -234,13 +243,21 @@ def test_gpu_winding_enables_cache_from_uncached_host() raises:
     var indices = List[UInt32]()
     append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
     append_tetra(points, indices, Point3f32[.WORLD](0.25), 0.5, reverse=True)
-    var cpu = SpatialMesh(points, indices, cache_winding=False)
+    var cpu = SpatialMesh(
+        DeviceContext.cpu(), points, indices, cache_winding=False
+    )
     assert_equal(len(cpu.winding.face_components), 0)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy(), enable_winding=True)
-        assert_equal(len(gpu.host.winding.face_components), len(indices) // 3)
+        var gpu = SpatialMesh(
+            ctx,
+            points,
+            indices,
+            cache_winding=False,
+            enable_winding=True,
+        )
+        assert_equal(len(gpu.winding.face_components), len(indices) // 3)
         var output = ctx.enqueue_create_buffer[.float64](77)
-        ref cache = gpu.winding.value()
+        ref cache = gpu.device_winding.value()
         ctx.enqueue_function[_winding_kernel[77]](
             _device_span[mut=False](gpu.points),
             _device_span[mut=False](gpu.indices),
@@ -289,10 +306,15 @@ def test_winding_storage_empty_open_mixed_and_disjoint_views() raises:
             points.append(Point3f32[.WORLD](4.0, 0.0, 0.0))
             points.append(Point3f32[.WORLD](3.0, 1.0, 0.0))
             indices.extend([first, first + 1, first + 2])
-        var host = SpatialMesh(points, indices)
+        var host = SpatialMesh(DeviceContext.cpu(), points, indices)
         with DeviceContext() as ctx:
-            var gpu = GpuSpatialMesh(ctx, host.copy(), enable_winding=True)
-            ref cache = gpu.winding.value()
+            var gpu = SpatialMesh(
+                ctx,
+                points,
+                indices,
+                enable_winding=True,
+            )
+            ref cache = gpu.device_winding.value()
             var component_count = len(host.winding.bvh.item_bounds)
             assert_equal(component_count, 1 if mode == 2 else 0)
             assert_equal(len(cache.offsets), component_count + 2)
@@ -393,15 +415,22 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
         ]
     )
     indices.extend([first, first + 1, first + 2])
-    var host = SpatialMesh(points, indices)
+    var host = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(len(host.winding.bvh.item_bounds), 2)
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, host.copy(), enable_winding=True)
-        assert_equal(
-            len(gpu.winding.value().large_components), 1 if side < 256 else 0
+        var gpu = SpatialMesh(
+            ctx,
+            points,
+            indices,
+            enable_winding=True,
         )
         assert_equal(
-            len(gpu.winding.value().tiled_components), 1 if side >= 256 else 0
+            len(gpu.device_winding.value().large_components),
+            1 if side < 256 else 0,
+        )
+        assert_equal(
+            len(gpu.device_winding.value().tiled_components),
+            1 if side >= 256 else 0,
         )
         var input = ctx.enqueue_create_buffer[.float32](len(points) * 3)
         var graph = gpu.create_update_graph[True](ctx, input)
@@ -418,7 +447,7 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
             else:
                 graph.replay()
                 gpu.check_update(ctx)
-            with gpu.winding.value().tree.update_items.map_to_host() as actual:
+            with gpu.device_winding.value().tree.update_items.map_to_host() as actual:
                 for component in range(2):
                     for axis in range(3):
                         assert_equal(
@@ -446,7 +475,7 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
         except:
             rejected = True
         assert_true(rejected)
-        with gpu.winding.value().tree.update_items.map_to_host() as actual:
+        with gpu.device_winding.value().tree.update_items.map_to_host() as actual:
             for component in range(2):
                 for axis in range(3):
                     assert_equal(

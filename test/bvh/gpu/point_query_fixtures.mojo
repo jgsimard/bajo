@@ -2,12 +2,12 @@
 
 from std.testing import assert_equal, assert_almost_equal
 from std.math import ceildiv
+from std.sys.info import CompilationTarget
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from bajo.core import Point3f32, Vec3f32
 from bajo.bvh.spatial import SpatialMesh, MeshQueryView, BoundsQueryView
 from bajo.bvh.spatial.mesh_query import MeshPointResult
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import upload_list, _device_span
 
 
@@ -54,10 +54,10 @@ def point_query_kernel[
 
 
 def run_point_queries[
-    furthest: Bool
+    furthest: Bool, target: CompilationTarget
 ](
-    mut ctx: DeviceContext,
-    gpu: GpuSpatialMesh[.WORLD],
+    mut ctx: DeviceContext[target],
+    gpu: SpatialMesh[.WORLD, 8, target],
     params: List[Float32],
     roots: List[UInt32],
     block_size: Int = 32,
@@ -99,6 +99,19 @@ def point_precision_scales() -> List[Float32]:
 def make_point_precision_mesh(
     scale: Float32, shift: Vec3f32[.WORLD], degenerate: Bool
 ) raises -> SpatialMesh[.WORLD]:
+    return make_point_precision_mesh(
+        DeviceContext.cpu(), scale, shift, degenerate
+    )
+
+
+def make_point_precision_mesh[
+    target: CompilationTarget
+](
+    ctx: DeviceContext[target],
+    scale: Float32,
+    shift: Vec3f32[.WORLD],
+    degenerate: Bool,
+) raises -> SpatialMesh[.WORLD, 8, target]:
     var points = List[Point3f32[.WORLD]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
@@ -134,7 +147,7 @@ def make_point_precision_mesh(
         )
         indices.extend([base, base + 1, base + 2])
         groups.append(UInt32(face % 3))
-    return SpatialMesh(points, indices, groups)
+    return SpatialMesh(ctx, points, indices, groups)
 
 
 def assert_point_result(

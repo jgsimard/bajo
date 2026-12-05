@@ -3,6 +3,7 @@
 Build with `mojo build -O3 -I . bench/bvh/bench_cpu_mesh_updates.mojo`.
 Reports seven-trial medians after warmup; topology construction is excluded.
 """
+from max.gpu.host import DeviceContext
 from std.time import perf_counter_ns
 from std.benchmark import keep
 from bajo.core import Point3f32
@@ -23,7 +24,9 @@ def main() raises:
                 var b = a + UInt32(side + 1)
                 indices.extend([a, a + 1, b, b, a + 1, b + 1])
         for cached in [False, True]:
-            var mesh = SpatialMesh(points, indices, cache_winding=cached)
+            var mesh = SpatialMesh(
+                DeviceContext.cpu(), points, indices, cache_winding=cached
+            )
             var times = List[Float64]()
             for trial in range(8):
                 var start = perf_counter_ns()
@@ -38,6 +41,6 @@ def main() raises:
             var checksum = Float64(0)
             for value in mesh.bvh.bounds:
                 checksum += Float64(value)
-            for value in mesh.packed_triangles:
+            for value in mesh.view().packed_triangles:
                 checksum += Float64(value)
             print(len(indices) // 3, cached, times[3], checksum, sep=",")

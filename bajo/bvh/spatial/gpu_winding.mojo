@@ -10,7 +10,7 @@ from bajo.core import Frame
 from bajo.bvh.constants import EMPTY_LANE, f32_max
 
 from .device_update import UPDATE_BLOCK_SIZE, forest_rebuild_tiles
-from .mesh import SpatialMesh
+from .winding import WindingLayout
 from .gpu import GpuSpatialBoundsBvh
 from .parallel_refit import (
     forest_parents,
@@ -182,11 +182,13 @@ struct GpuWindingCache[frame: Frame = .WORLD]:
     def __init__[
         width: SIMDLength
     ](
-        out self, mut ctx: DeviceContext, host: SpatialMesh[Self.frame, width]
+        out self,
+        mut ctx: DeviceContext,
+        layout: WindingLayout[Self.frame, width],
     ) raises:
-        var count = len(host.winding.bvh.item_bounds)
+        var count = len(layout.bvh.item_bounds)
         var offsets = List[UInt32](length=count + 2, fill=0)
-        for component in host.winding.face_components:
+        for component in layout.face_components:
             var bucket = count if component == EMPTY_LANE else Int(component)
             offsets[bucket + 1] += 1
         for i in range(1, len(offsets)):
@@ -225,13 +227,13 @@ struct GpuWindingCache[frame: Frame = .WORLD]:
             len(tiles) * 2
         )
         var cursors = offsets.copy()
-        var faces = List[UInt32](length=len(host.indices) // 3, fill=0)
+        var faces = List[UInt32](length=len(layout.face_components), fill=0)
         for face in range(len(faces)):
-            var component = host.winding.face_components[face]
+            var component = layout.face_components[face]
             var bucket = count if component == EMPTY_LANE else Int(component)
             faces[Int(cursors[bucket])] = UInt32(face)
             cursors[bucket] += 1
-        var tree = host.winding.bvh.copy()
+        var tree = layout.bvh.copy()
         var parents = forest_parents(tree.nodes)
         # One initialized prefix and retained, disjoint scratch views.
         var lengths = Array[Int, 8](fill=0)

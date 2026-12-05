@@ -3,10 +3,47 @@ comptime TEST_FUNCTIONS = __functions_in_module()
 from std.testing import assert_equal, assert_true, assert_almost_equal
 from std.math import sqrt, atan2, abs
 from std.memory import bitcast
+from max.gpu.host import DeviceContext, DeviceBuffer
 from bajo.bvh.spatial.mesh import SpatialMesh
+from bajo.gpu.buffers import _device_span
 from bajo.core.intersect import angle_atan2
 from bajo.core import AABB, Point3f32, Vec3f32, Rayf32
 from test.bvh.spatial_fixtures import tetrahedron
+
+
+def test_cpu_context_move_and_retained_buffer_ownership() raises:
+    var ctx = DeviceContext.cpu()
+
+    def retained_points(
+        ctx: DeviceContext.CPU,
+    ) raises -> DeviceBuffer[.float32]:
+        var context = ctx.copy()
+        var points: List[Point3f32[.WORLD]] = [
+            Point3f32[.WORLD](0, 0, 0),
+            Point3f32[.WORLD](1, 0, 0),
+            Point3f32[.WORLD](0, 1, 0),
+        ]
+        var indices: List[UInt32] = [0, 1, 2]
+        var mesh = SpatialMesh(context, points, indices)
+        var address = Int(mesh.points.unsafe_ptr())
+        var moved = mesh^
+        assert_equal(Int(moved.points.unsafe_ptr()), address)
+        points[0].z = 2
+        assert_almost_equal(
+            moved.view().query_point_no_sign(points[0]).distance, Float64(2)
+        )
+        moved.refit(points)
+        assert_equal(Int(moved.points.unsafe_ptr()), address)
+        assert_equal(
+            moved.view().query_point_no_sign(points[0]).distance, Float64(0)
+        )
+        return moved.points.copy()
+
+    var buffer = retained_points(ctx)
+    var values = _device_span[mut=False](buffer)
+    assert_equal(len(values), 9)
+    assert_equal(values[2], Float32(2))
+    assert_equal(values[3], Float32(1))
 
 
 def test_projection_regions_barycentrics_and_spheres() raises:
@@ -16,7 +53,7 @@ def test_projection_regions_barycentrics_and_spheres() raises:
         Point3f32[.WORLD](0.0, 1.0, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2]
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     var probes: List[Point3f32[.WORLD]] = [
         Point3f32[.WORLD](0.2, 0.3, 2.0),
         Point3f32[.WORLD](-1.0, -1.0, 0.0),
@@ -156,7 +193,7 @@ def test_degenerate_faces_and_extreme_scales() raises:
         Point3f32[.WORLD](2.0, 0.0, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2, 0, 0, 0]
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     var view = mesh.view()
     var hit = view.query_point_no_sign(Point3f32[.WORLD](1.5, 1.0, 0.0))
     assert_true(hit.result)
@@ -178,7 +215,7 @@ def test_degenerate_faces_and_extreme_scales() raises:
             Point3f32[.WORLD](0.0, scale, 0.0),
         ]
         var triangle: List[UInt32] = [0, 1, 2]
-        var extreme = SpatialMesh(scaled, triangle)
+        var extreme = SpatialMesh(DeviceContext.cpu(), scaled, triangle)
         var p = Point3f32[.WORLD](scale * 0.25, scale * 0.25, scale)
         var projection = extreme.view().query_point_no_sign(p)
         assert_true(projection.result)
@@ -193,10 +230,10 @@ def test_degenerate_faces_and_extreme_scales() raises:
 
 def test_mesh_updates_velocities_and_failed_update_atomicity() raises:
     var mesh = tetrahedron()
-    var pp = Int(mesh.points.unsafe_ptr())
+    var pp = Int(mesh.view().points.unsafe_ptr())
     var np = Int(mesh.bvh.nodes.unsafe_ptr())
     var bp = Int(mesh.bvh.bounds.unsafe_ptr())
-    var vp = Int(mesh.velocities.unsafe_ptr())
+    var vp = Int(mesh.view().velocities.unsafe_ptr())
     var velocities: List[Vec3f32[.WORLD]] = [
         Vec3f32[.WORLD](1.0),
         Vec3f32[.WORLD](2.0),
@@ -218,10 +255,10 @@ def test_mesh_updates_velocities_and_failed_update_atomicity() raises:
             mesh.refit(points)
         else:
             mesh.rebuild(points)
-        assert_equal(Int(mesh.points.unsafe_ptr()), pp)
+        assert_equal(Int(mesh.view().points.unsafe_ptr()), pp)
         assert_equal(Int(mesh.bvh.nodes.unsafe_ptr()), np)
         assert_equal(Int(mesh.bvh.bounds.unsafe_ptr()), bp)
-        assert_equal(Int(mesh.velocities.unsafe_ptr()), vp)
+        assert_equal(Int(mesh.view().velocities.unsafe_ptr()), vp)
         assert_equal(
             mesh.view().query_point(Point3f32[.WORLD](2.1)).sign, Float32(-1.0)
         )
@@ -240,7 +277,7 @@ def test_mesh_updates_velocities_and_failed_update_atomicity() raises:
     except:
         failed = True
     assert_true(failed)
-    assert_equal(mesh.points[0], Float32(2.0))
+    assert_equal(mesh.view().points[0], Float32(2.0))
     assert_equal(
         mesh.view().query_point(Point3f32[.WORLD](2.1)).sign, Float32(-1.0)
     )
@@ -249,7 +286,9 @@ def test_mesh_updates_velocities_and_failed_update_atomicity() raises:
 
 
 def test_empty_invalid_mesh_inputs_and_queries() raises:
-    var empty = SpatialMesh[.WORLD](List[Point3f32[.WORLD]](), List[UInt32]())
+    var empty = SpatialMesh[.WORLD](
+        DeviceContext.cpu(), List[Point3f32[.WORLD]](), List[UInt32]()
+    )
     var p = Point3f32[.WORLD](0.0)
     var view = empty.view()
     assert_true(not view.query_point(p).result)
@@ -277,6 +316,7 @@ def test_empty_invalid_mesh_inputs_and_queries() raises:
     var rejected = False
     try:
         var _ = SpatialMesh[.WORLD](
+            DeviceContext.cpu(),
             List[Point3f32[.WORLD]](),
             List[UInt32]([UInt32(0), UInt32(1), UInt32(2)]),
         )
@@ -286,7 +326,9 @@ def test_empty_invalid_mesh_inputs_and_queries() raises:
     rejected = False
     try:
         var bad_indices: List[UInt32] = [0]
-        var _ = SpatialMesh[.WORLD](List[Point3f32[.WORLD]]([p]), bad_indices)
+        var _ = SpatialMesh[.WORLD](
+            DeviceContext.cpu(), List[Point3f32[.WORLD]]([p]), bad_indices
+        )
     except:
         rejected = True
     assert_true(rejected)
@@ -351,7 +393,7 @@ def test_parity_retries_boundary_hits_on_closed_octahedron() raises:
         1,
         5,
     ]
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(
         mesh.view().query_point_sign_parity(Point3f32[.WORLD](0.0)).sign,
         Float32(-1.0),
@@ -365,7 +407,7 @@ def test_skinny_triangle_projection_avoids_gram_cancellation() raises:
         Point3f32[.WORLD](1.0, 1e-20, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2]
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     var p = Point3f32[.WORLD](0.5, 2.5e-21, 0.0)
     var hit = mesh.view().query_point_no_sign(p, 0.0)
     assert_true(hit.result)
@@ -391,12 +433,12 @@ def test_mesh_bounds_groups_and_reversed_orientation() raises:
     var points: List[Point3f32[.WORLD]] = []
     for vertex in range(4):
         points.append(mesh.view().vertex(UInt32(vertex)))
-    var reversed = mesh.indices.copy()
+    var reversed = List[UInt32](mesh.view().indices)
     for index in range(0, len(reversed), 3):
         var old = reversed[index + 1]
         reversed[index + 1] = reversed[index + 2]
         reversed[index + 2] = old
-    var inward = SpatialMesh(points, reversed)
+    var inward = SpatialMesh(DeviceContext.cpu(), points, reversed)
     var inside = Point3f32[.WORLD](0.1)
     assert_equal(
         inward.view().query_point_sign_normal(inside).sign, Float32(1.0)
@@ -448,18 +490,18 @@ def test_normal_sign_preserves_barycentrics_and_velocity() raises:
 
 def test_normal_sign_adjacency_preserves_preorder_groups_and_updates() raises:
     var mesh = tetrahedron()
-    var address = Int(mesh.adjacency.unsafe_ptr())
+    var address = Int(mesh.view().adjacency.unsafe_ptr())
     for phase in range(3):
         if phase > 0:
             var points = List[Point3f32[.WORLD]]()
-            for i in range(len(mesh.points) // 3):
+            for i in range(len(mesh.view().points) // 3):
                 var p = mesh.view().vertex(UInt32(i))
                 points.append(Point3f32[.WORLD](-p.x + 0.25, p.y, p.z))
             if phase == 1:
                 mesh.refit(points)
             else:
                 mesh.rebuild(points)
-        assert_equal(Int(mesh.adjacency.unsafe_ptr()), address)
+        assert_equal(Int(mesh.view().adjacency.unsafe_ptr()), address)
         var view = mesh.view()
         var reference = view.copy()
         reference.adjacency = ImmSpan[UInt32, origin_of(mesh)]()
@@ -491,7 +533,9 @@ def test_normal_sign_high_valence_and_repeated_vertex_incidence() raises:
         for _ in range(count):
             indices.extend([UInt32(0), UInt32(1), UInt32(2)])
         indices.extend([UInt32(0), UInt32(0), UInt32(1)])
-        var mesh = SpatialMesh(points, indices, cache_winding=False)
+        var mesh = SpatialMesh(
+            DeviceContext.cpu(), points, indices, cache_winding=False
+        )
         var view = mesh.view()
         var reference = view.copy()
         reference.adjacency = ImmSpan[UInt32, origin_of(mesh)]()
@@ -501,7 +545,10 @@ def test_normal_sign_high_valence_and_repeated_vertex_incidence() raises:
             reference.query_point_sign_normal(p).sign,
         )
         # A repeated index contributes its face once, as the original face walk.
-        assert_equal(mesh.adjacency[3] - mesh.adjacency[2], UInt32(count + 1))
+        assert_equal(
+            mesh.view().adjacency[3] - mesh.view().adjacency[2],
+            UInt32(count + 1),
+        )
 
 
 def test_normal_sign_without_adjacency_and_invalid_root() raises:
@@ -511,9 +558,11 @@ def test_normal_sign_without_adjacency_and_invalid_root() raises:
         Point3f32[.WORLD](0.0, 1.0, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2]
-    var cached = SpatialMesh(points, indices)
-    var uncached = SpatialMesh(points, indices, cache_adjacency=False)
-    assert_equal(len(uncached.adjacency), 0)
+    var cached = SpatialMesh(DeviceContext.cpu(), points, indices)
+    var uncached = SpatialMesh(
+        DeviceContext.cpu(), points, indices, cache_adjacency=False
+    )
+    assert_equal(len(uncached.view().adjacency), 0)
     var p = Point3f32[.WORLD](-0.1)
     var nearest = cached.view().query_point_no_sign(p)
     for root in [UInt32(0), UInt32.max]:
@@ -533,18 +582,22 @@ def test_mesh_vector_validation_batches_tails_and_atomicity() raises:
             points.append(Point3f32[.WORLD](x, y, Float32(i)))
             velocities.append(Vec3f32[.WORLD](x, y, Float32(i)))
         var mesh = SpatialMesh(
-            points, List[UInt32](), cache_winding=False, cache_adjacency=False
+            DeviceContext.cpu(),
+            points,
+            List[UInt32](),
+            cache_winding=False,
+            cache_adjacency=False,
         )
         mesh.refit(points)
         mesh.set_velocities(velocities)
         for i in range(count):
             for axis in range(3):
                 assert_equal(
-                    bitcast[.uint32](mesh.points[i * 3 + axis]),
+                    bitcast[.uint32](mesh.view().points[i * 3 + axis]),
                     bitcast[.uint32](points[i][axis][0]),
                 )
                 assert_equal(
-                    bitcast[.uint32](mesh.velocities[i * 3 + axis]),
+                    bitcast[.uint32](mesh.view().velocities[i * 3 + axis]),
                     bitcast[.uint32](velocities[i][axis][0]),
                 )
         for i in range(count):
@@ -563,7 +616,7 @@ def test_mesh_vector_validation_batches_tails_and_atomicity() raises:
                         failed = True
                     assert_true(failed)
                     assert_equal(
-                        bitcast[.uint32](mesh.points[i * 3 + axis]),
+                        bitcast[.uint32](mesh.view().points[i * 3 + axis]),
                         bitcast[.uint32](previous[0]),
                     )
                     points[i][axis] = previous
@@ -576,8 +629,8 @@ def test_mesh_vector_validation_batches_tails_and_atomicity() raises:
                 failed = True
             assert_true(failed)
             assert_equal(
-                mesh.velocities[(count - 1) * 3 + 2], Float32(count - 1)
+                mesh.view().velocities[(count - 1) * 3 + 2], Float32(count - 1)
             )
         mesh.set_velocities(List[Vec3f32[.WORLD]]())
-        for value in mesh.velocities:
+        for value in mesh.view().velocities:
             assert_equal(bitcast[.uint32](value), UInt32(0))

@@ -14,7 +14,6 @@ from bajo.core import AABB, Point3f32, Vec3f32, Rayf32
 from bajo.bvh.spatial.mesh import SpatialMesh
 from bajo.bvh.spatial.mesh_query import MeshQueryView
 from bajo.bvh.spatial.query import BoundsQueryView
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import _device_span
 from test.bvh.spatial_fixtures import tetrahedron
 from test.bvh.gpu.block_query_fixtures import _block_kernel
@@ -23,7 +22,7 @@ from test.bvh.gpu.block_query_fixtures import _block_kernel
 def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
     var cpu = tetrahedron()
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy())
+        var gpu = tetrahedron(ctx)
         var pp = Int(gpu.points.unsafe_ptr())
         var bp = Int(gpu.bounds.unsafe_ptr())
         var np = Int(gpu.nodes.unsafe_ptr())
@@ -35,7 +34,7 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
             Vec3f32[.WORLD](4.0),
         ]
         cpu.set_velocities(velocities)
-        gpu.set_velocities(ctx, velocities)
+        gpu.set_velocities(velocities)
         for phase in range(3):
             if phase > 0:
                 var offset = Float32(phase) * 0.1
@@ -47,10 +46,10 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
                 ]
                 if phase == 1:
                     cpu.refit(points)
-                    gpu.refit(ctx, points)
+                    gpu.refit(points)
                 else:
                     cpu.rebuild(points)
-                    gpu.rebuild(ctx, points)
+                    gpu.rebuild(points)
             assert_equal(Int(gpu.points.unsafe_ptr()), pp)
             assert_equal(Int(gpu.bounds.unsafe_ptr()), bp)
             assert_equal(Int(gpu.nodes.unsafe_ptr()), np)
@@ -144,8 +143,10 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
 
 def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
     with DeviceContext() as ctx:
-        var empty = GpuSpatialMesh(
-            ctx, SpatialMesh[.WORLD](List[Point3f32[.WORLD]](), List[UInt32]())
+        var empty = SpatialMesh(
+            ctx,
+            List[Point3f32[.WORLD]](),
+            List[UInt32](),
         )
         var output = ctx.enqueue_create_buffer[.float64](17)
         ctx.enqueue_function[_mesh_kernel[True]](
@@ -168,7 +169,7 @@ def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
             assert_equal(actual[12], Float64(0.0))
             assert_equal(actual[14], Float64(0.0))
             assert_equal(actual[16], Float64(0.0))
-        var gpu = GpuSpatialMesh(ctx, tetrahedron())
+        var gpu = tetrahedron(ctx)
         var bad: List[Point3f32[.WORLD]] = [
             Point3f32[.WORLD](bitcast[.float32](UInt32(0x7FC00000))),
             Point3f32[.WORLD](0.0),
@@ -177,7 +178,7 @@ def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
         ]
         var failed = False
         try:
-            gpu.refit(ctx, bad)
+            gpu.refit(bad)
         except:
             failed = True
         assert_true(failed)
@@ -245,7 +246,7 @@ def test_gpu_mesh_extreme_scales_invalid_queries_and_evaluation() raises:
                 Point3f32[.WORLD](0.0, scale, 0.0),
             ]
             var indices: List[UInt32] = [0, 1, 2]
-            var gpu = GpuSpatialMesh(ctx, SpatialMesh(points, indices))
+            var gpu = SpatialMesh(ctx, points, indices)
             ctx.enqueue_function[_edge_kernel[1]](
                 _device_span[mut=False](gpu.points),
                 _device_span[mut=False](gpu.indices),
@@ -270,9 +271,8 @@ def test_gpu_mesh_extreme_scales_invalid_queries_and_evaluation() raises:
 
 
 def test_mesh_aabb_cooperative_original_faces_groups_and_updates() raises:
-    var cpu = tetrahedron()
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy())
+        var gpu = tetrahedron(ctx)
         var output = ctx.enqueue_create_buffer[.uint32](16)
         var stats = ctx.enqueue_create_buffer[.uint32](4 * 32)
         for phase in range(3):
@@ -285,9 +285,9 @@ def test_mesh_aabb_cooperative_original_faces_groups_and_updates() raises:
                     Point3f32[.WORLD](offset, offset, 1.0 + offset),
                 ]
                 if phase == 1:
-                    gpu.refit(ctx, points)
+                    gpu.refit(points)
                 else:
-                    gpu.rebuild(ctx, points)
+                    gpu.rebuild(points)
             ctx.enqueue_function[_block_kernel[32, 0]](
                 _device_span[mut=False](gpu.bounds),
                 _device_span[mut=False](gpu.nodes),
@@ -347,10 +347,18 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
             indices.append(UInt32(t * 4 + offset))
         for _ in range(4):
             groups.append(UInt32(t % 3))
-    var cpu = SpatialMesh(points, indices, groups, cache_winding=False)
+    var cpu = SpatialMesh(
+        DeviceContext.cpu(), points, indices, groups, cache_winding=False
+    )
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialMesh(ctx, cpu.copy())
-        var input = ctx.enqueue_create_buffer[.float32](len(cpu.points))
+        var gpu = SpatialMesh(
+            ctx,
+            points,
+            indices,
+            groups,
+            cache_winding=False,
+        )
+        var input = ctx.enqueue_create_buffer[.float32](len(cpu.view().points))
         var graph = gpu.create_update_graph[True](ctx, input)
         var address = Int(gpu.adjacency.unsafe_ptr())
         var output = ctx.enqueue_create_buffer[.float32](17)
@@ -360,8 +368,8 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
                     points[i].x = -points[i].x + 768.0
                 cpu.rebuild(points)
                 with input.map_to_host() as target:
-                    for i in range(len(cpu.points)):
-                        target[i] = cpu.points[i]
+                    for i in range(len(cpu.view().points)):
+                        target[i] = cpu.view().points[i]
                 if phase == 1:
                     gpu.enqueue_update[True](ctx, input)
                 else:

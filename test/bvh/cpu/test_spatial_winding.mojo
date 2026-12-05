@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from max.gpu.host import DeviceContext
 from test.bvh.winding_fixtures import append_tetra
 
 from std.testing import assert_equal, assert_almost_equal, assert_true
@@ -45,9 +46,11 @@ def check_closed_components[width: SIMDLength]() raises:
     var groups = List[UInt32]()
     for face in range(len(indices) // 3):
         groups.append(UInt32(face % 3))
-    var mesh = SpatialMesh[.WORLD, width](points, indices, groups)
+    var mesh = SpatialMesh[.WORLD, width](
+        DeviceContext.cpu(), points, indices, groups
+    )
     assert_equal(len(mesh.winding.bvh.item_bounds), 3)
-    var cache_address = Int(mesh.packed_triangles.unsafe_ptr())
+    var cache_address = Int(mesh.view().packed_triangles.unsafe_ptr())
     var bounds_address = Int(mesh.winding.bvh.bounds.unsafe_ptr())
     var nodes_address = Int(mesh.winding.bvh.nodes.unsafe_ptr())
     var offsets_address = Int(mesh.winding.offsets.unsafe_ptr())
@@ -63,7 +66,9 @@ def check_closed_components[width: SIMDLength]() raises:
                 mesh.refit(points)
             else:
                 mesh.rebuild(points)
-        assert_equal(Int(mesh.packed_triangles.unsafe_ptr()), cache_address)
+        assert_equal(
+            Int(mesh.view().packed_triangles.unsafe_ptr()), cache_address
+        )
         assert_equal(Int(mesh.winding.bvh.bounds.unsafe_ptr()), bounds_address)
         assert_equal(Int(mesh.winding.bvh.nodes.unsafe_ptr()), nodes_address)
         assert_equal(Int(mesh.winding.offsets.unsafe_ptr()), offsets_address)
@@ -113,7 +118,7 @@ def check_closed_components[width: SIMDLength]() raises:
                 rtol=1e-12,
             )
     var previous = mesh.winding.bvh.bounds.copy()
-    var cache = mesh.packed_triangles.copy()
+    var cache = List[Float32](mesh.view().packed_triangles)
     points[0].x = bitcast[.float32](UInt32(0x7FC00000))
     var rejected = False
     try:
@@ -124,7 +129,7 @@ def check_closed_components[width: SIMDLength]() raises:
     for i in range(len(previous)):
         assert_equal(mesh.winding.bvh.bounds[i], previous[i])
     for i in range(len(cache)):
-        assert_equal(mesh.packed_triangles[i], cache[i])
+        assert_equal(mesh.view().packed_triangles[i], cache[i])
 
 
 def test_closed_components_open_orientation_nonmanifold_groups_updates_and_widths() raises:
@@ -137,7 +142,7 @@ def test_opposite_closed_components_cancel_and_outside_bounds_contribute_zero() 
     var indices = List[UInt32]()
     append_tetra(points, indices, Point3f32[.WORLD](0.0), 4.0)
     append_tetra(points, indices, Point3f32[.WORLD](0.5), 1.0, reverse=True)
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_almost_equal(
         mesh.view().winding_number(Point3f32[.WORLD](0.6)),
         Float64(0.0),
@@ -156,7 +161,7 @@ def test_opposite_closed_components_cancel_and_outside_bounds_contribute_zero() 
         var tmp = indices[face * 3 + 1]
         indices[face * 3 + 1] = indices[face * 3 + 2]
         indices[face * 3 + 2] = tmp
-    var overlapping = SpatialMesh(points, indices)
+    var overlapping = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_almost_equal(
         overlapping.view().winding_number(Point3f32[.WORLD](0.6)),
         Float64(2.0),
@@ -172,7 +177,7 @@ def test_components_touching_only_at_one_vertex_remain_independent() raises:
     for i in range(12, len(indices)):
         if indices[i] == 4:
             indices[i] = 0
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(len(mesh.winding.bvh.item_bounds), 2)
     assert_almost_equal(
         mesh.view().winding_number(Point3f32[.WORLD](0.1)),
@@ -197,9 +202,11 @@ def test_uncached_winding_queries_and_position_updates() raises:
     var groups = List[UInt32]()
     for face in range(len(indices) // 3):
         groups.append(UInt32(face % 3))
-    var cached = SpatialMesh(points, indices, groups)
-    var uncached = SpatialMesh(points, indices, groups, cache_winding=False)
-    assert_equal(len(uncached.packed_triangles), 0)
+    var cached = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+    var uncached = SpatialMesh(
+        DeviceContext.cpu(), points, indices, groups, cache_winding=False
+    )
+    assert_equal(len(uncached.view().packed_triangles), 0)
     assert_equal(len(uncached.winding.face_components), 0)
     for phase in range(3):
         if phase > 0:
@@ -245,7 +252,7 @@ def test_uncached_winding_queries_and_position_updates() raises:
                 assert_almost_equal(
                     actual.distance, expected.distance, atol=1e-12, rtol=1e-12
                 )
-        assert_equal(len(uncached.packed_triangles), 0)
+        assert_equal(len(uncached.view().packed_triangles), 0)
 
 
 def test_winding_extreme_edge_ids_degenerate_and_nonmanifold_certificates() raises:
@@ -376,8 +383,9 @@ def test_large_closed_refit_matches_serial_bounds_and_packing_bits() raises:
             var d = UInt32(((y + 1) % side) * side + (x + 1) % side)
             indices.extend([a, b, c, b, d, c])
     append_tetra(points, indices, Point3f32[.WORLD](500, 0, 0), 1)
-    var mesh = SpatialMesh(points, indices)
+    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(len(mesh.winding.bvh.item_bounds), 2)
+    var serial = SpatialMesh(DeviceContext.cpu(), points, indices)
     for pattern in range(3):
         if pattern:
             for index in range(len(points)):
@@ -387,11 +395,13 @@ def test_large_closed_refit_matches_serial_bounds_and_packing_bits() raises:
                         | UInt32((index + axis) % 13 if pattern == 2 else 0)
                     )
         mesh.refit(points)
-        var serial = mesh.copy()
+        serial.refit(points)
         serial._pack_triangle_range[True](0, len(indices) // 3)
         serial.bvh._refit_nodes()
         serial.winding.bvh._refit_nodes()
-        _assert_float_bits_equal(mesh.packed_triangles, serial.packed_triangles)
+        _assert_float_bits_equal(
+            mesh.view().packed_triangles, serial.view().packed_triangles
+        )
         _assert_float_bits_equal(mesh.bvh.bounds, serial.bvh.bounds)
         _assert_float_bits_equal(
             mesh.winding.bvh.bounds, serial.winding.bvh.bounds

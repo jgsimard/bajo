@@ -11,7 +11,6 @@ from bajo.core import Point3f32, Vec3f32
 from bajo.core.intersect import project_triangle
 from bajo.bvh.constants import f32_max
 from bajo.bvh.spatial import SpatialMesh, MeshQueryView, BoundsQueryView
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import upload_list, _device_span
 
 
@@ -103,8 +102,8 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
                 )
                 indices.extend([base, base + 1, base + 2])
                 groups.append(UInt32(face % 3))
-            var cpu = SpatialMesh(points, indices, groups)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+            var gpu = SpatialMesh(ctx, points, indices, groups)
             var params = List[Float32]()
             var roots = List[UInt32]()
             var expected = List[UInt32]()
@@ -212,7 +211,7 @@ def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
     var roots: List[UInt32] = [0, 0, 0, 0]
     var expected: List[UInt32] = [1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0]
     with DeviceContext() as ctx:
-        var cpu = SpatialMesh(points, indices)
+        var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
         for lane in range(4):
             var p = Point3f32[.WORLD](
                 params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]
@@ -225,7 +224,7 @@ def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
                 assert_equal(
                     UInt32(d2 <= radius * radius), expected[lane * 3 + face]
                 )
-        var gpu = GpuSpatialMesh(ctx, cpu^)
+        var gpu = SpatialMesh(ctx, points, indices)
         var dp = upload_list(ctx, params)
         var dr = upload_list(ctx, roots)
         var output = ctx.enqueue_create_buffer[.uint32](12)

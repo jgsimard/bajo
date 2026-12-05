@@ -11,7 +11,6 @@ from bajo.core.intersect import intersect_triangle, triangle_normal
 from bajo.bvh.constants import f32_max
 from bajo.bvh.spatial import SpatialMesh, MeshQueryView, BoundsQueryView
 from bajo.bvh.spatial.mesh_query import MeshRayResult
-from bajo.bvh.spatial.gpu_mesh import GpuSpatialMesh
 from bajo.bvh.gpu.utils import upload_list, _device_span
 
 
@@ -19,7 +18,7 @@ def exhaustive(
     mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
 ) -> MeshRayResult[.WORLD]:
     var result = MeshRayResult[.WORLD].miss()
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var a = mesh.view().face_vertex(UInt32(face), 0)
@@ -51,7 +50,7 @@ def exhaustive_count(
     mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
 ) -> UInt32:
     var hits = UInt32(0)
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var hit = intersect_triangle(
@@ -69,7 +68,7 @@ def exhaustive_parity(
     mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
 ) -> Tuple[UInt32, Bool]:
     var hits = UInt32(0)
-    for face in range(len(mesh.indices) // 3):
+    for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
         var hit = intersect_triangle(
@@ -180,8 +179,8 @@ def test_ray_groups_ties_slabs_cutoffs_and_extreme_scales() raises:
                 points.extend([p, b, c])
                 indices.extend([base, base + 1, base + 2])
                 groups.append(UInt32(face % 3))
-            var cpu = SpatialMesh(points, indices, groups)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+            var gpu = SpatialMesh(ctx, points, indices, groups)
             var params = List[Float32]()
             var roots = List[UInt32]()
             var expected = List[MeshRayResult[.WORLD]]()
@@ -332,8 +331,8 @@ def test_ray_subnormal_slabs_with_normal_direction() raises:
             c[(axis + 2) % 3] = 1.0
             var points: List[Point3f32[.WORLD]] = [a, b, c]
             var indices: List[UInt32] = [0, 1, 2, 0, 1, 2]
-            var cpu = SpatialMesh(points, indices)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
+            var gpu = SpatialMesh(ctx, points, indices)
             var origin = Point3f32[.WORLD](0.25)
             origin[axis] = 0.0
             var direction = Vec3f32[.WORLD](0.0)
@@ -414,8 +413,8 @@ def test_ray_provisional_winners_near_coincident_planes_and_cutoffs() raises:
                 )
                 indices.extend([base, base + 1, base + 2])
                 groups.append(UInt32(face % 2))
-            var cpu = SpatialMesh(points, indices, groups)
-            var gpu = GpuSpatialMesh(ctx, cpu.copy())
+            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+            var gpu = SpatialMesh(ctx, points, indices, groups)
             var params = List[Float32]()
             var roots = List[UInt32]()
             var expected = List[MeshRayResult[.WORLD]]()

@@ -108,7 +108,7 @@ def test_gpu_refresh_preserves_raw_accumulation_and_counts() raises:
     assert_true(first.preparation_ns > 0)
     assert_true(first.batch_ns > 0)
     assert_true(first.postprocess_ns > 0)
-    var words = List[Float32]()
+    var words: List[Float32]
     with renderer._preview.value().sums.map_to_host() as sums:
         words = List[Float32](sums.as_span())
     for enabled in [True, False, True, False]:

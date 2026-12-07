@@ -110,7 +110,7 @@ def test_nonfinite_active_child_retains_the_entire_original_bound() raises:
         var blases = build_gpu_triangle_blas_set[4, 4, .HPLOC, .WIDE](
             ctx, meshes
         )
-        var nodes = List[Float32]()
+        var nodes: List[Float32]
         with blases.nodes.map_to_host() as mapped:
             nodes = List[Float32](mapped.as_span())
         # Root child zero is active. Invalidating its lower X endpoint must

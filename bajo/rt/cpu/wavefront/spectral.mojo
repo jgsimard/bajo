@@ -599,7 +599,7 @@ def _trace_spectral_packets[
                     state.radiance[id] += contribution.get(lane)
             if bounce == settings.max_depth:
                 continue
-            comptime for kind in ParameterList.of[
+            comptime for kind in ParameterList.Of[
                 MaterialKind.LAMBERTIAN,
                 MaterialKind.METAL,
                 MaterialKind.DIELECTRIC,

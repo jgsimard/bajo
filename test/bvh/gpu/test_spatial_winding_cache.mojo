@@ -116,7 +116,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
                     assert_almost_equal(
                         data[lane], cpu.view().winding_number(p), atol=1e-10
                     )
-        var old = List[Float32]()
+        var old: List[Float32]
         with gpu.device_winding.value().tree.bounds.map_to_host() as data:
             old = List[Float32](data.as_span())
         with input.map_to_host() as data:

@@ -635,7 +635,7 @@ struct SurfaceStore(Defaultable):
     ) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.uint32, length]]:
         var color = Vec3[.float32, .WORLD, length](0)
         var textures = SIMD[.uint32, length](NO_TEXTURE)
-        comptime for kind in ParameterList.of[
+        comptime for kind in ParameterList.Of[
             MaterialKind.LAMBERTIAN,
             MaterialKind.METAL,
             MaterialKind.COATED_DIFFUSE,

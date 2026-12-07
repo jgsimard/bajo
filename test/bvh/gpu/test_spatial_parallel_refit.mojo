@@ -78,7 +78,7 @@ def _check[
                     assert_equal(data[i], flat[i])
             assert_equal(Int(gpu.bounds.unsafe_ptr()), bounds_address)
             assert_equal(Int(gpu.points.unsafe_ptr()), points_address)
-        var original_nodes = List[UInt32]()
+        var original_nodes: List[UInt32]
         with gpu.nodes.map_to_host() as data:
             original_nodes = List[UInt32](data.as_span())
         with input.map_to_host() as data:

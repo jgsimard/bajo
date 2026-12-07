@@ -401,7 +401,7 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
                             ).sign,
                         )
 
-        var adjacency = List[UInt32]()
+        var adjacency: List[UInt32]
         with gpu.adjacency.map_to_host() as values:
             adjacency = List[UInt32](values.as_span())
         with input.map_to_host() as values:

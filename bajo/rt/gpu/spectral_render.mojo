@@ -460,7 +460,7 @@ def spectral_bounce_kernel[
                 )
                 state.accumulate(index, beta * emission * weight)
             if bounce < max_depth:
-                comptime for kind in ParameterList.of[
+                comptime for kind in ParameterList.Of[
                     MaterialKind.LAMBERTIAN,
                     MaterialKind.METAL,
                     MaterialKind.DIELECTRIC,

@@ -52,7 +52,7 @@ struct CoatedDiffuseLayout:
     comptime REMAP_ROUGHNESS = 25
     comptime CONDUCTOR_REFLECTANCE = 26
 
-    comptime FIELDS = ParameterList.of[
+    comptime FIELDS = ParameterList.Of[
         StaticString("albedo"),
         StaticString("roughness"),
         StaticString("eta"),

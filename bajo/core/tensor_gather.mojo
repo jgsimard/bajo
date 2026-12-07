@@ -50,7 +50,7 @@ def gather_record_field[
         var offset = records.layout[linear_idx_type=records.linear_idx_type](
             Coord(0, field)
         )
-        return records.ptr.unsafe_gather(
+        return records.unsafe_ptr().unsafe_gather(
             ids.cast[records.linear_idx_type]() * stride + offset
         )
 
@@ -82,7 +82,7 @@ def gather_record_field[
             records.layout[linear_idx_type=records.linear_idx_type](Coord(0, 1))
             - base
         )
-        return records.ptr.unsafe_gather(
+        return records.unsafe_ptr().unsafe_gather(
             base
             + ids.cast[records.linear_idx_type]() * row_stride
             + field.cast[records.linear_idx_type]() * field_stride

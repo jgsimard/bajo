@@ -221,12 +221,12 @@ def scatter_radix_tile[
             keys_alternate[unsafe_offset=dst] = key
 
 
-comptime RadixScanArgs = TypeList.of[
+comptime RadixScanArgs = TypeList.Of[
     Pointer[UInt32, MutUntrackedOrigin],
     Pointer[UInt32, MutUntrackedOrigin],
     Int32,
 ]()
-comptime RadixBinningArgs[keys_dtype: DType, vals_dtype: DType] = TypeList.of[
+comptime RadixBinningArgs[keys_dtype: DType, vals_dtype: DType] = TypeList.Of[
     Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
     Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
     Optional[Pointer[Scalar[vals_dtype], MutUntrackedOrigin]],

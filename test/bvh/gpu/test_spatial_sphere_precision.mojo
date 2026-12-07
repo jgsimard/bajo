@@ -211,7 +211,6 @@ def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
     var roots: List[UInt32] = [0, 0, 0, 0]
     var expected: List[UInt32] = [1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0]
     with DeviceContext() as ctx:
-        var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
         for lane in range(4):
             var p = Point3f32[.WORLD](
                 params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]

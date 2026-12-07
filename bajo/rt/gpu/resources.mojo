@@ -15,7 +15,7 @@ from bajo.core.camera import Camera
 from bajo.bvh.gpu.utils import upload_camera
 from bajo.core.color import Color
 from bajo.rt.film import FilmResponse
-from bajo.rt.gpu.filter import GpuFilterTables
+from bajo.rt.filter import FilterSampler
 from bajo.rt.texture_path_state import TexturePathView, TexturePathLayout
 from bajo.rt.texture_footprint import differential_sample_spacing
 from bajo.rt.render_types import RenderSettings
@@ -68,7 +68,7 @@ struct GpuRtRenderTarget:
     var arena: GpuWavefrontArena
     var camera: DeviceBuffer[.float32]
     var pixels: DeviceBuffer[.float32]
-    var filter: GpuFilterTables
+    var filter: FilterSampler
     var spectral: Optional[GpuSpectralState]
     var denoise_samples: Optional[GpuDenoiseSampleBatch]
     var texture_state: Optional[DeviceBuffer[.float32]]
@@ -81,7 +81,7 @@ struct GpuRtRenderTarget:
         path_capacity: Int = 0,
     ) raises:
         settings.validate()
-        self.filter = GpuFilterTables(ctx, settings.filter)
+        self.filter = FilterSampler(ctx, settings.filter)
         self.spectral = {}
         self.denoise_samples = {}
         self.texture_state = {}

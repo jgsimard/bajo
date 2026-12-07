@@ -137,8 +137,8 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
                             expected[Int(id)] += 1
                         for i in range(17):
                             assert_equal(actual[lane * 17 + i], expected[i])
-        var before_bounds = List[Float32]()
-        var before_nodes = List[UInt32]()
+        var before_bounds: List[Float32]
+        var before_nodes: List[UInt32]
         with gpu.bounds.map_to_host() as data:
             before_bounds = List[Float32](data.as_span())
         with gpu.nodes.map_to_host() as data:

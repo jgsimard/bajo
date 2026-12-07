@@ -54,7 +54,7 @@ struct PathPacket[length: SIMDLength](TilePacket):
     """A field/lane float tile with separately typed path metadata."""
 
     comptime WIDTH = Self.length
-    comptime FLOAT_NAMES = ParameterList.of[
+    comptime FLOAT_NAMES = ParameterList.Of[
         StaticString("ox"),
         StaticString("oy"),
         StaticString("oz"),
@@ -257,7 +257,7 @@ struct ShadePacket[length: SIMDLength](TilePacket):
     """A field/lane float tile with separately typed path metadata."""
 
     comptime WIDTH = Self.length
-    comptime FLOAT_NAMES = ParameterList.of[
+    comptime FLOAT_NAMES = ParameterList.Of[
         StaticString("ox"),
         StaticString("oy"),
         StaticString("oz"),

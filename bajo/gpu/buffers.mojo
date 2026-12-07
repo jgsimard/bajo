@@ -43,9 +43,9 @@ def _device_span[
 ]:
     """Borrow device storage while retaining the buffer owner's lifetime.
 
-    The span is a host-side launch argument; never dereference it on the host.
-    Mutability authorizes device writes. The caller still synchronizes before
-    releasing storage that queued work may use.
+    CPU-context storage can be accessed on the host. For GPU storage, pass the
+    span to a kernel and synchronize before releasing queued work's storage.
+    Mutability authorizes writes without changing the buffer owner's lifetime.
     """
     return Span(
         unsafe_ptr=buffer.unsafe_ptr().unsafe_mut_cast[mut](),
@@ -56,16 +56,21 @@ def _device_span[
 def upload_list[
     dtype: DType
 ](
-    mut ctx: DeviceContext,
+    ctx: DeviceContext[_],
     a: ImmSpan[Scalar[dtype], _],
 ) raises -> DeviceBuffer[
     dtype
 ]:
-    var h_a = ctx.enqueue_create_host_buffer[dtype](len(a))
-    var d_a = ctx.enqueue_create_buffer[dtype](len(a))
-    h_a.enqueue_copy_from(a)
-    h_a.enqueue_copy_to(d_a)
-    return d_a^
+    comptime if ctx.target.is_cpu():
+        var result = ctx.create_buffer_sync[dtype](len(a))
+        _device_span[mut=True](result).copy_from(a)
+        return result^
+    else:
+        var h_a = ctx.enqueue_create_host_buffer[dtype](len(a))
+        var d_a = ctx.enqueue_create_buffer[dtype](len(a))
+        h_a.enqueue_copy_from(a)
+        h_a.enqueue_copy_to(d_a)
+        return d_a^
 
 
 def copy_to_device[

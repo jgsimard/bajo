@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from max.gpu.host import DeviceContext
 from test.rt.filter_fixtures import make_filter_edge
 
 from std.memory import bitcast
@@ -12,6 +13,7 @@ from std.testing import (
     assert_raises,
 )
 from bajo.rt.filter import ReconstructionFilter, FilterSampler
+from bajo.gpu.buffers import _device_span
 from bajo.rt.cpu.rgb import render_wavefront
 from bajo.rt import CpuScene
 from bajo.rt.material_types import Integrator
@@ -26,7 +28,9 @@ from bajo.core.color import Color
 
 
 def test_gaussian_sampler_matches_reference_quantiles_and_table_mass() raises:
-    var sampler = FilterSampler(ReconstructionFilter.gaussian())
+    var sampler = FilterSampler(
+        DeviceContext.cpu(), ReconstructionFilter.gaussian()
+    )
     assert_equal(sampler.nx, Int32(48))
     assert_equal(sampler.ny, Int32(48))
     # Independent Float32 implementation of PBRT's Gaussian/PiecewiseConstant2D.
@@ -54,9 +58,13 @@ def test_gaussian_sampler_matches_reference_quantiles_and_table_mass() raises:
         assert_almost_equal(sample.pixel_u, x[i], atol=6e-6)
         assert_almost_equal(sample.pixel_v, y[i], atol=6e-6)
         assert_almost_equal(sample.weight, Float32(0.942309558), atol=1e-6)
-    assert_almost_equal(sampler.data[0], Float32(0.942309558), atol=1e-6)
+    assert_almost_equal(
+        _device_span[mut=False](sampler.data.value())[0],
+        Float32(0.942309558),
+        atol=1e-6,
+    )
     var rectangular = FilterSampler(
-        ReconstructionFilter.gaussian(2.25, 0.75, 0.35)
+        DeviceContext.cpu(), ReconstructionFilter.gaussian(2.25, 0.75, 0.35)
     )
     assert_equal(rectangular.nx, Int32(72))
     assert_equal(rectangular.ny, Int32(24))
@@ -72,7 +80,7 @@ def test_filter_sampling_widths_boundaries_and_analytic_filters() raises:
         ReconstructionFilter.triangle(),
         ReconstructionFilter.gaussian(),
     ]:
-        var owner = FilterSampler(config)
+        var owner = FilterSampler(DeviceContext.cpu(), config)
         var view = owner.view()
         comptime for width in [1, 4, 16]:
             var u = SIMD[.float32, width](0)
@@ -97,7 +105,9 @@ def test_filter_sampling_widths_boundaries_and_analytic_filters() raises:
                 )
                 assert_true(packet.weight[lane] > 0)
         _ = owner^
-    var triangle = FilterSampler(ReconstructionFilter.triangle(2, 1))
+    var triangle = FilterSampler(
+        DeviceContext.cpu(), ReconstructionFilter.triangle(2, 1)
+    )
     var tent = triangle.view().sample(
         SIMD[.float32, 1](0.125), SIMD[.float32, 1](0.875)
     )
@@ -131,7 +141,7 @@ def test_filter_parser_defaults_parameters_and_invalid_values() raises:
         ReconstructionFilter(kind=99),
     ]:
         with assert_raises():
-            _ = FilterSampler(invalid)
+            _ = FilterSampler(DeviceContext.cpu(), invalid)
     with assert_raises():
         _ = parse_pbrt('PixelFilter "missing"\nWorldBegin\nShape "sphere"')
 
@@ -186,7 +196,7 @@ def test_pinhole_shortcut_keeps_filter_samples_and_rng_dimensions() raises:
         ReconstructionFilter.gaussian(),
         ReconstructionFilter.triangle(),
     ]:
-        var filter = FilterSampler(config)
+        var filter = FilterSampler(DeviceContext.cpu(), config)
         for sampler in range(7):
             var settings = RenderSettings(8, 4, 16, 2026, 1, Sampler(sampler))
             var sampling = SamplingConfig.from_settings(settings)
@@ -219,7 +229,7 @@ def test_gaussian_packet_cdf_ties_zero_rows_and_adjacent_quantiles() raises:
         ReconstructionFilter.gaussian(),
         ReconstructionFilter.gaussian(1.5, 1.1, 0.02),
     ]:
-        var owner = FilterSampler(config)
+        var owner = FilterSampler(DeviceContext.cpu(), config)
         var view = owner.view()
         var nx = Int(owner.nx)
         var ny = Int(owner.ny)
@@ -232,10 +242,14 @@ def test_gaussian_packet_cdf_ties_zero_rows_and_adjacent_quantiles() raises:
                     var cell = (block * width + lane) % (nx + 1)
                     var row = (block + lane) % ny
                     var ub = bitcast[.uint32](
-                        owner.data[conditional + row * (nx + 1) + cell]
+                        _device_span[mut=False](owner.data.value())[
+                            conditional + row * (nx + 1) + cell
+                        ]
                     )
                     var vb = bitcast[.uint32](
-                        owner.data[1 + (block + lane) % (ny + 1)]
+                        _device_span[mut=False](owner.data.value())[
+                            1 + (block + lane) % (ny + 1)
+                        ]
                     )
                     var offset = Int(block % 3) - 1
                     u[lane] = bitcast[.float32](UInt32(Int(ub) + offset))
@@ -255,3 +269,18 @@ def test_gaussian_packet_cdf_ties_zero_rows_and_adjacent_quantiles() raises:
                         bitcast[.uint32](packet.weight[lane]),
                         bitcast[.uint32](scalar.weight),
                     )
+
+
+def test_filter_update_reuses_matching_tables_and_changes_configuration() raises:
+    var ctx = DeviceContext.cpu()
+    var config = ReconstructionFilter.gaussian()
+    var sampler = FilterSampler(ctx, config)
+    var address = Int(sampler.data.value().unsafe_ptr())
+    sampler.update(ctx, config)
+    assert_equal(Int(sampler.data.value().unsafe_ptr()), address)
+    var triangle = ReconstructionFilter.triangle(2, 1)
+    sampler.update(ctx, triangle)
+    assert_true(sampler.config.matches(triangle))
+    assert_true(not sampler.data)
+    assert_equal(sampler.nx, Int32(0))
+    assert_equal(sampler.ny, Int32(0))

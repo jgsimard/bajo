@@ -1,5 +1,6 @@
 """CPU wavefront renderer orchestration and public entry points."""
 
+from max.gpu.host import DeviceContext
 from bajo.rt.texture_path_state import TexturePathView, TexturePathLayout
 from bajo.rt.texture_footprint import differential_sample_spacing
 
@@ -668,7 +669,7 @@ def _render_wavefront_configured[
             if settings.color_mode != .RGB:
                 raise Error("CPU RGB entry points require RGB settings")
         var sampling = SamplingConfig.from_settings(settings)
-        var filter_sampler = FilterSampler(settings.filter)
+        var filter_sampler = FilterSampler(DeviceContext.cpu(), settings.filter)
         sampling.filter = filter_sampler.view()
         var total_t0 = perf_counter_ns()
         var pixel_count = settings.image_width * settings.image_height

@@ -18,7 +18,6 @@ from bajo.rt.gpu import (
     download_gpu_pixels,
 )
 from bajo.rt.filter import FilterView, FilterSampler, ReconstructionFilter
-from bajo.rt.gpu.filter import GpuFilterTables
 from bajo.rt.material_types import Integrator
 from test.rt.filter_fixtures import make_filter_edge
 from test.rt.helpers import assert_pixels_close
@@ -40,14 +39,23 @@ def _filter_kernel[
 
 def test_gpu_filter_tables_sample_default_rectangular_and_analytic_filters() raises:
     with DeviceContext() as ctx:
+        var device = FilterSampler(ctx, ReconstructionFilter())
         for config in [
             ReconstructionFilter.gaussian(),
             ReconstructionFilter.gaussian(2.25, 0.75, 0.35),
             ReconstructionFilter.triangle(2, 1),
             ReconstructionFilter(x_radius=1.2, y_radius=0.75),
         ]:
-            var host = FilterSampler(config)
-            var device = GpuFilterTables(ctx, config)
+            var host = FilterSampler(DeviceContext.cpu(), config)
+            device.update(ctx, config)
+            var address = Int(
+                device.data.value().unsafe_ptr()
+            ) if device.data else 0
+            device.update(ctx, config)
+            assert_equal(
+                Int(device.data.value().unsafe_ptr()) if device.data else 0,
+                address,
+            )
             var output = ctx.enqueue_create_buffer[.float32](257 * 3)
             ctx.enqueue_function[_filter_kernel[True]](
                 device.view(), output, grid_dim=5, block_dim=64

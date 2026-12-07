@@ -5,6 +5,8 @@ The Gaussian table uses the authored radius at int(32 * radius) cells per axis.
 """
 
 from layout import TileTensor, row_major
+from max.gpu.host import DeviceBuffer, DeviceContext
+from bajo.gpu.buffers import _immut, upload_list
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import abs, exp, pi, sqrt
 from std.utils.numerics import isfinite
@@ -296,17 +298,21 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
 
 
 struct FilterSampler:
+    """Packed filter tables owned by a CPU or GPU device context."""
+
     var config: ReconstructionFilter
-    var data: List[Float32]
+    var data: Optional[DeviceBuffer[.float32]]
     var nx: Int32
     var ny: Int32
 
-    def __init__(out self, config: ReconstructionFilter) raises:
+    def __init__(
+        out self, ctx: DeviceContext[_], config: ReconstructionFilter
+    ) raises:
         config.validate()
         self.config = config
         self.nx = 0
         self.ny = 0
-        self.data = List[Float32](length=1, fill=0)
+        self.data = {}
         if config.kind != ReconstructionFilter.GAUSSIAN:
             return
         var nx = Int(32 * config.x_radius)
@@ -316,8 +322,8 @@ struct FilterSampler:
         var rows = ny + 2
         var conditional = rows + ny
         var values = conditional + ny * (nx + 1)
-        self.data.resize(values + nx * ny, fill=0)
-        var data = TileTensor(self.data, row_major(len(self.data)))
+        var words = List[Float32](length=values + nx * ny, fill=0)
+        var data = TileTensor(words, row_major(len(words)))
         var cdfs = TileTensor(
             ptr=data.ptr_at_offset((conditional,)), layout=row_major(ny, nx + 1)
         )
@@ -349,14 +355,21 @@ struct FilterSampler:
             raise Error("Gaussian filter has no finite positive table mass")
         for y in range(1, ny + 1):
             data[1 + y] /= data[0]
+        self.data = Optional(upload_list(ctx, words))
+
+    def update(
+        mut self, ctx: DeviceContext[_], config: ReconstructionFilter
+    ) raises:
+        if not self.config.matches(config):
+            self = Self(ctx, config)
 
     def view(self) -> FilterView:
         """Borrow tables without tracking their lifetime; retain this owner."""
+        guard case .some(ref data) = self.data else:
+            return FilterView(self.config)
         return FilterView(
             self.config,
-            Optional(
-                self.data.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
-            ),
+            Optional(_immut(data)),
             self.nx,
             self.ny,
         )

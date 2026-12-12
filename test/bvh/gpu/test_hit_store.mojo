@@ -73,7 +73,7 @@ def test_packed_hit_store_bits_offsets_and_frames() raises:
                 var guard_value = UInt32(0xDEADBEEF)
                 var output = ctx.enqueue_create_buffer[.uint32](length)
                 comptime for variant in range(3):
-                    comptime frame = Frame.LOCAL if variant == 1 else Frame.WORLD
+                    comptime frame = Frame.local if variant == 1 else Frame.world
                     comptime vectorized = variant != 2
                     with output.map_to_host() as values:
                         for i in range(length):

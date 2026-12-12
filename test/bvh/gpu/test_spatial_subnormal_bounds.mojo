@@ -13,7 +13,7 @@ from test.bvh.bounds_fixtures import check_bits
 
 
 def test_gpu_subnormal_bounds_publication_refit_and_graph() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     var flat = List[Float32]()
     for i in range(257):
@@ -22,8 +22,8 @@ def test_gpu_subnormal_bounds_publication_refit_and_graph() raises:
         var z = bitcast[.float32](UInt32(71362) | (UInt32(i % 2) << 31))
         boxes.append(
             AABB(
-                Point3f32[.WORLD](x, y, z),
-                Point3f32[.WORLD](x + 0.5, y + 0.25, z),
+                Point3f32[.world](x, y, z),
+                Point3f32[.world](x + 0.5, y + 0.25, z),
             )
         )
         groups.append(UInt32(i % 3))
@@ -84,8 +84,8 @@ def test_gpu_subnormal_bounds_publication_refit_and_graph() raises:
 def test_gpu_inverted_subnormal_device_and_graph_rejection() raises:
     var z = bitcast[.float32](UInt32(71362))
     var nz = bitcast[.float32](UInt32(0x800116C2))
-    var boxes: List[AABB[.WORLD]] = [
-        AABB(Point3f32[.WORLD](z), Point3f32[.WORLD](z))
+    var boxes: List[AABB[.world]] = [
+        AABB(Point3f32[.world](z), Point3f32[.world](z))
     ]
     var flat: List[Float32] = [z, z, z, nz, nz, nz]
     with DeviceContext() as ctx:

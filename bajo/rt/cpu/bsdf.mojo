@@ -28,14 +28,14 @@ from bajo.rt.shading_types import BsdfEvaluation, BsdfSample, ShadingPoint
 
 
 struct _MaterialParameters[length: SIMDLength]:
-    var albedo: Vec3[.float32, .WORLD, Self.length]
+    var albedo: Vec3[.float32, .world, Self.length]
     # Fuzz/roughness, or the dielectric refraction index.
     var parameter: SIMD[.float32, Self.length]
     var roughness: SIMD[.float32, Self.length]
     var coated: CoatedParameters[Self.length]
 
     def __init__(out self):
-        self.albedo = Vec3[.float32, .WORLD, Self.length](0.0)
+        self.albedo = Vec3[.float32, .world, Self.length](0.0)
         self.parameter = SIMD[.float32, Self.length](1.0)
         self.roughness = 0.0
         self.coated = {}
@@ -48,11 +48,11 @@ struct _MaterialParameters[length: SIMDLength]:
         indices: SIMD[.uint32, Self.length],
         active: SIMD[.bool, Self.length],
     ):
-        comptime if kind == .METAL or kind == .DIELECTRIC:
+        comptime if kind == .metal or kind == .dielectric:
             if not active.reduce_or():
                 return
             var ids = active.select(indices, 0)
-            comptime if kind == .METAL:
+            comptime if kind == .metal:
                 self.parameter = active.select(
                     gather_material_field[.float32, "fuzz"](
                         surfaces.metals, ids
@@ -100,7 +100,7 @@ struct _MaterialParameters[length: SIMDLength]:
         var texture_albedo = True
         var texture_roughness = True
         var albedo = self.albedo
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             if len(coated_fields) > 0:
                 var first = 0
                 while not active[first]:
@@ -119,7 +119,7 @@ struct _MaterialParameters[length: SIMDLength]:
                 self.coated = load_coated_parameters(records, ids, uniform)
                 comptime if LOAD_ALBEDO:
                     albedo = gather_record_vec3[
-                        .WORLD, CoatedDiffuseLayout.ALBEDO
+                        .world, CoatedDiffuseLayout.ALBEDO
                     ](records, ids, uniform)
                 if uniform:
                     ref source = surfaces.coated_diffuses[Int(ids[first])]
@@ -145,21 +145,21 @@ struct _MaterialParameters[length: SIMDLength]:
         else:
             self.gather[kind](surfaces, indices, active)
         comptime if LOAD_ALBEDO and kind in [
-            MaterialKind.LAMBERTIAN,
-            MaterialKind.METAL,
-            MaterialKind.COATED_DIFFUSE,
+            MaterialKind.lambertian,
+            MaterialKind.metal,
+            MaterialKind.coated_diffuse,
         ]:
             if texture_albedo:
                 albedo = surfaces.sample_albedo(
                     surface, u, v, active, footprint
                 )
             self.albedo = Vec3.select(active, albedo, self.albedo)
-        comptime if kind == .COATED_DIFFUSE and LOAD_CONDUCTOR:
+        comptime if kind == .coated_diffuse and LOAD_CONDUCTOR:
             var from_reflectance = active & gather_material_field[
                 .uint8, "conductor_reflectance"
             ](surfaces.coated_diffuses, active.select(indices, 0)).ne(0)
             if from_reflectance.reduce_or():
-                var r: Vec3[.float32, .WORLD, Self.length]
+                var r: Vec3[.float32, .world, Self.length]
                 comptime if LOAD_ALBEDO:
                     r = self.albedo
                 else:
@@ -168,7 +168,7 @@ struct _MaterialParameters[length: SIMDLength]:
                     )
                 self.coated.conductor_eta = Vec3.select(
                     from_reflectance,
-                    Vec3[.float32, .WORLD, Self.length](1.0) / self.coated.eta,
+                    Vec3[.float32, .world, Self.length](1.0) / self.coated.eta,
                     self.coated.conductor_eta,
                 )
                 self.coated.conductor_k = Vec3.select(
@@ -181,16 +181,16 @@ struct _MaterialParameters[length: SIMDLength]:
         kind: MaterialKind
     ](
         self,
-        direction: Vec3[.float32, .WORLD, Self.length],
-        normal: Vec3[.float32, .WORLD, Self.length],
-        outgoing: Vec3[.float32, .WORLD, Self.length],
+        direction: Vec3[.float32, .world, Self.length],
+        normal: Vec3[.float32, .world, Self.length],
+        outgoing: Vec3[.float32, .world, Self.length],
         estimator_seed: SIMD[.uint32, Self.length] = 0,
         active: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](fill=True),
         front_face: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
             fill=True
         ),
     ) -> BsdfEvaluation[Self.length]:
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             return _evaluate_coated_diffuse(
                 direction,
                 normal,
@@ -215,8 +215,8 @@ struct _MaterialParameters[length: SIMDLength]:
         kind: MaterialKind
     ](
         self,
-        direction: Vec3[.float32, .WORLD, Self.length],
-        normal: Vec3[.float32, .WORLD, Self.length],
+        direction: Vec3[.float32, .world, Self.length],
+        normal: Vec3[.float32, .world, Self.length],
         front_face: SIMD[.bool, Self.length],
         mut rng: Rng[Self.length],
         estimator_seed: SIMD[.uint32, Self.length] = 0,
@@ -234,7 +234,7 @@ struct _MaterialParameters[length: SIMDLength]:
             active,
         )
         var sampled: BsdfSample[Self.length]
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             sampled = _sample_coated_diffuse(
                 direction,
                 normal,
@@ -266,13 +266,13 @@ def _evaluate_surface[
 ](
     surface: SurfaceId[1],
     surfaces: SurfaceStore,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     hit: ShadingPoint[1],
-    outgoing: Vec3f32[.WORLD],
+    outgoing: Vec3f32[.world],
     estimator_seed: UInt32,
 ) -> BsdfEvaluation[1]:
     var material = _MaterialParameters[1]()
-    comptime if kind != MaterialKind.EMISSIVE:
+    comptime if kind != MaterialKind.emissive:
         material.load[kind](
             surfaces,
             surface.value & SURFACE_INDEX_MASK,
@@ -291,7 +291,7 @@ def _sample_surface[
 ](
     surface: SurfaceId[1],
     surfaces: SurfaceStore,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     hit: ShadingPoint[1],
     mut rng: Rng[1],
     estimator_seed: UInt32,
@@ -313,33 +313,33 @@ def _sample_surface[
 def evaluate_bsdf(
     surface: SurfaceId[1],
     surfaces: SurfaceStore,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     hit: ShadingPoint[1],
-    out_direction: Vec3f32[.WORLD],
+    out_direction: Vec3f32[.world],
     estimator_seed: UInt32 = 0,
 ) -> BsdfEvaluation[1]:
     match surface.kind():
-        case .LAMBERTIAN:
-            return _evaluate_surface[.LAMBERTIAN](
+        case .lambertian:
+            return _evaluate_surface[.lambertian](
                 surface, surfaces, ray, hit, out_direction, estimator_seed
             )
-        case .METAL:
-            return _evaluate_surface[.METAL](
+        case .metal:
+            return _evaluate_surface[.metal](
                 surface, surfaces, ray, hit, out_direction, estimator_seed
             )
-        case .COATED_DIFFUSE:
-            return _evaluate_surface[.COATED_DIFFUSE](
+        case .coated_diffuse:
+            return _evaluate_surface[.coated_diffuse](
                 surface, surfaces, ray, hit, out_direction, estimator_seed
             )
-        case .DIELECTRIC:
-            return _evaluate_surface[.DIELECTRIC](
+        case .dielectric:
+            return _evaluate_surface[.dielectric](
                 surface, surfaces, ray, hit, out_direction, estimator_seed
             )
-        case .EMISSIVE:
-            return _evaluate_surface[.EMISSIVE](
+        case .emissive:
+            return _evaluate_surface[.emissive](
                 surface, surfaces, ray, hit, out_direction, estimator_seed
             )
-        case .MIX:
+        case .mix:
             var index = Int(surface.index())
             var children = TileTensor(
                 surfaces.mix_surfaces,
@@ -374,29 +374,29 @@ def evaluate_bsdf(
 def sample_bsdf(
     surface: SurfaceId[1],
     surfaces: SurfaceStore,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     hit: ShadingPoint[1],
     mut rng: Rng[1],
     estimator_seed: UInt32 = 0,
 ) -> BsdfSample[1]:
     match surface.kind():
-        case .LAMBERTIAN:
-            return _sample_surface[.LAMBERTIAN](
+        case .lambertian:
+            return _sample_surface[.lambertian](
                 surface, surfaces, ray, hit, rng, estimator_seed
             )
-        case .METAL:
-            return _sample_surface[.METAL](
+        case .metal:
+            return _sample_surface[.metal](
                 surface, surfaces, ray, hit, rng, estimator_seed
             )
-        case .COATED_DIFFUSE:
-            return _sample_surface[.COATED_DIFFUSE](
+        case .coated_diffuse:
+            return _sample_surface[.coated_diffuse](
                 surface, surfaces, ray, hit, rng, estimator_seed
             )
-        case .DIELECTRIC:
-            return _sample_surface[.DIELECTRIC](
+        case .dielectric:
+            return _sample_surface[.dielectric](
                 surface, surfaces, ray, hit, rng, estimator_seed
             )
-        case .EMISSIVE:
+        case .emissive:
             return BsdfSample(
                 hit.normal,
                 Color(0.0),
@@ -404,7 +404,7 @@ def sample_bsdf(
                 False,
                 False,
             )
-        case .MIX:
+        case .mix:
             var index = Int(surface.index())
             var amount = surfaces.sample_mix_amount(
                 index, hit.uv_u[0], hit.uv_v[0], hit.footprint

@@ -11,31 +11,31 @@ from bajo.parser.ply.types import PlyMesh
 
 
 enum _ScalarType:
-    case I8
-    case U8
-    case I16
-    case U16
-    case I32
-    case U32
-    case F32
-    case F64
+    case i8
+    case u8
+    case i16
+    case u16
+    case i32
+    case u32
+    case f32
+    case f64
 
     def byte_width(self) -> Int:
         match self:
-            case .I8 | .U8:
+            case .i8 | .u8:
                 return 1
-            case .I16 | .U16:
+            case .i16 | .u16:
                 return 2
-            case .I32 | .U32 | .F32:
+            case .i32 | .u32 | .f32:
                 return 4
-            case .F64:
+            case .f64:
                 return 8
 
     def is_integer(self) -> Bool:
         match self:
-            case .I8 | .U8 | .I16 | .U16 | .I32 | .U32:
+            case .i8 | .u8 | .i16 | .u16 | .i32 | .u32:
                 return True
-            case .F32 | .F64:
+            case .f32 | .f64:
                 return False
 
 
@@ -163,28 +163,28 @@ struct _BinaryCursor[origin: ImmOrigin]:
 
     def read_integer(mut self, kind: _ScalarType) raises -> Int:
         match kind:
-            case .I8:
+            case .i8:
                 return Int(self.read[.int8]())
-            case .U8:
+            case .u8:
                 return Int(self.read[.uint8]())
-            case .I16:
+            case .i16:
                 return Int(self.read[.int16]())
-            case .U16:
+            case .u16:
                 return Int(self.read[.uint16]())
-            case .I32:
+            case .i32:
                 return Int(self.read[.int32]())
-            case .U32:
+            case .u32:
                 return Int(self.read[.uint32]())
-            case .F32 | .F64:
+            case .f32 | .f64:
                 raise Error("PLY list sizes and indices must use integer types")
 
     def read_number(mut self, kind: _ScalarType) raises -> Float32:
         match kind:
-            case .F32:
+            case .f32:
                 return bitcast[.float32](self.read[.uint32]())
-            case .F64:
+            case .f64:
                 return Float32(bitcast[.float64](self.read[.uint64]()))
-            case .I8 | .U8 | .I16 | .U16 | .I32 | .U32:
+            case .i8 | .u8 | .i16 | .u16 | .i32 | .u32:
                 return Float32(self.read_integer(kind))
 
 
@@ -203,28 +203,28 @@ def _parse_nonnegative_int(text: StringSpan) raises -> Int:
 def _parse_scalar_type(name: StringSpan) raises -> _ScalarType:
     match name:
         case "char" | "int8":
-            return .I8
+            return .i8
 
         case "uchar" | "uint8":
-            return .U8
+            return .u8
 
         case "short" | "int16":
-            return .I16
+            return .i16
 
         case "ushort" | "uint16":
-            return .U16
+            return .u16
 
         case "int" | "int32":
-            return .I32
+            return .i32
 
         case "uint" | "uint32":
-            return .U32
+            return .u32
 
         case "float" | "float32":
-            return .F32
+            return .f32
 
         case "double" | "float64":
-            return .F64
+            return .f64
 
         case _:
             raise Error("unsupported PLY scalar type: " + String(name))
@@ -266,7 +266,7 @@ def _parse_property(
     var first = cursor.next()
     var is_list = first == "list"
     var scalar_type: _ScalarType
-    var list_item_type = _ScalarType.U8
+    var list_item_type = _ScalarType.u8
     var name: StringSpan[cursor.origin]
     if is_list:
         scalar_type = _parse_scalar_type(cursor.next())
@@ -468,7 +468,7 @@ def _decode_vertex_property(
     # The complete fixed-stride vertex payload was checked by the header.
     # Dispatch once per property, outside the vertex loop. Loads may be
     # unaligned because a preceding property can be a single byte.
-    if kind == .F32:
+    if kind == .f32:
         for vertex in range(begin, end):
             var ptr = bytes.unsafe_ptr().unsafe_offset(
                 input_offset + vertex * input_stride
@@ -476,7 +476,7 @@ def _decode_vertex_property(
             output[vertex * output_stride + lane] = bitcast[.float32](
                 ptr.unsafe_bitcast[UInt32]().unsafe_load[alignment=1]()
             )
-    elif kind == .F64:
+    elif kind == .f64:
         for vertex in range(begin, end):
             var ptr = bytes.unsafe_ptr().unsafe_offset(
                 input_offset + vertex * input_stride
@@ -682,7 +682,7 @@ def _common_vertices(header: _Header) -> Bool:
         return False
     for index in range(count):
         var prop = header.vertex_properties[index]
-        if prop.scalar_type != .F32 or prop.semantic != UInt8(index + 1):
+        if prop.scalar_type != .f32 or prop.semantic != UInt8(index + 1):
             return False
     return True
 
@@ -694,8 +694,8 @@ def _triangle_layout(header: _Header) -> Bool:
     return (
         prop.is_list
         and prop.semantic == _VERTEX_INDICES
-        and prop.scalar_type == .U8
-        and prop.list_item_type == .I32
+        and prop.scalar_type == .u8
+        and prop.list_item_type == .i32
     )
 
 

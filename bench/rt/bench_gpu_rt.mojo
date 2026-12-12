@@ -42,8 +42,8 @@ def _benchmark[
     settings: RenderSettings,
 ) raises:
     comptime sphere_format = (
-        GpuRtBvhFormat(8, 4, .WIDE) if kind
-        == .SPHERES_TRIANGLES else GPU_RT_BVH_WIDE4
+        GpuRtBvhFormat(8, 4, .wide) if kind
+        == .spheres_triangles else GPU_RT_BVH_WIDE4
     )
     var sample_count = (
         settings.image_width
@@ -52,7 +52,7 @@ def _benchmark[
     )
     var scene_t0 = perf_counter_ns()
     var gpu_world = prepare_gpu_scene[kind, sphere_format](ctx, world)
-    if settings.color_mode == .SPECTRAL:
+    if settings.color_mode == .spectral:
         gpu_world.enable_spectral(ctx)
     ctx.synchronize()
     var scene_ns = Int(perf_counter_ns() - scene_t0)
@@ -64,10 +64,10 @@ def _benchmark[
     print(t"reusable target allocation: {round(ns_to_ms(target_ns), 3)} ms")
     print("hot timings exclude scene setup, target allocation, and download")
     comptime cases = (
-        (Integrator.PATH, "PATH"),
-        (Integrator.AO, "AO"),
-        (Integrator.NEE, "NEE"),
-        (Integrator.MIS, "MIS"),
+        (Integrator.path, "PATH"),
+        (Integrator.ao, "AO"),
+        (Integrator.nee, "NEE"),
+        (Integrator.mis, "MIS"),
     )
     comptime for i in range(len(cases)):
         var result = bench_gpu_integrator[
@@ -75,17 +75,17 @@ def _benchmark[
         ](ctx, target, gpu_world, settings)
         print_gpu_rt_result(cases[i][1], result, sample_count)
 
-    comptime if kind == .TRIANGLES:
-        if settings.color_mode == .SPECTRAL:
+    comptime if kind == .triangles:
+        if settings.color_mode == .spectral:
             return
         var many_light_world = make_many_light_scene()
         var many_scene_t0 = perf_counter_ns()
-        var many_gpu_world = prepare_gpu_scene[.TRIANGLES](
+        var many_gpu_world = prepare_gpu_scene[.triangles](
             ctx, many_light_world
         )
         ctx.synchronize()
         var many_scene_ns = Int(perf_counter_ns() - many_scene_t0)
-        var result = bench_gpu_integrator[.NEE](
+        var result = bench_gpu_integrator[.nee](
             ctx, target, many_gpu_world, settings
         )
         print(
@@ -121,7 +121,7 @@ def main() raises:
         settings.samples_per_pixel = parse_int_f32(StringSpan(args[4]), "spp")
         settings.sample_sequence_length = settings.samples_per_pixel
     if workload == "spectral":
-        settings.color_mode = .SPECTRAL
+        settings.color_mode = .spectral
     print("GPU RT persistent wavefront benchmark:", workload)
     print(
         t"{settings.image_width}x{settings.image_height}, "
@@ -133,22 +133,22 @@ def main() raises:
             var cpu_world = make_mixed_triangle_world()
             var camera = mixed_triangle_camera(cpu_world)
             var world = cpu_world^.take_data()
-            _benchmark[.TRIANGLES_INSTANCES](ctx, world, camera, settings)
+            _benchmark[.triangles_instances](ctx, world, camera, settings)
         elif workload == "mixed":
             var camera = Camera.from_vfov(
-                Point3f32[.WORLD](0.0, 3.0, 6.2),
-                Point3f32[.WORLD](0.0, 0.85, -1.65),
-                Vec3f32[.WORLD](0.0, 1.0, 0.0),
+                Point3f32[.world](0.0, 3.0, 6.2),
+                Point3f32[.world](0.0, 0.85, -1.65),
+                Vec3f32[.world](0.0, 1.0, 0.0),
                 31.0,
                 8.10,
             )
             var world = make_mis_showcase_scene()
-            _benchmark[.SPHERES_TRIANGLES](ctx, world, camera, settings)
+            _benchmark[.spheres_triangles](ctx, world, camera, settings)
         else:
             var world = (
                 make_cornell_scene() if workload
                 == "triangles" else make_coated_scene()
             )
-            _benchmark[.TRIANGLES](
+            _benchmark[.triangles](
                 ctx, world, materialize[GPU_RT_CAMERA](), settings
             )

@@ -12,13 +12,13 @@ from bajo.bvh.gpu.utils import _device_span
 
 
 def _check_gpu_bounds_queries_groups_and_updates(group_count: Int) raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     for i in range(31):
-        var p = Point3f32[.WORLD](
+        var p = Point3f32[.world](
             Float32(i % 3) * 0.5, Float32(i % 5) * 0.5, Float32(i % 7) * 0.5
         )
-        boxes.append(AABB(p, p + Vec3f32[.WORLD](0.25)))
+        boxes.append(AABB(p, p + Vec3f32[.world](0.25)))
         groups.append(UInt32(i % group_count))
     var cpu = SpatialBoundsBvh(boxes, groups)
     with DeviceContext() as ctx:
@@ -29,8 +29,8 @@ def _check_gpu_bounds_queries_groups_and_updates(group_count: Int) raises:
         for phase in range(3):
             if phase > 0:
                 boxes[0] = AABB(
-                    Point3f32[.WORLD](Float32(phase)),
-                    Point3f32[.WORLD](Float32(phase) + 0.5),
+                    Point3f32[.world](Float32(phase)),
+                    Point3f32[.world](Float32(phase) + 0.5),
                 )
                 if phase == 1:
                     cpu.refit(boxes)
@@ -63,26 +63,26 @@ def _check_gpu_bounds_queries_groups_and_updates(group_count: Int) raises:
                         var expected = List[UInt32](length=len(boxes), fill=0)
                         var query = view.query_aabb(
                             AABB(
-                                Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)
+                                Point3f32[.world](0.0), Point3f32[.world](1.0)
                             ),
                             root,
                         )
                         if lane == 1:
                             query = view.query_ray(
-                                Rayf32[.WORLD](
-                                    Point3f32[.WORLD](0.5, 0.5, -1.0),
-                                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                                Rayf32[.world](
+                                    Point3f32[.world](0.5, 0.5, -1.0),
+                                    Vec3f32[.world](0.0, 0.0, 1.0),
                                 ),
                                 root,
                             )
                         elif lane == 2:
                             query = view.query_sphere(
-                                Point3f32[.WORLD](1.0), 0.25, root
+                                Point3f32[.world](1.0), 0.25, root
                             )
                         elif lane == 3:
                             query = view.query_capsule(
-                                Point3f32[.WORLD](0.5, 0.5, -1.0),
-                                Vec3f32[.WORLD](0.0, 0.0, 4.0),
+                                Point3f32[.world](0.5, 0.5, -1.0),
+                                Vec3f32[.world](0.0, 0.0, 4.0),
                                 0.25,
                                 root,
                             )
@@ -113,20 +113,20 @@ def _invalid_kernel[
     var lane = global_idx.x
     if lane >= case_count:
         return
-    var view = BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes)
-    var query = view.query_aabb(AABB[.WORLD].invalid())
+    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var query = view.query_aabb(AABB[.world].invalid())
     var nan = bitcast[.float32](UInt32(0x7FC00000))
     if lane == 1:
         query = view.query_ray(
-            Rayf32[.WORLD](Point3f32[.WORLD](nan), Vec3f32[.WORLD](1.0))
+            Rayf32[.world](Point3f32[.world](nan), Vec3f32[.world](1.0))
         )
     elif lane == 2:
-        query = view.query_sphere(Point3f32[.WORLD](0.0), -1.0)
+        query = view.query_sphere(Point3f32[.world](0.0), -1.0)
     elif lane == 3:
-        query = view.query_sphere(Point3f32[.WORLD](0.0), nan)
+        query = view.query_sphere(Point3f32[.world](0.0), nan)
     elif lane == 4:
         query = view.query_capsule(
-            Point3f32[.WORLD](0.0), Vec3f32[.WORLD](1.0), -1.0
+            Point3f32[.world](0.0), Vec3f32[.world](1.0), -1.0
         )
     var index = UInt32(99)
     output[lane * 2] = UInt32(query.next(index))
@@ -136,7 +136,7 @@ def _invalid_kernel[
 def test_gpu_empty_invalid_queries_and_failed_updates() raises:
     with DeviceContext() as ctx:
         var empty = GpuSpatialBoundsBvh(
-            ctx, SpatialBoundsBvh[.WORLD](List[AABB[.WORLD]]())
+            ctx, SpatialBoundsBvh[.world](List[AABB[.world]]())
         )
         var output = ctx.enqueue_create_buffer[.uint32](10)
         ctx.enqueue_function[_invalid_kernel[5]](
@@ -151,8 +151,8 @@ def test_gpu_empty_invalid_queries_and_failed_updates() raises:
             for i in range(5):
                 assert_equal(data[i * 2], UInt32(0))
                 assert_equal(data[i * 2 + 1], UInt32(99))
-        var boxes: List[AABB[.WORLD]] = [
-            AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
+        var boxes: List[AABB[.world]] = [
+            AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
         ]
         var tree = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes))
         ctx.enqueue_function[_invalid_kernel[5]](
@@ -167,7 +167,7 @@ def test_gpu_empty_invalid_queries_and_failed_updates() raises:
             for i in range(5):
                 assert_equal(data[i * 2], UInt32(0))
                 assert_equal(data[i * 2 + 1], UInt32(99))
-        boxes[0] = AABB[.WORLD].invalid()
+        boxes[0] = AABB[.world].invalid()
         var rejected = False
         try:
             tree.refit(ctx, boxes)

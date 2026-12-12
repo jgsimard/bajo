@@ -24,23 +24,23 @@ from test.bvh.fixtures import _make_camera_ray, _make_single_triangle_scene
 
 
 def test_gpu_tlas_triangle_camera_translated_single_instance_hit() raises:
-    var verts = _make_single_triangle_scene[.LOCAL]()
+    var verts = _make_single_triangle_scene[.local]()
     var bounds = compute_bounds(verts)
-    var t = Point3f32[.WORLD](10.0, 0.0, 0.0)
-    var camera = _make_camera_ray(t, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+    var t = Point3f32[.world](10.0, 0.0, 0.0)
+    var camera = _make_camera_ray(t, Vec3f32[.world](0.0, 0.0, 1.0))
 
     var instances: List = [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].from_translation(t),
+            Affine3f32[.local, .world].from_translation(t),
             UInt32(0),
             bounds,
-            .TRIANGLE,
+            .triangle,
         )
     ]
 
     with DeviceContext() as ctx:
         var blases = build_gpu_triangle_blas_set[4](ctx, [verts^])
-        var tlas = build_gpu_tlas[.TRIANGLE, 4, 4](ctx, instances)
+        var tlas = build_gpu_tlas[.triangle, 4, 4](ctx, instances)
         var d_camera = upload_camera(ctx, camera)
 
         var d_hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
@@ -57,7 +57,7 @@ def test_gpu_tlas_triangle_camera_translated_single_instance_hit() raises:
         ctx.synchronize()
 
         with d_hits.map_to_host() as hf:
-            var gpu_hit = Hit[.WORLD].load(
+            var gpu_hit = Hit[.world].load(
                 Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf)), 0
             )
 
@@ -71,25 +71,25 @@ def test_gpu_tlas_triangle_camera_translated_single_instance_hit() raises:
 
 def test_host_owned_blas_set_upload_preserves_gpu_traversal() raises:
     """CPU triangle leaves are adapted to the padded GPU leaf layout."""
-    var near_verts = _make_single_triangle_scene[.LOCAL]()
-    var far_verts = List[Point3f32[.LOCAL]](capacity=6)
+    var near_verts = _make_single_triangle_scene[.local]()
+    var far_verts = List[Point3f32[.local]](capacity=6)
     for vertex in near_verts:
-        far_verts.append(Point3f32[.LOCAL](vertex.x, vertex.y, vertex.z + 4.0))
+        far_verts.append(Point3f32[.local](vertex.x, vertex.y, vertex.z + 4.0))
     for vertex in near_verts:
         far_verts.append(
-            Point3f32[.LOCAL](vertex.x + 10.0, vertex.y, vertex.z + 4.0)
+            Point3f32[.local](vertex.x + 10.0, vertex.y, vertex.z + 4.0)
         )
     var bounds = compute_bounds(far_verts)
     var camera = _make_camera_ray(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
     )
     var instances: List = [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.local, .world].identity(),
             UInt32(1),
             bounds,
-            .TRIANGLE,
+            .triangle,
         )
     ]
 
@@ -98,43 +98,43 @@ def test_host_owned_blas_set_upload_preserves_gpu_traversal() raises:
         var cpu_hit = trace_blas_set(
             host,
             UInt32(1),
-            Rayf32[.LOCAL](
-                Point3f32[.LOCAL](0.0, 0.0, 0.0),
-                Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+            Rayf32[.local](
+                Point3f32[.local](0.0, 0.0, 0.0),
+                Vec3f32[.local](0.0, 0.0, 1.0),
             ),
         )
         assert_almost_equal(cpu_hit.t, 6.0)
         assert_true(cpu_hit.prim == UInt32(0))
-        var any_hit = trace_blas_set[4, 4, .ANY_HIT](
+        var any_hit = trace_blas_set[4, 4, .any_hit](
             host,
             UInt32(1),
-            Rayf32[.LOCAL](
-                Point3f32[.LOCAL](0.0, 0.0, 0.0),
-                Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+            Rayf32[.local](
+                Point3f32[.local](0.0, 0.0, 0.0),
+                Vec3f32[.local](0.0, 0.0, 1.0),
             ),
         )
         assert_true(any_hit.is_occluded())
         var cpu_tlas = CpuTlas[4](instances)
         var cpu_tlas_hit = cpu_tlas.trace_blases(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, 1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, 1.0),
             ),
             host,
         )
         assert_almost_equal(cpu_tlas_hit.t, 6.0)
         assert_true(cpu_tlas_hit.inst == UInt32(0))
-        var uploaded = GpuBlasSet[.TRIANGLE, GpuBvhLayout.WIDE, 4].from_cpu(
+        var uploaded = GpuBlasSet[.triangle, GpuBvhLayout.wide, 4].from_cpu(
             ctx, host
         )
-        var tlas = build_gpu_tlas[.TRIANGLE, 4, 4](ctx, instances)
+        var tlas = build_gpu_tlas[.triangle, 4, 4](ctx, instances)
         var d_camera = upload_camera(ctx, camera)
         var d_hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
         tlas.launch_camera(ctx, uploaded, d_camera, d_hits, 1, 1, 1)
         ctx.synchronize()
 
         with d_hits.map_to_host() as hf:
-            var hit = Hit[.WORLD].load(
+            var hit = Hit[.world].load(
                 Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf)), 0
             )
             assert_almost_equal(hit.t, 6.0)
@@ -143,46 +143,46 @@ def test_host_owned_blas_set_upload_preserves_gpu_traversal() raises:
 
 
 def test_cpu_sphere_blas_set_upload_preserves_gpu_traversal() raises:
-    var spheres: List = [Sphere[.LOCAL](Point3f32[.LOCAL](0.0, 0.0, 2.0), 1.0)]
+    var spheres: List = [Sphere[.local](Point3f32[.local](0.0, 0.0, 2.0), 1.0)]
     var bounds = sphere_bounds(spheres)
     var instances: List = [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.local, .world].identity(),
             UInt32(0),
             bounds,
-            .SPHERE,
+            .sphere,
         )
     ]
     var camera = _make_camera_ray(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
     )
     with DeviceContext() as ctx:
         var host = build_cpu_sphere_blas_set[4]([spheres^])
         var cpu_hit = trace_blas_set(
             host,
             UInt32(0),
-            Rayf32[.LOCAL](
-                Point3f32[.LOCAL](0.0, 0.0, 0.0),
-                Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+            Rayf32[.local](
+                Point3f32[.local](0.0, 0.0, 0.0),
+                Vec3f32[.local](0.0, 0.0, 1.0),
             ),
         )
         assert_almost_equal(cpu_hit.t, 1.0)
         assert_true(cpu_hit.prim == UInt32(0))
         var cpu_tlas = CpuTlas[4](instances)
         var cpu_tlas_hit = cpu_tlas.trace_blases(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, 1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, 1.0),
             ),
             host,
         )
         assert_almost_equal(cpu_tlas_hit.t, 1.0)
         assert_true(cpu_tlas_hit.inst == UInt32(0))
-        var uploaded = GpuBlasSet[.SPHERE, GpuBvhLayout.WIDE, 4].from_cpu(
+        var uploaded = GpuBlasSet[.sphere, GpuBvhLayout.wide, 4].from_cpu(
             ctx, host
         )
-        var tlas = build_gpu_tlas[.SPHERE, 4, 4](ctx, instances)
+        var tlas = build_gpu_tlas[.sphere, 4, 4](ctx, instances)
         var d_hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
         tlas.launch_camera(
             ctx,
@@ -195,7 +195,7 @@ def test_cpu_sphere_blas_set_upload_preserves_gpu_traversal() raises:
         )
         ctx.synchronize()
         with d_hits.map_to_host() as hf:
-            var hit = Hit[.WORLD].load(
+            var hit = Hit[.world].load(
                 Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf)), 0
             )
             assert_almost_equal(hit.t, 1.0)
@@ -204,26 +204,26 @@ def test_cpu_sphere_blas_set_upload_preserves_gpu_traversal() raises:
 
 
 def test_gpu_tlas_sphere_camera_translated_single_instance_hit() raises:
-    var spheres: List = [Sphere[.LOCAL](Point3f32[.LOCAL](0.0, 0.0, 2.0), 1.0)]
-    var bounds = AABB[.LOCAL](
-        Point3f32[.LOCAL](-1.0, -1.0, 1.0),
-        Point3f32[.LOCAL](1.0, 1.0, 3.0),
+    var spheres: List = [Sphere[.local](Point3f32[.local](0.0, 0.0, 2.0), 1.0)]
+    var bounds = AABB[.local](
+        Point3f32[.local](-1.0, -1.0, 1.0),
+        Point3f32[.local](1.0, 1.0, 3.0),
     )
-    var t = Point3f32[.WORLD](10.0, 0.0, 0.0)
-    var camera = _make_camera_ray(t, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+    var t = Point3f32[.world](10.0, 0.0, 0.0)
+    var camera = _make_camera_ray(t, Vec3f32[.world](0.0, 0.0, 1.0))
 
     var instances: List = [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].from_translation(t),
+            Affine3f32[.local, .world].from_translation(t),
             UInt32(0),
             bounds,
-            .SPHERE,
+            .sphere,
         )
     ]
 
     with DeviceContext() as ctx:
         var blases = build_gpu_sphere_blas_set[4](ctx, [spheres^])
-        var tlas = build_gpu_tlas[.SPHERE, 4, 4](ctx, instances)
+        var tlas = build_gpu_tlas[.sphere, 4, 4](ctx, instances)
         var d_camera = upload_camera(ctx, camera)
 
         var d_hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
@@ -240,7 +240,7 @@ def test_gpu_tlas_sphere_camera_translated_single_instance_hit() raises:
         ctx.synchronize()
 
         with d_hits.map_to_host() as hf:
-            var gpu_hit = Hit[.WORLD].load(
+            var gpu_hit = Hit[.world].load(
                 Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf)), 0
             )
 
@@ -253,30 +253,30 @@ def test_gpu_tlas_sphere_camera_translated_single_instance_hit() raises:
 
 
 def test_gpu_tlas_sphere_nonuniform_scale_normal() raises:
-    var spheres: List = [Sphere[.LOCAL](Point3f32[.LOCAL](0.0, 0.0, 2.0), 1.0)]
-    var bounds = AABB[.LOCAL](
-        Point3f32[.LOCAL](-1.0, -1.0, 1.0),
-        Point3f32[.LOCAL](1.0, 1.0, 3.0),
+    var spheres: List = [Sphere[.local](Point3f32[.local](0.0, 0.0, 2.0), 1.0)]
+    var bounds = AABB[.local](
+        Point3f32[.local](-1.0, -1.0, 1.0),
+        Point3f32[.local](1.0, 1.0, 3.0),
     )
-    var transform = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](2.0, 1.0, 1.0)
+    var transform = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](2.0, 1.0, 1.0)
     )
     var instances: List = [
         Instance(
             transform,
             UInt32(0),
             bounds,
-            .SPHERE,
+            .sphere,
         )
     ]
     var camera = _make_camera_ray(
-        Point3f32[.WORLD](1.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Point3f32[.world](1.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
     )
 
     with DeviceContext() as ctx:
         var blases = build_gpu_sphere_blas_set[4](ctx, [spheres^])
-        var tlas = build_gpu_tlas[.SPHERE, 4, 4](ctx, instances)
+        var tlas = build_gpu_tlas[.sphere, 4, 4](ctx, instances)
         var d_camera = upload_camera(ctx, camera)
         var d_hits = ctx.enqueue_create_buffer[.float32](Hit.STRIDE)
 
@@ -284,7 +284,7 @@ def test_gpu_tlas_sphere_nonuniform_scale_normal() raises:
         ctx.synchronize()
 
         with d_hits.map_to_host() as hf:
-            var gpu_hit = Hit[.WORLD].load(
+            var gpu_hit = Hit[.world].load(
                 Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf)), 0
             )
             assert_almost_equal(gpu_hit.t, 1.1339746, atol=1.0e-5)
@@ -294,12 +294,12 @@ def test_gpu_tlas_sphere_nonuniform_scale_normal() raises:
 
 
 def test_all_empty_cpu_blas_set_upload_uses_dummy_device_storage() raises:
-    var empty = List[Point3f32[.LOCAL]]()
+    var empty = List[Point3f32[.local]]()
     var host = build_cpu_triangle_blas_set[4]([empty^])
     assert_true(len(host.nodes) == 0)
     assert_true(len(host.leaves) == 0)
     with DeviceContext() as ctx:
-        var uploaded = GpuBlasSet[.TRIANGLE, GpuBvhLayout.WIDE, 4].from_cpu(
+        var uploaded = GpuBlasSet[.triangle, GpuBvhLayout.wide, 4].from_cpu(
             ctx, host
         )
         assert_true(len(uploaded.nodes) == 1)

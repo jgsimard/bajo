@@ -272,7 +272,7 @@ struct _GpuPyramidView[origin: ImmOrigin](
         level: SIMD[.int32, width],
         x: SIMD[.int32, width],
         y: SIMD[.int32, width],
-    ) -> Vec3[.float32, .WORLD, width]:
+    ) -> Vec3[.float32, .world, width]:
         comptime assert width == 1
         var image = self.image.level(Int(level[0]))
         var sx, sy = image_coordinates(
@@ -288,7 +288,7 @@ struct _GpuPyramidView[origin: ImmOrigin](
         ).broadcast[width]()
         if self.scalar:
             var value = (color.x + color.y + color.z) / 3
-            color = Vec3[.float32, .WORLD, width](value, value, value)
+            color = Vec3[.float32, .world, width](value, value, value)
         if not self.environment and self.image.sampling.wrap == .black:
             var inside = (
                 x.ge(0)
@@ -296,7 +296,7 @@ struct _GpuPyramidView[origin: ImmOrigin](
                 & y.ge(0)
                 & y.lt(Int32(image.height))
             )
-            return Vec3.select(inside, color, Vec3[.float32, .WORLD, width](0))
+            return Vec3.select(inside, color, Vec3[.float32, .world, width](0))
         return color
 
 
@@ -319,8 +319,8 @@ def _gpu_normal_map_texture(
 
 def _gpu_normal_map(
     surface: UInt32,
-    normal: Vec3f32[.WORLD],
-    tangent: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
+    tangent: Vec3f32[.world],
     u: Float32,
     v: Float32,
     front_face: Bool,
@@ -329,7 +329,7 @@ def _gpu_normal_map(
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     footprint: TextureFootprint[1] = TextureFootprint[1].point(),
-) -> Vec3f32[.WORLD]:
+) -> Vec3f32[.world]:
     var texture_index = _gpu_normal_map_texture(surface, maps, count)
     if texture_index == NO_TEXTURE:
         return normal
@@ -449,7 +449,7 @@ def _sample_gpu_coated_albedo(
 
 def _gpu_coated_shading_normal(
     surface_value: UInt32,
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     u: Float32,
     v: Float32,
     coated_diffuses: ImmPointer[Float32, _],
@@ -457,8 +457,8 @@ def _gpu_coated_shading_normal(
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     footprint: TextureFootprint[1] = TextureFootprint[1].point(),
-) -> Vec3f32[.WORLD]:
-    if SurfaceId.kind_from_raw(surface_value) != .COATED_DIFFUSE:
+) -> Vec3f32[.world]:
+    if SurfaceId.kind_from_raw(surface_value) != .coated_diffuse:
         return normal
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))
     var records = TileTensor(
@@ -500,7 +500,7 @@ def _gpu_coated_shading_normal(
 
 
 def _gpu_bump_normal(
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     u: Float32,
     v: Float32,
     texture_idx: UInt32,
@@ -510,7 +510,7 @@ def _gpu_bump_normal(
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     footprint: TextureFootprint[1] = TextureFootprint[1].point(),
-) -> Vec3f32[.WORLD]:
+) -> Vec3f32[.world]:
     if texture_idx == NO_TEXTURE or scale == 0.0:
         return normal
     var texture = _GpuImageTextureView.load(
@@ -540,14 +540,14 @@ def _gpu_bump_normal(
 
 def _gpu_dielectric_shading_normal(
     surface_value: UInt32,
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     u: Float32,
     v: Float32,
     data: ImmPointer[Float32, _],
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     footprint: TextureFootprint[1] = TextureFootprint[1].point(),
-) -> Vec3f32[.WORLD]:
+) -> Vec3f32[.world]:
     var material_idx = Int(SurfaceId.index_from_raw(surface_value))
     var records = TileTensor(
         ptr=data,
@@ -626,7 +626,7 @@ def _sample_gpu_coated_parameters(
         != 0.0
     ):
         var reflectance = _sample_gpu_coated_albedo(
-            SurfaceId.pack_raw(.COATED_DIFFUSE, UInt32(material_idx)),
+            SurfaceId.pack_raw(.coated_diffuse, UInt32(material_idx)),
             u,
             v,
             data,

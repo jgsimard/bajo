@@ -33,7 +33,7 @@ comptime _INV_4_PI = 1.0 / (4.0 * pi)
 
 @fieldwise_init
 struct _DielectricSample[length: SIMDLength](Copyable):
-    var direction: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
     var value: SIMD[.float32, Self.length]
     var pdf: SIMD[.float32, Self.length]
     var reflection: SIMD[.bool, Self.length]
@@ -61,7 +61,7 @@ def _sample_seed[
 
 def _ggx_lambda[
     length: SIMDLength
-](v: Vec3[.float32, .WORLD, length], alpha: SIMD[.float32, length]) -> SIMD[
+](v: Vec3[.float32, .world, length], alpha: SIMD[.float32, length]) -> SIMD[
     .float32, length
 ]:
     var z2 = v.z * v.z
@@ -72,7 +72,7 @@ def _ggx_lambda[
 
 def _ggx_d[
     length: SIMDLength
-](wm: Vec3[.float32, .WORLD, length], alpha: SIMD[.float32, length]) -> SIMD[
+](wm: Vec3[.float32, .world, length], alpha: SIMD[.float32, length]) -> SIMD[
     .float32, length
 ]:
     var z2 = wm.z * wm.z
@@ -87,8 +87,8 @@ def _ggx_d[
 def _ggx_g[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     alpha: SIMD[.float32, length],
 ) -> SIMD[.float32, length]:
     return 1.0 / (1.0 + _ggx_lambda(wo, alpha) + _ggx_lambda(wi, alpha))
@@ -97,8 +97,8 @@ def _ggx_g[
 def _ggx_visible_pdf[
     length: SIMDLength
 ](
-    v: Vec3[.float32, .WORLD, length],
-    wm: Vec3[.float32, .WORLD, length],
+    v: Vec3[.float32, .world, length],
+    wm: Vec3[.float32, .world, length],
     alpha: SIMD[.float32, length],
 ) -> SIMD[.float32, length]:
     var cosine = abs(v.z)
@@ -115,20 +115,20 @@ def _ggx_visible_pdf[
 def _sample_ggx_visible_normal[
     length: SIMDLength
 ](
-    v: Vec3[.float32, .WORLD, length],
+    v: Vec3[.float32, .world, length],
     alpha_in: SIMD[.float32, length],
     u1: SIMD[.float32, length],
     u2: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     var alpha = max(alpha_in, SIMD[.float32, length](1.0e-4))
     var wh = normalize(
-        Vec3[.float32, .WORLD, length](alpha * v.x, alpha * v.y, v.z)
+        Vec3[.float32, .world, length](alpha * v.x, alpha * v.y, v.z)
     )
-    wh = Vec3[.float32, .WORLD, length].select(wh.z.lt(0.0), -wh, wh)
-    var t1 = Vec3[.float32, .WORLD, length].select(
+    wh = Vec3[.float32, .world, length].select(wh.z.lt(0.0), -wh, wh)
+    var t1 = Vec3[.float32, .world, length].select(
         wh.z.lt(0.99999),
-        normalize(cross(Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0), wh)),
-        Vec3[.float32, .WORLD, length](1.0, 0.0, 0.0),
+        normalize(cross(Vec3[.float32, .world, length](0.0, 0.0, 1.0), wh)),
+        Vec3[.float32, .world, length](1.0, 0.0, 0.0),
     )
     var t2 = cross(wh, t1)
     var radius = sqrt(u1)
@@ -141,7 +141,7 @@ def _sample_ggx_visible_normal[
     var pz = sqrt(max(SIMD[.float32, length](0.0), 1.0 - px * px - py * py))
     var nh = t1 * px + t2 * py + wh * pz
     return normalize(
-        Vec3[.float32, .WORLD, length](
+        Vec3[.float32, .world, length](
             alpha * nh.x,
             alpha * nh.y,
             max(SIMD[.float32, length](1.0e-6), nh.z),
@@ -152,11 +152,11 @@ def _sample_ggx_visible_normal[
 def _dielectric_geometry[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     eta: SIMD[.float32, length],
 ) -> Tuple[
-    Vec3[.float32, .WORLD, length],
+    Vec3[.float32, .world, length],
     SIMD[.float32, length],
     SIMD[.bool, length],
     SIMD[.bool, length],
@@ -168,7 +168,7 @@ def _dielectric_geometry[
     var wm = wi * etap + wo
     var valid = wi.z.ne(0.0) & wo.z.ne(0.0) & length2(wm).ne(0.0)
     wm = normalize(wm)
-    wm = Vec3[.float32, .WORLD, length].select(wm.z.lt(0.0), -wm, wm)
+    wm = Vec3[.float32, .world, length].select(wm.z.lt(0.0), -wm, wm)
     valid &= (dot(wm, wi) * wi.z).ge(0.0) & (dot(wm, wo) * wo.z).ge(0.0)
     return wm, etap, reflection, valid
 
@@ -177,8 +177,8 @@ def _dielectric_geometry[
 def _dielectric_f[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     alpha_in: SIMD[.float32, length],
     eta: SIMD[.float32, length],
     radiance: Bool,
@@ -227,8 +227,8 @@ def _dielectric_f[
 def _dielectric_pdf[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     alpha_in: SIMD[.float32, length],
     eta: SIMD[.float32, length],
     flags: Int,
@@ -278,7 +278,7 @@ def _dielectric_pdf[
 def _sample_dielectric[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
     alpha_in: SIMD[.float32, length],
     eta: SIMD[.float32, length],
     uc: SIMD[.float32, length],
@@ -288,9 +288,9 @@ def _sample_dielectric[
     flags: Int = 0,
 ) -> _DielectricSample[length]:
     var smooth = alpha_in.lt(1.0e-3) | eta.eq(1.0)
-    var wm = Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+    var wm = Vec3[.float32, .world, length](0.0, 0.0, 1.0)
     if (~smooth).reduce_or():
-        wm = Vec3[.float32, .WORLD, length].select(
+        wm = Vec3[.float32, .world, length].select(
             smooth, wm, _sample_ggx_visible_normal(wo, alpha_in, u1, u2)
         )
     var fresnel = fresnel_dielectric(dot(wo, wm), eta)
@@ -304,7 +304,7 @@ def _sample_dielectric[
     var valid = total.ne(0.0)
     var reflection = uc.lt(pr / valid.select(total, 1.0))
     var result = _DielectricSample[length](
-        Vec3[.float32, .WORLD, length](0.0),
+        Vec3[.float32, .world, length](0.0),
         SIMD[.float32, length](0.0),
         SIMD[.float32, length](0.0),
         reflection,
@@ -330,7 +330,7 @@ def _sample_dielectric[
             value = smooth.select(
                 value, _dielectric_f(wo, wi, alpha_in, eta, radiance)
             )
-        result.direction = Vec3[.float32, .WORLD, length].select(
+        result.direction = Vec3[.float32, .world, length].select(
             reflecting, wi, result.direction
         )
         result.value = ok.select(value, result.value)
@@ -340,7 +340,7 @@ def _sample_dielectric[
     if transmitting.reduce_or():
         var cosine = dot(wm, wo)
         var etap = cosine.lt(0.0).select(1.0 / eta, eta)
-        var face_normal = Vec3[.float32, .WORLD, length].select(
+        var face_normal = Vec3[.float32, .world, length].select(
             cosine.lt(0.0), -wm, wm
         )
         cosine = abs(cosine)
@@ -361,7 +361,7 @@ def _sample_dielectric[
             value = smooth.select(
                 value, _dielectric_f(wo, wi, alpha_in, eta, radiance)
             )
-        result.direction = Vec3[.float32, .WORLD, length].select(
+        result.direction = Vec3[.float32, .world, length].select(
             transmitting, wi, result.direction
         )
         result.value = ok.select(value, result.value)
@@ -372,7 +372,7 @@ def _sample_dielectric[
 
 def _transmittance[
     length: SIMDLength
-](distance: SIMD[.float32, length], v: Vec3[.float32, .WORLD, length]) -> SIMD[
+](distance: SIMD[.float32, length], v: Vec3[.float32, .world, length]) -> SIMD[
     .float32, length
 ]:
     var valid = abs(v.z).gt(1.0e-20)
@@ -399,11 +399,11 @@ def _phase_hg[
 def _sample_phase_hg[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
     g_in: SIMD[.float32, length],
     u1: SIMD[.float32, length],
     u2: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     var g = g_in.clamp(-0.99, 0.99)
     var anisotropic = abs(g).ge(1.0e-3)
     var cosine = 1.0 - 2.0 * u1
@@ -429,12 +429,12 @@ def _sample_phase_hg[
 def _to_local[
     length: SIMDLength
 ](
-    v: Vec3[.float32, .WORLD, length],
-    tangent: Vec3[.float32, .WORLD, length],
-    bitangent: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-) -> Vec3[.float32, .WORLD, length]:
-    return Vec3[.float32, .WORLD, length](
+    v: Vec3[.float32, .world, length],
+    tangent: Vec3[.float32, .world, length],
+    bitangent: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+) -> Vec3[.float32, .world, length]:
+    return Vec3[.float32, .world, length](
         dot(v, tangent), dot(v, bitangent), dot(v, normal)
     )
 
@@ -442,11 +442,11 @@ def _to_local[
 def _from_local[
     length: SIMDLength
 ](
-    v: Vec3[.float32, .WORLD, length],
-    tangent: Vec3[.float32, .WORLD, length],
-    bitangent: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-) -> Vec3[.float32, .WORLD, length]:
+    v: Vec3[.float32, .world, length],
+    tangent: Vec3[.float32, .world, length],
+    bitangent: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+) -> Vec3[.float32, .world, length]:
     return tangent * v.x + bitangent * v.y + normal * v.z
 
 
@@ -462,8 +462,8 @@ def _is_diffuse[
 def _substrate_f[
     length: SIMDLength, channels: Int
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     albedo: CoatingSpectrum[length, channels],
     p: CoatingParameters[length, channels],
 ) -> CoatingSpectrum[length, channels]:
@@ -497,8 +497,8 @@ def _substrate_f[
 def _substrate_pdf[
     length: SIMDLength, channels: Int
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     p: CoatingParameters[length, channels],
 ) -> SIMD[.float32, length]:
     var same_side = (wo.z * wi.z).gt(0.0)
@@ -512,7 +512,7 @@ def _substrate_pdf[
     )
     if valid.reduce_or():
         var wm = normalize(wo + wi)
-        wm = Vec3[.float32, .WORLD, length].select(wm.z.lt(0.0), -wm, wm)
+        wm = Vec3[.float32, .world, length].select(wm.z.lt(0.0), -wm, wm)
         var value = _ggx_visible_pdf(
             wo, wm, max(p.conductor_roughness, SIMD[.float32, length](1.0e-4))
         ) / max(SIMD[.float32, length](1.0e-20), 4.0 * abs(dot(wo, wm)))
@@ -523,7 +523,7 @@ def _substrate_pdf[
 def _sample_substrate[
     length: SIMDLength, channels: Int
 ](
-    wo: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
     albedo: CoatingSpectrum[length, channels],
     p: CoatingParameters[length, channels],
     u: SIMD[.float32, length],
@@ -531,7 +531,7 @@ def _sample_substrate[
 ) -> CoatingSample[length, channels]:
     var conductor = ~_is_diffuse(p)
     var result = CoatingSample[length, channels](
-        Vec3[.float32, .WORLD, length](0.0),
+        Vec3[.float32, .world, length](0.0),
         albedo.copy(),
         SIMD[.float32, length](0.0),
         SIMD[.bool, length](fill=False),
@@ -542,16 +542,16 @@ def _sample_substrate[
         var phi = (2.0 * pi) * v
         var z = sqrt(max(SIMD[.float32, length](0.0), 1.0 - u))
         z = wo.z.lt(0.0).select(-z, z)
-        result.direction = Vec3[.float32, .WORLD, length](
+        result.direction = Vec3[.float32, .world, length](
             radius * cos(phi), radius * sin(phi), z
         )
         result.pdf = abs(z) * _INV_PI
     if not conductor.reduce_or():
         return result^
     var smooth = p.conductor_roughness.lt(1.0e-3)
-    var wm = Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+    var wm = Vec3[.float32, .world, length](0.0, 0.0, 1.0)
     if (conductor & ~smooth).reduce_or():
-        wm = Vec3[.float32, .WORLD, length].select(
+        wm = Vec3[.float32, .world, length].select(
             smooth,
             wm,
             _sample_ggx_visible_normal(wo, p.conductor_roughness, u, v),
@@ -571,7 +571,7 @@ def _sample_substrate[
         weight = CoatingSpectrum[length, channels].select(
             smooth, weight, rough_weight
         )
-    result.direction = Vec3[.float32, .WORLD, length].select(
+    result.direction = Vec3[.float32, .world, length].select(
         conductor, wi, result.direction
     )
     result.weight = CoatingSpectrum[length, channels].select(
@@ -591,8 +591,8 @@ def _sample_substrate[
 def _layered_pdf[
     length: SIMDLength, channels: Int
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     p: CoatingParameters[length, channels],
     seed: SIMD[.uint32, length],
     active: SIMD[.bool, length],
@@ -657,8 +657,8 @@ def _layered_pdf[
 def _evaluate_layered[
     length: SIMDLength, channels: Int
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     albedo: CoatingSpectrum[length, channels],
     p: CoatingParameters[length, channels],
     seed: SIMD[.uint32, length],
@@ -762,7 +762,7 @@ def _evaluate_layered[
                     beta = CoatingSpectrum[length, channels].select(
                         scattered, beta * p.layer_albedo, beta
                     )
-                    direction = Vec3[.float32, .WORLD, length].select(
+                    direction = Vec3[.float32, .world, length].select(
                         scattered, phase_direction, direction
                     )
                     z = scattered.select(zp, z)
@@ -824,7 +824,7 @@ def _evaluate_layered[
                     ),
                     beta,
                 )
-                direction = Vec3[.float32, .WORLD, length].select(
+                direction = Vec3[.float32, .world, length].select(
                     top & reflected.ok, reflected.direction, direction
                 )
             if bottom.reduce_or():
@@ -856,7 +856,7 @@ def _evaluate_layered[
                 beta = CoatingSpectrum[length, channels].select(
                     reflected_ok, beta * reflected.weight, beta
                 )
-                direction = Vec3[.float32, .WORLD, length].select(
+                direction = Vec3[.float32, .world, length].select(
                     reflected_ok, reflected.direction, direction
                 )
                 var exit_value = _dielectric_f(
@@ -934,11 +934,11 @@ def _bare_conductor[
 def _evaluate_coated_diffuse[
     length: SIMDLength, channels: Int
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     albedo: CoatingSpectrum[length, channels],
     coated: CoatingParameters[length, channels],
-    out_direction: Vec3[.float32, .WORLD, length],
+    out_direction: Vec3[.float32, .world, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     estimator_seed: SIMD[.uint32, length] = 0,
 ) -> CoatingEvaluation[length, channels]:
@@ -950,13 +950,13 @@ def _evaluate_coated_diffuse[
     if not active.reduce_or():
         return result^
     var p = _safe_parameters(coated, active)
-    var n = Vec3[.float32, .WORLD, length].select(
-        active, normal, Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+    var n = Vec3[.float32, .world, length].select(
+        active, normal, Vec3[.float32, .world, length](0.0, 0.0, 1.0)
     )
     var tangent, bitangent = orthonormal_basis(n)
     var wo = _to_local(
         -normalize(
-            Vec3[.float32, .WORLD, length].select(active, ray_direction, -n)
+            Vec3[.float32, .world, length].select(active, ray_direction, -n)
         ),
         tangent,
         bitangent,
@@ -964,7 +964,7 @@ def _evaluate_coated_diffuse[
     )
     var wi = _to_local(
         normalize(
-            Vec3[.float32, .WORLD, length].select(active, out_direction, n)
+            Vec3[.float32, .world, length].select(active, out_direction, n)
         ),
         tangent,
         bitangent,
@@ -991,8 +991,8 @@ def _evaluate_coated_diffuse[
 def _sample_coated_diffuse[
     length: SIMDLength, channels: Int
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     albedo: CoatingSpectrum[length, channels],
     coated: CoatingParameters[length, channels],
     random_u: SIMD[.float32, length],
@@ -1012,13 +1012,13 @@ def _sample_coated_diffuse[
     if not active.reduce_or():
         return result^
     var p = _safe_parameters(coated, active)
-    var n = Vec3[.float32, .WORLD, length].select(
-        active, normal, Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+    var n = Vec3[.float32, .world, length].select(
+        active, normal, Vec3[.float32, .world, length](0.0, 0.0, 1.0)
     )
     var tangent, bitangent = orthonormal_basis(n)
     var wo = _to_local(
         -normalize(
-            Vec3[.float32, .WORLD, length].select(active, ray_direction, -n)
+            Vec3[.float32, .world, length].select(active, ray_direction, -n)
         ),
         tangent,
         bitangent,
@@ -1028,7 +1028,7 @@ def _sample_coated_diffuse[
     var bare = valid & _bare_conductor(p)
     if bare.reduce_or():
         var sampled = _sample_substrate(wo, albedo, p, random_u, random_v)
-        result.direction = Vec3[.float32, .WORLD, length].select(
+        result.direction = Vec3[.float32, .world, length].select(
             bare,
             normalize(_from_local(sampled.direction, tangent, bitangent, n)),
             result.direction,
@@ -1062,7 +1062,7 @@ def _sample_coated_diffuse[
     var reflected = layered & interface_sample.ok & interface_sample.reflection
     var out_local = interface_sample.direction
     if reflected.reduce_or():
-        result.direction = Vec3[.float32, .WORLD, length].select(
+        result.direction = Vec3[.float32, .world, length].select(
             reflected,
             normalize(_from_local(out_local, tangent, bitangent, n)),
             result.direction,
@@ -1112,7 +1112,7 @@ def _sample_coated_diffuse[
                 weight = CoatingSpectrum[length, channels].select(
                     scattered, weight * p.layer_albedo, weight
                 )
-                direction = Vec3[.float32, .WORLD, length].select(
+                direction = Vec3[.float32, .world, length].select(
                     scattered,
                     _sample_phase_hg(
                         -direction,
@@ -1166,15 +1166,15 @@ def _sample_coated_diffuse[
                 weight,
             )
             specular = ok.select(specular & sampled.delta, specular)
-            direction = Vec3[.float32, .WORLD, length].select(
+            direction = Vec3[.float32, .world, length].select(
                 ok, sampled.direction, direction
             )
             var exiting = ok & ~sampled.reflection
             if exiting.reduce_or():
-                out_local = Vec3[.float32, .WORLD, length].select(
+                out_local = Vec3[.float32, .world, length].select(
                     exiting, direction, out_local
                 )
-                result.direction = Vec3[.float32, .WORLD, length].select(
+                result.direction = Vec3[.float32, .world, length].select(
                     exiting,
                     normalize(_from_local(direction, tangent, bitangent, n)),
                     result.direction,
@@ -1200,7 +1200,7 @@ def _sample_coated_diffuse[
                 ok, weight * sampled.weight, weight
             )
             specular = ok.select(specular & sampled.delta, specular)
-            direction = Vec3[.float32, .WORLD, length].select(
+            direction = Vec3[.float32, .world, length].select(
                 ok, sampled.direction, direction
             )
         depth += 1

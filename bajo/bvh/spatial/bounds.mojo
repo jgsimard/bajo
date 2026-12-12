@@ -27,7 +27,7 @@ from bajo.bvh.cpu.builder.lbvh import MortonItem, LbvhFrontierTask
 comptime _SMALL_GROUP_COUNT = 8
 
 
-struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
+struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
     """CPU owner of the shared spatial-query representation.
 
     Construction uses median partitions for small trees and stable Morton order

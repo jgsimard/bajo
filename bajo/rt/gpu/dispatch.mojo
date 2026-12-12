@@ -5,13 +5,13 @@ from bajo.rt.gpu.config import GpuRtSceneKind
 
 
 comptime GPU_RT_SCENE_KINDS = (
-    GpuRtSceneKind.SPHERES,
-    GpuRtSceneKind.TRIANGLES,
-    GpuRtSceneKind.SPHERES_TRIANGLES,
-    GpuRtSceneKind.INSTANCES,
-    GpuRtSceneKind.SPHERES_INSTANCES,
-    GpuRtSceneKind.TRIANGLES_INSTANCES,
-    GpuRtSceneKind.ALL,
+    GpuRtSceneKind.spheres,
+    GpuRtSceneKind.triangles,
+    GpuRtSceneKind.spheres_triangles,
+    GpuRtSceneKind.instances,
+    GpuRtSceneKind.spheres_instances,
+    GpuRtSceneKind.triangles_instances,
+    GpuRtSceneKind.all,
 )
 
 

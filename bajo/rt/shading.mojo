@@ -43,9 +43,9 @@ def _metal_lobe_parameters[
 def _evaluate_lambertian[
     length: SIMDLength
 ](
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
-    out_direction: Vec3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
+    out_direction: Vec3[.float32, .world, length],
 ) -> BsdfEvaluation[length]:
     var cosine = max(dot(normal, normalize(out_direction)), 0.0)
     return BsdfEvaluation[length](
@@ -58,11 +58,11 @@ def _evaluate_lambertian[
 def _evaluate_metal[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     fuzz: SIMD[.float32, length],
-    out_direction: Vec3[.float32, .WORLD, length],
+    out_direction: Vec3[.float32, .world, length],
 ) -> BsdfEvaluation[length]:
     var smooth, exponent = _metal_lobe_parameters(fuzz)
     var direction = normalize(out_direction)
@@ -75,7 +75,7 @@ def _evaluate_metal[
     var value_scale = (exponent + 2.0) * lobe / (2.0 * pi)
     var pdf = (exponent + 1.0) * lobe / (2.0 * pi)
     var zero = SIMD[.float32, length](0.0)
-    var zero_value = Vec3[.float32, .WORLD, length](0.0)
+    var zero_value = Vec3[.float32, .world, length](0.0)
     return BsdfEvaluation[length](
         Vec3.select(valid, albedo * value_scale, zero_value),
         valid.select(pdf, zero),
@@ -86,32 +86,32 @@ def _evaluate_metal[
 def _evaluate_material[
     MATERIAL_KIND: MaterialKind, length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     parameter: SIMD[.float32, length],
-    out_direction: Vec3[.float32, .WORLD, length],
+    out_direction: Vec3[.float32, .world, length],
     roughness: SIMD[.float32, length] = 0.0,
     front_face: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> BsdfEvaluation[length]:
     """Evaluate one homogeneous material group at compile time."""
     comptime match MATERIAL_KIND:
-        case .LAMBERTIAN:
+        case .lambertian:
             return _evaluate_lambertian(normal, albedo, out_direction)
-        case .METAL:
+        case .metal:
             return _evaluate_metal(
                 ray_direction, normal, albedo, parameter, out_direction
             )
-        case .DIELECTRIC:
+        case .dielectric:
             var tangent, bitangent = orthonormal_basis(normal)
             var wo_world = -normalize(ray_direction)
             var wi_world = normalize(out_direction)
-            var wo = Vec3[.float32, .WORLD, length](
+            var wo = Vec3[.float32, .world, length](
                 dot(wo_world, tangent),
                 dot(wo_world, bitangent),
                 dot(wo_world, normal),
             )
-            var wi = Vec3[.float32, .WORLD, length](
+            var wi = Vec3[.float32, .world, length](
                 dot(wi_world, tangent),
                 dot(wi_world, bitangent),
                 dot(wi_world, normal),
@@ -119,17 +119,17 @@ def _evaluate_material[
             var eta = front_face.select(parameter, 1.0 / parameter)
             var value = _dielectric_f(wo, wi, roughness, eta, True)
             return BsdfEvaluation[length](
-                Vec3[.float32, .WORLD, length](value, value, value),
+                Vec3[.float32, .world, length](value, value, value),
                 _dielectric_pdf(wo, wi, roughness, eta, 0),
                 roughness.lt(1.0e-3) | eta.eq(1.0),
             )
-        case .EMISSIVE:
+        case .emissive:
             return BsdfEvaluation[length](
-                Vec3[.float32, .WORLD, length](0.0),
+                Vec3[.float32, .world, length](0.0),
                 SIMD[.float32, length](0.0),
                 SIMD[.bool, length](fill=False),
             )
-        case .COATED_DIFFUSE | .MIX:
+        case .coated_diffuse | .mix:
             comptime assert (
                 False
             ), "layered and mixed materials require their BSDF adapters"
@@ -138,12 +138,12 @@ def _evaluate_material[
 def _sample_lambertian[
     length: SIMDLength
 ](
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     random_u: SIMD[.float32, length],
     random_v: SIMD[.float32, length],
 ) -> BsdfSample[length]:
-    var random_direction = unit_vector_from_samples[.WORLD, length](
+    var random_direction = unit_vector_from_samples[.world, length](
         random_u, random_v
     )
     var scatter_direction = normal + random_direction
@@ -164,9 +164,9 @@ def _sample_lambertian[
 def _sample_metal[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     fuzz: SIMD[.float32, length],
     random_u: SIMD[.float32, length],
     random_v: SIMD[.float32, length],
@@ -200,8 +200,8 @@ def _sample_metal[
 def dielectric_geometry[
     length: SIMDLength
 ](
-    direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     relative_eta: SIMD[.float32, length],
 ) -> RefractionGeometry[length]:
     """Shared refraction geometry for BSDF sampling and its conditional RNG draw.
@@ -215,8 +215,8 @@ def dielectric_geometry[
 def _sample_dielectric[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     refraction_index: SIMD[.float32, length],
     front_face: SIMD[.bool, length],
     reflect_random: SIMD[.float32, length],
@@ -227,7 +227,7 @@ def _sample_dielectric[
     var eta = front_face.select(refraction_index, 1.0 / refraction_index)
     var tangent, bitangent = orthonormal_basis(normal)
     var outgoing = -normalize(ray_direction)
-    var wo = Vec3[.float32, .WORLD, length](
+    var wo = Vec3[.float32, .world, length](
         dot(outgoing, tangent), dot(outgoing, bitangent), dot(outgoing, normal)
     )
     var sampled = _sample_dielectric_interface(
@@ -244,7 +244,7 @@ def _sample_dielectric[
     var weight = sampled.value * abs(wi.z) / sampled.ok.select(sampled.pdf, 1.0)
     return BsdfSample[length](
         direction,
-        Vec3[.float32, .WORLD, length](weight, weight, weight),
+        Vec3[.float32, .world, length](weight, weight, weight),
         sampled.pdf,
         sampled.delta,
         sampled.ok,
@@ -255,9 +255,9 @@ def _sample_dielectric[
 def _sample_material[
     MATERIAL_KIND: MaterialKind, length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     parameter: SIMD[.float32, length],
     front_face: SIMD[.bool, length],
     random_u: SIMD[.float32, length],
@@ -267,14 +267,14 @@ def _sample_material[
 ) -> BsdfSample[length]:
     """Dispatch one homogeneous SIMD material group at compile time."""
     comptime match MATERIAL_KIND:
-        case .LAMBERTIAN:
+        case .lambertian:
             return _sample_lambertian(normal, albedo, random_u, random_v)
-        case .METAL:
+        case .metal:
             return _sample_metal(
                 ray_direction, normal, albedo, parameter, random_u, random_v
             )
         case _:
-            comptime assert MATERIAL_KIND == .DIELECTRIC
+            comptime assert MATERIAL_KIND == .dielectric
             return _sample_dielectric(
                 ray_direction,
                 normal,

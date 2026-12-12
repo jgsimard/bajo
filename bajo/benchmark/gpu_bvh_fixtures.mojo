@@ -66,7 +66,7 @@ def create_cwbvh8_bench_arena[
     var tri_count = len(d_vertices) / TRI_LEAF_VERTEX_STRIDE
     var leaf_bounds = ctx.enqueue_create_buffer[.float32](tri_count * 6)
     var payloads = ctx.enqueue_create_buffer[.uint32](tri_count)
-    ctx.enqueue_function[compute_triangle_bounds_kernel[.WORLD]](
+    ctx.enqueue_function[compute_triangle_bounds_kernel[.world]](
         _device_span[mut=False](d_vertices),
         _device_span[mut=True](leaf_bounds),
         _device_span[mut=True](payloads),
@@ -84,7 +84,7 @@ def create_cwbvh8_bench_arena[
 
 
 def build_cwbvh8_bench_bvh[
-    method: GpuBvhBuildMethod = .HPLOC,
+    method: GpuBvhBuildMethod = .hploc,
     max_leaf_size: Int = 3,
 ](
     mut ctx: DeviceContext, d_vertices: DeviceBuffer[.float32]
@@ -94,7 +94,7 @@ def build_cwbvh8_bench_bvh[
     var tri_count = len(d_vertices) / TRI_LEAF_VERTEX_STRIDE
     var leaf_bounds = ctx.enqueue_create_buffer[.float32](tri_count * 6)
     var payloads = ctx.enqueue_create_buffer[.uint32](tri_count)
-    ctx.enqueue_function[compute_triangle_bounds_kernel[.WORLD]](
+    ctx.enqueue_function[compute_triangle_bounds_kernel[.world]](
         _device_span[mut=False](d_vertices),
         _device_span[mut=True](leaf_bounds),
         _device_span[mut=True](payloads),
@@ -136,10 +136,10 @@ def _trace_cwbvh8_camera_ray[
     nodes: ImmPointer[Float32, ImmUntrackedOrigin],
     triangles: ImmPointer[Float32, ImmUntrackedOrigin],
     root_idx: UInt32,
-    ray: Rayf32[.WORLD],
-) -> Hit[.WORLD]:
+    ray: Rayf32[.world],
+) -> Hit[.world]:
     return trace_cwbvh8_triangles[
-        .WORLD, .CLOSEST_HIT, max_leaf_size, stack_capacity
+        .world, .closest_hit, max_leaf_size, stack_capacity
     ](nodes, triangles, root_idx, ray)
 
 
@@ -175,9 +175,9 @@ def trace_cwbvh8_indexed_camera_kernel[
         camera_params, Int32(ray_idx), width_px, inv_height
     )
     var hit = trace_cwbvh8_indexed_triangles[
-        .WORLD, .CLOSEST_HIT, max_leaf_size, stack_capacity
+        .world, .closest_hit, max_leaf_size, stack_capacity
     ](nodes, primitive_ids, vertices, root_idx, ray)
-    _store_packed_hit[.WORLD](hit, hits, Int(ray_count), ray_idx)
+    _store_packed_hit[.world](hit, hits, Int(ray_count), ray_idx)
 
 
 def trace_cwbvh8_camera_stats_kernel(
@@ -203,15 +203,15 @@ def trace_cwbvh8_camera_stats_kernel(
         width_px,
         inv_height,
     )
-    var result = _trace_cwbvh8_with_stats_in_frame[.WORLD](
+    var result = _trace_cwbvh8_with_stats_in_frame[.world](
         nodes, triangles, root_idx, ray
     )
-    _store_packed_hit[.WORLD](result.hit, hits, ray_count_int, ray_idx)
+    _store_packed_hit[.world](result.hit, hits, ray_count_int, ray_idx)
     result.stats.store(stats, ray_idx)
 
 
 def flatten_triangle_bounds(
-    vertices: List[Point3f32[.WORLD]],
+    vertices: List[Point3f32[.world]],
 ) -> Tuple[List[Float32], List[UInt32]]:
     var triangle_count = len(vertices) / 3
     var bounds = List[Float32](capacity=triangle_count * 6)

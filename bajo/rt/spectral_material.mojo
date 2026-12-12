@@ -40,8 +40,8 @@ struct SpectralMaterialParameters[width: SIMDLength]:
         kind: MaterialKind
     ](
         self,
-        incident: Vec3[.float32, .WORLD, Self.width],
-        normal: Vec3[.float32, .WORLD, Self.width],
+        incident: Vec3[.float32, .world, Self.width],
+        normal: Vec3[.float32, .world, Self.width],
         front_face: SIMD[.bool, Self.width],
         mut rng: Rng[Self.width],
         estimator_seed: SIMD[.uint32, Self.width],
@@ -57,7 +57,7 @@ struct SpectralMaterialParameters[width: SIMDLength]:
             active,
         )
         var sampled: SpectralBsdfSample[Self.width]
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             sampled = _sample_coated_diffuse(
                 incident,
                 normal,
@@ -87,14 +87,14 @@ struct SpectralMaterialParameters[width: SIMDLength]:
         kind: MaterialKind
     ](
         self,
-        incident: Vec3[.float32, .WORLD, Self.width],
-        normal: Vec3[.float32, .WORLD, Self.width],
-        outgoing: Vec3[.float32, .WORLD, Self.width],
+        incident: Vec3[.float32, .world, Self.width],
+        normal: Vec3[.float32, .world, Self.width],
+        outgoing: Vec3[.float32, .world, Self.width],
         estimator_seed: SIMD[.uint32, Self.width],
         active: SIMD[.bool, Self.width],
         front_face: SIMD[.bool, Self.width],
     ) -> SpectralBsdfEvaluation[Self.width]:
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             return _evaluate_coated_diffuse(
                 incident,
                 normal,
@@ -121,7 +121,7 @@ def sample_bound_spectrum[
 ](
     spectra: SpectrumSourcesView[_],
     source_ids: SIMD[.uint32, width],
-    rgb: Vec3[.float32, .WORLD, width],
+    rgb: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
     role: UInt32,
     active: SIMD[.bool, width] = SIMD[.bool, width](fill=True),
@@ -141,7 +141,7 @@ def modulate_spectral_albedo[
     width: SIMDLength
 ](
     albedo: SampledSpectrum[width],
-    texel: Vec3[.float32, .WORLD, width],
+    texel: Vec3[.float32, .world, width],
     rgb: RgbSpectrumView[_],
     wavelengths: SampledWavelengths[width],
     textured: SIMD[.bool, width] = SIMD[.bool, width](fill=True),
@@ -158,7 +158,7 @@ def _sample_conductor_channel[
     width: SIMDLength
 ](
     spectra: SpectrumSourcesView[_],
-    color: Vec3[.float32, .WORLD, width],
+    color: Vec3[.float32, .world, width],
     curves: SIMD[.uint32, width],
     eta: SIMD[.float32, width],
     wavelengths: SampledWavelengths[width],

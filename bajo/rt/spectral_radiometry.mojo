@@ -18,11 +18,11 @@ def spectral_environment_radiance[
     kind: EnvironmentKind,
     source: UInt32,
     spectra: SpectrumSourcesView[_],
-    base: Vec3[.float32, .WORLD, width],
-    texel: Vec3[.float32, .WORLD, width],
+    base: Vec3[.float32, .world, width],
+    texel: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
 ) -> SampledSpectrum[width]:
-    if kind == .BLACK:
+    if kind == .black:
         return {}
     var result: SampledSpectrum[width]
     if source != NO_SPECTRUM:
@@ -32,7 +32,7 @@ def spectral_environment_radiance[
             spectra.rgb.sample(base, wavelengths, RgbSpectrumView.ILLUMINANT)
             / CIE_Y_INTEGRAL
         )
-    if kind == .IMAGE:
+    if kind == .image:
         # Reconstruct factors separately: RGB products do not commute with
         # spectral reconstruction. Environment texels use unbounded values.
         result = result * spectra.rgb.sample(

@@ -54,9 +54,9 @@ from bajo.rt.gpu import prepare_gpu_scene
 
 def _camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 3.0),
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 3.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         45.0,
     )
 
@@ -64,35 +64,35 @@ def _camera() -> Camera:
 def test_gpu_rgb_entry_points_reject_spectral_settings_before_mutation() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
+    builder.add_sphere(Point3f32[.world](0), 1, matte)
     var data = builder^.finish()
     var settings = RenderSettings(3, 2, 2, UInt64(2026), 2)
     var camera = _camera()
     var spectral = settings.copy()
-    spectral.color_mode = .SPECTRAL
+    spectral.color_mode = .spectral
     # Invalid mode must be rejected before target resizing or graph changes.
     spectral.image_width = 9
     with assert_raises(contains="RGB-only GPU rendering"):
-        _ = GpuRtPreparedRenderer[.SPHERES](spectral, camera, data)
+        _ = GpuRtPreparedRenderer[.spheres](spectral, camera, data)
     with assert_raises(contains="RGB-only GPU rendering"):
-        _ = render_gpu_configured[.SPHERES, .MIS](spectral, camera, data)
+        _ = render_gpu_configured[.spheres, .mis](spectral, camera, data)
     with assert_raises(contains="RGB-only GPU rendering"):
-        _ = render_gpu[.NORMALS](spectral, camera, data)
+        _ = render_gpu[.normals](spectral, camera, data)
 
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, data)
-    _ = renderer.render[.MIS](settings, camera)
-    _ = renderer.render[.MIS](settings, camera)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, data)
+    _ = renderer.render[.mis](settings, camera)
+    _ = renderer.render[.mis](settings, camera)
     assert_true(Bool(renderer._render_graph))
     with assert_raises(contains="RGB-only GPU rendering"):
-        enqueue_render_gpu[.MIS](
+        enqueue_render_gpu[.mis](
             renderer.ctx, renderer.target, renderer.scene, spectral
         )
     with assert_raises(contains="RGB-only GPU rendering"):
-        renderer.enqueue[.MIS](spectral)
+        renderer.enqueue[.mis](spectral)
     with assert_raises(contains="RGB-only GPU rendering"):
-        _ = renderer.render[.MIS](spectral, camera)
+        _ = renderer.render[.mis](spectral, camera)
     with assert_raises(contains="RGB-only GPU rendering"):
-        _ = renderer.preview[.MIS](spectral, camera, 0)
+        _ = renderer.preview[.mis](spectral, camera, 0)
     assert_equal(renderer.target.image_width, settings.image_width)
     assert_true(Bool(renderer._render_graph))
     assert_false(Bool(renderer.target.spectral))
@@ -101,26 +101,26 @@ def test_gpu_rgb_entry_points_reject_spectral_settings_before_mutation() raises:
 def test_gpu_rgb_entry_points_match_mode_aware_rendering_and_replay() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
+    builder.add_sphere(Point3f32[.world](0), 1, matte)
     var data = builder^.finish()
     var settings = RenderSettings(3, 2, 2, UInt64(2026), 2)
     var camera = _camera()
-    var expected = render_gpu_configured_auto[.SPHERES, .MIS](
+    var expected = render_gpu_configured_auto[.spheres, .mis](
         settings, camera, data
     )
-    var explicit_rgb = render_gpu_configured[.SPHERES, .MIS](
+    var explicit_rgb = render_gpu_configured[.spheres, .mis](
         settings, camera, data
     )
     assert_equal(explicit_rgb.pixels, expected.pixels)
 
-    var rgb = GpuRtPreparedRenderer[.SPHERES](settings, camera, data)
-    var auto = ModeAwareRenderer[.SPHERES](settings, camera, data)
+    var rgb = GpuRtPreparedRenderer[.spheres](settings, camera, data)
+    var auto = ModeAwareRenderer[.spheres](settings, camera, data)
     # Direct submission, graph creation, then replay in each interface.
     for _ in range(3):
-        var actual = rgb.render[.MIS](settings, camera)
-        var reference = auto.render[.MIS](settings, camera)
+        var actual = rgb.render[.mis](settings, camera)
+        var reference = auto.render[.mis](settings, camera)
         assert_equal(actual.pixels, reference.pixels)
-    enqueue_render_gpu_auto[.MIS](rgb.ctx, rgb.target, rgb.scene, settings)
+    enqueue_render_gpu_auto[.mis](rgb.ctx, rgb.target, rgb.scene, settings)
     var general = download_gpu_pixels(rgb.ctx, rgb.target)
     assert_equal(general, expected.pixels)
     assert_true(Bool(rgb._render_graph))
@@ -130,12 +130,12 @@ def test_gpu_rgb_entry_points_match_mode_aware_rendering_and_replay() raises:
 def test_gpu_scene_target_bounds_and_alignment() raises:
     var builder = SceneBuilder()
     var coat = builder.add_coated_diffuse(Color(0.6), 0.2, 1.5)
-    builder.add_sphere(Point3f32[.WORLD](0.0), 1.0, coat)
+    builder.add_sphere(Point3f32[.world](0.0), 1.0, coat)
     var data = builder^.finish()
     var settings = RenderSettings(17, 19, 3, UInt64(653), 4)
     var camera = _camera()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
         var full = scene.make_render_target(ctx, settings, camera)
         var bounded = scene.make_render_target(ctx, settings, camera, 100)
         assert_equal(full.arena.capacity, 17 * 19 * 3)
@@ -162,20 +162,20 @@ def test_gpu_scene_target_bounds_and_alignment() raises:
 def test_gpu_prepared_renderer_resizes_and_replays() raises:
     var builder = SceneBuilder()
     var coat = builder.add_coated_diffuse(Color(0.6), 0.2, 1.5)
-    builder.add_sphere(Point3f32[.WORLD](0.0), 1.0, coat)
+    builder.add_sphere(Point3f32[.world](0.0), 1.0, coat)
     var data = builder^.finish()
     var camera = _camera()
     var initial = RenderSettings(17, 13, 3, UInt64(677), 4)
-    var renderer = GpuRtPreparedRenderer[.SPHERES](initial, camera, data)
+    var renderer = GpuRtPreparedRenderer[.spheres](initial, camera, data)
     assert_equal(renderer.target.arena.capacity, 17 * 13 * 3)
     for width, height in [(11, 7), (19, 17)]:
         var resized = RenderSettings(width, height, 3, UInt64(677), 4)
-        var actual = renderer.render[.NORMALS](resized, camera)
+        var actual = renderer.render[.normals](resized, camera)
         assert_equal(renderer.target.arena.capacity, width * height * 3)
         var expected = render_gpu_configured[
-            kind=.SPHERES, integrator=.NORMALS
+            kind=.spheres, integrator=.normals
         ](resized, camera, data)
-        var repeated = renderer.render[.NORMALS](resized, camera)
+        var repeated = renderer.render[.normals](resized, camera)
         assert_equal(actual.pixels, expected.pixels)
         assert_equal(repeated.pixels, actual.pixels)
 
@@ -183,22 +183,22 @@ def test_gpu_prepared_renderer_resizes_and_replays() raises:
 def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() raises:
     var builder = SceneBuilder()
     var coat = builder.add_coated_diffuse(Color(0.6, 0.3, 0.2), 0.2, 1.5)
-    builder.add_sphere(Point3f32[.WORLD](0.0), 1.0, coat)
+    builder.add_sphere(Point3f32[.world](0.0), 1.0, coat)
     var data = builder^.finish()
     var camera = _camera()
     var settings = RenderSettings(
         8, 5, 2, UInt64(701), 6, sample_sequence_length=8
     )
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, data)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, data)
     var expected_target = renderer.scene.make_render_target(
         renderer.ctx, settings, camera
     )
     for phase in range(20):
         if phase == 1:
             camera = Camera.from_vfov(
-                Point3f32[.WORLD](0.5, 0.0, 3.0),
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 1.0, 0.0),
+                Point3f32[.world](0.5, 0.0, 3.0),
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 1.0, 0.0),
                 50.0,
             )
         elif phase == 2:
@@ -206,7 +206,7 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
         elif phase == 3:
             settings.max_depth = 3
         elif phase == 4:
-            settings.sampler = .OWEN_SOBOL
+            settings.sampler = .owen_sobol
         elif phase == 5:
             settings.sample_offset = 2
         elif phase == 6:
@@ -235,19 +235,19 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
         elif phase == 16:
             settings.filter = ReconstructionFilter.triangle()
         elif phase == 17:
-            settings.sampler = .Z_SOBOL
+            settings.sampler = .z_sobol
         elif phase == 18:
             settings.sample_offset = 4
         elif phase == 19:
             settings.sample_sequence_length = 32
         update_gpu_camera(renderer.ctx, renderer.target, camera)
         update_gpu_camera(renderer.ctx, expected_target, camera)
-        enqueue_render_gpu[.MIS](
+        enqueue_render_gpu[.mis](
             renderer.ctx, expected_target, renderer.scene, settings
         )
         var expected = download_gpu_pixels(renderer.ctx, expected_target)
         for repeat in range(3):
-            renderer.enqueue[.MIS](settings)
+            renderer.enqueue[.mis](settings)
             if repeat == 0 and phase != 1 and phase != 5 and phase != 18:
                 assert_false(Bool(renderer._render_graph))
             var actual = download_gpu_pixels(renderer.ctx, renderer.target)
@@ -256,19 +256,19 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
     # Estimator switches must invalidate graphs even when tracing is shared.
     for switch_index in range(4):
         if switch_index % 2 == 0:
-            enqueue_render_gpu[.NEE](
+            enqueue_render_gpu[.nee](
                 renderer.ctx, expected_target, renderer.scene, settings
             )
         else:
-            enqueue_render_gpu[.MIS](
+            enqueue_render_gpu[.mis](
                 renderer.ctx, expected_target, renderer.scene, settings
             )
         var direct_expected = download_gpu_pixels(renderer.ctx, expected_target)
         for repeat in range(3):
             if switch_index % 2 == 0:
-                renderer.enqueue[.NEE](settings)
+                renderer.enqueue[.nee](settings)
             else:
-                renderer.enqueue[.MIS](settings)
+                renderer.enqueue[.mis](settings)
             if repeat == 0:
                 assert_false(Bool(renderer._render_graph))
             assert_equal(
@@ -277,12 +277,12 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
             )
         assert_true(Bool(renderer._render_graph))
 
-    enqueue_render_gpu[.PATH](
+    enqueue_render_gpu[.path](
         renderer.ctx, expected_target, renderer.scene, settings
     )
     var path_expected = download_gpu_pixels(renderer.ctx, expected_target)
     for _ in range(3):
-        renderer.enqueue[.PATH](settings)
+        renderer.enqueue[.path](settings)
         assert_equal(
             download_gpu_pixels(renderer.ctx, renderer.target), path_expected
         )
@@ -290,9 +290,9 @@ def test_gpu_prepared_graph_replay_tracks_camera_sampling_film_and_integrator() 
     # Progressive offsets reuse the captured launch sequence.
     for offset in [4, 6, 8]:
         settings.sample_offset = offset
-        renderer.enqueue[.PATH](settings)
+        renderer.enqueue[.path](settings)
         var progressive = download_gpu_pixels(renderer.ctx, renderer.target)
-        enqueue_render_gpu[.PATH](
+        enqueue_render_gpu[.path](
             renderer.ctx, expected_target, renderer.scene, settings
         )
         assert_equal(
@@ -305,15 +305,15 @@ def test_gpu_prepared_graph_replays_textured_instances() raises:
     var world = _textured_instance_world[True]()
     var camera = _camera()
     var settings = RenderSettings(8, 5, 2, UInt64(719), 5)
-    var renderer = GpuRtPreparedRenderer[.INSTANCES](
+    var renderer = GpuRtPreparedRenderer[.instances](
         settings, camera, world.scene_data()
     )
-    var expected = render_gpu_configured[kind=.INSTANCES, integrator=.MIS](
+    var expected = render_gpu_configured[kind=.instances, integrator=.mis](
         settings, camera, world.scene_data()
     )
     for _ in range(3):
         assert_equal(
-            renderer.render[.MIS](settings, camera).pixels, expected.pixels
+            renderer.render[.mis](settings, camera).pixels, expected.pixels
         )
     assert_true(Bool(renderer._render_graph))
 
@@ -393,10 +393,10 @@ def test_gpu_preview_preserves_weights_across_batch_size_changes_and_resize() ra
     var data = _textured_instance_world[True]()
     var settings = RenderSettings(11, 7, 1, 2026, 3, sample_sequence_length=32)
     var camera = _camera()
-    var rgb = GpuRtPreparedRenderer[.INSTANCES](
+    var rgb = GpuRtPreparedRenderer[.instances](
         settings, camera, data.scene_data()
     )
-    var preview = GpuRtPreparedRenderer[.INSTANCES](
+    var preview = GpuRtPreparedRenderer[.instances](
         settings, camera, data.scene_data()
     )
     var cpu = FrameAccumulator()
@@ -408,10 +408,10 @@ def test_gpu_preview_preserves_weights_across_batch_size_changes_and_resize() ra
             cpu.reset()
             display.reset()
             settings.image_width = 13
-        var result = rgb.render[.MIS](settings, camera)
+        var result = rgb.render[.mis](settings, camera)
         var frame = CompletedFrame(result^, cpu.generation, settings)
         assert_true(cpu.add(frame))
-        var device_result = preview.preview[.MIS](
+        var device_result = preview.preview[.mis](
             settings, camera, cpu.generation
         )
         var gpu_frame = CompletedFrame.from_preview(
@@ -439,11 +439,11 @@ def test_gpu_preview_preserves_weights_across_batch_size_changes_and_resize() ra
 def test_gpu_sample_film_matches_across_sample_chunks() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0, 0, -1), 0.5, matte)
+    builder.add_sphere(Point3f32[.world](0, 0, -1), 0.5, matte)
     var data = builder^.finish()
     var camera = _camera()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
         for samples in [1, 3, 4]:
             var settings = RenderSettings(7, 5, samples, 2026, 3)
             var reference = scene.make_render_target(ctx, settings, camera)
@@ -454,8 +454,8 @@ def test_gpu_sample_film_matches_across_sample_chunks() raises:
                 Color(0.04, 0.8, 0.06),
                 Color(0.02, 0.07, 1.1),
             )
-            enqueue_render_gpu[.MIS](ctx, reference, scene, settings)
-            enqueue_render_gpu[.MIS](ctx, candidate, scene, settings)
+            enqueue_render_gpu[.mis](ctx, reference, scene, settings)
+            enqueue_render_gpu[.mis](ctx, candidate, scene, settings)
             var expected = download_gpu_pixels(ctx, reference)
             var actual = download_gpu_pixels(ctx, candidate)
             for i in range(len(expected)):
@@ -471,14 +471,14 @@ def _assert_unused_geometry_formats[
 ](data: SceneData) raises:
     var settings = RenderSettings(5, 4, 2, UInt64(2026), 2)
     var camera = _camera()
-    var expected = render_gpu_configured[kind, .NORMALS](settings, camera, data)
+    var expected = render_gpu_configured[kind, .normals](settings, camera, data)
     # Change only layouts for geometry that is absent. Present geometry keeps
     # its actual format and both owners must submit the same tracing behavior.
     var actual = render_gpu_configured[
         kind,
-        .NORMALS,
+        .normals,
         sphere_format=GPU_RT_BVH_WIDE4 if kind.has_spheres() else GpuRtBvhFormat(
-            8, 4, .WIDE
+            8, 4, .wide
         ),
         triangle_format=GPU_RT_BVH_CWBVH8 if kind.has_triangles() else GPU_RT_BVH_WIDE4,
         tlas_format=GPU_RT_BVH_TLAS4 if kind.has_instances() else GPU_RT_BVH_WIDE4,
@@ -489,23 +489,23 @@ def _assert_unused_geometry_formats[
 
 
 def test_gpu_canonical_format_key_identity() raises:
-    comptime Default = _gpu_rt_kernel_formats[.SPHERES]
+    comptime Default = _gpu_rt_kernel_formats[.spheres]
     comptime ChangedUnused = _gpu_rt_kernel_formats[
-        .SPHERES,
+        .spheres,
         GPU_RT_BVH_WIDE4,
         GPU_RT_BVH_WIDE4,
         GPU_RT_BVH_WIDE4,
         GPU_RT_BVH_WIDE4,
     ]
     comptime ChangedPresent = _gpu_rt_kernel_formats[
-        .SPHERES, GPU_RT_BVH_WIDE2_LEAF4
+        .spheres, GPU_RT_BVH_WIDE2_LEAF4
     ]
     comptime assert Default == ChangedUnused
     comptime assert Default != ChangedPresent
 
 
 def test_gpu_unused_geometry_formats_preserve_pixels() raises:
-    _assert_unused_geometry_formats[.SPHERES](_sphere_scene_data())
-    _assert_unused_geometry_formats[.TRIANGLES](_triangle_scene_data())
+    _assert_unused_geometry_formats[.spheres](_sphere_scene_data())
+    _assert_unused_geometry_formats[.triangles](_triangle_scene_data())
     var instances = _textured_instance_world()
-    _assert_unused_geometry_formats[.INSTANCES](instances.scene_data())
+    _assert_unused_geometry_formats[.instances](instances.scene_data())

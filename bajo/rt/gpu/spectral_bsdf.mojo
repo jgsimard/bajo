@@ -46,14 +46,14 @@ def load_spectral_material[
     var base = CoatedParameters[1]()
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
-    comptime if kind == .LAMBERTIAN:
+    comptime if kind == .lambertian:
         var records = TileTensor(
             ptr=scene.lambertians, layout=row_major(Coord(index + 1, Idx[3]))
         )
         rgb = Color(records.ptr_at_offset((index, 0)))
         texture = scene.lambertian_texture_indices[unsafe_offset=index]
         source = spectral.lambertians[unsafe_offset=index]
-    elif kind == .METAL:
+    elif kind == .metal:
         var records = TileTensor(
             ptr=scene.metals,
             layout=row_major(Coord(index + 1, Idx[MetalLayout.STRIDE])),
@@ -64,7 +64,7 @@ def load_spectral_material[
         )
         texture = bitcast[.uint32](records[index, MetalLayout.texture])
         source = spectral.metals[unsafe_offset=index]
-    elif kind == .DIELECTRIC:
+    elif kind == .dielectric:
         var records = TileTensor(
             ptr=scene.dielectrics,
             layout=row_major(Coord(index + 1, Idx[DielectricLayout.STRIDE])),
@@ -90,7 +90,7 @@ def load_spectral_material[
             wavelengths.terminate_secondary(True)
         return result^
     else:
-        comptime assert kind == .COATED_DIFFUSE
+        comptime assert kind == .coated_diffuse
         base = _sample_gpu_coated_parameters(
             scene.coated_diffuses,
             index,
@@ -127,7 +127,7 @@ def load_spectral_material[
             result.albedo, texel, spectra.rgb, wavelengths
         )
     result.albedo = result.albedo.clamp(0, 1)
-    comptime if kind == .COATED_DIFFUSE:
+    comptime if kind == .coated_diffuse:
         var optics = TileTensor(
             ptr=scene.spectra.coated_eta_k,
             layout=row_major(Coord(index + 1, Idx[2])),

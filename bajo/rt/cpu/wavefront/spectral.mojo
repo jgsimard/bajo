@@ -87,7 +87,7 @@ def _environment[
 ](
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
-    direction: Vec3[.float32, .WORLD, width],
+    direction: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
     context: TextureRayContext[width] = {},
 ) -> SampledSpectrum[width]:
@@ -142,7 +142,7 @@ def _shade[
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
     packet: PathPacket[width],
-    ray: Ray[.float32, .WORLD, width],
+    ray: Ray[.float32, .world, width],
     hit: SurfaceHit[width],
     throughput: SampledSpectrum[width],
     mut wavelengths: SampledWavelengths[width],
@@ -182,7 +182,7 @@ def _shade[
             point,
             rng,
             mask,
-            SIMD[.bool, width](fill=kind == .DIELECTRIC),
+            SIMD[.bool, width](fill=kind == .dielectric),
             Optional(lighting),
             sampling.textures.environment_context[width](),
         )
@@ -191,7 +191,7 @@ def _shade[
             var finite = light.valid & ~light.is_environment
             if finite.reduce_or():
                 var rgb = Vec3.select(
-                    finite, light.emission, Vec3[.float32, .WORLD, width](0)
+                    finite, light.emission, Vec3[.float32, .world, width](0)
                 )
                 emission = (
                     spectra.rgb.sample(
@@ -332,7 +332,7 @@ def _shade[
             packet.path_ids,
             ray.at(hit.t),
             sampled.direction,
-            Vec3[.float32, .WORLD, width](1),
+            Vec3[.float32, .world, width](1),
             sampled.pdf,
             sampled.delta,
             media,
@@ -365,7 +365,7 @@ def trace_spectral_packets[
     ](),
 ):
     # NEE and MIS differ only in estimator weights, as in RGB transport.
-    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime transport = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
     _trace_spectral_packets[
@@ -431,11 +431,11 @@ def _trace_spectral_packets[
                 var id = Int(packet.path_ids[lane]) - sample_base
                 wavelengths.set(lane, state.wavelengths[id])
                 beta.set(lane, state.throughput[id])
-            var ray = Ray[.float32, .WORLD, width](
-                Point3[.float32, .WORLD, width](
+            var ray = Ray[.float32, .world, width](
+                Point3[.float32, .world, width](
                     packet.ox, packet.oy, packet.oz
                 ),
-                Vec3[.float32, .WORLD, width](packet.dx, packet.dy, packet.dz),
+                Vec3[.float32, .world, width](packet.dx, packet.dy, packet.dz),
                 packet.t_min,
                 packet.t_max,
             )
@@ -551,7 +551,7 @@ def _trace_spectral_packets[
             var power = lighting.emission_packet(
                 hit.emission_spectrum, hit.emission, hit.hit & active
             )
-            var importance = Vec3[.float32, .WORLD, width](power, power, power)
+            var importance = Vec3[.float32, .world, width](power, power, power)
             var hit_pdf = _emissive_hit_light_pdf(
                 ray.d,
                 hit.t,
@@ -572,7 +572,7 @@ def _trace_spectral_packets[
             var emitted = SampledSpectrum[width]()
             if emitting.reduce_or():
                 var rgb = Vec3.select(
-                    emitting, hit.emission, Vec3[.float32, .WORLD, width](0)
+                    emitting, hit.emission, Vec3[.float32, .world, width](0)
                 )
                 emitted = (
                     spectra.rgb.sample(
@@ -600,10 +600,10 @@ def _trace_spectral_packets[
             if bounce == settings.max_depth:
                 continue
             comptime for kind in ParameterList.Of[
-                MaterialKind.LAMBERTIAN,
-                MaterialKind.METAL,
-                MaterialKind.DIELECTRIC,
-                MaterialKind.COATED_DIFFUSE,
+                MaterialKind.lambertian,
+                MaterialKind.metal,
+                MaterialKind.dielectric,
+                MaterialKind.coated_diffuse,
             ]():
                 _shade[kind, width, integrator, world_width, instance_width](
                     policy,

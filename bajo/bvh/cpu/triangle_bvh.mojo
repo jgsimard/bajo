@@ -129,7 +129,7 @@ struct _TriangleBuildTuning[
 
     comptime resolved_microleaf_size = (
         HPLOC_TRIANGLE_MICROLEAF_SIZE if Self.requested_microleaf_size == 0
-        and Self.method == .HPLOC
+        and Self.method == .hploc
         and Int(Self.leaf_width)
         >= 16 else (
             1 if Self.requested_microleaf_size
@@ -183,7 +183,7 @@ def _trace_triangle_leaf_block[
         hit.t,
         ray.t_min,
     )
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         comptime if omit_leaf_validity_mask:
             return tri_hit.mask.reduce_or()
         else:
@@ -197,7 +197,7 @@ def _trace_triangle_leaf_block[
     if not hit_mask.reduce_or():
         return False
 
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         # Compare t_scaled / abs_det ratios without division, then calculate
         # one reciprocal for the winning scalar lane.
         var bits = pack_bits(hit_mask)
@@ -312,7 +312,7 @@ def _trace_triangle_leaf_block[
 def _trace_triangle_packet_primitive[
     frame: Frame,
     length: SIMDLength,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
     rays: Ray[.float32, frame, length],
     active: SIMD[.bool, length],
@@ -341,7 +341,7 @@ def _trace_triangle_packet_primitive[
         rays.t_min,
     )
     var closer = active & candidate.mask
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         packet_hit.t = closer.select(Float32(0.0), packet_hit.t)
         return
     if closer.reduce_or():
@@ -425,7 +425,7 @@ def _trace_triangle_packet_policy[
                 coherent_frustum=use_frustum,
                 prefetch_tasks=prefetch_tasks,
                 packed_meta=packed_meta,
-                any_hit=mode == .ANY_HIT,
+                any_hit=mode == .any_hit,
             ](
                 nodes,
                 rays,
@@ -559,7 +559,7 @@ struct _TriangleBuild[
     var tri_count: Int
 
     def __init__[
-        method: CpuBvhBuildMethod = .MEDIAN
+        method: CpuBvhBuildMethod = .median
     ](out self, vertices: ImmSpan[Point3f32[Self.frame], _]):
         self.tri_count = len(vertices) / 3
         self.packed_leaf_blocks = {}

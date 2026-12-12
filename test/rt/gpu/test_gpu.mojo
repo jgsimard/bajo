@@ -51,13 +51,13 @@ from examples.stress_scenes import (
 
 
 comptime _GEOMETRY_KINDS = (
-    GpuRtSceneKind.SPHERES,
-    GpuRtSceneKind.TRIANGLES,
-    GpuRtSceneKind.SPHERES_TRIANGLES,
-    GpuRtSceneKind.INSTANCES,
-    GpuRtSceneKind.SPHERES_INSTANCES,
-    GpuRtSceneKind.TRIANGLES_INSTANCES,
-    GpuRtSceneKind.ALL,
+    GpuRtSceneKind.spheres,
+    GpuRtSceneKind.triangles,
+    GpuRtSceneKind.spheres_triangles,
+    GpuRtSceneKind.instances,
+    GpuRtSceneKind.spheres_instances,
+    GpuRtSceneKind.triangles_instances,
+    GpuRtSceneKind.all,
 )
 
 
@@ -69,12 +69,12 @@ def _image_environment_world() raises -> CpuScene[16, 16]:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.65, 0.55, 0.45))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.5,
         matte,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, -100.5, -1.0),
+        Point3f32[.world](0.0, -100.5, -1.0),
         100.0,
         matte,
     )
@@ -99,8 +99,8 @@ def _image_environment_world() raises -> CpuScene[16, 16]:
         Environment.image(
             texture_index,
             Color(0.75),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.world, .local].identity(),
+            Affine3f32[.local, .world].identity(),
         )
     )
     return CpuScene[16, 16](builder^.finish())
@@ -113,22 +113,22 @@ def _material_sphere_world() raises -> CpuScene[16, 16]:
     var glass = builder.add_dielectric(1.5)
     var light = builder.add_emissive(Color(3.0, 2.0, 1.0))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, -100.5, -1.5),
+        Point3f32[.world](0.0, -100.5, -1.5),
         100.0,
         ground,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](-0.7, 0.0, -1.5),
+        Point3f32[.world](-0.7, 0.0, -1.5),
         0.45,
         metal,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.25, 0.0, -1.25),
+        Point3f32[.world](0.25, 0.0, -1.25),
         0.45,
         glass,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.9, 0.35, -1.5),
+        Point3f32[.world](0.9, 0.35, -1.5),
         0.3,
         light,
     )
@@ -185,12 +185,12 @@ def _coated_sphere_world() raises -> CpuScene[16, 16]:
     )
     var light = builder.add_emissive(Color(4.0, 3.0, 2.0))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.5,
         coated,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.9, 0.8, -0.5),
+        Point3f32[.world](0.9, 0.8, -0.5),
         0.2,
         light,
     )
@@ -203,19 +203,19 @@ def _mixed_light_world() raises -> CpuScene[16, 16]:
     var sphere_light = builder.add_emissive(Color(5.0, 4.0, 3.0))
     var triangle_light = builder.add_emissive(Color(3.0, 4.0, 5.0))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.2),
+        Point3f32[.world](0.0, 0.0, -1.2),
         0.45,
         matte,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](-0.8, 0.9, -1.0),
+        Point3f32[.world](-0.8, 0.9, -1.0),
         0.2,
         sphere_light,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](0.45, 1.1, -0.8),
-        Point3f32[.WORLD](1.05, 1.1, -0.8),
-        Point3f32[.WORLD](0.75, 0.65, -0.8),
+        Point3f32[.world](0.45, 1.1, -0.8),
+        Point3f32[.world](1.05, 1.1, -0.8),
+        Point3f32[.world](0.75, 0.65, -0.8),
         triangle_light,
     )
     var scene = builder^.finish()
@@ -231,20 +231,20 @@ def _mixed_world() raises -> CpuScene[16, 16]:
     var sphere_matte = builder.add_lambertian(Color(0.7, 0.25, 0.2))
     var back_matte = builder.add_lambertian(Color(0.2, 0.35, 0.7))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.4,
         sphere_matte,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-2.0, -1.5, -2.0),
-        Point3f32[.WORLD](2.0, -1.5, -2.0),
-        Point3f32[.WORLD](2.0, 1.5, -2.0),
+        Point3f32[.world](-2.0, -1.5, -2.0),
+        Point3f32[.world](2.0, -1.5, -2.0),
+        Point3f32[.world](2.0, 1.5, -2.0),
         back_matte,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-2.0, -1.5, -2.0),
-        Point3f32[.WORLD](2.0, 1.5, -2.0),
-        Point3f32[.WORLD](-2.0, 1.5, -2.0),
+        Point3f32[.world](-2.0, -1.5, -2.0),
+        Point3f32[.world](2.0, 1.5, -2.0),
+        Point3f32[.world](-2.0, 1.5, -2.0),
         back_matte,
     )
     var scene = builder^.finish()
@@ -260,27 +260,27 @@ def _combined_instance_world(
     var green = builder.add_lambertian(Color(0.2, 0.7, 0.3))
     if spheres:
         builder.add_sphere(
-            Point3f32[.WORLD](-0.55, 0.0, -1.1),
+            Point3f32[.world](-0.55, 0.0, -1.1),
             0.3,
             red,
         )
     if triangles:
         builder.add_triangle(
-            Point3f32[.WORLD](-2.0, -1.2, -2.0),
-            Point3f32[.WORLD](2.0, -1.2, -2.0),
-            Point3f32[.WORLD](0.0, 1.5, -2.0),
+            Point3f32[.world](-2.0, -1.2, -2.0),
+            Point3f32[.world](2.0, -1.2, -2.0),
+            Point3f32[.world](0.0, 1.5, -2.0),
             blue,
         )
     if instances:
-        var mesh = List[Point3f32[.LOCAL]]()
-        mesh.append(Point3f32[.LOCAL](-0.25, -0.35, -1.0))
-        mesh.append(Point3f32[.LOCAL](0.25, -0.35, -1.0))
-        mesh.append(Point3f32[.LOCAL](0.0, 0.35, -1.0))
+        var mesh = List[Point3f32[.local]]()
+        mesh.append(Point3f32[.local](-0.25, -0.35, -1.0))
+        mesh.append(Point3f32[.local](0.25, -0.35, -1.0))
+        mesh.append(Point3f32[.local](0.0, 0.35, -1.0))
         var bounds = compute_bounds(mesh)
         _ = builder.add_triangle_mesh_instance(
             mesh,
-            Affine3f32[.LOCAL, .WORLD].from_translation(
-                Vec3f32[.WORLD](0.55, 0.0, 0.0)
+            Affine3f32[.local, .world].from_translation(
+                Vec3f32[.world](0.55, 0.0, 0.0)
             ),
             bounds,
             green,
@@ -294,23 +294,23 @@ def _emissive_instance_world() raises -> CpuScene[16, 16]:
     var floor = builder.add_lambertian(Color(0.65, 0.65, 0.65))
     var light = builder.add_emissive(Color(8.0, 6.0, 4.0))
     builder.add_quad(
-        Point3f32[.WORLD](-2.0, 0.0, -2.0),
-        Point3f32[.WORLD](-2.0, 0.0, 2.0),
-        Point3f32[.WORLD](2.0, 0.0, 2.0),
-        Point3f32[.WORLD](2.0, 0.0, -2.0),
+        Point3f32[.world](-2.0, 0.0, -2.0),
+        Point3f32[.world](-2.0, 0.0, 2.0),
+        Point3f32[.world](2.0, 0.0, 2.0),
+        Point3f32[.world](2.0, 0.0, -2.0),
         floor,
     )
 
-    var mesh = List[Point3f32[.LOCAL]]()
-    mesh.append(Point3f32[.LOCAL](-0.5, 0.0, -0.5))
-    mesh.append(Point3f32[.LOCAL](0.5, 0.0, -0.5))
-    mesh.append(Point3f32[.LOCAL](0.5, 0.0, 0.5))
-    mesh.append(Point3f32[.LOCAL](-0.5, 0.0, -0.5))
-    mesh.append(Point3f32[.LOCAL](0.5, 0.0, 0.5))
-    mesh.append(Point3f32[.LOCAL](-0.5, 0.0, 0.5))
+    var mesh = List[Point3f32[.local]]()
+    mesh.append(Point3f32[.local](-0.5, 0.0, -0.5))
+    mesh.append(Point3f32[.local](0.5, 0.0, -0.5))
+    mesh.append(Point3f32[.local](0.5, 0.0, 0.5))
+    mesh.append(Point3f32[.local](-0.5, 0.0, -0.5))
+    mesh.append(Point3f32[.local](0.5, 0.0, 0.5))
+    mesh.append(Point3f32[.local](-0.5, 0.0, 0.5))
     _ = builder.add_triangle_mesh_instance(
         mesh,
-        Affine3f32[.LOCAL, .WORLD](
+        Affine3f32[.local, .world](
             1.5,
             0.0,
             0.0,
@@ -333,9 +333,9 @@ def _emissive_instance_world() raises -> CpuScene[16, 16]:
 
 def _cornell_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 1.0, 3.2),
-        Point3f32[.WORLD](0.0, 1.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 1.0, 3.2),
+        Point3f32[.world](0.0, 1.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         28.0,
         4.2,
     )
@@ -343,9 +343,9 @@ def _cornell_camera() -> Camera:
 
 def _emissive_instance_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 1.0, 3.0),
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 1.0, 3.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         35.0,
         1.5,
     )
@@ -355,12 +355,12 @@ def test_gpu_sphere_path_matches_cpu_wavefront() raises:
     var settings = RenderSettings(4, 3, 2, UInt64(91))
     var world = _sphere_world()
     var camera = _camera()
-    var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+    var cpu = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.PATH,
+        kind=.spheres,
+        integrator=.path,
         sphere_format=GPU_RT_BVH_WIDE4,
     ](settings, camera, world.scene_data())
 
@@ -391,21 +391,21 @@ def test_gpu_sample_sequences_are_batch_invariant() raises:
             4, 3, 2, UInt64(97), 4, sampler, 2, 4
         )
         var full = render_gpu_configured[
-            kind=.SPHERES,
-            integrator=.PATH,
+            kind=.spheres,
+            integrator=.path,
             sphere_format=GPU_RT_BVH_WIDE4,
         ](full_settings, camera, world.scene_data())
         var first = render_gpu_configured[
-            kind=.SPHERES,
-            integrator=.PATH,
+            kind=.spheres,
+            integrator=.path,
             sphere_format=GPU_RT_BVH_WIDE4,
         ](first_settings, camera, world.scene_data())
         var second = render_gpu_configured[
-            kind=.SPHERES,
-            integrator=.PATH,
+            kind=.spheres,
+            integrator=.path,
             sphere_format=GPU_RT_BVH_WIDE4,
         ](second_settings, camera, world.scene_data())
-        var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+        var cpu = render_wavefront[.path, 1, PARALLEL=False](
             full_settings, camera, world
         )
         for pixel_idx in range(len(full.pixels)):
@@ -422,12 +422,12 @@ def test_gpu_materials_match_cpu_wavefront() raises:
     var settings = RenderSettings(8, 4, 2, UInt64(119))
     var world = _material_sphere_world()
     var camera = _camera()
-    var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+    var cpu = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.PATH,
+        kind=.spheres,
+        integrator=.path,
         sphere_format=GPU_RT_BVH_WIDE4,
     ](settings, camera, world.scene_data())
 
@@ -438,10 +438,10 @@ def test_gpu_coated_diffuse_and_bump_match_cpu() raises:
     var settings = RenderSettings(8, 4, 4, UInt64(127))
     var world = _coated_sphere_world()
     var camera = _camera()
-    var cpu = render_wavefront[.MIS, 1, PARALLEL=False](settings, camera, world)
+    var cpu = render_wavefront[.mis, 1, PARALLEL=False](settings, camera, world)
     var gpu = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.MIS,
+        kind=.spheres,
+        integrator=.mis,
         sphere_format=GPU_RT_BVH_WIDE4,
     ](settings, camera, world.scene_data())
     # GPU transcendental rounding can send a layered random walk down a
@@ -449,12 +449,12 @@ def test_gpu_coated_diffuse_and_bump_match_cpu() raises:
     # than requiring bit-near identity for every stochastic path.
     assert_pixels_close(gpu.pixels, cpu.pixels, atol=5.0e-3)
 
-    var cpu_normals = render_wavefront[.NORMALS, 1, PARALLEL=False](
+    var cpu_normals = render_wavefront[.normals, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu_normals = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.NORMALS,
+        kind=.spheres,
+        integrator=.normals,
         sphere_format=GPU_RT_BVH_WIDE4,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu_normals.pixels, cpu_normals.pixels)
@@ -467,12 +467,12 @@ def test_gpu_triangle_path_matches_cpu_wavefront() raises:
     # has dedicated BVH coverage instead of another full transport kernel.
     for seed in [UInt64(211), UInt64(227)]:
         var settings = RenderSettings(5, 3, 2, seed)
-        var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+        var cpu = render_wavefront[.path, 1, PARALLEL=False](
             settings, camera, world
         )
         var gpu = render_gpu_configured[
-            kind=.TRIANGLES,
-            integrator=.PATH,
+            kind=.triangles,
+            integrator=.path,
         ](settings, camera, world.scene_data())
         assert_pixels_close(gpu.pixels, cpu.pixels)
 
@@ -482,7 +482,7 @@ def test_gpu_chunked_triangle_nee_matches_full_capacity() raises:
     var world = _triangle_world()
     var camera = _camera()
     with DeviceContext() as ctx:
-        var gpu_world = prepare_gpu_scene[kind=.TRIANGLES](
+        var gpu_world = prepare_gpu_scene[kind=.triangles](
             ctx, world.scene_data()
         )
         var full = GpuRtRenderTarget(
@@ -493,14 +493,14 @@ def test_gpu_chunked_triangle_nee_matches_full_capacity() raises:
             * settings.image_height
             * settings.samples_per_pixel,
         )
-        enqueue_render_gpu[.NEE](ctx, full, gpu_world, settings)
+        enqueue_render_gpu[.nee](ctx, full, gpu_world, settings)
         var full_pixels = download_gpu_pixels(ctx, full)
 
         # Two pixels per chunk exercises global path IDs and disjoint resolve.
         var chunked = GpuRtRenderTarget(
             ctx, settings, camera, 2 * settings.samples_per_pixel
         )
-        enqueue_render_gpu[.NEE](ctx, chunked, gpu_world, settings)
+        enqueue_render_gpu[.nee](ctx, chunked, gpu_world, settings)
         var chunked_pixels = download_gpu_pixels(ctx, chunked)
 
         assert_equal(chunked_pixels, full_pixels)
@@ -512,7 +512,7 @@ def test_gpu_host_boundaries_raise_validation_errors() raises:
     var data = _triangle_scene_data()
     with DeviceContext() as ctx:
         with assert_raises():
-            _ = prepare_gpu_scene[.SPHERES](ctx, data)
+            _ = prepare_gpu_scene[.spheres](ctx, data)
 
         var target = GpuRtRenderTarget(ctx, settings, camera)
         var incompatible = settings.copy()
@@ -525,13 +525,13 @@ def test_prepared_gpu_scene_is_stable_across_repeated_renders() raises:
     var settings = RenderSettings(3, 2, 1, UInt64(237))
     var data = _sphere_scene_data()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
         var target = GpuRtRenderTarget(ctx, settings, _camera())
 
-        enqueue_render_gpu[.NORMALS](ctx, target, scene, settings)
+        enqueue_render_gpu[.normals](ctx, target, scene, settings)
         var before = download_gpu_pixels(ctx, target)
 
-        enqueue_render_gpu[.NORMALS](ctx, target, scene, settings)
+        enqueue_render_gpu[.normals](ctx, target, scene, settings)
         var after = download_gpu_pixels(ctx, target)
         assert_equal(after, before)
 
@@ -551,21 +551,21 @@ def test_gpu_camera_update_is_ordered_before_render() raises:
     var data = _sphere_scene_data()
     var initial_camera = _camera()
     var updated_camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.4, 0.0, 0.0),
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.4, 0.0, 0.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         70.0,
     )
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
 
         var updated = GpuRtRenderTarget(ctx, settings, initial_camera)
         update_gpu_camera(ctx, updated, updated_camera)
-        enqueue_render_gpu[.NORMALS](ctx, updated, scene, settings)
+        enqueue_render_gpu[.normals](ctx, updated, scene, settings)
         var updated_pixels = download_gpu_pixels(ctx, updated)
 
         var reference = GpuRtRenderTarget(ctx, settings, updated_camera)
-        enqueue_render_gpu[.NORMALS](ctx, reference, scene, settings)
+        enqueue_render_gpu[.normals](ctx, reference, scene, settings)
         var reference_pixels = download_gpu_pixels(ctx, reference)
 
         assert_equal(updated_pixels, reference_pixels)
@@ -580,7 +580,7 @@ def _configured_normals_for_mask(
     comptime for kind_index in range(len(_GEOMETRY_KINDS)):
         comptime kind = _GEOMETRY_KINDS[kind_index]
         if bits == Int(kind):
-            return render_gpu_configured[kind=kind, integrator=.NORMALS](
+            return render_gpu_configured[kind=kind, integrator=.normals](
                 settings, camera, data
             )
     raise Error("test geometry mask is outside 1..7")
@@ -597,7 +597,7 @@ def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
         var world = _combined_instance_world(
             Bool(bits & 1), Bool(bits & 2), Bool(bits & 4)
         )
-        var actual = render_gpu[.NORMALS](settings, camera, world.scene_data())
+        var actual = render_gpu[.normals](settings, camera, world.scene_data())
         var expected = _configured_normals_for_mask(
             bits, settings, camera, world.scene_data()
         )
@@ -606,17 +606,17 @@ def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
             settings, camera, world.scene_data()
         )
         assert_true(Int(prepared.scene_kind()) == bits)
-        var retained = prepared.render[.NORMALS](settings, camera)
+        var retained = prepared.render[.normals](settings, camera)
         assert_equal(retained.pixels, expected.pixels)
-        var repeated = prepared.render[.NORMALS](settings, camera)
+        var repeated = prepared.render[.normals](settings, camera)
         assert_equal(repeated.pixels, expected.pixels)
-        var cpu = render_wavefront[.NORMALS, 1, PARALLEL=False](
+        var cpu = render_wavefront[.normals, 1, PARALLEL=False](
             settings, camera, world
         )
         assert_pixels_close(actual.pixels, cpu.pixels)
 
 
-def _visibility_ray(index: Int) -> Rayf32[.WORLD]:
+def _visibility_ray(index: Int) -> Rayf32[.world]:
     var column = (index % 12) // 3
     var x = Float32(-0.55)
     if column == 1:
@@ -628,7 +628,7 @@ def _visibility_ray(index: Int) -> Rayf32[.WORLD]:
     var limit = Float32(0.5) if index % 3 == 0 else (
         Float32(3.5) if index % 3 == 1 else Float32(100)
     )
-    return Rayf32[.WORLD](Point3W(x, 0, 2), Vec3W(0, 0, -1), 1e-4, limit)
+    return Rayf32[.world](Point3W(x, 0, 2), Vec3W(0, 0, -1), 1e-4, limit)
 
 
 def _geometry_visibility_kernel[
@@ -687,12 +687,12 @@ def test_gpu_mixed_path_matches_cpu_wavefront() raises:
     var settings = RenderSettings(6, 4, 2, UInt64(307))
     var world = _mixed_world()
     var camera = _camera()
-    var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+    var cpu = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.SPHERES_TRIANGLES,
-        integrator=.PATH,
+        kind=.spheres_triangles,
+        integrator=.path,
     ](settings, camera, world.scene_data())
 
     assert_pixels_close(gpu.pixels, cpu.pixels)
@@ -702,21 +702,21 @@ def test_gpu_textured_instance_matches_cpu_uvs_and_normals() raises:
     var settings = RenderSettings(5, 3, 2, UInt64(409))
     var world = _textured_instance_world()
     var camera = _camera()
-    var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+    var cpu = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.INSTANCES,
-        integrator=.PATH,
+        kind=.instances,
+        integrator=.path,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu.pixels, cpu.pixels)
 
-    var cpu_normals = render_wavefront[.NORMALS, 1, PARALLEL=False](
+    var cpu_normals = render_wavefront[.normals, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu_normals = render_gpu_configured[
-        kind=.INSTANCES,
-        integrator=.NORMALS,
+        kind=.instances,
+        integrator=.normals,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu_normals.pixels, cpu_normals.pixels)
 
@@ -727,10 +727,10 @@ def test_gpu_combined_instances_path_matches_cpu_wavefront() raises:
     var camera = _camera()
     # Check combined closest-hit transport on the default layout. Alternate
     # TLAS layouts and builders are covered directly by the BVH tests.
-    var cpu = render_wavefront[.PATH, 1, PARALLEL=False](
+    var cpu = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
-    var gpu = render_gpu_configured[kind=.ALL, integrator=.PATH](
+    var gpu = render_gpu_configured[kind=.all, integrator=.path](
         settings, camera, world.scene_data()
     )
     assert_pixels_close(gpu.pixels, cpu.pixels)
@@ -740,10 +740,10 @@ def test_gpu_ao_matches_cpu_for_unoccluded_hits_and_environment_misses() raises:
     var settings = RenderSettings(1, 1, 1, UInt64(509))
     var world = _triangle_world()
     var camera = _camera()
-    var cpu = render_wavefront[.AO, 1, PARALLEL=False](settings, camera, world)
+    var cpu = render_wavefront[.ao, 1, PARALLEL=False](settings, camera, world)
     var gpu = render_gpu_configured[
-        kind=.TRIANGLES,
-        integrator=.AO,
+        kind=.triangles,
+        integrator=.ao,
     ](settings, camera, world.scene_data())
     assert_vec_equal(gpu.pixels[0], cpu.pixels[0], atol=1.0e-5)
 
@@ -757,10 +757,10 @@ def test_gpu_ao_matches_cpu_for_unoccluded_hits_and_environment_misses() raises:
         var missed_world = (
             _image_environment_world() if image else _sphere_world()
         )
-        var expected = render_wavefront[.AO, 1, PARALLEL=False](
+        var expected = render_wavefront[.ao, 1, PARALLEL=False](
             settings, camera, missed_world
         )
-        var actual = render_gpu_configured[kind=.SPHERES, integrator=.AO](
+        var actual = render_gpu_configured[kind=.spheres, integrator=.ao](
             settings, camera, missed_world.scene_data()
         )
         assert_pixels_close(actual.pixels, expected.pixels)
@@ -776,24 +776,24 @@ def _test_gpu_direct_light_matches_cpu[integrator: Integrator]() raises:
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.TRIANGLES,
+        kind=.triangles,
         integrator=integrator,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu.pixels, cpu.pixels, atol=1.0e-4)
 
 
 def test_gpu_nee_matches_cpu_wavefront() raises:
-    _test_gpu_direct_light_matches_cpu[.NEE]()
+    _test_gpu_direct_light_matches_cpu[.nee]()
 
 
 def test_gpu_sphere_nee_matches_cpu_wavefront() raises:
     var settings = RenderSettings(5, 3, 2, UInt64(619))
     var world = _material_sphere_world()
     var camera = _camera()
-    var cpu = render_wavefront[.NEE, 1, PARALLEL=False](settings, camera, world)
+    var cpu = render_wavefront[.nee, 1, PARALLEL=False](settings, camera, world)
     var gpu = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.NEE,
+        kind=.spheres,
+        integrator=.nee,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu.pixels, cpu.pixels, atol=1.0e-4)
 
@@ -802,19 +802,19 @@ def test_gpu_image_environment_nee_and_mis_match_cpu() raises:
     var settings = RenderSettings(4, 3, 4, UInt64(620))
     var world = _image_environment_world()
     var camera = _camera()
-    var cpu_nee = render_wavefront[.NEE, 1, PARALLEL=False](
+    var cpu_nee = render_wavefront[.nee, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu_nee = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.NEE,
+        kind=.spheres,
+        integrator=.nee,
     ](settings, camera, world.scene_data())
-    var cpu_mis = render_wavefront[.MIS, 1, PARALLEL=False](
+    var cpu_mis = render_wavefront[.mis, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu_mis = render_gpu_configured[
-        kind=.SPHERES,
-        integrator=.MIS,
+        kind=.spheres,
+        integrator=.mis,
     ](settings, camera, world.scene_data())
     assert_pixels_close(gpu_nee.pixels, cpu_nee.pixels, atol=1.0e-4)
     assert_pixels_close(gpu_mis.pixels, cpu_mis.pixels, atol=1.0e-4)
@@ -828,8 +828,8 @@ def _test_gpu_mixed_lights_match_cpu[integrator: Integrator]() raises:
     var has_sphere_light = False
     var has_triangle_light = False
     for light in data.lights().records:
-        has_sphere_light |= light.primitive.kind() == PrimitiveKind.SPHERE
-        has_triangle_light |= light.primitive.kind() == PrimitiveKind.TRIANGLE
+        has_sphere_light |= light.primitive.kind() == PrimitiveKind.sphere
+        has_triangle_light |= light.primitive.kind() == PrimitiveKind.triangle
     assert_true(has_sphere_light)
     assert_true(has_triangle_light)
     var camera = _camera()
@@ -837,14 +837,14 @@ def _test_gpu_mixed_lights_match_cpu[integrator: Integrator]() raises:
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.SPHERES_TRIANGLES,
+        kind=.spheres_triangles,
         integrator=integrator,
     ](settings, camera, data)
     assert_pixels_close(gpu.pixels, cpu.pixels, atol=1.0e-4)
 
 
 def test_gpu_mixed_lights_mis_matches_cpu_wavefront() raises:
-    _test_gpu_mixed_lights_match_cpu[.MIS]()
+    _test_gpu_mixed_lights_match_cpu[.mis]()
 
 
 def _test_gpu_emissive_instance_matches_cpu[integrator: Integrator]() raises:
@@ -852,13 +852,13 @@ def _test_gpu_emissive_instance_matches_cpu[integrator: Integrator]() raises:
     var world = _emissive_instance_world()
     assert_equal(len(world.scene_data().lights().records), 2)
     for light in world.scene_data().lights().records:
-        assert_equal(light.primitive.kind(), PrimitiveKind.TRIANGLE_INSTANCE)
+        assert_equal(light.primitive.kind(), PrimitiveKind.triangle_instance)
     var camera = _emissive_instance_camera()
     var cpu = render_wavefront[integrator, 1, PARALLEL=False](
         settings, camera, world
     )
     var gpu = render_gpu_configured[
-        kind=.TRIANGLES_INSTANCES,
+        kind=.triangles_instances,
         integrator=integrator,
     ](settings, camera, world.scene_data())
     var energy = Float32(0.0)
@@ -869,11 +869,11 @@ def _test_gpu_emissive_instance_matches_cpu[integrator: Integrator]() raises:
 
 
 def test_gpu_emissive_instance_mis_matches_cpu_wavefront() raises:
-    _test_gpu_emissive_instance_matches_cpu[.MIS]()
+    _test_gpu_emissive_instance_matches_cpu[.mis]()
 
 
 def test_gpu_mis_matches_cpu_wavefront() raises:
-    _test_gpu_direct_light_matches_cpu[.MIS]()
+    _test_gpu_direct_light_matches_cpu[.mis]()
 
 
 def test_gpu_direct_light_zero_depth_stays_black() raises:
@@ -881,12 +881,12 @@ def test_gpu_direct_light_zero_depth_stays_black() raises:
     var scene = _triangle_scene_data()
     var camera = _camera()
     var nee = render_gpu_configured[
-        kind=.TRIANGLES,
-        integrator=.NEE,
+        kind=.triangles,
+        integrator=.nee,
     ](settings, camera, scene)
     var mis = render_gpu_configured[
-        kind=.TRIANGLES,
-        integrator=.MIS,
+        kind=.triangles,
+        integrator=.mis,
     ](settings, camera, scene)
     for pixel in nee.pixels:
         assert_equal(pixel.x, 0.0)
@@ -908,7 +908,7 @@ def _assert_nonzero_result(result: RenderResult) raises:
 
 
 def test_gpu_viewer_renders_all_procedural_stress_scenes() raises:
-    var settings = RenderSettings(8, 5, 1, UInt64(2026), 6, .OWEN_SOBOL)
+    var settings = RenderSettings(8, 5, 1, UInt64(2026), 6, .owen_sobol)
 
     var many_lights = make_many_lights_scene()
     var many_camera = Camera.from_vfov(
@@ -919,8 +919,8 @@ def test_gpu_viewer_renders_all_procedural_stress_scenes() raises:
         18.0,
     )
     var many = render_gpu_configured[
-        kind=.SPHERES_TRIANGLES,
-        integrator=.MIS,
+        kind=.spheres_triangles,
+        integrator=.mis,
     ](settings, many_camera, many_lights)
 
     var indirect_hall = make_indirect_hall_scene()
@@ -932,8 +932,8 @@ def test_gpu_viewer_renders_all_procedural_stress_scenes() raises:
         22.0,
     )
     var indirect = render_gpu_configured[
-        kind=.SPHERES_TRIANGLES,
-        integrator=.MIS,
+        kind=.spheres_triangles,
+        integrator=.mis,
     ](settings, indirect_camera, indirect_hall)
 
     var specular = make_specular_transport_scene()
@@ -945,8 +945,8 @@ def test_gpu_viewer_renders_all_procedural_stress_scenes() raises:
         20.0,
     )
     var difficult = render_gpu_configured[
-        kind=.SPHERES_TRIANGLES,
-        integrator=.MIS,
+        kind=.spheres_triangles,
+        integrator=.mis,
     ](settings, specular_camera, specular)
 
     _assert_nonzero_result(many)

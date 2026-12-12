@@ -73,38 +73,38 @@ struct TriangleTextureChart[frame: Frame](TrivialRegisterPassable):
         )
 
     def world(
-        self, inverse: Affine3f32[.WORLD, .LOCAL]
-    ) -> TriangleTextureChart[.WORLD]:
-        comptime assert Self.frame == .LOCAL
+        self, inverse: Affine3f32[.world, .local]
+    ) -> TriangleTextureChart[.world]:
+        comptime assert Self.frame == .local
         var forward_result = inverse.inverse()
         ref forward = forward_result.inv
-        return TriangleTextureChart[.WORLD](
-            forward.point(rebind[Point3[.float32, .LOCAL]](self.anchor)),
+        return TriangleTextureChart[.world](
+            forward.point(rebind[Point3[.float32, .local]](self.anchor)),
             _world_gradient(
-                rebind[Vec3[.float32, .LOCAL]](self.normal), inverse
+                rebind[Vec3[.float32, .local]](self.normal), inverse
             ),
-            forward.vector(rebind[Vec3[.float32, .LOCAL]](self.dpdu)),
-            forward.vector(rebind[Vec3[.float32, .LOCAL]](self.dpdv)),
+            forward.vector(rebind[Vec3[.float32, .local]](self.dpdu)),
+            forward.vector(rebind[Vec3[.float32, .local]](self.dpdv)),
             _world_gradient(
-                rebind[Vec3[.float32, .LOCAL]](self.u_gradient), inverse
-            ),
-            _world_gradient(
-                rebind[Vec3[.float32, .LOCAL]](self.v_gradient), inverse
+                rebind[Vec3[.float32, .local]](self.u_gradient), inverse
             ),
             _world_gradient(
-                rebind[Vec3[.float32, .LOCAL]](self.b1_gradient), inverse
+                rebind[Vec3[.float32, .local]](self.v_gradient), inverse
             ),
             _world_gradient(
-                rebind[Vec3[.float32, .LOCAL]](self.b2_gradient), inverse
+                rebind[Vec3[.float32, .local]](self.b1_gradient), inverse
+            ),
+            _world_gradient(
+                rebind[Vec3[.float32, .local]](self.b2_gradient), inverse
             ),
         )
 
 
 def _world_gradient(
-    value: Vec3[.float32, .LOCAL], inverse: Affine3f32[.WORLD, .LOCAL]
-) -> Vec3[.float32, .WORLD]:
+    value: Vec3[.float32, .local], inverse: Affine3f32[.world, .local]
+) -> Vec3[.float32, .world]:
     # Gradients use the inverse transpose without normalization.
-    return Vec3[.float32, .WORLD](
+    return Vec3[.float32, .world](
         inverse.m00 * value.x + inverse.m10 * value.y + inverse.m20 * value.z,
         inverse.m01 * value.x + inverse.m11 * value.y + inverse.m21 * value.z,
         inverse.m02 * value.x + inverse.m12 * value.y + inverse.m22 * value.z,

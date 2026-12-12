@@ -13,13 +13,13 @@ comptime HPLOC_STATUS_INVALID_RESULT = 2
 
 def _hploc_load_bounds(
     node_bounds: ImmSpan[Float32, _], node_idx: UInt32
-) -> AABB[.WORLD]:
-    return AABB[.WORLD].load6(node_bounds, Int(node_idx) * AABB.STRIDE)
+) -> AABB[.world]:
+    return AABB[.world].load6(node_bounds, Int(node_idx) * AABB.STRIDE)
 
 
 def _hploc_store_bounds(
     node_bounds: MutSpan[Float32, _],
     node_idx: UInt32,
-    bounds: AABB[.WORLD],
+    bounds: AABB[.world],
 ):
     bounds.store6(node_bounds, Int(node_idx) * AABB.STRIDE)

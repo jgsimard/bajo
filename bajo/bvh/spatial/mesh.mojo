@@ -72,7 +72,7 @@ def _validate_mesh_vectors[
 
 
 struct SpatialMesh[
-    frame: Frame = .WORLD,
+    frame: Frame = .world,
     storage_width: SIMDLength = 8,
     target: CompilationTarget = CompilationTarget(),
 ]:

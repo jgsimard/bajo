@@ -55,7 +55,7 @@ struct GpuRtScene[
 
     var _sphere_bvh: Optional[
         GpuSphereBvh[
-            .WORLD,
+            .world,
             Self.sphere_format.node_width,
             Self.sphere_format.leaf_width,
         ]
@@ -64,7 +64,7 @@ struct GpuRtScene[
     var _signed_radii: Optional[DeviceBuffer[.float32]]
     var _triangle_blas: Optional[
         GpuBlasSet[
-            .TRIANGLE,
+            .triangle,
             Self.triangle_format.layout,
             Self.triangle_format.node_width,
             Self.triangle_format.leaf_width,
@@ -74,7 +74,7 @@ struct GpuRtScene[
     var _triangle_charts: Optional[DeviceBuffer[.float32]]
     var _instance_blases: Optional[
         GpuBlasSet[
-            .TRIANGLE,
+            .triangle,
             Self.blas_format.layout,
             Self.blas_format.node_width,
             Self.blas_format.leaf_width,
@@ -82,7 +82,7 @@ struct GpuRtScene[
     ]
     var _tlas: Optional[
         GpuTlas[
-            .TRIANGLE,
+            .triangle,
             Self.tlas_format.node_width,
             Self.blas_format.node_width,
             Self.tlas_format.leaf_width,
@@ -104,8 +104,8 @@ struct GpuRtScene[
     var environment_scale_x: Float32
     var environment_scale_y: Float32
     var environment_scale_z: Float32
-    var environment_world_to_light: Affine3f32[.WORLD, .LOCAL]
-    var environment_light_to_world: Affine3f32[.LOCAL, .WORLD]
+    var environment_world_to_light: Affine3f32[.world, .local]
+    var environment_light_to_world: Affine3f32[.local, .world]
 
     def preferred_path_capacity(self) -> Int:
         """Recommend a queue budget from measured geometry and shading costs.
@@ -272,9 +272,9 @@ def prepare_gpu_scene[
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
     blas_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
-    triangle_build_method: GpuBvhBuildMethod = .HPLOC,
-    tlas_build_method: GpuBvhBuildMethod = .HPLOC,
-    blas_build_method: GpuBvhBuildMethod = .HPLOC,
+    triangle_build_method: GpuBvhBuildMethod = .hploc,
+    tlas_build_method: GpuBvhBuildMethod = .hploc,
+    blas_build_method: GpuBvhBuildMethod = .hploc,
 ](
     mut ctx: DeviceContext,
     data: SceneData,
@@ -286,8 +286,8 @@ def prepare_gpu_scene[
     Tighten mixed-axis transformed instance bounds using built BLAS root
     children before building the TLAS.
     """
-    comptime assert sphere_format.layout == .WIDE
-    comptime assert tlas_format.layout == .WIDE
+    comptime assert sphere_format.layout == .wide
+    comptime assert tlas_format.layout == .wide
     if not (
         (len(data.spheres()) > 0) == kind.has_spheres()
         and (len(data.triangle_vertices()) > 0) == kind.has_triangles()
@@ -296,19 +296,19 @@ def prepare_gpu_scene[
         raise Error("GPU RT scene kind does not match the scene geometry")
 
     var sphere_bvh = Optional[
-        GpuSphereBvh[.WORLD, sphere_format.node_width, sphere_format.leaf_width]
+        GpuSphereBvh[.world, sphere_format.node_width, sphere_format.leaf_width]
     ]()
     var sphere_surfaces = Optional[DeviceBuffer[.uint32]]()
     var signed_radii = Optional[DeviceBuffer[.float32]]()
     comptime if kind.has_spheres():
-        var build_spheres = List[Sphere[.WORLD]](capacity=len(data.spheres()))
+        var build_spheres = List[Sphere[.world]](capacity=len(data.spheres()))
         var host_signed_radii = List[Float32](capacity=len(data.spheres()))
         for sphere in data.spheres():
             build_spheres.append(sphere.for_acceleration())
             host_signed_radii.append(sphere.radius)
         sphere_bvh = Optional(
             build_gpu_sphere_bvh[
-                .WORLD, sphere_format.node_width, sphere_format.leaf_width
+                .world, sphere_format.node_width, sphere_format.leaf_width
             ](ctx, build_spheres)
         )
         sphere_surfaces = Optional(
@@ -318,7 +318,7 @@ def prepare_gpu_scene[
 
     var triangle_blas = Optional[
         GpuBlasSet[
-            .TRIANGLE,
+            .triangle,
             triangle_format.layout,
             triangle_format.node_width,
             triangle_format.leaf_width,
@@ -333,7 +333,7 @@ def prepare_gpu_scene[
                 triangle_format.leaf_width,
                 triangle_build_method,
                 triangle_format.layout,
-                .WORLD,
+                .world,
             ](ctx, data.triangle_vertices())
         )
         triangle_surfaces = Optional(
@@ -343,14 +343,14 @@ def prepare_gpu_scene[
         if len(data.surfaces().image_textures):
             ref vertices = data.triangle_vertices()
             for vertex in range(0, len(vertices), 3):
-                TriangleTextureChart[.WORLD].triangle(
+                TriangleTextureChart[.world].triangle(
                     vertices[vertex], vertices[vertex + 1], vertices[vertex + 2]
                 ).append(charts)
         triangle_charts = _upload_nonempty(ctx, charts)
 
     var instance_blases = Optional[
         GpuBlasSet[
-            .TRIANGLE,
+            .triangle,
             blas_format.layout,
             blas_format.node_width,
             blas_format.leaf_width,
@@ -358,7 +358,7 @@ def prepare_gpu_scene[
     ]()
     var tlas = Optional[
         GpuTlas[
-            .TRIANGLE,
+            .triangle,
             tlas_format.node_width,
             blas_format.node_width,
             tlas_format.leaf_width,
@@ -383,7 +383,7 @@ def prepare_gpu_scene[
             ](ctx, data.triangle_meshes())
         )
         comptime build_tlas = build_gpu_tlas[
-            .TRIANGLE,
+            .triangle,
             tlas_format.node_width,
             blas_format.node_width,
             tlas_format.leaf_width,
@@ -420,12 +420,12 @@ def prepare_gpu_scene[
                 texcoord_offsets.append(UInt32(len(texcoords)))
                 texcoords.extend(Span(mesh_texcoords))
             chart_offsets.append(
-                UInt32(len(charts) // TriangleTextureChart[.LOCAL].stride)
+                UInt32(len(charts) // TriangleTextureChart[.local].stride)
             )
             if len(data.surfaces().image_textures):
                 ref vertices = data.triangle_meshes()[mesh_idx]
                 for vertex in range(0, len(vertices), 3):
-                    var chart = TriangleTextureChart[.LOCAL].triangle(
+                    var chart = TriangleTextureChart[.local].triangle(
                         vertices[vertex],
                         vertices[vertex + 1],
                         vertices[vertex + 2],
@@ -437,7 +437,7 @@ def prepare_gpu_scene[
                                 Coord(len(vertices) // 3, Idx[3], Idx[2])
                             ),
                         )
-                        chart = TriangleTextureChart[.LOCAL].with_uv(
+                        chart = TriangleTextureChart[.local].with_uv(
                             vertices[vertex],
                             vertices[vertex + 1],
                             vertices[vertex + 2],

@@ -108,16 +108,16 @@ def surface_color(surfaces: SurfaceStore, surface: SurfaceId[1]) -> Color:
     var emissive = False
     var index = Int(selected.index())
     match selected.kind():
-        case .LAMBERTIAN:
+        case .lambertian:
             albedo = surfaces.lambertians[index].albedo
-        case .METAL:
+        case .metal:
             albedo = surfaces.metals[index].albedo
-        case .COATED_DIFFUSE:
+        case .coated_diffuse:
             albedo = surfaces.coated_diffuses[index].albedo
-        case .EMISSIVE:
+        case .emissive:
             albedo = surfaces.emissives[index].radiance
             emissive = True
-        case .DIELECTRIC | .MIX:
+        case .dielectric | .mix:
             pass
     return Color(
         color_to_byte(albedo.x),

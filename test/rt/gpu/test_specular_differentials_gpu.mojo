@@ -45,20 +45,20 @@ def _geometry_kernel[
     var storage = TexturePathView(fields, 32, 900)
     var x = Float32(0.2) + Float32(index) / 10000
     var y = Float32(-0.1)
-    comptime if kind == .SPHERES:
+    comptime if kind == .spheres:
         if index == 0:
             x = 0
             y = 0
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](x, y, 3),
-        Vec3f32[.WORLD](0, 0, -1),
+    var ray = Rayf32[.world](
+        Point3f32[.world](x, y, 3),
+        Vec3f32[.world](0, 0, -1),
     )
-    var zero = Vec3f32[.WORLD](0)
+    var zero = Vec3f32[.world](0)
     storage.store_ray(
         id,
         RayDifferentials[1](
-            Vec3f32[.WORLD](0.1, 0, 0),
-            Vec3f32[.WORLD](0, 0.1, 0),
+            Vec3f32[.world](0.1, 0, 0),
+            Vec3f32[.world](0, 0.1, 0),
             zero,
             zero,
             True,
@@ -66,10 +66,10 @@ def _geometry_kernel[
         SIMD[.bool, 1](True),
     )
     var sampling = SamplingConfig(
-        0, .INDEPENDENT, 1, 0, 1, 32, textures=storage
+        0, .independent, 1, 0, 1, 32, textures=storage
     )
     comptime Formats = _gpu_rt_kernel_formats[kind]
-    var hit, _ = gpu_trace_surface[.PATH, kind, Formats](
+    var hit, _ = gpu_trace_surface[.path, kind, Formats](
         scene, ray, sampling, id, 0, 32
     )
     var sample = BsdfSample[1](
@@ -125,18 +125,18 @@ def _compare_geometry[
             for index in range(32):
                 var x = Float32(0.2) + Float32(index) / 10000
                 var y = Float32(-0.1)
-                comptime if kind == .SPHERES:
+                comptime if kind == .spheres:
                     if index == 0:
                         x = 0
                         y = 0
-                var ray = Rayf32[.WORLD](
-                    Point3f32[.WORLD](x, y, 3),
-                    Vec3f32[.WORLD](0, 0, -1),
+                var ray = Rayf32[.world](
+                    Point3f32[.world](x, y, 3),
+                    Vec3f32[.world](0, 0, -1),
                 )
-                var zero = Vec3f32[.WORLD](0)
+                var zero = Vec3f32[.world](0)
                 var differential = RayDifferentials[1](
-                    Vec3f32[.WORLD](0.1, 0, 0),
-                    Vec3f32[.WORLD](0, 0.1, 0),
+                    Vec3f32[.world](0.1, 0, 0),
+                    Vec3f32[.world](0, 0.1, 0),
                     zero,
                     zero,
                     True,
@@ -230,10 +230,10 @@ def test_device_optics_with_curved_mapped_and_mirrored_vertex_normals() raises:
     comptime for transmitted in [False, True]:
         for mapped in [False, True]:
             for mirrored in [False, True]:
-                _compare_geometry[.INSTANCES, transmitted](
+                _compare_geometry[.instances, transmitted](
                     attributed_specular_mesh(mirrored, mapped)
                 )
-            _compare_geometry[.SPHERES, transmitted](
+            _compare_geometry[.spheres, transmitted](
                 specular_scene(True, curved=True, normal_map=mapped)
             )
 
@@ -241,7 +241,7 @@ def test_device_optics_with_curved_mapped_and_mirrored_vertex_normals() raises:
 def test_device_mirror_matches_reflected_camera_rgb_and_spectral() raises:
     from bajo.rt.cpu import render_wavefront
 
-    for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+    for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
         var settings = RenderSettings(
             9, 7, 2, 71, max_depth=1, color_mode=mode, sample_sequence_length=16
         )
@@ -249,16 +249,16 @@ def test_device_mirror_matches_reflected_camera_rgb_and_spectral() raises:
             specular_scene(False, reference=True, noise=True)
         )
         var expected = render_wavefront[
-            .PATH, 4, 11, False, world_bvh_width=4, instance_bvh_width=4
+            .path, 4, 11, False, world_bvh_width=4, instance_bvh_width=4
         ](settings, reflected_camera(), reference)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[.TRIANGLES](
+            var scene = prepare_gpu_scene[.triangles](
                 ctx, specular_scene(False, noise=True)
             )
-            if mode == .SPECTRAL:
+            if mode == .spectral:
                 scene.enable_spectral(ctx)
             var target = GpuRtRenderTarget(ctx, settings, specular_camera(), 11)
-            enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+            enqueue_render_gpu[.path](ctx, target, scene, settings)
             var actual = download_gpu_pixels(ctx, target)
             for i in range(len(actual)):
                 for channel in range(3):
@@ -280,8 +280,8 @@ def test_device_mirror_matches_reflected_camera_rgb_and_spectral() raises:
 
 
 def _check_glass_render[kind: GpuRtSceneKind]() raises:
-    var curved = kind == .SPHERES
-    for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+    var curved = kind == .spheres
+    for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
         var settings = RenderSettings(7, 5, 4, 23, max_depth=4, color_mode=mode)
         var reference = List[Float32]()
         for checker in [False, True]:
@@ -289,12 +289,12 @@ def _check_glass_render[kind: GpuRtSceneKind]() raises:
                 var scene = prepare_gpu_scene[kind](
                     ctx, specular_scene(True, checker=checker, curved=curved)
                 )
-                if mode == .SPECTRAL:
+                if mode == .spectral:
                     scene.enable_spectral(ctx)
                 var target = GpuRtRenderTarget(
                     ctx, settings, specular_camera(), 13
                 )
-                enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+                enqueue_render_gpu[.path](ctx, target, scene, settings)
                 var pixels = download_gpu_pixels(ctx, target)
                 for i in range(len(pixels)):
                     for channel in range(3):
@@ -310,5 +310,5 @@ def _check_glass_render[kind: GpuRtSceneKind]() raises:
 
 
 def test_device_glass_plane_and_sphere_filter_transmitted_environment() raises:
-    _check_glass_render[.TRIANGLES]()
-    _check_glass_render[.SPHERES]()
+    _check_glass_render[.triangles]()
+    _check_glass_render[.spheres]()

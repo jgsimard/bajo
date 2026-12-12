@@ -134,15 +134,15 @@ def test_shade_tile_append_preserves_hits_and_path_metadata() raises:
     for index in range(19):
         var packet = _packet[8](index * 8)
         var hit = SurfaceHit(
-            Vec3f32[.WORLD](1.0, 2.0, 3.0),
-            SurfaceId(.METAL, UInt32(index)),
+            Vec3f32[.world](1.0, 2.0, 3.0),
+            SurfaceId(.metal, UInt32(index)),
             Float32(index) + 0.5,
             index % 2 == 0,
             True,
         )
         hit.uv_u = 0.25
         hit.uv_v = 0.75
-        hit.geometric_normal = Vec3f32[.WORLD](4.0, 5.0, 6.0)
+        hit.geometric_normal = Vec3f32[.world](4.0, 5.0, 6.0)
         hit.medium_boundary = UInt32(index + 1)
         queue.append(packet, index % 8, hit)
     assert_equal(len(queue), 19)
@@ -185,7 +185,7 @@ def _shade_masked_cases[length: SIMDLength]() raises:
             hits.uv_u[lane] = value + 8.0
             hits.uv_v[lane] = value + 9.0
             hits.surface.value[lane] = SurfaceId.pack_raw(
-                .METAL, UInt32(lane + iteration)
+                .metal, UInt32(lane + iteration)
             )
             hits.medium_boundary[lane] = UInt32(0xF0000000) | UInt32(
                 lane + iteration
@@ -238,9 +238,9 @@ def _values[length: SIMDLength](base: Int) -> PathContinuation[length]:
         delta[lane] = (base + lane) % 3 == 0
     return PathContinuation[length](
         ids,
-        Point3[.float32, .WORLD, length](ox, ox + 1.0, ox + 2.0),
-        Vec3[.float32, .WORLD, length](ox + 3.0, ox + 4.0, ox + 5.0),
-        Vec3[.float32, .WORLD, length](ox + 6.0, ox + 7.0, ox + 8.0),
+        Point3[.float32, .world, length](ox, ox + 1.0, ox + 2.0),
+        Vec3[.float32, .world, length](ox + 3.0, ox + 4.0, ox + 5.0),
+        Vec3[.float32, .world, length](ox + 6.0, ox + 7.0, ox + 8.0),
         ox + 9.0,
         delta,
         medium,
@@ -348,8 +348,8 @@ def test_shared_roulette_matches_scalar_streams() raises:
         RenderSettings(4, 4, 4, UInt64(2026), 8)
     )
     var input = _values[16](0)
-    var incident = Vec3[.float32, .WORLD, 16](0.0, 0.0, -1.0)
-    var weight = Vec3[.float32, .WORLD, 16](0.1, 0.2, 0.3)
+    var incident = Vec3[.float32, .world, 16](0.0, 0.0, -1.0)
+    var weight = Vec3[.float32, .world, 16](0.1, 0.2, 0.3)
     var sampled = BsdfSample[16](
         incident,
         weight,
@@ -365,7 +365,7 @@ def test_shared_roulette_matches_scalar_streams() raises:
             input.origin,
             incident,
             Float32(2.0),
-            Vec3[.float32, .WORLD, 16](1.0),
+            Vec3[.float32, .world, 16](1.0),
             input.medium_ids,
             sampled,
             active,
@@ -394,7 +394,7 @@ def test_shared_roulette_matches_scalar_streams() raises:
 
 
 def test_medium_transition_is_width_generic() raises:
-    var direction = Vec3[.float32, .WORLD, 4](
+    var direction = Vec3[.float32, .world, 4](
         0.0, 0.0, SIMD[.float32, 4](-1.0, -1.0, 1.0, -1.0)
     )
     var result = continuation_medium(
@@ -407,6 +407,6 @@ def test_medium_transition_is_width_generic() raises:
         ),
         SIMD[.bool, 4](True, False, True, True),
         direction,
-        Vec3[.float32, .WORLD, 4](0.0, 0.0, 1.0),
+        Vec3[.float32, .world, 4](0.0, 0.0, 1.0),
     )
     assert_equal(result, SIMD[.uint32, 4](2, 3, 7, 7))

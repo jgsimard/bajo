@@ -69,7 +69,7 @@ def gpu_emitter(
             Color(radiances.ptr_at_offset((begin, 0))),
             records[begin, 1] != 0,
         )
-    if SurfaceId.kind_from_raw(surface) == .EMISSIVE:
+    if SurfaceId.kind_from_raw(surface) == .emissive:
         var index = Int(SurfaceId.index_from_raw(surface))
         var emissives = TileTensor(
             ptr=scene.emissives, layout=row_major(index + 1, 3)

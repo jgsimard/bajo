@@ -86,7 +86,7 @@ def _emitter_source(scene: GpuRtSceneView, primitive: UInt32) -> UInt32:
 
 def _environment(
     scene: GpuRtSceneView,
-    direction: Vec3f32[.WORLD],
+    direction: Vec3f32[.world],
     wavelengths: SampledWavelengths[1],
     context: TextureRayContext[1] = {},
 ) -> SampledSpectrum[1]:
@@ -94,10 +94,10 @@ def _environment(
     var result = SampledSpectrum[1]()
     for index in range(scene.environments.count):
         var environment = _gpu_environment_component(scene, index)
-        if environment.kind == .BLACK:
+        if environment.kind == .black:
             continue
         var rgb = environment.scale
-        if environment.spectrum == NO_SPECTRUM and environment.kind != .IMAGE:
+        if environment.spectrum == NO_SPECTRUM and environment.kind != .image:
             rgb = _gpu_environment_component_radiance(
                 scene,
                 scene.texture_descs,
@@ -107,7 +107,7 @@ def _environment(
                 context,
             )
         var texel = Color(1)
-        if environment.kind == .IMAGE:
+        if environment.kind == .image:
             var uv, footprint = environment_texture_coordinates(
                 environment.world_to_light, direction, context
             )
@@ -159,7 +159,7 @@ def _shade[
     state: GpuSpectralStateView,
     sampling: SamplingConfig,
     path: DeviceWavePath,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     hit: SurfaceHit[1],
     beta: SampledSpectrum[1],
     mut wavelengths: SampledWavelengths[1],
@@ -383,9 +383,9 @@ def spectral_bounce_kernel[
         )
         var index = Int(path.path_id - state.sample_base)
         var wavelengths = state.wavelengths(index)
-        var ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](path.ox, path.oy, path.oz),
-            Vec3f32[.WORLD](path.dx, path.dy, path.dz),
+        var ray = Rayf32[.world](
+            Point3f32[.world](path.ox, path.oy, path.oz),
+            Vec3f32[.world](path.dx, path.dy, path.dz),
             path.t_min,
             path.t_max,
         )
@@ -461,10 +461,10 @@ def spectral_bounce_kernel[
                 state.accumulate(index, beta * emission * weight)
             if bounce < max_depth:
                 comptime for kind in ParameterList.Of[
-                    MaterialKind.LAMBERTIAN,
-                    MaterialKind.METAL,
-                    MaterialKind.DIELECTRIC,
-                    MaterialKind.COATED_DIFFUSE,
+                    MaterialKind.lambertian,
+                    MaterialKind.metal,
+                    MaterialKind.dielectric,
+                    MaterialKind.coated_diffuse,
                 ]():
                     if hit.surface.kind() == kind:
                         _shade[

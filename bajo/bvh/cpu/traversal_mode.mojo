@@ -7,9 +7,9 @@ from bajo.core.utils import enum_label
 enum CpuTraversalMode:
     """Select the packet-dispatch mode, independent of packet sizes."""
 
-    case FIXED_PACKET
-    case AUTO_COHERENT
-    case ADAPTIVE
+    case fixed_packet
+    case auto_coherent
+    case adaptive
 
     def name(self) -> String:
         return enum_label(self)

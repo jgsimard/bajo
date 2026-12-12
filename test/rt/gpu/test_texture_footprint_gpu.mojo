@@ -22,26 +22,26 @@ def _footprint_kernel[
         return
     var state = TexturePathView(storage, 32, 500)
     var id = UInt32(500 + index)
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0.1, 0.2, -1)
+    var ray = Rayf32[.world](
+        Point3f32[.world](0), Vec3f32[.world](0.1, 0.2, -1)
     )
-    var zero = Vec3f32[.WORLD](0)
+    var zero = Vec3f32[.world](0)
     var dx = Float32(index + 1) * 0.001
     var differential = RayDifferentials[1](
         zero,
         zero,
-        Vec3f32[.WORLD](dx, 0, 0),
-        Vec3f32[.WORLD](0, -0.01, 0),
+        Vec3f32[.world](dx, 0, 0),
+        Vec3f32[.world](0, -0.01, 0),
         True,
     )
     state.store_ray(id, differential, True)
-    var normal = Vec3f32[.WORLD](0, 0, 1)
+    var normal = Vec3f32[.world](0, 0, 1)
     var surface = state.context(id, True).surface(
         ray,
         Float32(3),
         normal,
-        Vec3f32[.WORLD](2, 0, 0),
-        Vec3f32[.WORLD](0.4, 3, 0),
+        Vec3f32[.world](2, 0, 0),
+        Vec3f32[.world](0.4, 3, 0),
     )
     state.store_surface(id, surface, normal, True)
     var fp = state.footprint(id, True)
@@ -102,17 +102,17 @@ def test_gpu_minified_checker_render_matches_cpu_across_filters_and_chunks() rai
     ]:
         var world = CpuScene[4, 4](make_texture_plane(True, filter))
         var cpu = render_wavefront[
-            .PATH, 4, 7, False, world_bvh_width=4, instance_bvh_width=4
+            .path, 4, 7, False, world_bvh_width=4, instance_bvh_width=4
         ](settings, texture_camera(), world)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
             for capacity in [7, 48]:
                 var target = GpuRtRenderTarget(
                     ctx, settings, texture_camera(), capacity
                 )
-                enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+                enqueue_render_gpu[.path](ctx, target, scene, settings)
                 assert_true(Bool(target.texture_state))
                 var gpu = download_gpu_pixels(ctx, target)
                 for index in range(len(gpu)):
@@ -146,12 +146,12 @@ def test_gpu_filtered_receiver_nee_and_mis_match_cpu() raises:
     var settings = RenderSettings(8, 6, 4, 29, max_depth=1)
     from bajo.rt.material_types import Integrator
 
-    comptime for integrator in [Integrator.NEE, Integrator.MIS]:
+    comptime for integrator in [Integrator.nee, Integrator.mis]:
         var cpu = render_wavefront[
             integrator, 4, 9, False, world_bvh_width=4, instance_bvh_width=4
         ](settings, texture_camera(), world)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
             var target = GpuRtRenderTarget(ctx, settings, texture_camera(), 17)
@@ -182,18 +182,18 @@ def test_gpu_spectral_checker_render_matches_filtered_gray_reference() raises:
     )
 
     var settings = RenderSettings(
-        5, 3, 4, 27, max_depth=1, color_mode=.SPECTRAL
+        5, 3, 4, 27, max_depth=1, color_mode=.spectral
     )
     var reference = List[Float32]()
     for checker in [False, True]:
         var world = CpuScene[4, 4](make_texture_plane(checker))
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
             scene.enable_spectral(ctx)
             var target = GpuRtRenderTarget(ctx, settings, texture_camera(), 9)
-            enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+            enqueue_render_gpu[.path](ctx, target, scene, settings)
             var pixels = download_gpu_pixels(ctx, target)
             for index in range(len(pixels)):
                 for channel in range(3):
@@ -226,16 +226,16 @@ def _check_filtered_geometry[kind: GpuRtSceneKind]() raises:
     from bajo.rt.cpu.rgb import render_wavefront
 
     var shape = (
-        PrimitiveKind.SPHERE if kind
-        == .SPHERES else PrimitiveKind.TRIANGLE if kind
-        == .TRIANGLES else PrimitiveKind.TRIANGLE_INSTANCE
+        PrimitiveKind.sphere if kind
+        == .spheres else PrimitiveKind.triangle if kind
+        == .triangles else PrimitiveKind.triangle_instance
     )
     for material in [
-        MaterialKind.LAMBERTIAN,
-        MaterialKind.METAL,
-        MaterialKind.COATED_DIFFUSE,
+        MaterialKind.lambertian,
+        MaterialKind.metal,
+        MaterialKind.coated_diffuse,
     ]:
-        for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+        for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
             var settings = RenderSettings(
                 5, 3, 4, 71, max_depth=2, color_mode=mode
             )
@@ -246,12 +246,12 @@ def _check_filtered_geometry[kind: GpuRtSceneKind]() raises:
                 )
                 with DeviceContext() as ctx:
                     var scene = prepare_gpu_scene[kind](ctx, world.scene_data())
-                    if mode == .SPECTRAL:
+                    if mode == .spectral:
                         scene.enable_spectral(ctx)
                     var target = GpuRtRenderTarget(
                         ctx, settings, texture_camera(), 11
                     )
-                    enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+                    enqueue_render_gpu[.path](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     for index in range(len(gpu)):
                         for channel in range(3):
@@ -264,9 +264,9 @@ def _check_filtered_geometry[kind: GpuRtSceneKind]() raises:
                                     atol=2e-4,
                                     rtol=2e-4,
                                 )
-                    if mode == .RGB:
+                    if mode == .rgb:
                         var cpu = render_wavefront[
-                            .PATH,
+                            .path,
                             4,
                             11,
                             False,
@@ -284,9 +284,9 @@ def _check_filtered_geometry[kind: GpuRtSceneKind]() raises:
 
 
 def test_filtered_sphere_flat_triangle_and_instance_material_renders() raises:
-    _check_filtered_geometry[.SPHERES]()
-    _check_filtered_geometry[.TRIANGLES]()
-    _check_filtered_geometry[.INSTANCES]()
+    _check_filtered_geometry[.spheres]()
+    _check_filtered_geometry[.triangles]()
+    _check_filtered_geometry[.instances]()
 
 
 def test_environment_primary_footprints_match_cpu_and_gray_spectral_reference() raises:
@@ -304,19 +304,19 @@ def test_environment_primary_footprints_match_cpu_and_gray_spectral_reference() 
     )
     from bajo.rt.cpu.rgb import render_wavefront
 
-    for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+    for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
         var settings = RenderSettings(5, 3, 4, 51, max_depth=0, color_mode=mode)
         var reference = List[Float32]()
         for checker in [False, True]:
             var world = CpuScene[4, 4](make_texture_environment(checker))
             with DeviceContext() as ctx:
-                var scene = prepare_gpu_scene[.SPHERES](ctx, world.scene_data())
-                if mode == .SPECTRAL:
+                var scene = prepare_gpu_scene[.spheres](ctx, world.scene_data())
+                if mode == .spectral:
                     scene.enable_spectral(ctx)
                 var target = GpuRtRenderTarget(
                     ctx, settings, texture_camera(), 11
                 )
-                enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+                enqueue_render_gpu[.mis](ctx, target, scene, settings)
                 var gpu = download_gpu_pixels(ctx, target)
                 for index in range(len(gpu)):
                     for channel in range(3):
@@ -329,13 +329,13 @@ def test_environment_primary_footprints_match_cpu_and_gray_spectral_reference() 
                                 atol=2e-4,
                                 rtol=2e-4,
                             )
-                        if mode == .RGB:
+                        if mode == .rgb:
                             assert_almost_equal(
                                 gpu[index][channel], Float32(0.5), atol=2e-4
                             )
-                if mode == .RGB:
+                if mode == .rgb:
                     var cpu = render_wavefront[
-                        .MIS,
+                        .mis,
                         4,
                         11,
                         False,

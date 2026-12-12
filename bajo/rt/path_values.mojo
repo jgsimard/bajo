@@ -50,9 +50,9 @@ struct PathContinuation[length: SIMDLength](
 
     comptime WIDTH = Self.length
     var path_ids: SIMD[.uint32, Self.length]
-    var origin: Point3[.float32, .WORLD, Self.length]
-    var direction: Vec3[.float32, .WORLD, Self.length]
-    var throughput: Vec3[.float32, .WORLD, Self.length]
+    var origin: Point3[.float32, .world, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
+    var throughput: Vec3[.float32, .world, Self.length]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
     var medium_ids: SIMD[.uint32, Self.length]

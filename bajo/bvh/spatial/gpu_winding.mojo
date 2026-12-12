@@ -168,7 +168,7 @@ def component_bounds_finish_tiles_kernel[
             output_bounds[component, axis + 3] = hi
 
 
-struct GpuWindingCache[frame: Frame = .WORLD]:
+struct GpuWindingCache[frame: Frame = .world]:
     var tree: GpuSpatialBoundsBvh[Self.frame]
     var parents: DeviceBuffer[.uint32]
     var offsets: DeviceBuffer[.uint32]

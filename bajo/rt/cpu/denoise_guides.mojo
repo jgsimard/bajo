@@ -75,18 +75,18 @@ def make_cpu_denoise_guides[
         var kinds = surface.value >> SURFACE_INDEX_BITS
         var colored = (
             active
-            & kinds.ne(MaterialKind.DIELECTRIC.value())
-            & kinds.ne(MaterialKind.EMISSIVE.value())
+            & kinds.ne(MaterialKind.dielectric.value())
+            & kinds.ne(MaterialKind.emissive.value())
         )
         var albedo = Vec3.select(
             colored,
             materials.sample_albedo(
                 surface, hit.uv_u, hit.uv_v, colored, hit.footprint
             ),
-            Vec3[.float32, .WORLD, packet_width](1),
+            Vec3[.float32, .world, packet_width](1),
         )
         var diffuse = kinds.eq(
-            MaterialKind.LAMBERTIAN.value()
+            MaterialKind.lambertian.value()
         ) & ~hit.emission.max_component().gt(0)
         for lane in range(Int(packet_width)):
             if active[lane]:

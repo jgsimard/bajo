@@ -36,11 +36,11 @@ from test.rt.delta_light_fixtures import delta_scene, delta_camera
 def test_delta_rgb_and_spectral_renders_match_cpu_for_nee_and_mis() raises:
     for kind in [LightKind.point, LightKind.spot, LightKind.distant]:
         var world = CpuScene[4, 4](delta_scene(kind))
-        for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+        for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
             var settings = RenderSettings(
                 5, 3, 4, 29, max_depth=1, color_mode=mode
             )
-            comptime for integrator in [Integrator.NEE, Integrator.MIS]:
+            comptime for integrator in [Integrator.nee, Integrator.mis]:
                 var cpu = render_wavefront[
                     integrator,
                     4,
@@ -50,10 +50,10 @@ def test_delta_rgb_and_spectral_renders_match_cpu_for_nee_and_mis() raises:
                     instance_bvh_width=4,
                 ](settings, delta_camera(), world)
                 with DeviceContext() as ctx:
-                    var scene = prepare_gpu_scene[.TRIANGLES](
+                    var scene = prepare_gpu_scene[.triangles](
                         ctx, world.scene_data()
                     )
-                    if mode == .SPECTRAL:
+                    if mode == .spectral:
                         scene.enable_spectral(ctx)
                     var target = GpuRtRenderTarget(
                         ctx, settings, delta_camera(), 17
@@ -68,7 +68,7 @@ def test_delta_rgb_and_spectral_renders_match_cpu_for_nee_and_mis() raises:
                                 atol=2e-4,
                                 rtol=2e-4,
                             )
-                        if mode == .RGB:
+                        if mode == .rgb:
                             assert_almost_equal(
                                 pixels[i].x, Float32(0.8), atol=2e-5
                             )
@@ -78,35 +78,35 @@ def _mixed_data(authored_only: Bool) raises -> SceneData:
     from bajo.rt.spectrum_sources import SpectrumSource
 
     var spot = DeltaLight.spot(
-        Point3f32[.WORLD](-1, 0, 2), Vec3f32[.WORLD](1, 0, -2), Color(3, 2, 4)
+        Point3f32[.world](-1, 0, 2), Vec3f32[.world](1, 0, -2), Color(3, 2, 4)
     )
     var distant = DeltaLight.distant(
-        Vec3f32[.WORLD](0, 0, 1), Color(0.4, 0.5, 0.6)
+        Vec3f32[.world](0, 0, 1), Color(0.4, 0.5, 0.6)
     )
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.8, 0.6, 0.4))
     builder.add_triangle(
-        Point3f32[.WORLD](-20, -20, 0),
-        Point3f32[.WORLD](20, -20, 0),
-        Point3f32[.WORLD](0, 20, 0),
+        Point3f32[.world](-20, -20, 0),
+        Point3f32[.world](20, -20, 0),
+        Point3f32[.world](0, 20, 0),
         matte,
     )
     if authored_only:
         builder.surfaces.spectrum_sources.append(SpectrumSource.constant(1))
         builder.delta_lights.append(
-            DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(0), 0)
+            DeltaLight.point(Point3f32[.world](0, 0, 2), Color(0), 0)
         )
         builder.environment = Environment.black()
     else:
         var emitter = builder.add_emissive(Color(2))
         builder.add_triangle(
-            Point3f32[.WORLD](1, -0.5, 2),
-            Point3f32[.WORLD](1.5, 0.5, 2),
-            Point3f32[.WORLD](2, -0.5, 2),
+            Point3f32[.world](1, -0.5, 2),
+            Point3f32[.world](1.5, 0.5, 2),
+            Point3f32[.world](2, -0.5, 2),
             emitter,
         )
         builder.delta_lights.append(
-            DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(4, 2, 1))
+            DeltaLight.point(Point3f32[.world](0, 0, 2), Color(4, 2, 1))
         )
         builder.delta_lights.append(spot^)
         builder.delta_lights.append(distant^)
@@ -118,17 +118,17 @@ def test_spectral_delta_sources_and_mixed_area_environment_sampling() raises:
     for authored in [False, True]:
         var world = CpuScene[4, 4](_mixed_data(authored))
         var settings = RenderSettings(
-            5, 3, 16, 73, max_depth=1, color_mode=.SPECTRAL
+            5, 3, 16, 73, max_depth=1, color_mode=.spectral
         )
         var cpu = render_wavefront[
-            .MIS, 4, 37, False, world_bvh_width=4, instance_bvh_width=4
+            .mis, 4, 37, False, world_bvh_width=4, instance_bvh_width=4
         ](settings, delta_camera(), world)
         var energy = Float32(0)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[.TRIANGLES](ctx, world.scene_data())
+            var scene = prepare_gpu_scene[.triangles](ctx, world.scene_data())
             scene.enable_spectral(ctx)
             var target = GpuRtRenderTarget(ctx, settings, delta_camera(), 37)
-            enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+            enqueue_render_gpu[.mis](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             for i in range(len(gpu)):
                 for channel in range(3):
@@ -145,7 +145,7 @@ def test_spectral_delta_sources_and_mixed_area_environment_sampling() raises:
 def _shadow_kernel[
     _device: Bool = True
 ](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUntrackedOrigin]):
-    var ray = Rayf32[.WORLD](Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, -1))
+    var ray = Rayf32[.world](Point3f32[.world](0), Vec3f32[.world](0, 0, -1))
     var path = DeviceWavePath(
         0, 0, 0, 0, 0.001, 0, 0, -1, 1e30, 1, 1, 1, 0, True
     )
@@ -153,38 +153,38 @@ def _shadow_kernel[
         path,
         ray,
         0,
-        Vec3f32[.WORLD](0, 0, 1),
-        SurfaceId[1](.LAMBERTIAN, 0).value[0],
+        Vec3f32[.world](0, 0, 1),
+        SurfaceId[1](.lambertian, 0).value[0],
         scene,
-        SamplingConfig(0, .INDEPENDENT, 1, 0, 1, 1),
+        SamplingConfig(0, .independent, 1, 0, 1, 1),
         0,
     )
-    comptime Formats = _gpu_rt_kernel_formats[.SPHERES]
+    comptime Formats = _gpu_rt_kernel_formats[.spheres]
     var shadow = spawn_surface_ray(ray.o, sample.direction, sample.shadow_t_max)
     output[unsafe_offset=0] = UInt32(
         sample.valid[0] and sample.is_delta[0] and not sample.is_environment[0]
     )
     output[unsafe_offset=1] = UInt32(
-        _trace_scene_any[.SPHERES, Formats](scene, shadow)
+        _trace_scene_any[.spheres, Formats](scene, shadow)
     )
 
 
 def test_device_point_and_distant_shadow_ranges() raises:
     for distant in [False, True]:
         var light = DeltaLight.distant(
-            Vec3f32[.WORLD](0, 0, 1), Color(1)
-        ) if distant else DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(1))
+            Vec3f32[.world](0, 0, 1), Color(1)
+        ) if distant else DeltaLight.point(Point3f32[.world](0, 0, 2), Color(1))
         for behind in [False, True]:
             var builder = SceneBuilder()
             var black = builder.add_lambertian(Color(0))
             builder.add_sphere(
-                Point3f32[.WORLD](0, 0, Float32(4 if behind else 1)), 0.1, black
+                Point3f32[.world](0, 0, Float32(4 if behind else 1)), 0.1, black
             )
             builder.delta_lights.append(light.copy())
             builder.environment = Environment.black()
             var data = builder^.finish()
             with DeviceContext() as ctx:
-                var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+                var scene = prepare_gpu_scene[.spheres](ctx, data)
                 var output = ctx.enqueue_create_buffer[.uint32](2)
                 ctx.enqueue_function[_shadow_kernel[True]](
                     scene.view(), output, grid_dim=1, block_dim=1
@@ -199,18 +199,18 @@ def test_spectral_point_energy_matches_independent_environment_reference() raise
 
     var world = CpuScene[4, 4](unit_spectral_scene(False))
     var settings = RenderSettings(
-        5, 3, 8, 73, max_depth=1, color_mode=.SPECTRAL
+        5, 3, 8, 73, max_depth=1, color_mode=.spectral
     )
     var reference = render_wavefront[
-        .PATH, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
+        .path, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
     ](settings, delta_camera(), world)
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.TRIANGLES](
+        var scene = prepare_gpu_scene[.triangles](
             ctx, unit_spectral_scene(True)
         )
         scene.enable_spectral(ctx)
         var target = GpuRtRenderTarget(ctx, settings, delta_camera(), 17)
-        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+        enqueue_render_gpu[.mis](ctx, target, scene, settings)
         var pixels = download_gpu_pixels(ctx, target)
         for index in range(len(pixels)):
             for channel in range(3):
@@ -233,8 +233,8 @@ def _spot_probe[
 ):
     from bajo.core import normalize
 
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](x, y, z), Vec3f32[.WORLD](0, 0, -1)
+    var ray = Rayf32[.world](
+        Point3f32[.world](x, y, z), Vec3f32[.world](0, 0, -1)
     )
     var path = DeviceWavePath(
         0, x, y, z, 0.001, 0, 0, -1, 1e30, 1, 1, 1, 0, True
@@ -243,10 +243,10 @@ def _spot_probe[
         path,
         ray,
         0,
-        -normalize(Vec3f32[.WORLD](x, y, z)),
-        SurfaceId[1](.LAMBERTIAN, 0).value[0],
+        -normalize(Vec3f32[.world](x, y, z)),
+        SurfaceId[1](.lambertian, 0).value[0],
         scene,
-        SamplingConfig(0, .INDEPENDENT, 1, 0, 1, 1),
+        SamplingConfig(0, .independent, 1, 0, 1, 1),
         0,
     )
     output[unsafe_offset=0] = Float32(sample.valid[0] and sample.is_delta[0])
@@ -261,23 +261,23 @@ def test_device_spot_falloff_preserves_nonuniform_scale_and_shear() raises:
     var inner = cos(Float32(20) * (pi / 180))
     var cosine = 0.25 * inner + 0.75 * outer
     var radius = sqrt(1 - cosine * cosine)
-    var direction = Vec3f32[.WORLD](radius * 0.6, radius * 0.8, cosine)
+    var direction = Vec3f32[.world](radius * 0.6, radius * 0.8, cosine)
     var spot = DeltaLight.spot(
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), Color(1), 30, 10
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), Color(1), 30, 10
     )
-    var transform = Affine3f32[.WORLD, .WORLD].identity()
+    var transform = Affine3f32[.world, .world].identity()
     transform.m00 = 2
     transform.m01 = 0.3
     var light = spot.transformed(transform)
     var position = transform.vector(direction) * 2
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, matte)
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, matte)
     builder.delta_lights.append(light^)
     builder.environment = Environment.black()
     var data = builder^.finish()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
         var output = ctx.enqueue_create_buffer[.float32](2)
         ctx.enqueue_function[_spot_probe[True]](
             scene.view(),

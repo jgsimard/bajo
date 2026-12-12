@@ -8,7 +8,7 @@ from bajo.bvh.constants import EMPTY_LANE, f32_max
 
 
 def check_forest(
-    tree: SpatialBoundsBvh[.WORLD], boxes: ImmSpan[AABB[.WORLD], _]
+    tree: SpatialBoundsBvh[.world], boxes: ImmSpan[AABB[.world], _]
 ) raises:
     var total_nodes = len(tree.nodes) // 2
     assert_equal(len(tree.bounds), total_nodes * 6)

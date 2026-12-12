@@ -23,8 +23,8 @@ struct _GpuEnvironmentComponent(Copyable):
     var weight: Float32
     var alias_first: Int
     var alias_count: Int
-    var world_to_light: Affine3f32[.WORLD, .LOCAL]
-    var light_to_world: Affine3f32[.LOCAL, .WORLD]
+    var world_to_light: Affine3f32[.world, .local]
+    var light_to_world: Affine3f32[.local, .world]
 
 
 def _environment_transform[
@@ -80,10 +80,10 @@ def _gpu_environment_component(
         fields[unsafe_offset=GpuEnvironmentLayout.weight],
         Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_first]),
         Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_count]),
-        _environment_transform[.WORLD, .LOCAL](
+        _environment_transform[.world, .local](
             fields.unsafe_offset(GpuEnvironmentLayout.world_to_light)
         ),
-        _environment_transform[.LOCAL, .WORLD](
+        _environment_transform[.local, .world](
             fields.unsafe_offset(GpuEnvironmentLayout.light_to_world)
         ),
     )
@@ -91,7 +91,7 @@ def _gpu_environment_component(
 
 def _gpu_environment_texel(
     scene: GpuRtSceneView,
-    direction: Vec3f32[.WORLD],
+    direction: Vec3f32[.world],
     index: Int = 0,
 ) -> Color:
     var environment = _gpu_environment_component(scene, index)
@@ -107,12 +107,12 @@ def _gpu_environment_texel(
 
 def _gpu_environment_pdf[
     spectral: Bool = False
-](scene: GpuRtSceneView, direction: Vec3f32[.WORLD]) -> Float32:
+](scene: GpuRtSceneView, direction: Vec3f32[.world]) -> Float32:
     var result = Float32(0)
     for index in range(scene.environments.count):
         var environment = _gpu_environment_component(scene, index)
         var texel = Color(1)
-        if environment.kind == .IMAGE:
+        if environment.kind == .image:
             texel = _gpu_environment_texel(scene, direction, index)
         comptime if spectral:
             result += scene.spectral.value().lighting.environment_pdf(
@@ -121,7 +121,7 @@ def _gpu_environment_pdf[
         else:
             if environment.weight <= 0 or scene.total_light_weight <= 0:
                 continue
-            if environment.kind == .IMAGE:
+            if environment.kind == .image:
                 result += (
                     0.5
                     * (
@@ -141,18 +141,18 @@ def _gpu_environment_component_radiance(
     scene: GpuRtSceneView,
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
-    direction: Vec3f32[.WORLD],
+    direction: Vec3f32[.world],
     environment: _GpuEnvironmentComponent,
     context: TextureRayContext[1] = {},
 ) -> Color:
     match environment.kind:
-        case .BLACK:
+        case .black:
             return Color(0)
-        case .PROCEDURAL:
+        case .procedural:
             return sky_color(direction)
-        case .UNIFORM:
+        case .uniform:
             return environment.scale
-        case .IMAGE:
+        case .image:
             pass
     var uv, footprint = environment_texture_coordinates(
         environment.world_to_light, direction, context
@@ -166,7 +166,7 @@ def _gpu_environment_radiance(
     scene: GpuRtSceneView,
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
-    direction: Vec3f32[.WORLD],
+    direction: Vec3f32[.world],
     context: TextureRayContext[1] = {},
 ) -> Color:
     var result = Color(0)

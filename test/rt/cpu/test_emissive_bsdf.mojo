@@ -42,12 +42,12 @@ def test_emissive_diffuse_retains_bsdf_and_reflects_the_environment() raises:
             assert_equal(len(parsed.data.emission().records), 1)
             assert_equal(
                 parsed.data.triangle_instance_surfaces()[0].kind(),
-                MaterialKind.LAMBERTIAN,
+                MaterialKind.lambertian,
             )
             var settings = parsed.settings.copy()
             var camera = parsed.camera
             var world = CpuScene[16, 16](parsed^.take_data())
-            var image = render_wavefront[.PATH, 4](settings, camera, world)
+            var image = render_wavefront[.path, 4](settings, camera, world)
             var expected = Color(0.1, 0.1, 0.075)
             if two_sided or not back:
                 expected += Color(0.1, 0.2, 0.3)
@@ -80,7 +80,7 @@ Shape "sphere"
     assert_equal(
         data.sphere_surfaces()[0].value, data.sphere_surfaces()[2].value
     )
-    ref emitter = data.emission().records[PrimitiveId(.SPHERE, 1).value]
+    ref emitter = data.emission().records[PrimitiveId(.sphere, 1).value]
     assert_equal(emitter.two_sided, True)
     assert_almost_equal(emitter.radiance.y, 3.0)
     assert_equal(len(data.lights().records), 1)
@@ -101,7 +101,7 @@ def test_two_sided_direct_light_and_hit_pdfs_agree_from_the_back() raises:
         var parsed = parse_pbrt(source)
         var world = CpuScene[4, 4](parsed^.take_data())
         var point = ShadingPoint[1](
-            Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+            Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
         )
         var rng = Rng[1](17, UInt64(0))
         var sample = _sample_direct_light_candidate(world, point, rng)
@@ -111,13 +111,13 @@ def test_two_sided_direct_light_and_hit_pdfs_agree_from_the_back() raises:
             var pdf = _emissive_hit_light_pdf(
                 sample.direction,
                 distance,
-                Vec3f32[.WORLD](0, 0, 1),
+                Vec3f32[.world](0, 0, 1),
                 Color(4.0),
                 world.scene_data().total_light_weight(),
                 True,
             )
             assert_almost_equal(sample.light_pdf, pdf, atol=1e-6)
-            var ray = Rayf32[.WORLD](point.p, sample.direction)
+            var ray = Rayf32[.world](point.p, sample.direction)
             var hit = world.trace_surface(ray)
             assert_equal(hit.emission_two_sided[0], True)
             assert_almost_equal(
@@ -129,8 +129,8 @@ def test_invalid_geometry_emission_is_rejected() raises:
     for invalid in [0, 1, 2, 3]:
         var builder = SceneBuilder()
         var matte = builder.add_lambertian(Color(0.5))
-        builder.add_sphere(Point3f32[.WORLD](0), 1.0, matte)
-        var key = PrimitiveId(.SPHERE, UInt32(10 if invalid == 0 else 0)).value
+        builder.add_sphere(Point3f32[.world](0), 1.0, matte)
+        var key = PrimitiveId(.sphere, UInt32(10 if invalid == 0 else 0)).value
         if invalid == 3:
             key = UInt32(3) << 28
         var radiance = (
@@ -179,11 +179,11 @@ AttributeEnd
                 parsed.data.emission().records[key].spectrum,
             )
         var world = CpuScene[4, 4](parsed^.take_data())
-        var rays = Ray[.float32, .WORLD, 4](
-            Point3[.float32, .WORLD, 4](
+        var rays = Ray[.float32, .world, 4](
+            Point3[.float32, .world, 4](
                 SIMD[.float32, 4](-3, 0, 3, 9999), 0.1, 2
             ),
-            Vec3[.float32, .WORLD, 4](0, 0, -1),
+            Vec3[.float32, .world, 4](0, 0, -1),
         )
         var hits = world.trace_surface(
             rays, SIMD[.bool, 4](True, True, True, False)
@@ -211,9 +211,9 @@ def test_depth_limits_preserve_terminal_emission_without_scattering() raises:
             settings.max_depth = depth
             var expected = depth_scene_expected(depth, diffuse, miss)
             comptime for integrator in [
-                Integrator.PATH,
-                Integrator.NEE,
-                Integrator.MIS,
+                Integrator.path,
+                Integrator.nee,
+                Integrator.mis,
             ]:
                 comptime for width in [1, 4]:
                     var result = render_wavefront[integrator, width](
@@ -229,9 +229,9 @@ def test_depth_limits_preserve_terminal_emission_without_scattering() raises:
 def _check_packet_emission[
     width: SIMDLength
 ](world: CpuScene[16, 16], back: Bool) raises:
-    var rays = Ray[.float32, .WORLD, width](
-        Point3[.float32, .WORLD, width](0),
-        Vec3[.float32, .WORLD, width](0, 0, Float32(1 if back else -1)),
+    var rays = Ray[.float32, .world, width](
+        Point3[.float32, .world, width](0),
+        Vec3[.float32, .world, width](0, 0, Float32(1 if back else -1)),
     )
     var active = SIMD[.bool, width](fill=True)
     for lane in range(width):
@@ -248,7 +248,7 @@ def _check_packet_emission[
         if active[lane]:
             assert_equal(hits.front_face[lane], not back)
             var emitter = data.emitter(
-                PrimitiveId(.SPHERE, UInt32(lane % 4)).value,
+                PrimitiveId(.sphere, UInt32(lane % 4)).value,
                 SurfaceId.from_raw(hits.surface.value[lane]),
             )
             two_sided = emitter.two_sided
@@ -282,11 +282,11 @@ def test_packet_emission_matches_scalar_for_faces_masks_and_overrides() raises:
             elif index == 3:
                 surface = metal.copy()
             builder.add_sphere(
-                Point3f32[.WORLD](Float32(index) * 3, 0, 0), 0.5, surface
+                Point3f32[.world](Float32(index) * 3, 0, 0), 0.5, surface
             )
         if overrides:
             builder.emission.records[
-                PrimitiveId(.SPHERE, UInt32(0)).value
+                PrimitiveId(.sphere, UInt32(0)).value
             ] = AreaEmitter(Color(2, 3, 4), True)
         var world = CpuScene[16, 16](builder^.finish())
         for back in [False, True]:

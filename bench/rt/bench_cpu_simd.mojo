@@ -86,14 +86,14 @@ def main() raises:
             var checksum = Float64(0)
             for block in range(len(ids)):
                 var surface = SurfaceId[16](
-                    SurfaceId.pack_raw(.LAMBERTIAN, 0) | ids[block]
+                    SurfaceId.pack_raw(.lambertian, 0) | ids[block]
                 )
                 var n = textures.shading_normal(
                     surface,
-                    Vec3[.float32, .WORLD, 16](0, 0, 1),
+                    Vec3[.float32, .world, 16](0, 0, 1),
                     coordinates[block],
                     coordinates[block],
-                    dpdu=Vec3[.float32, .WORLD, 16](1, 0, 0),
+                    dpdu=Vec3[.float32, .world, 16](1, 0, 0),
                 )
                 keep(n.x)
                 checksum += Float64(n.z.reduce_add())
@@ -110,7 +110,7 @@ def main() raises:
                     SIMD[.uint32, 16](0),
                     coordinates[block] * 0.4,
                     SIMD[.float32, 16](0.3),
-                    Vec3[.float32, .WORLD, 16](0, 0, 1),
+                    Vec3[.float32, .world, 16](0, 0, 1),
                 )
                 keep(result[0].x)
                 checksum += Float64(

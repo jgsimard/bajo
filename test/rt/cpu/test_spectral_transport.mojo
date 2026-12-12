@@ -251,7 +251,7 @@ def test_spectral_scattering_between_legacy_wavelengths_is_rejected() raises:
 
 
 def test_reused_workspace_refreshes_bindings_for_replaced_scene() raises:
-    var workspace = CpuWavefrontWorkspace[4, .MIS]()
+    var workspace = CpuWavefrontWorkspace[4, .mis]()
     for iteration in range(2):
         var light = String("360 .8 830 .2") if iteration == 0 else String(
             "360 .2 830 .9"
@@ -264,24 +264,24 @@ def test_reused_workspace_refreshes_bindings_for_replaced_scene() raises:
             + '] Translate 100 0 0 Shape "sphere"'
         )
         var settings = scene.settings.copy()
-        settings.color_mode = .SPECTRAL
+        settings.color_mode = .spectral
         settings.max_depth = 0
         var camera = scene.camera
         var world = CpuScene[16, 16](scene^.take_data())
         var reused = render_wavefront_configured[
-            .AUTO_COHERENT,
-            .MIS,
+            .auto_coherent,
+            .mis,
             4,
             1024,
             False,
-            .TASK_PARTITIONS,
+            .task_partitions,
             16,
             16,
             16,
             8,
             4,
         ](settings, camera, world, workspace)
-        var fresh = render_wavefront[.MIS, 4, PARALLEL=False](
+        var fresh = render_wavefront[.mis, 4, PARALLEL=False](
             settings, camera, world
         )
         for channel in range(3):
@@ -290,17 +290,17 @@ def test_reused_workspace_refreshes_bindings_for_replaced_scene() raises:
             )
         var invalid = SceneBuilder()
         var material = invalid.add_lambertian(Color(1))
-        invalid.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, material)
+        invalid.add_sphere(Point3f32[.world](100, 0, 0), 1, material)
         invalid.surfaces.spectrum_sources.append(SpectrumSource.product(99, 99))
         var invalid_world = CpuScene[16, 16](invalid^.finish())
         with assert_raises(contains="earlier sources"):
             _ = render_wavefront_configured[
-                .AUTO_COHERENT,
-                .MIS,
+                .auto_coherent,
+                .mis,
                 4,
                 1024,
                 False,
-                .TASK_PARTITIONS,
+                .task_partitions,
                 16,
                 16,
                 16,
@@ -308,12 +308,12 @@ def test_reused_workspace_refreshes_bindings_for_replaced_scene() raises:
                 4,
             ](settings, camera, invalid_world, workspace)
         var recovered = render_wavefront_configured[
-            .AUTO_COHERENT,
-            .MIS,
+            .auto_coherent,
+            .mis,
             4,
             1024,
             False,
-            .TASK_PARTITIONS,
+            .task_partitions,
             16,
             16,
             16,
@@ -338,12 +338,12 @@ def test_spectral_cpu_width_chunk_batch_and_mode_invariance() raises:
     var camera = scene.camera
     var settings = scene.settings.copy()
     settings.max_depth = 3
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     var world = CpuScene[16, 16](scene^.take_data())
-    var scalar = render_wavefront[.MIS, 1, CHUNK_PATHS=32, PARALLEL=False](
+    var scalar = render_wavefront[.mis, 1, CHUNK_PATHS=32, PARALLEL=False](
         settings, camera, world
     )
-    var wide = render_wavefront[.MIS, 4, CHUNK_PATHS=96, PARALLEL=False](
+    var wide = render_wavefront[.mis, 4, CHUNK_PATHS=96, PARALLEL=False](
         settings, camera, world
     )
     for pixel in range(len(scalar.pixels)):
@@ -358,8 +358,8 @@ def test_spectral_cpu_width_chunk_batch_and_mode_invariance() raises:
     first.samples_per_pixel = 16
     var second = first.copy()
     second.sample_offset = 16
-    var a = render_wavefront[.MIS, 4, PARALLEL=False](first, camera, world)
-    var b = render_wavefront[.MIS, 4, PARALLEL=False](second, camera, world)
+    var a = render_wavefront[.mis, 4, PARALLEL=False](first, camera, world)
+    var b = render_wavefront[.mis, 4, PARALLEL=False](second, camera, world)
     for pixel in range(len(wide.pixels)):
         for channel in range(3):
             assert_almost_equal(
@@ -367,8 +367,8 @@ def test_spectral_cpu_width_chunk_batch_and_mode_invariance() raises:
                 (a.pixels[pixel][channel] + b.pixels[pixel][channel]) * 0.5,
                 atol=1e-5,
             )
-    settings.color_mode = .RGB
-    var rgb = render_wavefront[.MIS, 4, PARALLEL=False](settings, camera, world)
+    settings.color_mode = .rgb
+    var rgb = render_wavefront[.mis, 4, PARALLEL=False](settings, camera, world)
     assert_true(rgb.pixels[0].is_finite()[0])
 
 
@@ -381,11 +381,11 @@ def test_narrow_spectral_emission_has_visible_sampling_support() raises:
     )
     assert_true(scene.data.total_light_weight() > 0)
     var settings = scene.settings.copy()
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     settings.max_depth = 0
     var camera = scene.camera
     var world = CpuScene[16, 16](scene^.take_data())
-    var image = render_wavefront[.MIS, 4, PARALLEL=False](
+    var image = render_wavefront[.mis, 4, PARALLEL=False](
         settings, camera, world
     )
     var blue = Float32(0)
@@ -398,7 +398,7 @@ def test_narrow_spectral_emission_has_visible_sampling_support() raises:
 def test_programmatic_environment_preserves_spectral_texture_product() raises:
     var builder = SceneBuilder()
     var material = builder.add_lambertian(Color(1))
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, material)
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, material)
     var texture = builder.surfaces.add_image_texture(
         ImageTexture(1, 1, [Float32(0), Float32(1), Float32(0)])
     )
@@ -406,23 +406,23 @@ def test_programmatic_environment_preserves_spectral_texture_product() raises:
         Environment.image(
             texture,
             Color(1, 0, 0),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.world, .local].identity(),
+            Affine3f32[.local, .world].identity(),
         )
     )
     var settings = RenderSettings(2, 2, 256, 0)
     settings.max_depth = 0
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     var camera = Camera(
-        Point3f32[.WORLD](0),
-        Point3f32[.WORLD](0, 0, 1),
-        Vec3[.float32, .WORLD](0, 1, 0),
+        Point3f32[.world](0),
+        Point3f32[.world](0, 0, 1),
+        Vec3[.float32, .world](0, 1, 0),
         1,
     )
     var world = CpuScene[16, 16](builder^.finish())
-    var workspace = CpuWavefrontWorkspace[4, .MIS]()
+    var workspace = CpuWavefrontWorkspace[4, .mis]()
     var image = render_wavefront_configured[
-        .AUTO_COHERENT, .MIS, 4, 1024, False, .TASK_PARTITIONS, 16, 16, 16, 8, 4
+        .auto_coherent, .mis, 4, 1024, False, .task_partitions, 16, 16, 16, 8, 4
     ](settings, camera, world, workspace)
     var energy = Float32(0)
     for pixel in image.pixels:
@@ -463,13 +463,13 @@ def test_dispersive_absorbing_sphere_matches_independent_analytic_series() raise
     )
     var camera = scene.camera
     var settings = scene.settings.copy()
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     settings.max_depth = 4
     var world = CpuScene[16, 16](scene^.take_data())
     var total = Color(0)
     for seed in range(8):
         settings.rng_seed = UInt64(seed)
-        var image = render_wavefront[.MIS, 4, PARALLEL=False](
+        var image = render_wavefront[.mis, 4, PARALLEL=False](
             settings, camera, world
         )
         total += image.pixels[0] / 8
@@ -513,10 +513,10 @@ def test_spectral_nee_and_mis_keep_distinct_weights_across_packet_widths() raise
     var camera = scene.camera
     var settings = scene.settings.copy()
     settings.max_depth = 3
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     var world = CpuScene[16, 16](scene^.take_data())
-    var nee = _spectral_estimator_total[.NEE](settings, camera, world)
-    var mis = _spectral_estimator_total[.MIS](settings, camera, world)
+    var nee = _spectral_estimator_total[.nee](settings, camera, world)
+    var mis = _spectral_estimator_total[.mis](settings, camera, world)
     var difference = Float32(0)
     for channel in range(3):
         difference += abs(nee[channel] - mis[channel])
@@ -532,7 +532,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
     from bajo.rt.render_types import SamplingConfig
     from bajo.rt.wavefront_contract import wavefront_rng_roulette_stage
 
-    var sampling = SamplingConfig(2026, .INDEPENDENT, 1, 0, 1, 32)
+    var sampling = SamplingConfig(2026, .independent, 1, 0, 1, 32)
     var ids = SIMD[.uint32, width](0)
     var active = SIMD[.bool, width](fill=True)
     for lane in range(Int(width)):
@@ -543,12 +543,12 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
     )
     # Terminated secondary channels must not influence roulette importance.
     var beta = SampledSpectrum[width](0.2, 1000, 2000, 3000)
-    var normal = Vec3[.float32, .WORLD, width](0, 0, 1)
+    var normal = Vec3[.float32, .world, width](0, 0, 1)
     var yes = SIMD[.bool, width](fill=True)
     var sample = SpectralBsdfSample[width](
         -normal, SampledSpectrum[width](1), 1, yes, yes
     )
-    var early = finish_spectral_continuation[.DIELECTRIC, width](
+    var early = finish_spectral_continuation[.dielectric, width](
         sampling,
         ids,
         4,
@@ -562,7 +562,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
         -normal,
         active,
     )
-    var late = finish_spectral_continuation[.DIELECTRIC, width](
+    var late = finish_spectral_continuation[.dielectric, width](
         sampling,
         ids,
         5,
@@ -580,7 +580,7 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
         sampling, ids, wavefront_rng_roulette_stage(4)
     )
     var draw = roulette.f32()
-    var returned = finish_spectral_continuation[.DIELECTRIC, width](
+    var returned = finish_spectral_continuation[.dielectric, width](
         sampling,
         ids,
         4,
@@ -685,7 +685,7 @@ def test_spectral_eta_bindings_preserve_source_precedence_and_dispersion() raise
                 SIMD[.float32, width](0.37)
             )
             var original_pdf = wavelengths.pdf
-            var material = load_spectral_material[.DIELECTRIC, width](
+            var material = load_spectral_material[.dielectric, width](
                 surfaces,
                 resources.view(),
                 indices,

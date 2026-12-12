@@ -8,9 +8,9 @@ from bajo.core.geometry import sample_triangle_surface
 
 
 def test_triangle_surface_sampling_retains_endpoints_and_degenerate_masks() raises:
-    var p0 = Point3[.float32, .LOCAL, 4](0)
-    var p1 = Point3[.float32, .LOCAL, 4](2, 0, 0)
-    var p2 = Point3[.float32, .LOCAL, 4](0, 4, 0)
+    var p0 = Point3[.float32, .local, 4](0)
+    var p1 = Point3[.float32, .local, 4](2, 0, 0)
+    var p2 = Point3[.float32, .local, 4](0, 4, 0)
     p2.y[3] = 0
     var sample = sample_triangle_surface(
         p0,

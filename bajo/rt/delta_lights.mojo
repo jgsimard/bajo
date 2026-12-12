@@ -31,36 +31,36 @@ enum LightKind(Writable):
 @fieldwise_init
 struct DeltaLight(Copyable, Writable):
     var kind: LightKind
-    var position: Point3f32[.WORLD]
+    var position: Point3f32[.world]
     # Spotlight emission axis, or incoming direction toward a distant light.
-    var axis: Vec3f32[.WORLD]
+    var axis: Vec3f32[.world]
     var value: Color
     var cos_outer: Float32
     var cos_inner: Float32
     var spectrum: UInt32
-    var spot_inverse: Affine3f32[.WORLD, .LOCAL]
+    var spot_inverse: Affine3f32[.world, .local]
 
     @staticmethod
     def point(
-        position: Point3f32[.WORLD],
+        position: Point3f32[.world],
         intensity: Color,
         spectrum: UInt32 = NO_SPECTRUM,
     ) -> Self:
         return Self(
             .point,
             position,
-            Vec3f32[.WORLD](0, 0, 1),
+            Vec3f32[.world](0, 0, 1),
             intensity,
             -1,
             -1,
             spectrum,
-            Affine3f32[.WORLD, .LOCAL].identity(),
+            Affine3f32[.world, .local].identity(),
         )
 
     @staticmethod
     def spot(
-        position: Point3f32[.WORLD],
-        direction: Vec3f32[.WORLD],
+        position: Point3f32[.world],
+        direction: Vec3f32[.world],
         intensity: Color,
         cone_angle: Float32 = 30,
         cone_delta: Float32 = 5,
@@ -79,7 +79,7 @@ struct DeltaLight(Copyable, Writable):
             raise Error("spot direction must be finite and nonzero")
         var axis = normalize(direction)
         var x, y = orthonormal_basis(axis)
-        var inverse = Affine3f32[.WORLD, .LOCAL](
+        var inverse = Affine3f32[.world, .local](
             x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, axis.x, axis.y, axis.z, 0
         )
         return Self(
@@ -95,7 +95,7 @@ struct DeltaLight(Copyable, Writable):
 
     @staticmethod
     def distant(
-        direction: Vec3f32[.WORLD],
+        direction: Vec3f32[.world],
         radiance: Color,
         spectrum: UInt32 = NO_SPECTRUM,
     ) raises -> Self:
@@ -103,16 +103,16 @@ struct DeltaLight(Copyable, Writable):
             raise Error("distant direction must be finite and nonzero")
         return Self(
             .distant,
-            Point3f32[.WORLD](0),
+            Point3f32[.world](0),
             normalize(direction),
             radiance,
             -1,
             -1,
             spectrum,
-            Affine3f32[.WORLD, .LOCAL].identity(),
+            Affine3f32[.world, .local].identity(),
         )
 
-    def transformed(self, transform: Affine3f32[.WORLD, .WORLD]) raises -> Self:
+    def transformed(self, transform: Affine3f32[.world, .world]) raises -> Self:
         var inverse = transform.inverse()
         if not inverse.mask[0] or not inverse.inv.is_finite()[0]:
             raise Error("delta light transform must be finite and invertible")

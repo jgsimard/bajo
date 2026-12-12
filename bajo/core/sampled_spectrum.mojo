@@ -314,13 +314,13 @@ struct SampledWavelengths[width: SIMDLength = 1](
 @inline(.always)
 def cie_xyz[
     width: SIMDLength
-](wavelength: SIMD[.float32, width]) -> Vec3[.float32, .WORLD, width]:
+](wavelength: SIMD[.float32, width]) -> Vec3[.float32, .world, width]:
     """PBRT dense observer lookup: nearest original integer-nanometer sample."""
     ref table = global_constant[CIE_XYZ]()
     var valid = wavelength.ge(359.5) & wavelength.lt(830.5)
     comptime if width == 1:
         if not valid[0]:
-            return Vec3[.float32, .WORLD, width](0)
+            return Vec3[.float32, .world, width](0)
     var nm = valid.select(wavelength, 360)
     var rounded = floor(nm + 0.5).cast[.int32]()
     valid &= rounded.ge(360) & rounded.le(830)
@@ -332,7 +332,7 @@ def cie_xyz[
     return Vec3.select(
         valid,
         gather_record_vec3(records, index),
-        Vec3[.float32, .WORLD, width](0),
+        Vec3[.float32, .world, width](0),
     )
 
 
@@ -341,12 +341,12 @@ def sampled_sensor_xyz[
     width: SIMDLength
 ](
     spectrum: SampledSpectrum[width], wavelengths: SampledWavelengths[width]
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     """CIE sensor estimator; photometric light scaling belongs at light setup.
     """
     comptime if is_gpu() or width == 1:
         var weighted = spectrum.safe_divide(wavelengths.pdf)
-        var result = Vec3[.float32, .WORLD, width](0)
+        var result = Vec3[.float32, .world, width](0)
         comptime for i in range(4):
             result += cie_xyz(wavelengths.lambda_nm[i]) * weighted[i]
         return result * 0.25
@@ -356,7 +356,7 @@ def sampled_sensor_xyz[
     var y = SampledSpectrum[width].from_packed(response.y)
     var z = SampledSpectrum[width].from_packed(response.z)
     return (
-        Vec3[.float32, .WORLD, width](
+        Vec3[.float32, .world, width](
             ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
             ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
             ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
@@ -370,6 +370,6 @@ def spectral_to_xyz[
     width: SIMDLength
 ](
     spectrum: SampledSpectrum[width], wavelengths: SampledWavelengths[width]
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     """Normalized XYZ colorimetry, distinct from the film sensor estimator."""
     return sampled_sensor_xyz(spectrum, wavelengths) / CIE_Y_INTEGRAL

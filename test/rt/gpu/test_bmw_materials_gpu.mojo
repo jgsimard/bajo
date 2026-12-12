@@ -47,8 +47,8 @@ Shape "plymesh" "string filename" "mesh.ply"
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        comptime for integrator in [Integrator.path, Integrator.mis]:
             var expected = render_and_compare[integrator](
                 ctx,
                 settings,
@@ -69,9 +69,9 @@ Shape "plymesh" "string filename" "mesh.ply"
         # An estimator stream belongs to the absolute pixel sample, even
         # when the renderer batches that sample into a different path ID.
         for sampler in [
-            Sampler.INDEPENDENT,
-            Sampler.HALTON,
-            Sampler.OWEN_SOBOL,
+            Sampler.independent,
+            Sampler.halton,
+            Sampler.owen_sobol,
         ]:
             var full_settings = settings.copy()
             full_settings.sampler = sampler
@@ -80,12 +80,12 @@ Shape "plymesh" "string filename" "mesh.ply"
             batch_settings.samples_per_pixel = 8
             var full = GpuRtRenderTarget(ctx, full_settings, camera, 96 * 16)
             var batch = GpuRtRenderTarget(ctx, batch_settings, camera, 96 * 8)
-            enqueue_render_gpu[.MIS](ctx, full, scene, full_settings)
+            enqueue_render_gpu[.mis](ctx, full, scene, full_settings)
             var expected = download_gpu_pixels(ctx, full)
-            enqueue_render_gpu[.MIS](ctx, batch, scene, batch_settings)
+            enqueue_render_gpu[.mis](ctx, batch, scene, batch_settings)
             var first = download_gpu_pixels(ctx, batch)
             batch_settings.sample_offset = 8
-            enqueue_render_gpu[.MIS](ctx, batch, scene, batch_settings)
+            enqueue_render_gpu[.mis](ctx, batch, scene, batch_settings)
             var second = download_gpu_pixels(ctx, batch)
             var averaged = List[Color](capacity=len(expected))
             for i in range(len(expected)):

@@ -10,14 +10,14 @@ from .triangulate import (
 
 
 def pack_obj_triangles[
-    frame: Frame = .LOCAL
+    frame: Frame = .local
 ](path: String) raises -> List[Point3f32[frame]]:
     var mesh = read_obj(path)
     return pack_obj_triangles[frame](mesh)
 
 
 def pack_obj_triangles[
-    frame: Frame = .LOCAL
+    frame: Frame = .local
 ](mesh: ObjMesh) -> List[Point3f32[frame]]:
     """Expand triangle fans in face order, skipping OBJ line elements."""
     if len(mesh.face_vertices) < _PARALLEL_TRIANGLE_MIN_FACES:
@@ -29,7 +29,7 @@ def pack_obj_triangles[
 
 
 def _pack_obj_triangles_serial[
-    frame: Frame = .LOCAL
+    frame: Frame = .local
 ](mesh: ObjMesh) -> List[Point3f32[frame]]:
     var counts = _triangle_counts(mesh, 0, len(mesh.face_vertices))
     var out = List[Point3f32[frame]](unsafe_uninit_length=counts[1])
@@ -71,7 +71,7 @@ def _pack_range[
 
 
 def _pack_obj_triangles_parallel[
-    frame: Frame = .LOCAL
+    frame: Frame = .local
 ](mesh: ObjMesh, workers: Int, faces_per_task: Int = 16 * 1024) -> List[
     Point3f32[frame]
 ]:

@@ -29,7 +29,7 @@ def trace_filtered_triangle_blas[
     mode: TraceMode,
     Filter: TriangleHitFilter,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     ray: Rayf32[frame],
     ref filter: Filter,
@@ -71,14 +71,14 @@ def trace_filtered_triangle_blas[
             if candidate.mask and filter.accept(
                 primitive, candidate.u, candidate.v
             ):
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     return True
                 hit.t = candidate.t
                 hit.u = candidate.u
                 hit.v = candidate.v
                 hit.prim = primitive
                 hit.normal = normalize(cross(e1, e2)).unsafe_convert[
-                    new_kind=.NORMAL
+                    new_kind=.normal
                 ]()
                 found = True
         return found
@@ -96,7 +96,7 @@ def trace_filtered_triangle_blas_packet[
     length: SIMDLength,
     Filter: TriangleHitFilter,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     ref filter: Filter,
@@ -122,7 +122,7 @@ def trace_filtered_triangle_blas_packet[
             if primitive == EMPTY_LANE:
                 continue
             var live = active
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 live &= result.t.ne(0)
             if not live.reduce_or():
                 break
@@ -144,7 +144,7 @@ def trace_filtered_triangle_blas_packet[
             accepted &= filter.accept_packet(
                 primitive, candidate.u, candidate.v, accepted
             )
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 result.t = accepted.select(Float32(0), result.t)
             else:
                 result.t = accepted.select(candidate.t, result.t)
@@ -153,7 +153,7 @@ def trace_filtered_triangle_blas_packet[
                 result.prim = accepted.select(primitive, result.prim)
                 result.normal = Normal3.select(
                     accepted,
-                    normalize(cross(e1, e2)).unsafe_convert[new_kind=.NORMAL](),
+                    normalize(cross(e1, e2)).unsafe_convert[new_kind=.normal](),
                     result.normal,
                 )
 
@@ -162,7 +162,7 @@ def trace_filtered_triangle_blas_packet[
         bounds_width=node_width,
         length=length,
         packed_meta=True,
-        any_hit=mode == .ANY_HIT,
+        any_hit=mode == .any_hit,
     ](
         view.nodes,
         rays,

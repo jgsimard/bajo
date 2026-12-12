@@ -24,12 +24,12 @@ def _reconstruct_pixel[
     height: Int,
     n_bins: Int,
     samples: Int,
-    albedo: Vec3[.float32, .WORLD, length],
+    albedo: Vec3[.float32, .world, length],
     firefly: Bool,
 ) -> Tuple[
-    Vec3[.float32, .WORLD, length],
-    Vec3[.float32, .WORLD, length],
-    Vec3[.float32, .WORLD, length],
+    Vec3[.float32, .world, length],
+    Vec3[.float32, .world, length],
+    Vec3[.float32, .world, length],
     SIMD[.float32, length],
 ]:
     var diffuse, variance = reconstruct_component(
@@ -53,7 +53,7 @@ def _reconstruct_pixel[
         1,
         n_bins,
         samples,
-        Vec3[.float32, .WORLD, length](0),
+        Vec3[.float32, .world, length](0),
         firefly,
     )
     var metadata = TileTensor(
@@ -63,7 +63,7 @@ def _reconstruct_pixel[
     var normalization = gather_record_field[0](metadata, pixel)
     var valid = normalization.gt(0)
     var denom = valid.select(normalization, 1)
-    var passthrough = Vec3[.float32, .WORLD, length](0)
+    var passthrough = Vec3[.float32, .world, length](0)
     comptime for channel in range(3):
         passthrough[channel] = valid.select(
             (
@@ -91,7 +91,7 @@ def _filter_pixel[
     samples: Int,
     phi_color: Float32,
     phi_normal: Float32,
-) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.float32, length]]:
+) -> Tuple[Vec3[.float32, .world, length], SIMD[.float32, length]]:
     if iteration < 0:
         return _bootstrap_pixel(
             source,
@@ -122,7 +122,7 @@ def _filter_pixel[
 def _color[
     length: SIMDLength = 1
 ](p: TileTensor[.float32, _, _], index: SIMD[.int, length]) -> Vec3[
-    .float32, .WORLD, length
+    .float32, .world, length
 ]:
     return gather_record_vec3(p, index)
 
@@ -144,8 +144,8 @@ def _svgf_weight[
     var qz = gather_record_field[GuideLayout.DEPTH](fields, q)
     var derivative = gather_record_field[GuideLayout.DEPTH_FWIDTH](fields, p)
     var phi_depth = max(derivative, 1e-8) * step * distance
-    var n = gather_record_vec3[.WORLD, GuideLayout.NORMAL](fields, p)
-    var qn = gather_record_vec3[.WORLD, GuideLayout.NORMAL](fields, q)
+    var n = gather_record_vec3[.world, GuideLayout.NORMAL](fields, p)
+    var qn = gather_record_vec3[.world, GuideLayout.NORMAL](fields, q)
     return pow(dot(n, qn).clamp(0, 1), phi_normal) * exp(
         -abs(z - qz) / max(phi_depth, 1e-8)
         - abs(lp - lq) / max(phi_color, 1e-10)
@@ -165,7 +165,7 @@ def _bootstrap_pixel[
     samples: Int,
     phi_color: Float32,
     phi_normal: Float32,
-) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.float32, length]]:
+) -> Tuple[Vec3[.float32, .world, length], SIMD[.float32, length]]:
     var center = _color(source, p)
     var center_variance = variance.unsafe_gather(p)
     var filtering = surfaces.unsafe_gather(p).ne(
@@ -174,7 +174,7 @@ def _bootstrap_pixel[
     if samples >= 4 or not filtering.reduce_or():
         return center, center_variance
     var lp = luminance(center)
-    var sum_color = Vec3[.float32, .WORLD, length](0)
+    var sum_color = Vec3[.float32, .world, length](0)
     var sum_w = SIMD[.float32, length](0)
     var first = SIMD[.float32, length](0)
     var second = SIMD[.float32, length](0)
@@ -194,7 +194,7 @@ def _bootstrap_pixel[
             if not valid.reduce_or():
                 continue
             var color = Vec3.select(
-                valid, _color(source, q), Vec3[.float32, .WORLD, length](0)
+                valid, _color(source, q), Vec3[.float32, .world, length](0)
             )
             var lq = luminance(color)
             var w = valid.select(
@@ -236,7 +236,7 @@ def _atrous_pixel[
     step: Int,
     phi_color: Float32,
     phi_normal: Float32,
-) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.float32, length]]:
+) -> Tuple[Vec3[.float32, .world, length], SIMD[.float32, length]]:
     var center = _color(source, p)
     var center_variance = variance.unsafe_gather(p)
     var filtering = surfaces.unsafe_gather(p).ne(
@@ -284,7 +284,7 @@ def _atrous_pixel[
                 1 if dy == 0 else (2.0 / 3.0 if abs(dy) == 1 else 1.0 / 6.0)
             )
             var color = Vec3.select(
-                valid, _color(source, q), Vec3[.float32, .WORLD, length](0)
+                valid, _color(source, q), Vec3[.float32, .world, length](0)
             )
             var w = valid.select(
                 wx
@@ -313,10 +313,10 @@ def _atrous_pixel[
 def _albedo[
     length: SIMDLength = 1
 ](fields: TileTensor[.float32, _, _], i: SIMD[.int, length]) -> Vec3[
-    .float32, .WORLD, length
+    .float32, .world, length
 ]:
-    var a = gather_record_vec3[.WORLD, GuideLayout.ALBEDO](fields, i)
-    return Vec3[.float32, .WORLD, length](
+    var a = gather_record_vec3[.world, GuideLayout.ALBEDO](fields, i)
+    return Vec3[.float32, .world, length](
         max(a.x, 0.001),
         max(a.y, 0.001),
         max(a.z, 0.001),

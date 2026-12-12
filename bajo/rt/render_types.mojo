@@ -14,8 +14,8 @@ from bajo.core.zsobol import zsobol_log2_samples
 
 
 enum RenderColorMode(Writable):
-    case RGB
-    case SPECTRAL
+    case rgb
+    case spectral
 
 
 struct RenderSettings(Copyable, Writable):
@@ -41,12 +41,12 @@ struct RenderSettings(Copyable, Writable):
         samples_per_pixel: Int,
         rng_seed: UInt64,
         max_depth: Int = 8,
-        sampler: Sampler = .INDEPENDENT,
+        sampler: Sampler = .independent,
         sample_offset: Int = 0,
         sample_sequence_length: Int = 0,
         film: FilmResponse = {},
         filter: ReconstructionFilter = {},
-        color_mode: RenderColorMode = .RGB,
+        color_mode: RenderColorMode = .rgb,
         collect_denoise: Bool = False,
     ):
         debug_assert["safe", _use_compiler_assume=True](
@@ -120,7 +120,7 @@ struct RenderSettings(Copyable, Writable):
         var pixel_count = UInt64(self.image_width) * UInt64(self.image_height)
         if pixel_count > u32_max / UInt64(self.samples_per_pixel):
             raise Error("render requires more than 2^32-1 sample paths")
-        if self.sampler == .Z_SOBOL:
+        if self.sampler == .z_sobol:
             var resolution_bits = zsobol_log2_samples(
                 UInt32(max(self.image_width, self.image_height))
             )

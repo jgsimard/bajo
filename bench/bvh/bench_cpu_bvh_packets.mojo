@@ -46,8 +46,8 @@ def trace_scalar[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
@@ -55,8 +55,8 @@ def trace_scalar[
         var hit = trace_blas_set[
             bounds_width,
             leaf_width,
-            .CLOSEST_HIT,
-            .WORLD,
+            .closest_hit,
+            .world,
         ](bvh, UInt32(0), ray)
         if hit.t < f32_max:
             checksum += (
@@ -78,8 +78,8 @@ def trace_packet[
     length: SIMDLength,
     common_octant: Bool,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
@@ -106,9 +106,9 @@ def trace_packet[
             t_max[lane] = ray.t_max
             valid[lane] = True
 
-        var packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
-            Vec3[.float32, .WORLD, length](dx, dy, dz),
+        var packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
+            Vec3[.float32, .world, length](dx, dy, dz),
             t_min,
             t_max,
         )
@@ -117,7 +117,7 @@ def trace_packet[
             leaf_width,
             length,
             common_octant,
-            .WORLD,
+            .world,
         ](bvh, UInt32(0), packet, valid)
         for lane in range(lane_count):
             if packet_hit.prim[lane] != UInt32(0xFFFFFFFF):
@@ -138,16 +138,16 @@ def trace_scalar_any_hit[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Int:
     var hits = 0
     for ray in rays:
         if trace_blas_set[
             bounds_width,
             leaf_width,
-            .ANY_HIT,
-            .WORLD,
+            .any_hit,
+            .world,
         ](bvh, UInt32(0), ray).is_occluded():
             hits += 1
     return hits
@@ -159,8 +159,8 @@ def trace_packet_any_hit[
     length: SIMDLength,
     common_octant: Bool,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Int:
     var hits = 0
     for base in range(0, len(rays), length):
@@ -186,9 +186,9 @@ def trace_packet_any_hit[
             t_max[lane] = ray.t_max
             valid[lane] = True
 
-        var packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
-            Vec3[.float32, .WORLD, length](dx, dy, dz),
+        var packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
+            Vec3[.float32, .world, length](dx, dy, dz),
             t_min,
             t_max,
         )
@@ -197,7 +197,7 @@ def trace_packet_any_hit[
             leaf_width,
             length,
             common_octant,
-            .WORLD,
+            .world,
         ](bvh, UInt32(0), packet, valid)
         hits += occluded.reduce_bit_count()
     return hits
@@ -236,8 +236,8 @@ def benchmark[
     length: SIMDLength,
     common_octant: Bool = False,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> PacketTiming:
     var summary: Tuple[Float64, Int]
     comptime if length == 1:
@@ -265,8 +265,8 @@ def benchmark_adaptive[
     leaf_width: SIMDLength,
     *packet_sizes: SIMDLength,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> PacketTiming:
     @inline(.always)
     def trace(mut sink: AdaptiveBenchmarkSink) {bvh, rays}:
@@ -291,8 +291,8 @@ def benchmark_any_hit[
     length: SIMDLength,
     common_octant: Bool = False,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> PacketTiming:
     var hits: Int
     comptime if length == 1:
@@ -329,8 +329,8 @@ def print_packet_widths[
     *packet_sizes: SIMDLength,
 ](
     prefix: String,
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ):
     """Print a compile-time packet-width sweep."""
     comptime for packet_size in packet_sizes:
@@ -350,8 +350,8 @@ def print_any_hit_packet_widths[
     *packet_sizes: SIMDLength,
 ](
     prefix: String,
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ):
     comptime for packet_size in packet_sizes:
         print_timing(
@@ -370,15 +370,15 @@ def benchmark_scene[
     include_common_octant: Bool = True,
 ](
     label: String,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
     print(
         t"\n{label} / {method.name()} / BVH{Int(bounds_width)} "
         t"leaf{Int(leaf_width)}"
     )
     var bvh = build_cpu_triangle_blas_set[
-        bounds_width, leaf_width, method, .WORLD
+        bounds_width, leaf_width, method, .world
     ]([vertices.copy()])
     print_timing(
         "scalar", benchmark[bounds_width, leaf_width, 1](bvh, rays), len(rays)
@@ -402,15 +402,15 @@ def benchmark_scene_any_hit[
     include_common_octant: Bool = True,
 ](
     label: String,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
     print(
         t"\n{label} / {method.name()} / BVH{Int(bounds_width)} "
         t"leaf{Int(leaf_width)}"
     )
     var bvh = build_cpu_triangle_blas_set[
-        bounds_width, leaf_width, method, .WORLD
+        bounds_width, leaf_width, method, .world
     ]([vertices.copy()])
     print_timing(
         "scalar",
@@ -426,9 +426,9 @@ def benchmark_scene_any_hit[
         )
 
 
-def permute_rays(rays: List[Rayf32[.WORLD]]) -> List[Rayf32[.WORLD]]:
+def permute_rays(rays: List[Rayf32[.world]]) -> List[Rayf32[.world]]:
     """Destroy neighboring-ray coherence without changing the ray set."""
-    var shuffled = List[Rayf32[.WORLD]](capacity=len(rays))
+    var shuffled = List[Rayf32[.world]](capacity=len(rays))
     for i in range(len(rays)):
         shuffled.append(rays[(i * 65537) % len(rays)])
     return shuffled^
@@ -438,66 +438,66 @@ def run_benchmark() raises:
     print("CPU shared-stack packet BVH benchmark")
     var grid_vertices = make_grid_triangles()
     var grid_rays = make_hit_and_miss_rays()
-    benchmark_scene[16, 16, .MEDIAN](
+    benchmark_scene[16, 16, .median](
         "Regular grid closest-hit", grid_vertices, grid_rays
     )
-    benchmark_scene[16, 16, .LBVH](
+    benchmark_scene[16, 16, .lbvh](
         "Regular grid closest-hit", grid_vertices, grid_rays
     )
-    benchmark_scene[16, 16, .HPLOC](
+    benchmark_scene[16, 16, .hploc](
         "Regular grid closest-hit", grid_vertices, grid_rays
     )
-    benchmark_scene_any_hit[16, 16, .MEDIAN](
+    benchmark_scene_any_hit[16, 16, .median](
         "Regular grid any-hit", grid_vertices, grid_rays
     )
-    benchmark_scene_any_hit[16, 16, .LBVH](
+    benchmark_scene_any_hit[16, 16, .lbvh](
         "Regular grid any-hit", grid_vertices, grid_rays
     )
-    benchmark_scene_any_hit[16, 16, .HPLOC](
+    benchmark_scene_any_hit[16, 16, .hploc](
         "Regular grid any-hit", grid_vertices, grid_rays
     )
 
-    var dragon_vertices = pack_obj_triangles[.WORLD](OBJ_PATH)
+    var dragon_vertices = pack_obj_triangles[.world](OBJ_PATH)
     var bounds = compute_bounds(dragon_vertices)
     var camera = make_camera_rays_and_params(
         bounds, DRAGON_WIDTH, DRAGON_HEIGHT, 1, FOV_SCALE
     )
     var dragon_rays = camera[0].copy()
     var shuffled_rays = permute_rays(dragon_rays)
-    benchmark_scene[16, 16, .SAH](
+    benchmark_scene[16, 16, .sah](
         "Dragon camera closest-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene[16, 16, .LBVH](
+    benchmark_scene[16, 16, .lbvh](
         "Dragon camera closest-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene[16, 16, .HPLOC](
+    benchmark_scene[16, 16, .hploc](
         "Dragon camera closest-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene_any_hit[16, 16, .SAH](
+    benchmark_scene_any_hit[16, 16, .sah](
         "Dragon camera any-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene_any_hit[16, 16, .LBVH](
+    benchmark_scene_any_hit[16, 16, .lbvh](
         "Dragon camera any-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene_any_hit[16, 16, .HPLOC](
+    benchmark_scene_any_hit[16, 16, .hploc](
         "Dragon camera any-hit", dragon_vertices, dragon_rays
     )
-    benchmark_scene[16, 16, .SAH, False](
+    benchmark_scene[16, 16, .sah, False](
         "Dragon shuffled closest-hit", dragon_vertices, shuffled_rays
     )
-    benchmark_scene[16, 16, .LBVH, False](
+    benchmark_scene[16, 16, .lbvh, False](
         "Dragon shuffled closest-hit", dragon_vertices, shuffled_rays
     )
-    benchmark_scene[16, 16, .HPLOC, False](
+    benchmark_scene[16, 16, .hploc, False](
         "Dragon shuffled closest-hit", dragon_vertices, shuffled_rays
     )
-    benchmark_scene_any_hit[16, 16, .SAH, False](
+    benchmark_scene_any_hit[16, 16, .sah, False](
         "Dragon shuffled any-hit", dragon_vertices, shuffled_rays
     )
-    benchmark_scene_any_hit[16, 16, .LBVH, False](
+    benchmark_scene_any_hit[16, 16, .lbvh, False](
         "Dragon shuffled any-hit", dragon_vertices, shuffled_rays
     )
-    benchmark_scene_any_hit[16, 16, .HPLOC, False](
+    benchmark_scene_any_hit[16, 16, .hploc, False](
         "Dragon shuffled any-hit", dragon_vertices, shuffled_rays
     )
 

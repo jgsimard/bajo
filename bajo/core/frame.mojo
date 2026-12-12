@@ -1,4 +1,4 @@
 enum Frame:
-    case WORLD
-    case CAMERA
-    case LOCAL
+    case world
+    case camera
+    case local

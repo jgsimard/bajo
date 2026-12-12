@@ -21,9 +21,9 @@ from bajo.rt.gpu import (
 def test_gpu_delta_metal_direct_lighting_preserves_reflected_emission() raises:
     var settings = RenderSettings(8, 6, 3, UInt64(641), 2)
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 1.0),
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 1.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         10.0,
     )
     var albedo = Color(0.8, 0.6, 0.4)
@@ -44,32 +44,32 @@ def test_gpu_delta_metal_direct_lighting_preserves_reflected_emission() raises:
                 var mirror = builder.add_metal(albedo, fuzz)
                 var light = builder.add_emissive(emission)
                 builder.add_quad(
-                    Point3f32[.WORLD](-10.0, -10.0, 0.0),
-                    Point3f32[.WORLD](10.0, -10.0, 0.0),
-                    Point3f32[.WORLD](10.0, 10.0, 0.0),
-                    Point3f32[.WORLD](-10.0, 10.0, 0.0),
+                    Point3f32[.world](-10.0, -10.0, 0.0),
+                    Point3f32[.world](10.0, -10.0, 0.0),
+                    Point3f32[.world](10.0, 10.0, 0.0),
+                    Point3f32[.world](-10.0, 10.0, 0.0),
                     mirror,
                 )
                 builder.add_quad(
-                    Point3f32[.WORLD](-10.0, -10.0, 2.0),
-                    Point3f32[.WORLD](-10.0, 10.0, 2.0),
-                    Point3f32[.WORLD](10.0, 10.0, 2.0),
-                    Point3f32[.WORLD](10.0, -10.0, 2.0),
+                    Point3f32[.world](-10.0, -10.0, 2.0),
+                    Point3f32[.world](-10.0, 10.0, 2.0),
+                    Point3f32[.world](10.0, 10.0, 2.0),
+                    Point3f32[.world](10.0, -10.0, 2.0),
                     light,
                 )
                 var world = builder^.finish()
-                var scene = prepare_gpu_scene[kind=.TRIANGLES](ctx, world)
+                var scene = prepare_gpu_scene[kind=.triangles](ctx, world)
                 for integrator_index in range(2):
                     for capacity in [8 * 6 * 3, 7 * 3]:
                         var target = GpuRtRenderTarget(
                             ctx, settings, camera, capacity
                         )
                         if integrator_index == 0:
-                            enqueue_render_gpu[.NEE](
+                            enqueue_render_gpu[.nee](
                                 ctx, target, scene, settings
                             )
                         else:
-                            enqueue_render_gpu[.MIS](
+                            enqueue_render_gpu[.mis](
                                 ctx, target, scene, settings
                             )
                         var pixels = download_gpu_pixels(ctx, target)

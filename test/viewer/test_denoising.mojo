@@ -147,7 +147,7 @@ def test_worker_refresh_preserves_raw_samples_and_restores_bytes() raises:
     assert_equal(last.preview_samples, 3)
     assert_equal(last.preview_batches, 2)
     worker.acknowledge()
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     settings.sample_offset = 0
     worker.submit_preview(camera, settings, 6, 2, 0, True, False, True, 5)
     _wait(worker)

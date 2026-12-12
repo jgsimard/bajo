@@ -55,7 +55,7 @@ def load_spectral_material[
         if not active[lane]:
             continue
         var surface = SurfaceId[1](kind, indices[lane])
-        comptime if kind == .DIELECTRIC:
+        comptime if kind == .dielectric:
             source_ids[lane] = surfaces.dielectric_eta_sources.get(
                 surface.value[0]
             ).or_else(NO_SPECTRUM)
@@ -73,7 +73,7 @@ def load_spectral_material[
             source_ids[lane] = surfaces.albedo_spectra.get(
                 surface.value[0]
             ).or_else(NO_SPECTRUM)
-        comptime if kind == .COATED_DIFFUSE:
+        comptime if kind == .coated_diffuse:
             ref material = surfaces.coated_diffuses[Int(indices[lane])]
             layer_ids[lane] = surfaces.layer_albedo_spectra.get(
                 surface.value[0]
@@ -81,7 +81,7 @@ def load_spectral_material[
             eta_curves[lane] = material.conductor_eta_spectrum
             k_curves[lane] = material.conductor_k_spectrum
             reflectance[lane] = material.conductor_reflectance
-    comptime if kind == .DIELECTRIC:
+    comptime if kind == .dielectric:
         result.parameter = spectra.sample_packet(
             source_ids,
             wavelengths,
@@ -118,7 +118,7 @@ def load_spectral_material[
         result.albedo = SampledSpectrum[width].from_packed(
             active4.select(albedo.packed().clamp(0, 1), result.albedo.packed())
         )
-    comptime if kind == .COATED_DIFFUSE:
+    comptime if kind == .coated_diffuse:
         result.coated = reconstruct_spectral_coating(
             base.coated,
             spectra,

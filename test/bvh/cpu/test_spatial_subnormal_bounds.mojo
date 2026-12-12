@@ -13,7 +13,7 @@ from bajo.bvh.spatial import SpatialBoundsBvh
 def test_subnormal_build_refit_rebuild_integer_oracle() raises:
     var sizes: List[Int] = [0, 1, 257, 16385]
     for count in sizes:
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         var groups = List[UInt32]()
         for i in range(count):
             var x = Float32((i * 17) % 127 - 63) * 0.25
@@ -24,8 +24,8 @@ def test_subnormal_build_refit_rebuild_integer_oracle() raises:
             var z = bitcast[.float32](magnitude | (UInt32(i % 2) << 31))
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, z),
-                    Point3f32[.WORLD](x + 0.5, y + 0.25, z),
+                    Point3f32[.world](x, y, z),
+                    Point3f32[.world](x + 0.5, y + 0.25, z),
                 )
             )
             groups.append(UInt32(i % 3))
@@ -54,11 +54,11 @@ def test_subnormal_build_refit_rebuild_integer_oracle() raises:
 def test_inverted_subnormal_rejection_is_atomic() raises:
     var z = bitcast[.float32](UInt32(71362))
     var nz = bitcast[.float32](UInt32(0x800116C2))
-    var valid: List[AABB[.WORLD]] = [
-        AABB(Point3f32[.WORLD](z), Point3f32[.WORLD](z))
+    var valid: List[AABB[.world]] = [
+        AABB(Point3f32[.world](z), Point3f32[.world](z))
     ]
-    var invalid: List[AABB[.WORLD]] = [
-        AABB(Point3f32[.WORLD](z), Point3f32[.WORLD](nz))
+    var invalid: List[AABB[.world]] = [
+        AABB(Point3f32[.world](z), Point3f32[.world](nz))
     ]
     var rejected = False
     try:
@@ -90,7 +90,7 @@ def test_inverted_subnormal_rejection_is_atomic() raises:
 
 def test_many_groups_precise_build_and_rebuild_preserve_roots_and_storage() raises:
     for count in [16385]:
-        var boxes = List[AABB[.WORLD]](capacity=count)
+        var boxes = List[AABB[.world]](capacity=count)
         var groups = List[UInt32](capacity=count)
         for i in range(count):
             var x = Float32((i * 17) % 127 - 63)
@@ -99,8 +99,8 @@ def test_many_groups_precise_build_and_rebuild_preserve_roots_and_storage() rais
             )
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, 0.0, z),
-                    Point3f32[.WORLD](x + 0.5, 0.25, z),
+                    Point3f32[.world](x, 0.0, z),
+                    Point3f32[.world](x + 0.5, 0.25, z),
                 )
             )
             groups.append(UInt32.max - UInt32(i % 33) * UInt32(65537))

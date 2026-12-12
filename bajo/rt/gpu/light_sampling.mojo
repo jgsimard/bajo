@@ -40,21 +40,21 @@ from bajo.rt.gpu.environment import (
 @inline(.always)
 def sample_gpu_light[
     spectral: Bool,
-    light_kind: PrimitiveKind = .UNKNOWN,
+    light_kind: PrimitiveKind = .unknown,
 ](
     path: DeviceWavePath,
-    incoming_ray: Rayf32[.WORLD],
+    incoming_ray: Rayf32[.world],
     hit_t: Float32,
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     surface_value: UInt32,
     scene: GpuRtSceneView,
     sampling: SamplingConfig,
     bounce: UInt32,
 ) -> DirectLightCandidate[1]:
     comptime assert light_kind in (
-        PrimitiveKind.UNKNOWN,
-        PrimitiveKind.SPHERE,
-        PrimitiveKind.TRIANGLE,
+        PrimitiveKind.unknown,
+        PrimitiveKind.sphere,
+        PrimitiveKind.triangle,
     )
     var total_weight = scene.total_light_weight
     var environment_weight = scene.environment_weight
@@ -111,7 +111,7 @@ def sample_gpu_light[
         var jitter_v = Float32(0)
         if scene.environments.has_images:
             jitter_v = rng.f32()
-        var local_direction: Vec3f32[.LOCAL]
+        var local_direction: Vec3f32[.local]
         if environment_count > 0:
             var draw = draw_alias_column(
                 min(2 * environment_u, 0.99999994), environment_count
@@ -157,7 +157,7 @@ def sample_gpu_light[
                 jitter_v,
             )
         else:
-            local_direction = unit_vector_from_samples[.LOCAL, 1](
+            local_direction = unit_vector_from_samples[.local, 1](
                 environment_u, environment_v
             )
         var direction = normalize(
@@ -175,7 +175,7 @@ def sample_gpu_light[
             normal,
             direction,
             SIMD[.float32, 1](light_pdf),
-            SIMD[.bool, 1](surface_kind == .DIELECTRIC),
+            SIMD[.bool, 1](surface_kind == .dielectric),
         )
     else:
         if Int(scene.light_count) <= 0:
@@ -208,7 +208,7 @@ def sample_gpu_light[
             ),
         )
         var record = lights[Int(selected_idx), :]
-        var p0 = Point3f32[.WORLD](
+        var p0 = Point3f32[.world](
             record.ptr_at_offset(Coord(GPU_RT_LIGHT.P0_X))
         )
         var flags = bitcast[.uint32](
@@ -229,20 +229,20 @@ def sample_gpu_light[
                 _DeltaLightParameters[1](
                     flags >> UInt32(1),
                     p0,
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         record.ptr_at_offset(Coord(GPU_RT_LIGHT.P1_X))
                     ),
                     record.load[invariant=False](Coord(GPU_RT_LIGHT.P2_X)),
                     record.load[invariant=False](Coord(GPU_RT_LIGHT.P2_Y)),
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         record.ptr_at_offset(Coord(GPU_RT_LIGHT.spot_inverse))
                     ),
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         record.ptr_at_offset(
                             Coord(GPU_RT_LIGHT.spot_inverse + 3)
                         )
                     ),
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         record.ptr_at_offset(
                             Coord(GPU_RT_LIGHT.spot_inverse + 6)
                         )
@@ -254,22 +254,22 @@ def sample_gpu_light[
                 ),
                 incoming_ray.at(hit_t),
                 normal,
-                SIMD[.bool, 1](surface_kind == .DIELECTRIC),
+                SIMD[.bool, 1](surface_kind == .dielectric),
             )
         var surface_sample: _LightSurfaceSample[1]
         comptime match light_kind:
-            case .SPHERE:
+            case .sphere:
                 var radius = record.load[invariant=False](
                     Coord(GPU_RT_LIGHT.RADIUS)
                 )
                 surface_sample = _sample_sphere_light_surface(
-                    p0, radius, random_unit_vector[.WORLD](rng)
+                    p0, radius, random_unit_vector[.world](rng)
                 )
-            case .TRIANGLE:
-                var p1 = Point3f32[.WORLD](
+            case .triangle:
+                var p1 = Point3f32[.world](
                     record.ptr_at_offset(Coord(GPU_RT_LIGHT.P1_X))
                 )
-                var p2 = Point3f32[.WORLD](
+                var p2 = Point3f32[.world](
                     record.ptr_at_offset(Coord(GPU_RT_LIGHT.P2_X))
                 )
                 surface_sample = _sample_triangle_light_surface(
@@ -279,18 +279,18 @@ def sample_gpu_light[
                 var kind = PrimitiveKind(
                     scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
                 )
-                if kind == PrimitiveKind.SPHERE:
+                if kind == PrimitiveKind.sphere:
                     var radius = record.load[invariant=False](
                         Coord(GPU_RT_LIGHT.RADIUS)
                     )
                     surface_sample = _sample_sphere_light_surface(
-                        p0, radius, random_unit_vector[.WORLD](rng)
+                        p0, radius, random_unit_vector[.world](rng)
                     )
                 else:
-                    var p1 = Point3f32[.WORLD](
+                    var p1 = Point3f32[.world](
                         record.ptr_at_offset(Coord(GPU_RT_LIGHT.P1_X))
                     )
-                    var p2 = Point3f32[.WORLD](
+                    var p2 = Point3f32[.world](
                         record.ptr_at_offset(Coord(GPU_RT_LIGHT.P2_X))
                     )
                     surface_sample = _sample_triangle_light_surface(
@@ -303,7 +303,7 @@ def sample_gpu_light[
             var kind = PrimitiveKind(
                 scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
             )
-            if kind != PrimitiveKind.SPHERE:
+            if kind != PrimitiveKind.sphere:
                 var uv = light_sample_uv(
                     record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0)),
                     record.load[invariant=False](Coord(GPU_RT_LIGHT.UV0 + 1)),
@@ -338,7 +338,7 @@ def sample_gpu_light[
             surface_sample,
             sampling_emission,
             total_weight,
-            surface_kind == .DIELECTRIC,
+            surface_kind == .dielectric,
             (flags & UInt32(1)) != 0,
         )
         primitive = bitcast[.uint32](

@@ -33,8 +33,8 @@ comptime Point3f32 = Point3[.float32, _]
 comptime Normal3f32 = Normal3[.float32, _]
 comptime Rayf32 = Ray[.float32, _]
 
-comptime Vec3W = Vec3[.float32, .WORLD]
-comptime Point3W = Point3[.float32, .WORLD]
+comptime Vec3W = Vec3[.float32, .world]
+comptime Point3W = Point3[.float32, .world]
 
 
 comptime Mat22 = Mat[_, 2, 2, _]

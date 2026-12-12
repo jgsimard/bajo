@@ -34,10 +34,10 @@ def _extract_blas_root_children[
         return
     var desc = BlasDesc.load(descriptors, UInt32(index // width))
     var lane = index % width
-    var bounds = AABB[.LOCAL].invalid()
+    var bounds = AABB[.local].invalid()
     var active = False
     if desc.prim_count != 0:
-        comptime if layout == .CWBVH8:
+        comptime if layout == .cwbvh8:
             comptime assert width == 8
             var base = (
                 Int(desc.node_f32_base) + Int(desc.root_idx) * CWBVH_NODE_WORDS
@@ -146,12 +146,12 @@ def refine_gpu_instance_bounds[
             if not instance.transform.mixes_axes():
                 result.append(instance.copy())
                 continue
-            var candidate = AABB[.WORLD].invalid()
+            var candidate = AABB[.world].invalid()
             var complete = True
             for lane in range(node_width):
                 if records[Int(instance.blas_idx), lane, 6] == 0.0:
                     continue
-                var bounds = AABB[.LOCAL].load6(
+                var bounds = AABB[.local].load6(
                     records.ptr_at_offset((Int(instance.blas_idx), lane, 0))
                 )
                 if not bounds.is_valid()[0]:

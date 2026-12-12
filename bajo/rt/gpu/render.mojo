@@ -62,7 +62,7 @@ from bajo.rt.gpu.dispatch import GPU_RT_SCENE_KINDS, gpu_rt_scene_kind
 
 
 def _validate_rgb_settings(settings: RenderSettings) raises:
-    if settings.color_mode != .RGB:
+    if settings.color_mode != .rgb:
         raise Error("RGB-only GPU rendering requires RGB color mode")
 
 
@@ -325,14 +325,14 @@ def _gpu_rt_submission[
     var primary_queue: _PrimaryQueueCallback[
         accelerator
     ] = _unused_primary_queue[accelerator]
-    comptime if integrator == .PATH or Integrator.uses_direct_lighting[
+    comptime if integrator == .path or Integrator.uses_direct_lighting[
         integrator
     ]:
         primary_queue = _enqueue_primary_queue_callback[integrator, accelerator]
     var primary_bounce: _PrimaryBounceCallback[
         accelerator
     ] = _unused_primary_bounce[accelerator]
-    comptime if integrator != .PATH:
+    comptime if integrator != .path:
         primary_bounce = _enqueue_scene_primary_bounce[
             integrator,
             kind,
@@ -370,13 +370,13 @@ def _gpu_rt_submission[
         bounce,
         Integrator.is_path_tracing[integrator],
         Integrator.uses_direct_lighting[integrator],
-        integrator == .PATH,
+        integrator == .path,
     )
 
 
 def enqueue_render_gpu[
-    integrator: Integrator = .PATH,
-    kind: GpuRtSceneKind = .ALL,
+    integrator: Integrator = .path,
+    kind: GpuRtSceneKind = .all,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
@@ -394,7 +394,7 @@ def enqueue_render_gpu[
 ) raises:
     """Submit any prepared scene through one compile-time-specialized path."""
     comptime if Integrator.is_path_tracing[integrator]:
-        if settings.color_mode == .SPECTRAL:
+        if settings.color_mode == .spectral:
             target.validate_compatible(settings)
             if not world.view().spectral:
                 raise Error(
@@ -443,8 +443,8 @@ def enqueue_render_gpu[
 
 
 def _enqueue_render_gpu_rgb[
-    integrator: Integrator = .PATH,
-    kind: GpuRtSceneKind = .ALL,
+    integrator: Integrator = .path,
+    kind: GpuRtSceneKind = .all,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
@@ -484,14 +484,14 @@ def _enqueue_render_gpu_rgb[
 
 def render_gpu_configured[
     kind: GpuRtSceneKind,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
     blas_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
-    triangle_build_method: GpuBvhBuildMethod = .HPLOC,
-    tlas_build_method: GpuBvhBuildMethod = .HPLOC,
-    blas_build_method: GpuBvhBuildMethod = .HPLOC,
+    triangle_build_method: GpuBvhBuildMethod = .hploc,
+    tlas_build_method: GpuBvhBuildMethod = .hploc,
+    blas_build_method: GpuBvhBuildMethod = .hploc,
     _rgb_only: Bool = False,
 ](
     settings: RenderSettings,
@@ -521,7 +521,7 @@ def render_gpu_configured[
             blas_build_method,
         ](ctx, world)
         comptime if not _rgb_only and Integrator.is_path_tracing[integrator]:
-            if settings.color_mode == .SPECTRAL:
+            if settings.color_mode == .spectral:
                 gpu_world.enable_spectral(ctx)
         var target = gpu_world.make_render_target(ctx, settings, camera)
         init_ns = Int(perf_counter_ns() - init_t0)
@@ -550,7 +550,7 @@ def render_gpu_configured[
 
 
 def render_gpu[
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     _rgb_only: Bool = False,
 ](
     settings: RenderSettings,

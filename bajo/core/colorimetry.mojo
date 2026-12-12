@@ -5,7 +5,7 @@ from bajo.core.cie_data import CIE_XYZ, D65
 from bajo.core.mat import Mat, inverse
 
 
-comptime _ColorMatrix = Mat[.float64, 3, 3, .WORLD]
+comptime _ColorMatrix = Mat[.float64, 3, 3, .world]
 
 
 def _derive_srgb_transforms() -> Tuple[_ColorMatrix, _ColorMatrix]:

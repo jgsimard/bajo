@@ -4,5 +4,5 @@
 enum CpuSchedulerMode:
     """Select runtime-default or explicit worker partitioning."""
 
-    case RUNTIME_DEFAULT
-    case TASK_PARTITIONS
+    case runtime_default
+    case task_partitions

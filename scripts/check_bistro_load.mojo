@@ -38,7 +38,7 @@ def main() raises:
         assert_equal(len(data.emission().records), 102)
         assert_equal(len(data.surfaces().emissives), 0)
         for light in data.lights().records:
-            assert_true(light.surface.kind() != .EMISSIVE)
+            assert_true(light.surface.kind() != .emissive)
         var triangles = 0
         for mesh in data.triangle_meshes():
             triangles += len(mesh) // 3
@@ -47,11 +47,11 @@ def main() raises:
             assert_true(entry.value.texture_index != NO_TEXTURE)
             assert_equal(entry.value.u_scale, Float32(1.0))
             assert_equal(entry.value.v_scale, Float32(1.0))
-            assert_true(PrimitiveId(entry.key).kind() == .TRIANGLE_INSTANCE)
+            assert_true(PrimitiveId(entry.key).kind() == .triangle_instance)
         assert_equal(scene.settings.image_width, 1920)
         assert_equal(scene.settings.image_height, 1080)
         assert_equal(scene.settings.samples_per_pixel, 256)
-        assert_true(scene.settings.sampler == .Z_SOBOL)
+        assert_true(scene.settings.sampler == .z_sobol)
         assert_equal(scene.settings.rng_seed, UInt64(0))
         assert_equal(scene.settings.max_depth, 5)
         assert_equal(scene.settings.film.max_component_value, Float32(20))
@@ -59,7 +59,7 @@ def main() raises:
         assert_equal(scene.settings.filter.x_radius, Float32(1.5))
         assert_equal(scene.settings.filter.y_radius, Float32(1.5))
         assert_equal(scene.settings.filter.sigma, Float32(0.5))
-        assert_true(scene.integrator == .MIS)
+        assert_true(scene.integrator == .mis)
         print(
             name,
             "triangles",

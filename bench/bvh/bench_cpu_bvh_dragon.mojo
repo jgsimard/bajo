@@ -42,8 +42,8 @@ def trace_scene[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = 0.0
     var hits = 0
@@ -52,8 +52,8 @@ def trace_scene[
         var hit = trace_blas_set[
             bounds_width,
             leaf_width,
-            .CLOSEST_HIT,
-            .WORLD,
+            .closest_hit,
+            .world,
         ](bvh, UInt32(0), ray)
 
         if hit.t < f32_max:
@@ -75,8 +75,8 @@ def benchmark_scene[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, bounds_width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> SceneBenchResult:
     # Warm-up.
     var summary = trace_scene[bounds_width, leaf_width](bvh, rays)
@@ -132,18 +132,18 @@ def benchmark_case[
     method: CpuBvhBuildMethod,
 ](
     table: TablePrinter,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
     # Warm the allocator and parallel runtime before measuring fresh builds.
     var bvh = build_cpu_triangle_blas_set[
-        bounds_width, leaf_width, method, .WORLD
+        bounds_width, leaf_width, method, .world
     ]([vertices.copy()])
     var build_times = List[Int](capacity=BUILD_REPEATS)
     for _ in range(BUILD_REPEATS):
         var t0 = perf_counter_ns()
         var sample = build_cpu_triangle_blas_set[
-            bounds_width, leaf_width, method, .WORLD
+            bounds_width, leaf_width, method, .world
         ]([vertices.copy()])
         var t1 = perf_counter_ns()
         build_times.append(Int(t1 - t0))
@@ -168,8 +168,8 @@ def benchmark_configurations[
     method: CpuBvhBuildMethod
 ](
     table: TablePrinter,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
     benchmark_case[16, 16, method](table, vertices, rays)
 
@@ -178,7 +178,7 @@ def run_benchmark() raises:
     print("Representative Dragon camera-ray benchmark")
     print(t"OBJ: {OBJ_PATH}")
 
-    var vertices = pack_obj_triangles[.WORLD](OBJ_PATH)
+    var vertices = pack_obj_triangles[.world](OBJ_PATH)
     var bounds = compute_bounds(vertices)
     var camera = make_camera_rays_and_params(
         bounds,
@@ -206,10 +206,10 @@ def run_benchmark() raises:
     table.header()
 
     comptime for method in [
-        CpuBvhBuildMethod.MEDIAN,
-        CpuBvhBuildMethod.SAH,
-        CpuBvhBuildMethod.LBVH,
-        CpuBvhBuildMethod.HPLOC,
+        CpuBvhBuildMethod.median,
+        CpuBvhBuildMethod.sah,
+        CpuBvhBuildMethod.lbvh,
+        CpuBvhBuildMethod.hploc,
     ]:
         benchmark_configurations[method](table, vertices, rays)
 

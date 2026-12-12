@@ -45,13 +45,13 @@ def _mesh_input[
 
 
 def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     for i in range(17):
         boxes.append(
             AABB(
-                Point3f32[.WORLD](Float32(i) * 0.1),
-                Point3f32[.WORLD](Float32(i) * 0.1 + 0.25),
+                Point3f32[.world](Float32(i) * 0.1),
+                Point3f32[.world](Float32(i) * 0.1 + 0.25),
             )
         )
         groups.append(UInt32(i % 3))
@@ -70,12 +70,12 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
                 block_dim=32,
             )
             for i in range(17):
-                var p = Point3f32[.WORLD](
+                var p = Point3f32[.world](
                     Float32(16 - i) * 0.13 + Float32(phase) * 0.03,
                     Float32(i % 3) * 0.2,
                     Float32(i % 5) * 0.2,
                 )
-                boxes[i] = AABB(p, p + Vec3f32[.WORLD](0.25))
+                boxes[i] = AABB(p, p + Vec3f32[.world](0.25))
             cpu.refit(boxes)
             if phase == 2:
                 gpu.rebuild_device(ctx, input)
@@ -109,26 +109,26 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
                         var view = cpu.view()
                         var query = view.query_aabb(
                             AABB(
-                                Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)
+                                Point3f32[.world](0.0), Point3f32[.world](1.0)
                             ),
                             root,
                         )
                         if lane == 1:
                             query = view.query_ray(
-                                Rayf32[.WORLD](
-                                    Point3f32[.WORLD](0.5, 0.5, -1.0),
-                                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                                Rayf32[.world](
+                                    Point3f32[.world](0.5, 0.5, -1.0),
+                                    Vec3f32[.world](0.0, 0.0, 1.0),
                                 ),
                                 root,
                             )
                         elif lane == 2:
                             query = view.query_sphere(
-                                Point3f32[.WORLD](1.0), 0.25, root
+                                Point3f32[.world](1.0), 0.25, root
                             )
                         elif lane == 3:
                             query = view.query_capsule(
-                                Point3f32[.WORLD](0.5, 0.5, -1.0),
-                                Vec3f32[.WORLD](0.0, 0.0, 4.0),
+                                Point3f32[.world](0.5, 0.5, -1.0),
+                                Vec3f32[.world](0.0, 0.0, 4.0),
                                 0.25,
                                 root,
                             )
@@ -175,11 +175,11 @@ def test_device_mesh_refit_rebuild_velocities_and_atomicity() raises:
             if phase == 2:
                 gpu.rebuild_device(ctx, input)
             elif phase == 4:
-                var points: List[Point3f32[.WORLD]] = [
-                    Point3f32[.WORLD](0.4),
-                    Point3f32[.WORLD](1.4, 0.4, 0.4),
-                    Point3f32[.WORLD](0.4, 1.4, 0.4),
-                    Point3f32[.WORLD](0.4, 0.4, 1.4),
+                var points: List[Point3f32[.world]] = [
+                    Point3f32[.world](0.4),
+                    Point3f32[.world](1.4, 0.4, 0.4),
+                    Point3f32[.world](0.4, 1.4, 0.4),
+                    Point3f32[.world](0.4, 0.4, 1.4),
                 ]
                 gpu.refit(points)
             else:
@@ -208,15 +208,15 @@ def test_device_mesh_refit_rebuild_velocities_and_atomicity() raises:
             ctx.synchronize()
             var cpu = tetrahedron()
             var offset = Float32(phase) * 0.1
-            var points: List[Point3f32[.WORLD]] = [
-                Point3f32[.WORLD](offset),
-                Point3f32[.WORLD](1.0 + offset, offset, offset),
-                Point3f32[.WORLD](offset, 1.0 + offset, offset),
-                Point3f32[.WORLD](offset, offset, 1.0 + offset),
+            var points: List[Point3f32[.world]] = [
+                Point3f32[.world](offset),
+                Point3f32[.world](1.0 + offset, offset, offset),
+                Point3f32[.world](offset, 1.0 + offset, offset),
+                Point3f32[.world](offset, offset, 1.0 + offset),
             ]
             cpu.refit(points)
             var closest = cpu.view().query_point_no_sign(
-                Point3f32[.WORLD](-0.1, 0.017, 0.043)
+                Point3f32[.world](-0.1, 0.017, 0.043)
             )
             with output.map_to_host() as actual:
                 assert_equal(actual[0], Float64(1.0))
@@ -246,7 +246,7 @@ def test_device_mesh_refit_rebuild_velocities_and_atomicity() raises:
 def test_empty_device_bounds_updates() raises:
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(
-            ctx, SpatialBoundsBvh[.WORLD](List[AABB[.WORLD]]())
+            ctx, SpatialBoundsBvh[.world](List[AABB[.world]]())
         )
         var input = ctx.enqueue_create_buffer[.float32](0)
         gpu.refit_device(ctx, input)
@@ -257,8 +257,8 @@ def test_empty_device_bounds_updates() raises:
 
 def test_device_update_invalid_counts_order_and_empty_mesh() raises:
     with DeviceContext() as ctx:
-        var boxes: List[AABB[.WORLD]] = [
-            AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
+        var boxes: List[AABB[.world]] = [
+            AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
         ]
         var gpu = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes))
         var empty = ctx.enqueue_create_buffer[.float32](0)
@@ -279,7 +279,7 @@ def test_device_update_invalid_counts_order_and_empty_mesh() raises:
             mesh.refit_device(ctx, input)
         var empty_mesh = SpatialMesh(
             ctx,
-            List[Point3f32[.WORLD]](),
+            List[Point3f32[.world]](),
             List[UInt32](),
         )
         empty_mesh.refit_device(ctx, empty)

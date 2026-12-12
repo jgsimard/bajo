@@ -15,17 +15,17 @@ comptime CASES = 65536
 
 
 def outcome(data: ImmSpan[Float32, _], i: Int) -> UInt32:
-    var a = Point3f32[.WORLD](data[i * 15], data[i * 15 + 1], data[i * 15 + 2])
-    var b = Point3f32[.WORLD](
+    var a = Point3f32[.world](data[i * 15], data[i * 15 + 1], data[i * 15 + 2])
+    var b = Point3f32[.world](
         data[i * 15 + 3], data[i * 15 + 4], data[i * 15 + 5]
     )
-    var c = Point3f32[.WORLD](
+    var c = Point3f32[.world](
         data[i * 15 + 6], data[i * 15 + 7], data[i * 15 + 8]
     )
-    var p = Point3f32[.WORLD](
+    var p = Point3f32[.world](
         data[i * 15 + 9], data[i * 15 + 10], data[i * 15 + 11]
     )
-    var q = Point3f32[.WORLD](
+    var q = Point3f32[.world](
         data[i * 15 + 12], data[i * 15 + 13], data[i * 15 + 14]
     )
     var filtered = normal_sign_filter(p, q, a, b, c)

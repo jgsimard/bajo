@@ -100,14 +100,14 @@ def test_minified_material_guides_use_filtered_albedo() raises:
     from bajo.bvh.constants import PrimitiveKind
 
     for shape in [
-        PrimitiveKind.SPHERE,
-        PrimitiveKind.TRIANGLE,
-        PrimitiveKind.TRIANGLE_INSTANCE,
+        PrimitiveKind.sphere,
+        PrimitiveKind.triangle,
+        PrimitiveKind.triangle_instance,
     ]:
         for material in [
-            MaterialKind.LAMBERTIAN,
-            MaterialKind.METAL,
-            MaterialKind.COATED_DIFFUSE,
+            MaterialKind.lambertian,
+            MaterialKind.metal,
+            MaterialKind.coated_diffuse,
         ]:
             var world = CpuScene[16, 16](
                 make_texture_plane(True, material=material, shape=shape)

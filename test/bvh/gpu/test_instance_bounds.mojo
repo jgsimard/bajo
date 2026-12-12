@@ -16,25 +16,25 @@ from bajo.bvh.gpu.instance_bounds import (
 )
 
 
-def _mesh() -> List[Point3f32[.LOCAL]]:
-    var vertices = List[Point3f32[.LOCAL]]()
+def _mesh() -> List[Point3f32[.local]]:
+    var vertices = List[Point3f32[.local]]()
     for i in range(80):
         var p = Float32(i % 20) * 0.3 - 2.8
         var z = Float32(i // 20) * 0.2
         vertices.extend(
             [
-                Point3f32[.LOCAL](p - 0.12, p - 0.12, z),
-                Point3f32[.LOCAL](p + 0.12, p - 0.12, z),
-                Point3f32[.LOCAL](p, p + 0.12, z),
+                Point3f32[.local](p - 0.12, p - 0.12, z),
+                Point3f32[.local](p + 0.12, p - 0.12, z),
+                Point3f32[.local](p, p + 0.12, z),
             ]
         )
     return vertices^
 
 
-def _instances(bounds: AABB[.LOCAL]) -> List[Instance]:
+def _instances(bounds: AABB[.local]) -> List[Instance]:
     var instances = List[Instance]()
     for i in range(32):
-        var transform = Affine3f32[.LOCAL, .WORLD].identity()
+        var transform = Affine3f32[.local, .world].identity()
         transform.m00 = -0.70710677 if i % 2 else 0.70710677
         transform.m01 = -0.70710677
         transform.m10 = -0.70710677 if i % 2 else 0.70710677
@@ -46,19 +46,19 @@ def _instances(bounds: AABB[.LOCAL]) -> List[Instance]:
         transform.tz = Float32(i // 16) * 2.0 + 4.0
         transform.tz += Float32(i) * 0.003
         # Descriptor 1 is deliberately empty; keep its caller-supplied bound.
-        instances.append(Instance(transform, UInt32(i % 3), bounds, .TRIANGLE))
+        instances.append(Instance(transform, UInt32(i % 3), bounds, .triangle))
     return instances^
 
 
 def _assert_bounds[
     width: SIMDLength,
     layout: GpuBvhLayout,
-    method: GpuBvhBuildMethod = .HPLOC,
+    method: GpuBvhBuildMethod = .hploc,
 ]() raises:
     var mesh = _mesh()
     var original = _instances(compute_bounds(mesh))
     with DeviceContext() as ctx:
-        var meshes: List = [mesh.copy(), List[Point3f32[.LOCAL]](), mesh.copy()]
+        var meshes: List = [mesh.copy(), List[Point3f32[.local]](), mesh.copy()]
         var blases = build_gpu_triangle_blas_set[width, 4, method, layout](
             ctx, meshes
         )
@@ -93,21 +93,21 @@ def _assert_bounds[
 
 
 def test_refined_cwbvh_bounds_enclose_transformed_geometry() raises:
-    _assert_bounds[8, .CWBVH8]()
-    _assert_bounds[8, .CWBVH8, .LBVH]()
+    _assert_bounds[8, .cwbvh8]()
+    _assert_bounds[8, .cwbvh8, .lbvh]()
 
 
 def test_refined_wide_bounds_enclose_transformed_geometry() raises:
-    _assert_bounds[4, .WIDE]()
-    _assert_bounds[2, .WIDE]()
+    _assert_bounds[4, .wide]()
+    _assert_bounds[2, .wide]()
 
 
 def test_nonfinite_active_child_retains_the_entire_original_bound() raises:
     var mesh = _mesh()
     var instances = _instances(compute_bounds(mesh))
     with DeviceContext() as ctx:
-        var meshes: List = [mesh.copy(), List[Point3f32[.LOCAL]](), mesh.copy()]
-        var blases = build_gpu_triangle_blas_set[4, 4, .HPLOC, .WIDE](
+        var meshes: List = [mesh.copy(), List[Point3f32[.local]](), mesh.copy()]
+        var blases = build_gpu_triangle_blas_set[4, 4, .hploc, .wide](
             ctx, meshes
         )
         var nodes: List[Float32]
@@ -135,12 +135,12 @@ def test_axis_aligned_instances_and_empty_input_retain_caller_bounds() raises:
     var mesh = _mesh()
     var instances: List = [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].from_scale(
-                Vec3f32[.LOCAL](-2.0, 3.0, 0.5)
+            Affine3f32[.local, .world].from_scale(
+                Vec3f32[.local](-2.0, 3.0, 0.5)
             ),
             UInt32(0),
             compute_bounds(mesh),
-            .TRIANGLE,
+            .triangle,
         )
     ]
     with DeviceContext() as ctx:

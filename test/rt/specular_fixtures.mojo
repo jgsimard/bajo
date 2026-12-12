@@ -12,9 +12,9 @@ from bajo.rt.spectrum_sources import SpectrumSource
 
 def specular_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 3),
-        Point3f32[.WORLD](0),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 3),
+        Point3f32[.world](0),
+        Vec3f32[.world](0, 1, 0),
         95,
     )
 
@@ -56,8 +56,8 @@ def specular_scene(
     builder.environment = Environment.image(
         texture,
         Color(1),
-        Affine3f32[.WORLD, .LOCAL].identity(),
-        Affine3f32[.LOCAL, .WORLD].identity(),
+        Affine3f32[.world, .local].identity(),
+        Affine3f32[.local, .world].identity(),
     )
     var material = builder.add_dielectric(1.5) if glass else builder.add_metal(
         Color(1), 0
@@ -82,13 +82,13 @@ def specular_scene(
         )
         builder.surfaces.normal_maps[material.value[0]] = normal_texture
     if curved:
-        builder.add_sphere(Point3f32[.WORLD](0), 1, material)
+        builder.add_sphere(Point3f32[.world](0), 1, material)
     else:
         var offset = Float32(1000) if reference else Float32(0)
         builder.add_triangle(
-            Point3f32[.WORLD](-100 + offset, -100, 0),
-            Point3f32[.WORLD](100 + offset, -100, 0),
-            Point3f32[.WORLD](offset, 100, 0),
+            Point3f32[.world](-100 + offset, -100, 0),
+            Point3f32[.world](100 + offset, -100, 0),
+            Point3f32[.world](offset, 100, 0),
             material,
         )
     return builder^.finish()
@@ -121,18 +121,18 @@ def attributed_specular_mesh(
             ImageTexture(2, 2, pixels^)
         )
         builder.surfaces.normal_maps[material.value[0]] = normal_texture
-    var vertices: List[Point3f32[.LOCAL]] = [
-        Point3f32[.LOCAL](-2, -2, 0),
-        Point3f32[.LOCAL](2, -2, 0),
-        Point3f32[.LOCAL](0, 2, 0),
+    var vertices: List[Point3f32[.local]] = [
+        Point3f32[.local](-2, -2, 0),
+        Point3f32[.local](2, -2, 0),
+        Point3f32[.local](0, 2, 0),
     ]
     var normals: List[Float32] = [-0.2, 0, 1, 0.3, 0.1, 1, 0, 0.4, 1]
     # A rank-one UV chart must not erase the normal's second spatial gradient.
     var uv: List[Float32] = [0, 0, 1, 0, 0, 0]
-    var bounds = AABB[.LOCAL].invalid()
+    var bounds = AABB[.local].invalid()
     for point in vertices:
         bounds.grow(point)
-    var transform = Affine3f32[.LOCAL, .WORLD].identity()
+    var transform = Affine3f32[.local, .world].identity()
     transform.m00 = -2 if mirrored else 2
     transform.m01 = 0.3
     transform.m11 = 0.7

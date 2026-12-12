@@ -52,28 +52,28 @@ def _minified_opacity_kernel[
     var index = global_idx.x
     if index >= 1024:
         return
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.046875 + Float32(index) / 1048576, 0.015625, 2),
-        Vec3f32[.WORLD](0, 0, -1),
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.046875 + Float32(index) / 1048576, 0.015625, 2),
+        Vec3f32[.world](0, 0, -1),
     )
-    var zero = Vec3f32[.WORLD](0)
+    var zero = Vec3f32[.world](0)
     var context = TextureRayContext[1](
         RayDifferentials[1](
             zero,
             zero,
-            Vec3f32[.WORLD](0.2, 0, 0),
-            Vec3f32[.WORLD](0, 0.2, 0),
+            Vec3f32[.world](0.2, 0, 0),
+            Vec3f32[.world](0, 0.2, 0),
             True,
         )
     )
     var hit = trace_gpu_opacity_instances[
-        GPU_RT_BVH_TLAS4, format, .CLOSEST_HIT
+        GPU_RT_BVH_TLAS4, format, .closest_hit
     ](scene, ray, context)
     var shadow = trace_gpu_opacity_instances[
-        GPU_RT_BVH_TLAS4, format, .ANY_HIT
+        GPU_RT_BVH_TLAS4, format, .any_hit
     ](scene, ray, context)
     var point = trace_gpu_opacity_instances[
-        GPU_RT_BVH_TLAS4, format, .CLOSEST_HIT
+        GPU_RT_BVH_TLAS4, format, .closest_hit
     ](scene, ray)
     output[unsafe_offset=3 * index] = UInt32(hit.is_hit())
     output[unsafe_offset=3 * index + 1] = UInt32(shadow.is_occluded())
@@ -87,7 +87,7 @@ def test_minified_opacity_candidates_match_cpu_and_share_texture_storage() raise
     comptime for compressed in [False, True]:
         comptime format = GPU_RT_BVH_CWBVH8 if compressed else GPU_RT_BVH_WIDE4
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[.INSTANCES, blas_format=format](
+            var scene = prepare_gpu_scene[.instances, blas_format=format](
                 ctx, world.scene_data()
             )
             assert_true(scene.materials.opacity.view().shared)
@@ -106,19 +106,19 @@ def test_minified_opacity_candidates_match_cpu_and_share_texture_storage() raise
             with output.map_to_host() as values:
                 var accepted = 0
                 for index in range(1024):
-                    var ray = Rayf32[.WORLD](
-                        Point3f32[.WORLD](
+                    var ray = Rayf32[.world](
+                        Point3f32[.world](
                             0.046875 + Float32(index) / 1048576, 0.015625, 2
                         ),
-                        Vec3f32[.WORLD](0, 0, -1),
+                        Vec3f32[.world](0, 0, -1),
                     )
-                    var zero = Vec3f32[.WORLD](0)
+                    var zero = Vec3f32[.world](0)
                     var context = TextureRayContext[1](
                         RayDifferentials[1](
                             zero,
                             zero,
-                            Vec3f32[.WORLD](0.2, 0, 0),
-                            Vec3f32[.WORLD](0, 0.2, 0),
+                            Vec3f32[.world](0.2, 0, 0),
+                            Vec3f32[.world](0, 0.2, 0),
                             True,
                         )
                     )
@@ -143,27 +143,27 @@ def _opacity_trace_kernel[
     if index >= Int(count):
         return
     var t_max = Float32(1.99) if index == 1 else Float32(100.0)
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.2 + Float32(index) / 8192.0, 0.3, 2),
-        Vec3f32[.WORLD](0, 0, -1),
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.2 + Float32(index) / 8192.0, 0.3, 2),
+        Vec3f32[.world](0, 0, -1),
         1e-4,
         t_max,
     )
-    var hit: Hit[.WORLD]
-    var shadow: Hit[.WORLD]
-    comptime if kind == .INSTANCES:
-        hit = trace_gpu_opacity_instances[tlas_format, format, .CLOSEST_HIT](
+    var hit: Hit[.world]
+    var shadow: Hit[.world]
+    comptime if kind == .instances:
+        hit = trace_gpu_opacity_instances[tlas_format, format, .closest_hit](
             scene, ray
         )
-        shadow = trace_gpu_opacity_instances[tlas_format, format, .ANY_HIT](
+        shadow = trace_gpu_opacity_instances[tlas_format, format, .any_hit](
             scene, ray
         )
-    elif kind == .TRIANGLES:
-        hit = trace_gpu_opacity_triangles[format, .CLOSEST_HIT](scene, ray)
-        shadow = trace_gpu_opacity_triangles[format, .ANY_HIT](scene, ray)
+    elif kind == .triangles:
+        hit = trace_gpu_opacity_triangles[format, .closest_hit](scene, ray)
+        shadow = trace_gpu_opacity_triangles[format, .any_hit](scene, ray)
     else:
-        hit = trace_gpu_opacity_spheres[format, .CLOSEST_HIT](scene, ray)
-        shadow = trace_gpu_opacity_spheres[format, .ANY_HIT](scene, ray)
+        hit = trace_gpu_opacity_spheres[format, .closest_hit](scene, ray)
+        shadow = trace_gpu_opacity_spheres[format, .any_hit](scene, ray)
     output[unsafe_offset=6 * index] = Float32(hit.is_hit())
     output[unsafe_offset=6 * index + 1] = hit.t
     output[unsafe_offset=6 * index + 2] = hit.u
@@ -180,7 +180,7 @@ def _check_device[
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[
             kind=kind,
-            sphere_format=format if kind == .SPHERES else GPU_RT_BVH_WIDE4,
+            sphere_format=format if kind == .spheres else GPU_RT_BVH_WIDE4,
             triangle_format=format,
             blas_format=format,
             tlas_format=tlas_format,
@@ -197,9 +197,9 @@ def _check_device[
         with output.map_to_host() as values:
             for index in range(count):
                 var t_max = Float32(1.99) if index == 1 else Float32(100.0)
-                var ray = Rayf32[.WORLD](
-                    Point3f32[.WORLD](0.2 + Float32(index) / 8192.0, 0.3, 2),
-                    Vec3f32[.WORLD](0, 0, -1),
+                var ray = Rayf32[.world](
+                    Point3f32[.world](0.2 + Float32(index) / 8192.0, 0.3, 2),
+                    Vec3f32[.world](0, 0, -1),
                     1e-4,
                     t_max,
                 )
@@ -224,8 +224,8 @@ Shape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0]
 """
     )
     var world = CpuScene[4, 4](parsed^.take_data())
-    _check_device[.TRIANGLES, GPU_RT_BVH_WIDE4](world)
-    _check_device[.TRIANGLES, GPU_RT_BVH_CWBVH8](world)
+    _check_device[.triangles, GPU_RT_BVH_WIDE4](world)
+    _check_device[.triangles, GPU_RT_BVH_CWBVH8](world)
 
 
 def test_coplanar_png_alpha_in_one_instance_on_gpu() raises:
@@ -237,10 +237,10 @@ def test_coplanar_png_alpha_in_one_instance_on_gpu() raises:
     )
     var parsed = read_pbrt("main.pbrt", loader)
     var world = CpuScene[4, 4](parsed^.take_data())
-    _check_device[.INSTANCES, GPU_RT_BVH_WIDE4](world)
-    _check_device[.INSTANCES, GPU_RT_BVH_CWBVH8](world)
-    _check_device[.INSTANCES, GPU_RT_BVH_WIDE4, GPU_RT_BVH_WIDE4](world)
-    _check_device[.INSTANCES, GPU_RT_BVH_CWBVH8, GPU_RT_BVH_WIDE4](world)
+    _check_device[.instances, GPU_RT_BVH_WIDE4](world)
+    _check_device[.instances, GPU_RT_BVH_CWBVH8](world)
+    _check_device[.instances, GPU_RT_BVH_WIDE4, GPU_RT_BVH_WIDE4](world)
+    _check_device[.instances, GPU_RT_BVH_CWBVH8, GPU_RT_BVH_WIDE4](world)
 
 
 def test_fractional_gpu_alpha_matches_cpu_per_ray() raises:
@@ -250,8 +250,8 @@ Shape "trianglemesh" "point3 P" [-10 -10 0 10 -10 0 0 10 0] "float alpha" .25
 """
     )
     var world = CpuScene[4, 4](parsed^.take_data())
-    _check_device[.TRIANGLES, GPU_RT_BVH_WIDE4](world, 1024)
-    _check_device[.TRIANGLES, GPU_RT_BVH_CWBVH8](world, 1024)
+    _check_device[.triangles, GPU_RT_BVH_WIDE4](world, 1024)
+    _check_device[.triangles, GPU_RT_BVH_CWBVH8](world, 1024)
 
 
 def test_sphere_alpha_rejection_preserves_coplanar_opaque_sphere() raises:
@@ -262,8 +262,8 @@ Shape "sphere" "float radius" .5
 """
     )
     var world = CpuScene[4, 4](parsed^.take_data())
-    _check_device[.SPHERES, GPU_RT_BVH_WIDE4](world)
-    _check_device[.SPHERES, GPU_RT_BVH_TLAS4](world)
+    _check_device[.spheres, GPU_RT_BVH_WIDE4](world)
+    _check_device[.spheres, GPU_RT_BVH_TLAS4](world)
 
 
 def test_png_masked_emitters_match_cpu_and_do_not_emit_through_holes() raises:
@@ -287,13 +287,13 @@ def test_png_masked_emitters_match_cpu_and_do_not_emit_through_holes() raises:
             var settings = parsed.settings.copy()
             var camera = parsed.camera
             var world = CpuScene[16, 16](parsed^.take_data())
-            var cpu = render_wavefront[.MIS, 4](settings, camera, world)
+            var cpu = render_wavefront[.mis, 4](settings, camera, world)
             with DeviceContext() as ctx:
-                var scene = prepare_gpu_scene[kind=.INSTANCES](
+                var scene = prepare_gpu_scene[kind=.instances](
                     ctx, world.scene_data()
                 )
                 var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 16)
-                enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+                enqueue_render_gpu[.mis](ctx, target, scene, settings)
                 var gpu = download_gpu_pixels(ctx, target)
                 assert_pixels_close(gpu, cpu.pixels, atol=1e-3, rtol=1e-3)
                 var energy = Float32(0.0)
@@ -332,13 +332,13 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 0 1 2 1 -1 2]
         var settings = parsed.settings.copy()
         var camera = parsed.camera
         var world = CpuScene[16, 16](parsed^.take_data())
-        var cpu = render_wavefront[.MIS, 4](settings, camera, world)
+        var cpu = render_wavefront[.mis, 4](settings, camera, world)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
             var target = GpuRtRenderTarget(ctx, settings, camera, 3 * 16)
-            enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+            enqueue_render_gpu[.mis](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             assert_pixels_close(gpu, cpu.pixels, atol=1e-3, rtol=1e-3)
             if masked:
@@ -366,7 +366,7 @@ def _filtered_alpha_kernel[
     var v = Float32(sample % 5) / 3 - 0.2
     var footprint = TextureFootprint[1](Float32(sample) / 17, 0.04, -0.03, 0.07)
     output[unsafe_offset=index] = gpu_opacity_value(
-        view, PrimitiveId(.SPHERE, UInt32(shape)).value, u, v, footprint
+        view, PrimitiveId(.sphere, UInt32(shape)).value, u, v, footprint
     )
 
 
@@ -387,7 +387,7 @@ def test_device_scalar_mip_filters_match_cpu_alpha_and_rgb_channels() raises:
         with output.map_to_host() as values:
             for shape in range(13):
                 ref opacity = data.opacity().records[
-                    PrimitiveId(.SPHERE, UInt32(shape)).value
+                    PrimitiveId(.sphere, UInt32(shape)).value
                 ]
                 for sample in range(12):
                     var u = Float32(sample) / 7 - 0.3

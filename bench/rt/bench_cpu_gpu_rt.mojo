@@ -111,12 +111,12 @@ def _bench_cpu[
 
 def _bench_gpu[
     integrator: Integrator,
-    layout: GpuBvhLayout = .WIDE,
+    layout: GpuBvhLayout = .wide,
 ](
     ctx: DeviceContext,
     mut target: GpuRtRenderTarget,
     world: GpuRtScene[
-        .TRIANGLES,
+        .triangles,
         GPU_RT_BVH_WIDE4,
         GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, layout),
     ],
@@ -228,52 +228,52 @@ def main() raises:
         "includes synchronization and pixel download"
     )
 
-    var cpu_path = _bench_cpu[.PATH](settings, camera, world)
-    var cpu_ao = _bench_cpu[.AO](settings, camera, world)
-    var cpu_nee = _bench_cpu[.NEE](settings, camera, world)
-    var cpu_mis = _bench_cpu[.MIS](settings, camera, world)
+    var cpu_path = _bench_cpu[.path](settings, camera, world)
+    var cpu_ao = _bench_cpu[.ao](settings, camera, world)
+    var cpu_nee = _bench_cpu[.nee](settings, camera, world)
+    var cpu_mis = _bench_cpu[.mis](settings, camera, world)
     var many_light_world = CpuScene[16, 16](make_many_light_scene())
-    var cpu_nee_64 = _bench_cpu[.NEE](settings, camera, many_light_world)
+    var cpu_nee_64 = _bench_cpu[.nee](settings, camera, many_light_world)
 
     with DeviceContext() as ctx:
         var gpu_world = prepare_gpu_scene[
-            kind=.TRIANGLES,
-            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .WIDE),
-            triangle_build_method=.LBVH,
+            kind=.triangles,
+            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .wide),
+            triangle_build_method=.lbvh,
         ](ctx, world.scene_data())
         var target = GpuRtRenderTarget(ctx, settings, camera)
         var many_gpu_world = prepare_gpu_scene[
-            kind=.TRIANGLES,
-            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .WIDE),
-            triangle_build_method=.LBVH,
+            kind=.triangles,
+            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .wide),
+            triangle_build_method=.lbvh,
         ](ctx, many_light_world.scene_data())
         var cwbvh_world = prepare_gpu_scene[
-            kind=.TRIANGLES,
-            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .CWBVH8),
+            kind=.triangles,
+            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .cwbvh8),
         ](ctx, world.scene_data())
         var many_cwbvh_world = prepare_gpu_scene[
-            kind=.TRIANGLES,
-            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .CWBVH8),
+            kind=.triangles,
+            triangle_format=GpuRtBvhFormat(NODE_WIDTH, LEAF_WIDTH, .cwbvh8),
         ](ctx, many_light_world.scene_data())
         ctx.synchronize()
-        var gpu_path = _bench_gpu[.PATH](ctx, target, gpu_world, settings)
-        var gpu_ao = _bench_gpu[.AO](ctx, target, gpu_world, settings)
-        var gpu_nee = _bench_gpu[.NEE](ctx, target, gpu_world, settings)
-        var gpu_mis = _bench_gpu[.MIS](ctx, target, gpu_world, settings)
-        var gpu_nee_64 = _bench_gpu[.NEE](ctx, target, many_gpu_world, settings)
-        var cwbvh_path = _bench_gpu[.PATH, .CWBVH8](
+        var gpu_path = _bench_gpu[.path](ctx, target, gpu_world, settings)
+        var gpu_ao = _bench_gpu[.ao](ctx, target, gpu_world, settings)
+        var gpu_nee = _bench_gpu[.nee](ctx, target, gpu_world, settings)
+        var gpu_mis = _bench_gpu[.mis](ctx, target, gpu_world, settings)
+        var gpu_nee_64 = _bench_gpu[.nee](ctx, target, many_gpu_world, settings)
+        var cwbvh_path = _bench_gpu[.path, .cwbvh8](
             ctx, target, cwbvh_world, settings
         )
-        var cwbvh_ao = _bench_gpu[.AO, .CWBVH8](
+        var cwbvh_ao = _bench_gpu[.ao, .cwbvh8](
             ctx, target, cwbvh_world, settings
         )
-        var cwbvh_nee = _bench_gpu[.NEE, .CWBVH8](
+        var cwbvh_nee = _bench_gpu[.nee, .cwbvh8](
             ctx, target, cwbvh_world, settings
         )
-        var cwbvh_mis = _bench_gpu[.MIS, .CWBVH8](
+        var cwbvh_mis = _bench_gpu[.mis, .cwbvh8](
             ctx, target, cwbvh_world, settings
         )
-        var cwbvh_nee_64 = _bench_gpu[.NEE, .CWBVH8](
+        var cwbvh_nee_64 = _bench_gpu[.nee, .cwbvh8](
             ctx, target, many_cwbvh_world, settings
         )
 

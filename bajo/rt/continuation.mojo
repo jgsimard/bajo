@@ -21,8 +21,8 @@ def continuation_medium[
     previous: SIMD[.uint32, length],
     boundary: SIMD[.uint32, length],
     front_face: SIMD[.bool, length],
-    direction: Vec3[.float32, .WORLD, length],
-    geometric: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .world, length],
+    geometric: Vec3[.float32, .world, length],
 ) -> SIMD[.uint32, length]:
     var transmitted = front_face.select(
         boundary & UInt32(65535), boundary >> UInt32(16)
@@ -35,10 +35,10 @@ def finish_continuation[
     length: SIMDLength
 ](
     path_ids: SIMD[.uint32, length],
-    origin: Point3[.float32, .WORLD, length],
-    incident: Vec3[.float32, .WORLD, length],
+    origin: Point3[.float32, .world, length],
+    incident: Vec3[.float32, .world, length],
     hit_t: SIMD[.float32, length],
-    throughput: Vec3[.float32, .WORLD, length],
+    throughput: Vec3[.float32, .world, length],
     medium_ids: SIMD[.uint32, length],
     sampled: BsdfSample[length],
     active: SIMD[.bool, length],

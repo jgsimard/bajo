@@ -25,7 +25,7 @@ def denoise_guide_ray[
     height: Int,
     x_offset: Float32 = 0,
     y_offset: Float32 = 0,
-) -> Ray[.float32, .WORLD, length]:
+) -> Ray[.float32, .world, length]:
     return make_camera_ray_from_samples(
         camera,
         (index % width).cast[.float32]() + x_offset,
@@ -43,7 +43,7 @@ def denoise_guide_context[
     length: SIMDLength
 ](
     camera: Camera,
-    ray: Ray[.float32, .WORLD, length],
+    ray: Ray[.float32, .world, length],
     index: SIMD[.int, length],
     width: Int,
     height: Int,
@@ -65,12 +65,12 @@ def store_denoise_guide[
 ](
     fields: TileTensor[.float32, _, origin],
     index: SIMD[.int, length],
-    position: Point3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    position: Point3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     camera: Camera,
     height: Int,
-    geometric_normal: Vec3[.float32, .WORLD, length],
+    geometric_normal: Vec3[.float32, .world, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ):
     comptime assert fields.flat_rank == 2
@@ -116,8 +116,8 @@ def denoise_component(
     kind: MaterialKind, emissive: Bool = False
 ) -> DenoiseComponent:
     if not emissive:
-        if kind == .LAMBERTIAN:
-            return DenoiseComponent.DIFFUSE
-        if kind == .METAL or kind == .COATED_DIFFUSE:
-            return DenoiseComponent.GLOSSY
-    return DenoiseComponent.PASSTHROUGH
+        if kind == .lambertian:
+            return DenoiseComponent.diffuse
+        if kind == .metal or kind == .coated_diffuse:
+            return DenoiseComponent.glossy
+    return DenoiseComponent.passthrough

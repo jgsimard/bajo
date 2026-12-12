@@ -160,14 +160,14 @@ def _render_cpu[
     mut workspace: CpuWavefrontWorkspace[16, integrator],
 ) raises -> RenderResult:
     var preview_settings = settings.copy()
-    preview_settings.collect_denoise = integrator != Integrator.NORMALS
+    preview_settings.collect_denoise = integrator != Integrator.normals
     return render_wavefront_configured[
         traversal,
         integrator,
         16,
         1024,
         True,
-        .TASK_PARTITIONS,
+        .task_partitions,
         16,
         16,
         16,
@@ -177,11 +177,11 @@ def _render_cpu[
 
 
 struct _WorkerState[gpu_enabled: Bool]:
-    var cpu_path: CpuWavefrontWorkspace[16, .PATH]
-    var cpu_nee: CpuWavefrontWorkspace[16, .NEE]
-    var cpu_mis: CpuWavefrontWorkspace[16, .MIS]
-    var cpu_normals: CpuWavefrontWorkspace[16, .NORMALS]
-    var cpu_ao: CpuWavefrontWorkspace[16, .AO]
+    var cpu_path: CpuWavefrontWorkspace[16, .path]
+    var cpu_nee: CpuWavefrontWorkspace[16, .nee]
+    var cpu_mis: CpuWavefrontWorkspace[16, .mis]
+    var cpu_normals: CpuWavefrontWorkspace[16, .normals]
+    var cpu_ao: CpuWavefrontWorkspace[16, .ao]
     var scene: ViewerScene[]
     var gpu: GpuBackend
     var camera: Camera
@@ -272,38 +272,38 @@ struct _WorkerState[gpu_enabled: Bool]:
                 )
         self.prepare_cpu()
         if self.traversal == 1:
-            return self.render_cpu[.FIXED_PACKET, integrator]()
+            return self.render_cpu[.fixed_packet, integrator]()
         if self.traversal == 2:
-            return self.render_cpu[.ADAPTIVE, integrator]()
-        return self.render_cpu[.AUTO_COHERENT, integrator]()
+            return self.render_cpu[.adaptive, integrator]()
+        return self.render_cpu[.auto_coherent, integrator]()
 
     def render_cpu[
         traversal: CpuTraversalMode, integrator: Integrator
     ](mut self) raises -> RenderResult:
-        comptime if integrator == .PATH:
-            return _render_cpu[traversal, .PATH](
+        comptime if integrator == .path:
+            return _render_cpu[traversal, .path](
                 self.settings,
                 self.camera,
                 self.scene.cpu_scene(),
                 self.cpu_path,
             )
-        elif integrator == .NEE:
-            return _render_cpu[traversal, .NEE](
+        elif integrator == .nee:
+            return _render_cpu[traversal, .nee](
                 self.settings, self.camera, self.scene.cpu_scene(), self.cpu_nee
             )
-        elif integrator == .MIS:
-            return _render_cpu[traversal, .MIS](
+        elif integrator == .mis:
+            return _render_cpu[traversal, .mis](
                 self.settings, self.camera, self.scene.cpu_scene(), self.cpu_mis
             )
-        elif integrator == .NORMALS:
-            return _render_cpu[traversal, .NORMALS](
+        elif integrator == .normals:
+            return _render_cpu[traversal, .normals](
                 self.settings,
                 self.camera,
                 self.scene.cpu_scene(),
                 self.cpu_normals,
             )
         else:
-            return _render_cpu[traversal, .AO](
+            return _render_cpu[traversal, .ao](
                 self.settings, self.camera, self.scene.cpu_scene(), self.cpu_ao
             )
 
@@ -312,11 +312,11 @@ struct _WorkerState[gpu_enabled: Bool]:
         var t0 = perf_counter_ns()
         match self.build_method:
             case 1:
-                self.scene.prepare_cpu[.LBVH]()
+                self.scene.prepare_cpu[.lbvh]()
             case 2:
-                self.scene.prepare_cpu[.HPLOC]()
+                self.scene.prepare_cpu[.hploc]()
             case 3:
-                self.scene.prepare_cpu[.MEDIAN]()
+                self.scene.prepare_cpu[.median]()
             case _:
                 self.scene.prepare_cpu()
 
@@ -391,15 +391,15 @@ struct _WorkerState[gpu_enabled: Bool]:
         var result: RenderResult
         match self.integrator:
             case 0:
-                result = self.render_integrator[.PATH]()
+                result = self.render_integrator[.path]()
             case 1:
-                result = self.render_integrator[.NEE]()
+                result = self.render_integrator[.nee]()
             case 2:
-                result = self.render_integrator[.MIS]()
+                result = self.render_integrator[.mis]()
             case 3:
-                result = self.render_integrator[.NORMALS]()
+                result = self.render_integrator[.normals]()
             case 4:
-                result = self.render_integrator[.AO]()
+                result = self.render_integrator[.ao]()
             case _:
                 raise Error("unknown integrator")
         if self.backend == 1 and self.gpu.preview_result:

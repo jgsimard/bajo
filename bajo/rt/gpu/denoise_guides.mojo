@@ -59,9 +59,9 @@ def _guide_kernel[
             camera, ray, i, Int(width), Int(height), sequence_length
         )
     var sampling = SamplingConfig(
-        0, .INDEPENDENT, 1, 0, 1, UInt32(width), image_height=UInt32(height)
+        0, .independent, 1, 0, 1, UInt32(width), image_height=UInt32(height)
     )
-    var hit, primitive = gpu_trace_surface[.NORMALS, kind, Formats](
+    var hit, primitive = gpu_trace_surface[.normals, kind, Formats](
         scene, ray, sampling, UInt32(i), 0, 1, 0.5, context
     )
     surfaces[unsafe_offset=i] = GuideLayout.MISS
@@ -74,7 +74,7 @@ def _guide_kernel[
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
     var albedo = Color(1)
-    if hit.surface.kind() == .LAMBERTIAN:
+    if hit.surface.kind() == .lambertian:
         albedo = _sample_gpu_lambertian(
             surface,
             hit.uv_u[0],
@@ -85,7 +85,7 @@ def _guide_kernel[
             texture_pixels,
             hit.footprint,
         )
-    elif hit.surface.kind() == .COATED_DIFFUSE:
+    elif hit.surface.kind() == .coated_diffuse:
         albedo = _sample_gpu_coated_albedo(
             surface,
             hit.uv_u[0],
@@ -96,7 +96,7 @@ def _guide_kernel[
             texture_pixels,
             hit.footprint,
         )
-    elif hit.surface.kind() == .METAL:
+    elif hit.surface.kind() == .metal:
         albedo = _sample_gpu_metal(
             surface,
             hit.uv_u[0],
@@ -113,7 +113,7 @@ def _guide_kernel[
             denoise_component(
                 hit.surface.kind(), emitter.radiance.max_component() > 0
             )
-            == DenoiseComponent.DIFFUSE
+            == DenoiseComponent.diffuse
         )
     )
     store_denoise_guide(

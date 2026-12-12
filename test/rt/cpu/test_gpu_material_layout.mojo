@@ -48,13 +48,13 @@ from bajo.rt.gpu.textures import (
 
 def test_scene_kind_masks_preserve_external_ids() raises:
     var kinds = [
-        GpuRtSceneKind.SPHERES,
-        GpuRtSceneKind.TRIANGLES,
-        GpuRtSceneKind.SPHERES_TRIANGLES,
-        GpuRtSceneKind.INSTANCES,
-        GpuRtSceneKind.SPHERES_INSTANCES,
-        GpuRtSceneKind.TRIANGLES_INSTANCES,
-        GpuRtSceneKind.ALL,
+        GpuRtSceneKind.spheres,
+        GpuRtSceneKind.triangles,
+        GpuRtSceneKind.spheres_triangles,
+        GpuRtSceneKind.instances,
+        GpuRtSceneKind.spheres_instances,
+        GpuRtSceneKind.triangles_instances,
+        GpuRtSceneKind.all,
     ]
     for index in range(len(kinds)):
         var bits = index + 1
@@ -99,11 +99,11 @@ def test_texture_view_offsets_wrapping_and_bump_gradients() raises:
     assert_vec_equal(texture.sample(0.25, 0.25), Color(2))
     assert_vec_equal(texture.sample(1.75, -0.25), Color(1))
 
-    var normal = Vec3f32[.WORLD](0, 0, 1)
+    var normal = Vec3f32[.world](0, 0, 1)
     var bumped = _gpu_bump_normal(
         normal, 0.25, 0.5, 1, 0.125, 1, 1, desc_ptr, pixel_ptr
     )
-    assert_vec_equal(bumped, normalize(Vec3f32[.WORLD](0, 0.5, 1)))
+    assert_vec_equal(bumped, normalize(Vec3f32[.world](0, 0.5, 1)))
     assert_vec_equal(
         _gpu_bump_normal(
             normal, 0.25, 0.5, NO_TEXTURE, 0.125, 1, 1, desc_ptr, pixel_ptr
@@ -149,7 +149,7 @@ def _world() raises -> SceneData:
     )
     var surface = builder.add_metal(Color(0.25, 0.5, 0.75), 0.125)
     _ = builder.add_metal(Color(0.75, 0.5, 0.25), 0.5)
-    builder.add_sphere(Point3f32[.WORLD](0.0, 0.0, 0.0), 1.0, surface)
+    builder.add_sphere(Point3f32[.world](0.0, 0.0, 0.0), 1.0, surface)
     return builder^.finish()
 
 
@@ -251,7 +251,7 @@ def test_material_texture_tables_address_second_record() raises:
     for index in range(len(expected_descs)):
         assert_equal(descs[index], expected_descs[index])
     var color = _sample_gpu_coated_albedo(
-        SurfaceId.pack_raw(.COATED_DIFFUSE, 1),
+        SurfaceId.pack_raw(.coated_diffuse, 1),
         0.0,
         0.0,
         coated.unsafe_ptr().unsafe_mut_cast[False](),
@@ -269,7 +269,7 @@ def test_conductor_upload_preserves_optics_and_substrate_roughness() raises:
     var surface = builder.surfaces.add_coated_conductor(
         Color(1.2, 0.9, 0.6), Color(7.2, 6.6, 5.4), 0.2, 0.1, 1.5
     )
-    builder.add_sphere(Point3f32[.WORLD](0.0), 1.0, surface)
+    builder.add_sphere(Point3f32[.world](0.0), 1.0, surface)
     var world = builder^.finish()
     var records = pack_coated_materials[False](world.surfaces())
     var parameters = _load_gpu_coated_parameters(

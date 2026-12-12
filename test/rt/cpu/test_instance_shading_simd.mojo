@@ -15,18 +15,18 @@ def make_scene() raises -> SceneData:
     var matte = builder.add_lambertian(Color(0.5))
     var bounds = compute_bounds(
         [
-            Point3f32[.LOCAL](0.0, 0.0, 0.0),
-            Point3f32[.LOCAL](3.0, 1.0, 0.0),
+            Point3f32[.local](0.0, 0.0, 0.0),
+            Point3f32[.local](3.0, 1.0, 0.0),
         ]
     )
     for mesh in range(4):
-        var vertices = List[Point3f32[.LOCAL]]()
+        var vertices = List[Point3f32[.local]]()
         var normals = List[Float32]()
         var uvs = List[Float32]()
         for triangle in range(2):
             for corner in range(3):
                 vertices.append(
-                    Point3f32[.LOCAL](
+                    Point3f32[.local](
                         Float32(triangle * 2 + Int(corner == 1)),
                         Float32(Int(corner == 2)),
                         0.0,
@@ -47,7 +47,7 @@ def make_scene() raises -> SceneData:
                             Float32(triangle + corner) * 0.4,
                         ]
                     )
-        var transform = Affine3f32[.LOCAL, .WORLD].identity()
+        var transform = Affine3f32[.local, .world].identity()
         transform.m00 = -1.5 if mesh % 2 == 0 else 0.7
         transform.m01 = 0.2
         transform.m11 = 1.3
@@ -58,7 +58,7 @@ def make_scene() raises -> SceneData:
             vertices^, normals^, uvs^, transform, bounds, matte
         )
     # Same attribute buffers, different inverse transform.
-    var transform = Affine3f32[.LOCAL, .WORLD].identity()
+    var transform = Affine3f32[.local, .world].identity()
     transform.m00 = 0.9
     transform.m11 = 1.8
     transform.tx = 25.0
@@ -72,7 +72,7 @@ def check_packets[length: SIMDLength](data: SceneData) raises:
         var triangles = instances
         var u = SIMD[.float32, length](0.0)
         var v = SIMD[.float32, length](0.3)
-        var normal = Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+        var normal = Vec3[.float32, .world, length](0.0, 0.0, 1.0)
         var active = SIMD[.bool, length](fill=True)
         for lane in range(length):
             active[lane] = (
@@ -108,7 +108,7 @@ def check_packets[length: SIMDLength](data: SceneData) raises:
                 triangles[lane],
                 u[lane],
                 v[lane],
-                Vec3[.float32, .WORLD](
+                Vec3[.float32, .world](
                     normal.x[lane], normal.y[lane], normal.z[lane]
                 ),
             )
@@ -127,14 +127,14 @@ def test_instance_shading_shared_and_mixed_instances_masks_and_attributes() rais
 
 
 def check_surface_packets[length: SIMDLength](world: CpuScene[16, 16]) raises:
-    var rays = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](0.0),
-        Vec3[.float32, .WORLD, length](0.0, 0.0, -1.0),
+    var rays = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](0.0),
+        Vec3[.float32, .world, length](0.0, 0.0, -1.0),
     )
     var valid = SIMD[.bool, length](fill=True)
     for lane in range(length):
         ref instance = world.scene_data().triangle_instances()[lane % 5]
-        var target = instance.transform.point(Point3f32[.LOCAL](0.2, 0.3, 0.0))
+        var target = instance.transform.point(Point3f32[.local](0.2, 0.3, 0.0))
         rays.o.x[lane] = target.x
         rays.o.y[lane] = target.y
         rays.o.z[lane] = target.z + 3.0
@@ -145,11 +145,11 @@ def check_surface_packets[length: SIMDLength](world: CpuScene[16, 16]) raises:
             assert_equal(actual.hit[lane], False)
             continue
         var expected = world.trace_surface(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](
+            Rayf32[.world](
+                Point3f32[.world](
                     rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]
                 ),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         assert_equal(actual.hit[lane], expected.hit)

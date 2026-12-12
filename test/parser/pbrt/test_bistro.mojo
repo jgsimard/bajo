@@ -24,7 +24,7 @@ def test_zsobol_sampler_retains_sequence_length_and_seed() raises:
         'WorldBegin\nShape "sphere"\n'
     )
     var scene = parse_pbrt(source)
-    assert_equal(scene.settings.sampler, Sampler.Z_SOBOL)
+    assert_equal(scene.settings.sampler, Sampler.z_sobol)
     assert_equal(scene.settings.samples_per_pixel, 256)
     assert_equal(scene.settings.sample_sequence_length, 256)
     assert_equal(scene.settings.rng_seed, UInt64(0))
@@ -35,7 +35,7 @@ def test_zsobol_sampler_retains_sequence_length_and_seed() raises:
             + String(seed)
             + ' "string randomization" "fastowen"\nWorldBegin\nShape "sphere"'
         )
-        assert_equal(seeded.settings.sampler, Sampler.Z_SOBOL)
+        assert_equal(seeded.settings.sampler, Sampler.z_sobol)
         assert_equal(seeded.settings.samples_per_pixel, 3)
         assert_equal(seeded.settings.rng_seed, UInt64(UInt32(seed)))
     with assert_raises():
@@ -62,8 +62,8 @@ Shape "trianglemesh"
     assert_equal(len(scene.data.triangle_mesh_texcoords()[0]), 6)
     var world = CpuScene[4, 4](scene^.take_data())
     var hit = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.4, 0.9, 2.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+        Rayf32[.world](
+            Point3f32[.world](0.4, 0.9, 2.0), Vec3f32[.world](0.0, 0.0, -1.0)
         )
     )
     assert_equal(hit.hit[0], True)
@@ -99,8 +99,8 @@ Shape "trianglemesh"
     assert_equal(uvs[5], Float32(0.0))
     var world = CpuScene[4, 4](scene^.take_data())
     var hit = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.2, 0.3, -2.0), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+        Rayf32[.world](
+            Point3f32[.world](0.2, 0.3, -2.0), Vec3f32[.world](0.0, 0.0, 1.0)
         )
     )
     assert_equal(hit.hit[0], True)

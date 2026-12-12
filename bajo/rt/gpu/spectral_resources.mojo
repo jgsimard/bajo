@@ -153,9 +153,9 @@ struct GpuSpectralResources:
             )
             for index in range(count):
                 var kind = (
-                    MaterialKind.LAMBERTIAN if group
-                    == 0 else MaterialKind.METAL if group
-                    == 1 else MaterialKind.COATED_DIFFUSE
+                    MaterialKind.lambertian if group
+                    == 0 else MaterialKind.metal if group
+                    == 1 else MaterialKind.coated_diffuse
                 )
                 var surface = SurfaceId[1](kind, UInt32(index))
                 self.bindings.append(
@@ -165,7 +165,7 @@ struct GpuSpectralResources:
                 )
         self.offsets[3] = len(self.bindings)
         for index in range(len(surfaces.coated_diffuses)):
-            var surface = SurfaceId[1](.COATED_DIFFUSE, UInt32(index))
+            var surface = SurfaceId[1](.coated_diffuse, UInt32(index))
             self.bindings.append(
                 surfaces.layer_albedo_spectra.get(surface.value[0]).or_else(
                     NO_SPECTRUM
@@ -186,7 +186,7 @@ struct GpuSpectralResources:
 
         self.offsets[7] = len(self.bindings)
         for index in range(len(surfaces.dielectrics)):
-            var surface = SurfaceId[1](.DIELECTRIC, UInt32(index))
+            var surface = SurfaceId[1](.dielectric, UInt32(index))
             self.bindings.append(
                 surfaces.dielectric_eta_sources.get(surface.value[0]).or_else(
                     NO_SPECTRUM

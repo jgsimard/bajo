@@ -31,8 +31,8 @@ from bajo.rt.coated_diffuse import (
 
 
 def test_complex_fresnel_normal_grazing_and_dielectric_limit() raises:
-    var eta = Vec3f32[.WORLD](1.2, 0.95, 0.65)
-    var k = Vec3f32[.WORLD](7.3, 6.7, 5.6)
+    var eta = Vec3f32[.world](1.2, 0.95, 0.65)
+    var k = Vec3f32[.world](7.3, 6.7, 5.6)
     var normal = fresnel_conductor(1.0, eta, k)
     for lane in range(3):
         var e = eta.x[0] if lane == 0 else eta.y[0] if lane == 1 else eta.z[0]
@@ -52,7 +52,7 @@ def test_complex_fresnel_normal_grazing_and_dielectric_limit() raises:
     assert_almost_equal(grazing.x[0], 1.0, atol=1.0e-6)
     for c in [0.1, 0.3, 0.7, 1.0]:
         var value = fresnel_conductor(
-            Float32(c), Vec3f32[.WORLD](1.5), Vec3f32[.WORLD](0.0)
+            Float32(c), Vec3f32[.world](1.5), Vec3f32[.world](0.0)
         )
         assert_almost_equal(
             value.x[0], fresnel_dielectric(Float32(c), 1.5), atol=1.0e-5
@@ -60,9 +60,9 @@ def test_complex_fresnel_normal_grazing_and_dielectric_limit() raises:
 
 
 def test_ggx_conductor_samples_match_bsdf_and_pdf() raises:
-    var wo = Vec3f32[.WORLD](0.0, 0.0, 1.0)
-    var eta = Vec3f32[.WORLD](1.2, 0.95, 0.65)
-    var k = Vec3f32[.WORLD](7.3, 6.7, 5.6)
+    var wo = Vec3f32[.world](0.0, 0.0, 1.0)
+    var eta = Vec3f32[.world](1.2, 0.95, 0.65)
+    var k = Vec3f32[.world](7.3, 6.7, 5.6)
     var p = CoatedParameters[1]()
     p.conductor_eta = eta
     p.conductor_k = k
@@ -110,8 +110,8 @@ def test_coated_conductor_contains_both_interface_and_substrate_events() raises:
     var energy = Float32(0.0)
     for i in range(256):
         var sampled = _sample_coated_diffuse(
-            Vec3f32[.WORLD](0.0, 0.0, -1.0),
-            Vec3f32[.WORLD](0.0, 0.0, 1.0),
+            Vec3f32[.world](0.0, 0.0, -1.0),
+            Vec3f32[.world](0.0, 0.0, 1.0),
             Color(1.0),
             CoatedParameters[1](
                 SIMD[.float32, 1](0.0),
@@ -174,13 +174,13 @@ def test_public_mix_bsdf_value_pdf_and_sample_weight() raises:
     var green = surfaces.add_lambertian(Color(0.0, 1.0, 0.0))
     var mixed = surfaces.add_mix(red, green, 0.25)
     var point = ShadingPoint[1](
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, 1.0), True
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, 1.0), True
     )
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0, 0.0, 1.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.0, 0.0, 1.0), Vec3f32[.world](0.0, 0.0, -1.0)
     )
     var evaluated = evaluate_bsdf(
-        mixed, surfaces, ray, point, Vec3f32[.WORLD](0.0, 0.0, 1.0)
+        mixed, surfaces, ray, point, Vec3f32[.world](0.0, 0.0, 1.0)
     )
     assert_almost_equal(evaluated.value.x[0], Float32(0.75 / pi), atol=1.0e-6)
     assert_almost_equal(evaluated.value.y[0], Float32(0.25 / pi), atol=1.0e-6)
@@ -213,10 +213,10 @@ Shape "sphere"
     var settings = scene.settings.copy()
     var camera = scene.camera
     var world = CpuScene[16, 16](scene^.take_data())
-    var scalar = render_wavefront[.MIS, 1, PARALLEL=False](
+    var scalar = render_wavefront[.mis, 1, PARALLEL=False](
         settings, camera, world
     )
-    var packet = render_wavefront[.MIS, 4](settings, camera, world)
+    var packet = render_wavefront[.mis, 4](settings, camera, world)
     var energy = Float32(0.0)
     for i in range(len(scalar.pixels)):
         assert_true(packet.pixels[i].is_finite()[0])

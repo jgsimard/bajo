@@ -35,13 +35,13 @@ def sphere_kernel[
         return
     for face in range(faces + 1):
         output[lane * (faces + 1) + face] = 0
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
     )
-    var center = Point3f32[.WORLD](
+    var center = Point3f32[.world](
         params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]
     )
     var query = view.query_sphere(center, params[lane * 4 + 3], roots[lane])
@@ -70,16 +70,16 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
         )
         for fixture in range(len(scales) * 2):
             var scale = scales[fixture // 2]
-            var shift = Vec3f32[.WORLD](
+            var shift = Vec3f32[.world](
                 scale * (Float32(1048576.0) if fixture % 2 else Float32(0.0))
             )
-            var points = List[Point3f32[.WORLD]]()
+            var points = List[Point3f32[.world]]()
             var indices = List[UInt32]()
             var groups = List[UInt32]()
             for face in range(faces):
                 var seed = face % 129
                 var p = (
-                    Point3f32[.WORLD](
+                    Point3f32[.world](
                         Float32(seed % 17 - 8) * scale * 0.125,
                         Float32((seed * 7) % 19 - 9) * scale * 0.125,
                         Float32(seed % 5 - 2) * scale * 0.125,
@@ -91,11 +91,11 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
                     [
                         p,
                         p
-                        + Vec3f32[.WORLD](
+                        + Vec3f32[.world](
                             scale * 0.2 if seed % 17 else Float32(0.0), 0.0, 0.0
                         ),
                         p
-                        + Vec3f32[.WORLD](
+                        + Vec3f32[.world](
                             0.0, scale * 0.2 if seed % 13 else Float32(0.0), 0.0
                         ),
                     ]
@@ -109,7 +109,7 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
             var expected = List[UInt32]()
             for lane in range(count):
                 var p = (
-                    Point3f32[.WORLD](
+                    Point3f32[.world](
                         Float32(lane % 11 - 5) * scale * 0.173,
                         Float32((lane * 17) % 13 - 6) * scale * 0.157,
                         Float32(lane % 7 - 3) * scale * 0.191,
@@ -183,10 +183,10 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
 
 
 def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
-    var points: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](1e10, 0.0, 0.0),
-        Point3f32[.WORLD](4e-7, 0.0, 0.0),
-        Point3f32[.WORLD](-1e-6, 1e10, 0.0),
+    var points: List[Point3f32[.world]] = [
+        Point3f32[.world](1e10, 0.0, 0.0),
+        Point3f32[.world](4e-7, 0.0, 0.0),
+        Point3f32[.world](-1e-6, 1e10, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2, 0, 1, 2]
     var bits = bitcast[.uint32](Float32(5e6))
@@ -212,7 +212,7 @@ def test_sphere_canonical_vertex_cancellation_and_cutoff_neighbors() raises:
     var expected: List[UInt32] = [1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0]
     with DeviceContext() as ctx:
         for lane in range(4):
-            var p = Point3f32[.WORLD](
+            var p = Point3f32[.world](
                 params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]
             )
             var radius = Float64(params[lane * 4 + 3])

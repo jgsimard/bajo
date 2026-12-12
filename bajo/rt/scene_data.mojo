@@ -39,11 +39,11 @@ from bajo.rt.emission import AreaEmitter, SceneEmission
 struct SceneBuilder(
     not Deinitable else "call finish() or abort() to consume the scene builder"
 ):
-    var spheres: List[Sphere[.WORLD]]
+    var spheres: List[Sphere[.world]]
     var sphere_surfaces: List[SurfaceId[1]]
-    var triangle_vertices: List[Point3f32[.WORLD]]
+    var triangle_vertices: List[Point3f32[.world]]
     var triangle_surfaces: List[SurfaceId[1]]
-    var triangle_meshes: List[List[Point3f32[.LOCAL]]]
+    var triangle_meshes: List[List[Point3f32[.local]]]
     var triangle_mesh_normals: List[List[Float32]]
     var triangle_mesh_texcoords: List[List[Float32]]
     var triangle_instances: List[Instance]
@@ -58,11 +58,11 @@ struct SceneBuilder(
 
     def __init__(
         out self,
-        var spheres: List[Sphere[.WORLD]] = {},
+        var spheres: List[Sphere[.world]] = {},
         var sphere_surfaces: List[SurfaceId[1]] = {},
-        var triangle_vertices: List[Point3f32[.WORLD]] = {},
+        var triangle_vertices: List[Point3f32[.world]] = {},
         var triangle_surfaces: List[SurfaceId[1]] = {},
-        var triangle_meshes: List[List[Point3f32[.LOCAL]]] = {},
+        var triangle_meshes: List[List[Point3f32[.local]]] = {},
         var triangle_mesh_normals: List[List[Float32]] = {},
         var triangle_mesh_texcoords: List[List[Float32]] = {},
         var triangle_instances: List[Instance] = {},
@@ -115,18 +115,18 @@ struct SceneBuilder(
 
     def add_sphere(
         mut self,
-        center: Point3f32[.WORLD],
+        center: Point3f32[.world],
         radius: Float32,
         surface: SurfaceId[1],
     ):
-        self.spheres.append(Sphere[.WORLD](center, radius))
+        self.spheres.append(Sphere[.world](center, radius))
         self.sphere_surfaces.append(surface.copy())
 
     def add_triangle(
         mut self,
-        v0: Point3f32[.WORLD],
-        v1: Point3f32[.WORLD],
-        v2: Point3f32[.WORLD],
+        v0: Point3f32[.world],
+        v1: Point3f32[.world],
+        v2: Point3f32[.world],
         surface: SurfaceId[1],
     ):
         self.triangle_vertices.extend([v0, v1, v2])
@@ -134,10 +134,10 @@ struct SceneBuilder(
 
     def add_quad(
         mut self,
-        a: Point3f32[.WORLD],
-        b: Point3f32[.WORLD],
-        c: Point3f32[.WORLD],
-        d: Point3f32[.WORLD],
+        a: Point3f32[.world],
+        b: Point3f32[.world],
+        c: Point3f32[.world],
+        d: Point3f32[.world],
         surface: SurfaceId[1],
     ):
         """Append two consistently wound triangles: `(a, b, c)` and `(a, c, d)`.
@@ -147,8 +147,8 @@ struct SceneBuilder(
 
     def add_box(
         mut self,
-        minimum: Point3f32[.WORLD],
-        maximum: Point3f32[.WORLD],
+        minimum: Point3f32[.world],
+        maximum: Point3f32[.world],
         surface: SurfaceId[1],
     ):
         """Append an outward-wound box as six quads, in face order."""
@@ -160,51 +160,51 @@ struct SceneBuilder(
         var z1 = maximum.z
 
         self.add_quad(
-            Point3f32[.WORLD](x0, y0, z0),
-            Point3f32[.WORLD](x1, y0, z0),
-            Point3f32[.WORLD](x1, y0, z1),
-            Point3f32[.WORLD](x0, y0, z1),
+            Point3f32[.world](x0, y0, z0),
+            Point3f32[.world](x1, y0, z0),
+            Point3f32[.world](x1, y0, z1),
+            Point3f32[.world](x0, y0, z1),
             surface,
         )
         self.add_quad(
-            Point3f32[.WORLD](x0, y1, z1),
-            Point3f32[.WORLD](x1, y1, z1),
-            Point3f32[.WORLD](x1, y1, z0),
-            Point3f32[.WORLD](x0, y1, z0),
+            Point3f32[.world](x0, y1, z1),
+            Point3f32[.world](x1, y1, z1),
+            Point3f32[.world](x1, y1, z0),
+            Point3f32[.world](x0, y1, z0),
             surface,
         )
         self.add_quad(
-            Point3f32[.WORLD](x0, y0, z1),
-            Point3f32[.WORLD](x1, y0, z1),
-            Point3f32[.WORLD](x1, y1, z1),
-            Point3f32[.WORLD](x0, y1, z1),
+            Point3f32[.world](x0, y0, z1),
+            Point3f32[.world](x1, y0, z1),
+            Point3f32[.world](x1, y1, z1),
+            Point3f32[.world](x0, y1, z1),
             surface,
         )
         self.add_quad(
-            Point3f32[.WORLD](x1, y0, z0),
-            Point3f32[.WORLD](x0, y0, z0),
-            Point3f32[.WORLD](x0, y1, z0),
-            Point3f32[.WORLD](x1, y1, z0),
+            Point3f32[.world](x1, y0, z0),
+            Point3f32[.world](x0, y0, z0),
+            Point3f32[.world](x0, y1, z0),
+            Point3f32[.world](x1, y1, z0),
             surface,
         )
         self.add_quad(
-            Point3f32[.WORLD](x0, y0, z0),
-            Point3f32[.WORLD](x0, y0, z1),
-            Point3f32[.WORLD](x0, y1, z1),
-            Point3f32[.WORLD](x0, y1, z0),
+            Point3f32[.world](x0, y0, z0),
+            Point3f32[.world](x0, y0, z1),
+            Point3f32[.world](x0, y1, z1),
+            Point3f32[.world](x0, y1, z0),
             surface,
         )
         self.add_quad(
-            Point3f32[.WORLD](x1, y0, z1),
-            Point3f32[.WORLD](x1, y0, z0),
-            Point3f32[.WORLD](x1, y1, z0),
-            Point3f32[.WORLD](x1, y1, z1),
+            Point3f32[.world](x1, y0, z1),
+            Point3f32[.world](x1, y0, z0),
+            Point3f32[.world](x1, y1, z0),
+            Point3f32[.world](x1, y1, z1),
             surface,
         )
 
     def add_triangle_mesh(
         mut self,
-        vertices: ImmSpan[Point3f32[.WORLD], _],
+        vertices: ImmSpan[Point3f32[.world], _],
         surface: SurfaceId[1],
     ):
         self.triangle_vertices.extend(vertices)
@@ -214,9 +214,9 @@ struct SceneBuilder(
 
     def add_triangle_mesh_instance(
         mut self,
-        vertices: ImmSpan[Point3f32[.LOCAL], _],
-        transform: Affine3f32[.LOCAL, .WORLD],
-        bounds: AABB[.LOCAL],
+        vertices: ImmSpan[Point3f32[.local], _],
+        transform: Affine3f32[.local, .world],
+        bounds: AABB[.local],
         surface: SurfaceId[1],
     ) -> UInt32:
         var owned_vertices = List(vertices)
@@ -231,7 +231,7 @@ struct SceneBuilder(
 
     def add_owned_triangle_mesh(
         mut self,
-        var vertices: List[Point3f32[.LOCAL]],
+        var vertices: List[Point3f32[.local]],
         var normals: List[Float32],
         var texcoords: List[Float32],
     ) -> UInt32:
@@ -244,11 +244,11 @@ struct SceneBuilder(
 
     def add_owned_triangle_mesh_instance(
         mut self,
-        var vertices: List[Point3f32[.LOCAL]],
+        var vertices: List[Point3f32[.local]],
         var normals: List[Float32],
         var texcoords: List[Float32],
-        transform: Affine3f32[.LOCAL, .WORLD],
-        bounds: AABB[.LOCAL],
+        transform: Affine3f32[.local, .world],
+        bounds: AABB[.local],
         surface: SurfaceId[1],
     ) -> UInt32:
         """Transfer mesh attributes into the builder without cloning them."""
@@ -262,8 +262,8 @@ struct SceneBuilder(
     def add_triangle_instance(
         mut self,
         mesh_idx: UInt32,
-        transform: Affine3f32[.LOCAL, .WORLD],
-        mesh_bounds: AABB[.LOCAL],
+        transform: Affine3f32[.local, .world],
+        mesh_bounds: AABB[.local],
         surface: SurfaceId[1],
     ):
         self._add_triangle_instance_unchecked(mesh_idx, transform, mesh_bounds)
@@ -272,14 +272,14 @@ struct SceneBuilder(
     def _add_triangle_instance_unchecked(
         mut self,
         mesh_idx: UInt32,
-        transform: Affine3f32[.LOCAL, .WORLD],
-        mesh_bounds: AABB[.LOCAL],
+        transform: Affine3f32[.local, .world],
+        mesh_bounds: AABB[.local],
     ):
         var instance = Instance()
         instance.transform = transform.copy()
         instance.bounds = mesh_bounds.apply_transform(transform)
         instance.blas_idx = mesh_idx
-        instance.kind = .TRIANGLE
+        instance.kind = .triangle
         self.triangle_instances.append(instance^)
 
     def finish(deinit self) raises -> SceneData:
@@ -312,11 +312,11 @@ struct SceneBuilder(
 struct SceneData:
     """Validated backend-neutral scene snapshot."""
 
-    var _spheres: List[Sphere[.WORLD]]
+    var _spheres: List[Sphere[.world]]
     var _sphere_surfaces: List[SurfaceId[1]]
-    var _triangle_vertices: List[Point3f32[.WORLD]]
+    var _triangle_vertices: List[Point3f32[.world]]
     var _triangle_surfaces: List[SurfaceId[1]]
-    var _triangle_meshes: List[List[Point3f32[.LOCAL]]]
+    var _triangle_meshes: List[List[Point3f32[.local]]]
     var _triangle_mesh_normals: List[List[Float32]]
     var _triangle_mesh_texcoords: List[List[Float32]]
     var _triangle_instances: List[Instance]
@@ -334,11 +334,11 @@ struct SceneData:
 
     def __init__(
         out self,
-        var spheres: List[Sphere[.WORLD]],
+        var spheres: List[Sphere[.world]],
         var sphere_surfaces: List[SurfaceId[1]],
-        var triangle_vertices: List[Point3f32[.WORLD]],
+        var triangle_vertices: List[Point3f32[.world]],
         var triangle_surfaces: List[SurfaceId[1]],
-        var triangle_meshes: List[List[Point3f32[.LOCAL]]],
+        var triangle_meshes: List[List[Point3f32[.local]]],
         var triangle_mesh_normals: List[List[Float32]],
         var triangle_mesh_texcoords: List[List[Float32]],
         var triangle_instances: List[Instance],
@@ -389,7 +389,7 @@ struct SceneData:
         var radius_squared = Float32(1)
         for light in delta_lights:
             if light.kind == .distant:
-                var bounds = AABB[.WORLD].invalid()
+                var bounds = AABB[.world].invalid()
                 for sphere in self._spheres:
                     var sphere_bounds = sphere.bounds()
                     bounds.grow(sphere_bounds)
@@ -423,13 +423,13 @@ struct SceneData:
     def emitter(self, primitive: UInt32, surface: SurfaceId[1]) -> AreaEmitter:
         if case .some(value) = self._emission.records.get(primitive):
             return value.copy()
-        if surface.kind() == .EMISSIVE:
+        if surface.kind() == .emissive:
             return AreaEmitter(
                 self._surfaces.emissives[Int(surface.index())].radiance
             )
         return {}
 
-    def spheres(self) -> ref[self._spheres] List[Sphere[.WORLD]]:
+    def spheres(self) -> ref[self._spheres] List[Sphere[.world]]:
         return self._spheres
 
     def sphere_surfaces(
@@ -439,7 +439,7 @@ struct SceneData:
 
     def triangle_vertices(
         self,
-    ) -> ref[self._triangle_vertices] List[Point3f32[.WORLD]]:
+    ) -> ref[self._triangle_vertices] List[Point3f32[.world]]:
         return self._triangle_vertices
 
     def triangle_surfaces(
@@ -449,7 +449,7 @@ struct SceneData:
 
     def triangle_meshes(
         self,
-    ) -> ref[self._triangle_meshes] List[List[Point3f32[.LOCAL]]]:
+    ) -> ref[self._triangle_meshes] List[List[Point3f32[.local]]]:
         return self._triangle_meshes
 
     def triangle_mesh_normals(
@@ -509,7 +509,7 @@ struct SceneData:
 
     def has_image_environment(self) -> Bool:
         for environment in self._environments:
-            if environment.kind == .IMAGE:
+            if environment.kind == .image:
                 return True
         return False
 
@@ -555,13 +555,13 @@ struct SceneData:
             var primitive = PrimitiveId(entry.key)
             var count = 0
             match primitive.kind():
-                case .TRIANGLE:
+                case .triangle:
                     count = len(self._triangle_surfaces)
-                case .SPHERE:
+                case .sphere:
                     count = len(self._spheres)
-                case .TRIANGLE_INSTANCE:
+                case .triangle_instance:
                     count = len(self._triangle_instances)
-                case .UNKNOWN:
+                case .unknown:
                     pass
             if primitive.index() >= UInt32(count):
                 raise Error("opacity primitive index is out of range")
@@ -581,12 +581,12 @@ struct SceneData:
             ):
                 raise Error("environment scale must be non-negative")
             match environment.kind:
-                case .IMAGE:
+                case .image:
                     if environment.texture_index >= UInt32(
                         len(self._surfaces.image_textures)
                     ):
                         raise Error("environment texture index is out of range")
-                case .BLACK | .PROCEDURAL | .UNIFORM:
+                case .black | .procedural | .uniform:
                     pass
 
         for i, sphere in enumerate(self._spheres):
@@ -622,7 +622,7 @@ struct SceneData:
                     "triangle vertices must be finite and non-degenerate"
                 )
 
-        var triangle_mesh_bounds = List[AABB[.LOCAL]](
+        var triangle_mesh_bounds = List[AABB[.local]](
             capacity=len(self._triangle_meshes)
         )
         for mesh_idx, vertices in enumerate(self._triangle_meshes):
@@ -643,7 +643,7 @@ struct SceneData:
             triangle_mesh_bounds.append(local_bounds)
 
         for i, inst in enumerate(self._triangle_instances):
-            if inst.kind != .TRIANGLE:
+            if inst.kind != .triangle:
                 raise Error(
                     "triangle instance must have triangle primitive kind"
                 )
@@ -696,10 +696,10 @@ struct SceneData:
                 )
                 if (
                     not surfaces.contains(surface)
-                    or surface.kind() == .EMISSIVE
+                    or surface.kind() == .emissive
                 ):
                     raise Error("mix material must reference an existing BSDF")
-                if surface.kind() == .MIX and Int(surface.index()) >= index:
+                if surface.kind() == .mix and Int(surface.index()) >= index:
                     raise Error("mix material references must be acyclic")
         for entry in surfaces.normal_maps.items():
             if not surfaces.contains(SurfaceId.from_raw(entry.key)):
@@ -821,9 +821,9 @@ struct SceneData:
         var aliases = List[UInt32]()
         var average_radiance = environment.scale
         match environment.kind:
-            case .BLACK:
+            case .black:
                 return weight, probabilities^, aliases^
-            case .IMAGE:
+            case .image:
                 ref texture = self._surfaces.image_textures[
                     Int(environment.texture_index)
                 ]
@@ -856,11 +856,11 @@ struct SceneData:
                 if not isfinite(weight):
                     raise Error("environment light weight must be finite")
                 return weight, probabilities^, aliases^
-            case .PROCEDURAL:
+            case .procedural:
                 # The procedural sky is linear in direction.y, whose sphere-wide
                 # average is zero.
                 average_radiance = Color(0.75, 0.85, 1.0)
-            case .UNIFORM:
+            case .uniform:
                 pass
         weight = 4.0 * pi * _light_importance(average_radiance)
         if not isfinite(weight):
@@ -875,7 +875,7 @@ struct SceneData:
         for i in range(count):
             if (
                 self.emitter(
-                    PrimitiveId(.TRIANGLE_INSTANCE, UInt32(i)).value,
+                    PrimitiveId(.triangle_instance, UInt32(i)).value,
                     self.triangle_instance_surfaces()[i],
                 ).radiance.max_component()
                 > 0
@@ -899,7 +899,7 @@ struct SceneData:
                 return
             ref surface = self.triangle_instance_surfaces()[i]
             var emitter = self.emitter(
-                PrimitiveId(.TRIANGLE_INSTANCE, UInt32(i)).value, surface
+                PrimitiveId(.triangle_instance, UInt32(i)).value, surface
             )
             var radiance = emitter.radiance
             ref instance = self.triangle_instances()[i]
@@ -941,7 +941,7 @@ struct SceneData:
     def _build_light_store(mut self) raises:
         for idx, surface in enumerate(self._triangle_surfaces):
             var emitter = self.emitter(
-                PrimitiveId(.TRIANGLE, UInt32(idx)).value, surface
+                PrimitiveId(.triangle, UInt32(idx)).value, surface
             )
             if emitter.radiance.max_component() > 0.0:
                 var radiance = emitter.radiance
@@ -958,7 +958,7 @@ struct SceneData:
                 if weight > 0.0:
                     self._append_light(
                         LightRecord.triangle(
-                            PrimitiveId(PrimitiveKind.TRIANGLE, UInt32(idx)),
+                            PrimitiveId(PrimitiveKind.triangle, UInt32(idx)),
                             surface,
                             weight,
                             p0,
@@ -971,7 +971,7 @@ struct SceneData:
 
         for idx, surface in enumerate(self._sphere_surfaces):
             var emitter = self.emitter(
-                PrimitiveId(.SPHERE, UInt32(idx)).value, surface
+                PrimitiveId(.sphere, UInt32(idx)).value, surface
             )
             if emitter.radiance.max_component() > 0.0:
                 var radiance = emitter.radiance
@@ -984,7 +984,7 @@ struct SceneData:
                 if weight > 0.0:
                     self._append_light(
                         LightRecord.sphere(
-                            PrimitiveId(PrimitiveKind.SPHERE, UInt32(idx)),
+                            PrimitiveId(PrimitiveKind.sphere, UInt32(idx)),
                             surface,
                             weight,
                             self._spheres[idx].center,
@@ -1002,7 +1002,7 @@ struct SceneData:
             for i in range(len(self._triangle_instances)):
                 if (
                     self.emitter(
-                        PrimitiveId(.TRIANGLE_INSTANCE, UInt32(i)).value,
+                        PrimitiveId(.triangle_instance, UInt32(i)).value,
                         self._triangle_instance_surfaces[i],
                     ).radiance.max_component()
                     > 0
@@ -1034,7 +1034,7 @@ struct SceneData:
             self._triangle_instance_surfaces
         ):
             var emitter = self.emitter(
-                PrimitiveId(.TRIANGLE_INSTANCE, UInt32(instance_idx)).value,
+                PrimitiveId(.triangle_instance, UInt32(instance_idx)).value,
                 surface,
             )
             if emitter.radiance.max_component() <= 0.0:

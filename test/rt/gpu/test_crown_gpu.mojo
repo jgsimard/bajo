@@ -151,8 +151,8 @@ Shape "plymesh" "string filename" "mesh.ply"
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        var gpu = render_and_compare[.MIS](
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        var gpu = render_and_compare[.mis](
             ctx, settings, camera, world, scene, 3 * 32, atol=1e-3, rtol=1e-3
         )
         for pixel in gpu:
@@ -178,8 +178,8 @@ Shape "sphere"
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.SPHERES](ctx, world.scene_data())
-        var gpu = render_and_compare[.MIS](
+        var scene = prepare_gpu_scene[kind=.spheres](ctx, world.scene_data())
+        var gpu = render_and_compare[.mis](
             ctx, settings, camera, world, scene, 3 * 64, atol=1e-3, rtol=1e-3
         )
         for pixel in gpu:
@@ -206,11 +206,11 @@ Shape "plymesh" "string filename" "cube.ply"
     var settings = parsed.settings.copy()
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
-    var cpu = render_wavefront[.MIS, 4](settings, camera, world)
+    var cpu = render_wavefront[.mis, 4](settings, camera, world)
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         var target = GpuRtRenderTarget(ctx, settings, camera, 2 * 17)
-        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+        enqueue_render_gpu[.mis](ctx, target, scene, settings)
         var gpu = download_gpu_pixels(ctx, target)
         for i in range(len(gpu)):
             assert_almost_equal(

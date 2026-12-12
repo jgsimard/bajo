@@ -25,27 +25,27 @@ def _block_kernel[
         root = group_root
     elif block == 2:
         root = EMPTY_LANE
-    var view = BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes)
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.5, 0.5, -1.0), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.5, 0.5, -1.0), Vec3f32[.world](0.0, 0.0, 1.0)
     )
     var query = view.query_aabb(
-        AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)), root
+        AABB(Point3f32[.world](0.0), Point3f32[.world](1.0)), root
     )
     comptime if kind == 1:
         query = view.query_ray(ray, root)
     elif kind == 2:
-        query = view.query_sphere(Point3f32[.WORLD](1.0), 0.4, root)
+        query = view.query_sphere(Point3f32[.world](1.0), 0.4, root)
     elif kind == 3:
         query = view.query_capsule(
-            Point3f32[.WORLD](0.5, 0.5, -1.0),
-            Vec3f32[.WORLD](0.0, 0.0, 4.0),
+            Point3f32[.world](0.5, 0.5, -1.0),
+            Vec3f32[.world](0.0, 0.0, 4.0),
             0.25,
             root,
         )
     if block == 3:
-        query = view.query_sphere(Point3f32[.WORLD](0.0), -1.0)
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .WORLD, block_size](query^)
+        query = view.query_sphere(Point3f32[.world](0.0), -1.0)
+    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
     for i in range(lane, Int(item_count), block_size):
         output[block * Int(item_count) + i] = 0
     stats[block * block_size + lane] = 0

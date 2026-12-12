@@ -76,7 +76,7 @@ def _filtered_triangle_leaf[
         var v = candidate.v_scaled * inv_det
         if not state.filter.accept(primitive, u, v):
             continue
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             hit = Hit[frame].shadow_hit()
             return True
         hit.t = candidate.t_scaled * inv_det
@@ -85,7 +85,7 @@ def _filtered_triangle_leaf[
         hit.prim = primitive
         hit.inst = EMPTY_LANE
         hit.normal = normalize(cross(e1, e2)).unsafe_convert[
-            new_kind=GeoKind.NORMAL
+            new_kind=GeoKind.normal
         ]()
         found = True
     return found
@@ -105,7 +105,7 @@ def trace_gpu_blas_filtered[
     ray: Rayf32[frame],
     ref filter: Filter,
 ) -> Hit[frame]:
-    comptime if layout == .CWBVH8:
+    comptime if layout == .cwbvh8:
         return trace_cwbvh8_triangles_filtered[frame, mode](
             nodes, leaves, root, ray, filter
         )

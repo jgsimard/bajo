@@ -18,11 +18,11 @@ from bajo.rt.coating import (
 def _evaluate_coated_diffuse[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     albedo: SampledSpectrum[length],
     coated: CoatedParameters[length],
-    out_direction: Vec3[.float32, .WORLD, length],
+    out_direction: Vec3[.float32, .world, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     estimator_seed: SIMD[.uint32, length] = 0,
 ) -> BsdfEvaluation[length]:
@@ -41,8 +41,8 @@ def _evaluate_coated_diffuse[
 def _sample_coated_diffuse[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     albedo: SampledSpectrum[length],
     coated: CoatedParameters[length],
     random_u: SIMD[.float32, length],

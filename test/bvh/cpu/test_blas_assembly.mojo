@@ -37,7 +37,7 @@ def _assert_segments[
     var leaf_base = 0
     comptime leaf_stride = (
         CPU_TRI_LEAF_PACKED_STRIDE if kind
-        == .TRIANGLE else SPHERE_LEAF_PACKED_STRIDE
+        == .triangle else SPHERE_LEAF_PACKED_STRIDE
     )
     for idx in range(4):
         var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(idx))
@@ -55,22 +55,22 @@ def _assert_segments[
     assert_equal(leaf_base, len(blases.leaves))
 
 
-def _mesh(count: Int, offset: Float32) -> List[Point3f32[.LOCAL]]:
-    var vertices = List[Point3f32[.LOCAL]](capacity=count * 3)
+def _mesh(count: Int, offset: Float32) -> List[Point3f32[.local]]:
+    var vertices = List[Point3f32[.local]](capacity=count * 3)
     for idx in range(count):
         var x = offset + Float32(idx) * 2.0
-        vertices.append(Point3f32[.LOCAL](x - 0.5, -0.5, 2.0))
-        vertices.append(Point3f32[.LOCAL](x + 0.5, -0.5, 2.0))
-        vertices.append(Point3f32[.LOCAL](x, 0.5, 2.0))
+        vertices.append(Point3f32[.local](x - 0.5, -0.5, 2.0))
+        vertices.append(Point3f32[.local](x + 0.5, -0.5, 2.0))
+        vertices.append(Point3f32[.local](x, 0.5, 2.0))
     return vertices^
 
 
 def _test_triangles(count: Int) raises:
-    var meshes: List[List[Point3f32[.LOCAL]]] = [
+    var meshes: List[List[Point3f32[.local]]] = [
         _mesh(1, 0.0),
-        List[Point3f32[.LOCAL]](),
+        List[Point3f32[.local]](),
         _mesh(count, 10000.0),
-        List[Point3f32[.LOCAL]](),
+        List[Point3f32[.local]](),
     ]
     # Different node/leaf widths exercise both strides during relocation.
     var blases = build_cpu_triangle_blas_set[4, 2](meshes)
@@ -79,20 +79,20 @@ def _test_triangles(count: Int) raises:
     for idx in range(4):
         for sample_idx in range(2):
             var x = Float32(sample_idx) * 10000.0
-            var ray = Rayf32[.LOCAL](
-                Point3f32[.LOCAL](x, 0.0, 0.0),
-                Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+            var ray = Rayf32[.local](
+                Point3f32[.local](x, 0.0, 0.0),
+                Vec3f32[.local](0.0, 0.0, 1.0),
             )
             var expected = (idx == 0 and sample_idx == 0) or (
                 idx == 2 and sample_idx == 1
             )
-            var hit = trace_blas_set[4, 2, .CLOSEST_HIT, .LOCAL](
+            var hit = trace_blas_set[4, 2, .closest_hit, .local](
                 blases, UInt32(idx), ray
             )
             assert_equal(Bool(hit.is_hit()), expected)
             assert_equal(
                 Bool(
-                    trace_blas_set[4, 2, .ANY_HIT, .LOCAL](
+                    trace_blas_set[4, 2, .any_hit, .local](
                         blases,
                         UInt32(idx),
                         ray,
@@ -105,21 +105,21 @@ def _test_triangles(count: Int) raises:
                 assert_equal(hit.t, Float32(2.0))
 
 
-def _spheres(count: Int, offset: Float32) -> List[Sphere[.LOCAL]]:
-    return List[Sphere[.LOCAL]](
+def _spheres(count: Int, offset: Float32) -> List[Sphere[.local]]:
+    return List[Sphere[.local]](
         length=count,
-        fill_with=lambda (i: Int) -> Sphere[.LOCAL]: Sphere[.LOCAL](
-            Point3f32[.LOCAL](offset + Float32(i) * 2.0, 0.0, 2.0), 0.5
+        fill_with=lambda (i: Int) -> Sphere[.local]: Sphere[.local](
+            Point3f32[.local](offset + Float32(i) * 2.0, 0.0, 2.0), 0.5
         ),
     )
 
 
 def _test_spheres(count: Int) raises:
-    var sets: List[List[Sphere[.LOCAL]]] = [
+    var sets: List[List[Sphere[.local]]] = [
         _spheres(1, 0.0),
-        List[Sphere[.LOCAL]](),
+        List[Sphere[.local]](),
         _spheres(count, 10000.0),
-        List[Sphere[.LOCAL]](),
+        List[Sphere[.local]](),
     ]
     var blases = build_cpu_sphere_blas_set[4](sets)
 
@@ -127,20 +127,20 @@ def _test_spheres(count: Int) raises:
     for idx in range(4):
         for sample_idx in range(2):
             var x = Float32(sample_idx) * 10000.0
-            var ray = Rayf32[.LOCAL](
-                Point3f32[.LOCAL](x, 0.0, 0.0),
-                Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+            var ray = Rayf32[.local](
+                Point3f32[.local](x, 0.0, 0.0),
+                Vec3f32[.local](0.0, 0.0, 1.0),
             )
             var expected = (idx == 0 and sample_idx == 0) or (
                 idx == 2 and sample_idx == 1
             )
-            var hit = trace_blas_set[4, 4, .CLOSEST_HIT, .LOCAL](
+            var hit = trace_blas_set[4, 4, .closest_hit, .local](
                 blases, UInt32(idx), ray
             )
             assert_equal(Bool(hit.is_hit()), expected)
             assert_equal(
                 Bool(
-                    trace_blas_set[4, 4, .ANY_HIT, .LOCAL](
+                    trace_blas_set[4, 4, .any_hit, .local](
                         blases,
                         UInt32(idx),
                         ray,
@@ -170,16 +170,16 @@ def test_exact_sphere_segments() raises:
 
 
 def test_mixed_triangle_builds_preserve_parallel_small_segments() raises:
-    var meshes = List[List[Point3f32[.LOCAL]]]()
+    var meshes = List[List[Point3f32[.local]]]()
     for i in range(17):
         meshes.append(_mesh(4096 if i == 8 else 31, Float32(i) * 10000.0))
     var blases = build_cpu_triangle_blas_set[4, 2](meshes)
     for i in range(len(meshes)):
-        var ray = Rayf32[.LOCAL](
-            Point3f32[.LOCAL](Float32(i) * 10000.0, 0.0, 0.0),
-            Vec3f32[.LOCAL](0.0, 0.0, 1.0),
+        var ray = Rayf32[.local](
+            Point3f32[.local](Float32(i) * 10000.0, 0.0, 0.0),
+            Vec3f32[.local](0.0, 0.0, 1.0),
         )
-        var hit = trace_blas_set[4, 2, .CLOSEST_HIT, .LOCAL](
+        var hit = trace_blas_set[4, 2, .closest_hit, .local](
             blases, UInt32(i), ray
         )
         assert_equal(hit.prim, UInt32(0))
@@ -190,7 +190,7 @@ def test_mixed_triangle_builds_preserve_parallel_small_segments() raises:
 
 def _test_borrowed_triangle_mesh[method: CpuBvhBuildMethod]() raises:
     var vertices = _mesh(31, 0.0)
-    var meshes: List[List[Point3f32[.LOCAL]]] = [vertices.copy()]
+    var meshes: List[List[Point3f32[.local]]] = [vertices.copy()]
     var borrowed = build_cpu_triangle_blas_set[4, 2, method](vertices)
     var batched = build_cpu_triangle_blas_set[4, 2, method](meshes)
     assert_equal(len(vertices), 93)
@@ -213,10 +213,10 @@ def _test_borrowed_triangle_mesh[method: CpuBvhBuildMethod]() raises:
 
     # Packed output must own its geometry after the borrowed input is released.
     vertices.clear()
-    var ray = Rayf32[.LOCAL](
-        Point3f32[.LOCAL](0.0), Vec3f32[.LOCAL](0.0, 0.0, 1.0)
+    var ray = Rayf32[.local](
+        Point3f32[.local](0.0), Vec3f32[.local](0.0, 0.0, 1.0)
     )
-    var hit = trace_blas_set[4, 2, .CLOSEST_HIT, .LOCAL](
+    var hit = trace_blas_set[4, 2, .closest_hit, .local](
         borrowed, UInt32(0), ray
     )
     assert_equal(hit.prim, UInt32(0))
@@ -224,13 +224,13 @@ def _test_borrowed_triangle_mesh[method: CpuBvhBuildMethod]() raises:
 
 
 def test_borrowed_triangle_mesh_matches_batch() raises:
-    _test_borrowed_triangle_mesh[.SAH]()
-    _test_borrowed_triangle_mesh[.LBVH]()
-    _test_borrowed_triangle_mesh[.HPLOC]()
+    _test_borrowed_triangle_mesh[.sah]()
+    _test_borrowed_triangle_mesh[.lbvh]()
+    _test_borrowed_triangle_mesh[.hploc]()
 
 
 def test_empty_borrowed_triangle_mesh() raises:
-    var vertices = List[Point3f32[.LOCAL]]()
+    var vertices = List[Point3f32[.local]]()
     var blases = build_cpu_triangle_blas_set[4, 2](vertices)
     assert_equal(blases.blas_count, 1)
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
@@ -240,12 +240,12 @@ def test_empty_borrowed_triangle_mesh() raises:
 
 
 def test_borrowed_triangle_upload_matches_batch() raises:
-    var vertices: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](-1.0, -1.0, 2.0),
-        Point3f32[.WORLD](1.0, -1.0, 2.0),
-        Point3f32[.WORLD](0.0, 1.0, 2.0),
+    var vertices: List[Point3f32[.world]] = [
+        Point3f32[.world](-1.0, -1.0, 2.0),
+        Point3f32[.world](1.0, -1.0, 2.0),
+        Point3f32[.world](0.0, 1.0, 2.0),
     ]
-    var meshes: List[List[Point3f32[.WORLD]]] = [vertices.copy()]
+    var meshes: List[List[Point3f32[.world]]] = [vertices.copy()]
     var borrowed = _flatten_triangle_sets(vertices)
     var batched = _flatten_triangle_sets(meshes)
     assert_equal(len(vertices), 3)
@@ -259,7 +259,7 @@ def test_borrowed_triangle_upload_matches_batch() raises:
 
 
 def test_empty_borrowed_triangle_upload() raises:
-    var vertices = List[Point3f32[.WORLD]]()
+    var vertices = List[Point3f32[.world]]()
     var packed = _flatten_triangle_sets(vertices)
     assert_equal(packed.segments.segment_count(), 1)
     assert_equal(packed.segments.item_count(), 0)
@@ -268,24 +268,24 @@ def test_empty_borrowed_triangle_upload() raises:
 
 def test_packed_views_preserve_identifier_bits_and_record_boundaries() raises:
     var words = SIMD[.uint32, 4](0, 0x80000000, 0x7FC01234, 0xFFFFFFFF)
-    var block = SphereLeafBlock[.WORLD, 4]()
+    var block = SphereLeafBlock[.world, 4]()
     block.center.x = 1.0
     block.radius = 2.0
     block.prim_indices = words
     var leaves = List[Float32](length=3 * 5 * 4, fill=-17.0)
     block.store(leaves.unsafe_ptr(), 1)
-    var loaded = SphereLeafBlock[.WORLD, 4].load(leaves.unsafe_ptr(), 1)
+    var loaded = SphereLeafBlock[.world, 4].load(leaves.unsafe_ptr(), 1)
     assert_equal(loaded.prim_indices, words)
     assert_equal(loaded.center.x, block.center.x)
     assert_equal(loaded.radius, block.radius)
     assert_equal(leaves[19], Float32(-17.0))
     assert_equal(leaves[40], Float32(-17.0))
     var hits = List[Float32](length=3 * 8, fill=-17.0)
-    var hit = Hit[.WORLD].miss()
+    var hit = Hit[.world].miss()
     hit.prim = words[2]
     hit.inst = words[3]
     hit.store(hits, 1)
-    var restored = Hit[.WORLD].load(hits, 1)
+    var restored = Hit[.world].load(hits, 1)
     assert_equal(restored.prim, hit.prim)
     assert_equal(restored.inst, hit.inst)
     assert_equal(hits[7], Float32(-17.0))
@@ -315,7 +315,7 @@ def _assert_wide_node_metadata_bits[width: SIMDLength]() raises:
         0xFFFFFFFF,
         0x0000000E,
     ]
-    var node = WideBvhNode[.LOCAL, width]()
+    var node = WideBvhNode[.local, width]()
     var leaf_counts = SIMD[.uint32, width](0)
     for lane in range(Int(width)):
         node.data[lane] = inputs[lane % 6]
@@ -345,17 +345,17 @@ def _assert_wide_node_metadata_bits[width: SIMDLength]() raises:
             )
 
 
-def _segment_packet_rays() -> Ray[.float32, .LOCAL, 4]:
-    return Ray[.float32, .LOCAL, 4](
-        Point3[.float32, .LOCAL, 4](
+def _segment_packet_rays() -> Ray[.float32, .local, 4]:
+    return Ray[.float32, .local, 4](
+        Point3[.float32, .local, 4](
             SIMD[.float32, 4](0.0, 10000.0, 10002.0, 0.0), 0.0, 0.0
         ),
-        Vec3[.float32, .LOCAL, 4](0.0, 0.0, 1.0),
+        Vec3[.float32, .local, 4](0.0, 0.0, 1.0),
     )
 
 
 def _assert_packet_segment_hits(
-    idx: Int, hits: Hit[.LOCAL, 4], occluded: SIMD[.bool, 4], distance: Float32
+    idx: Int, hits: Hit[.local, 4], occluded: SIMD[.bool, 4], distance: Float32
 ) raises:
     for lane in range(4):
         var expected = (idx == 0 and lane == 0) or (
@@ -369,7 +369,7 @@ def _assert_packet_segment_hits(
 
 
 def test_triangle_packets_preserve_segment_offsets_and_empty_segments() raises:
-    var meshes: List[List[Point3f32[.LOCAL]]] = [
+    var meshes: List[List[Point3f32[.local]]] = [
         _mesh(1, 0.0),
         [],
         _mesh(8, 10000.0),
@@ -387,7 +387,7 @@ def test_triangle_packets_preserve_segment_offsets_and_empty_segments() raises:
 
 
 def test_sphere_packets_preserve_segment_offsets_and_empty_segments() raises:
-    var sets: List[List[Sphere[.LOCAL]]] = [
+    var sets: List[List[Sphere[.local]]] = [
         _spheres(1, 0.0),
         [],
         _spheres(8, 10000.0),
@@ -424,8 +424,8 @@ def _check_blas_frame_labels[
     for idx in range(2):
         var packet: Hit[frame, length]
         var occluded: SIMD[.bool, length]
-        comptime if kind == .TRIANGLE:
-            ref typed = rebind[CpuBlasSet[.TRIANGLE, 4, 4]](blases)
+        comptime if kind == .triangle:
+            ref typed = rebind[CpuBlasSet[.triangle, 4, 4]](blases)
             packet = trace_blas_set_packet[4, 4, length, False, frame](
                 typed, UInt32(idx), rays, valid
             )
@@ -439,7 +439,7 @@ def _check_blas_frame_labels[
                 typed, UInt32(idx), rays, valid
             )
         else:
-            ref typed = rebind[CpuBlasSet[.SPHERE, 4, 4]](blases)
+            ref typed = rebind[CpuBlasSet[.sphere, 4, 4]](blases)
             packet = trace_blas_set_packet[4, 4, length, frame](
                 typed, UInt32(idx), rays, valid
             )
@@ -456,7 +456,7 @@ def _check_blas_frame_labels[
                 assert_equal(packet.normal.y[lane], Float32(0))
                 assert_equal(
                     packet.normal.z[lane],
-                    Float32(1 if kind == .TRIANGLE else -1),
+                    Float32(1 if kind == .triangle else -1),
                 )
             var scalar_ray = Rayf32[frame](
                 Point3f32[frame](rays.o.x[lane], 0, 0),
@@ -466,20 +466,20 @@ def _check_blas_frame_labels[
             )
             var scalar: Hit[frame]
             var shadow: Hit[frame]
-            comptime if kind == .TRIANGLE:
-                ref typed = rebind[CpuBlasSet[.TRIANGLE, 4, 4]](blases)
-                scalar = trace_blas_set[4, 4, .CLOSEST_HIT, frame](
+            comptime if kind == .triangle:
+                ref typed = rebind[CpuBlasSet[.triangle, 4, 4]](blases)
+                scalar = trace_blas_set[4, 4, .closest_hit, frame](
                     typed, UInt32(idx), scalar_ray
                 )
-                shadow = trace_blas_set[4, 4, .ANY_HIT, frame](
+                shadow = trace_blas_set[4, 4, .any_hit, frame](
                     typed, UInt32(idx), scalar_ray
                 )
             else:
-                ref typed = rebind[CpuBlasSet[.SPHERE, 4, 4]](blases)
-                scalar = trace_blas_set[4, 4, .CLOSEST_HIT, frame](
+                ref typed = rebind[CpuBlasSet[.sphere, 4, 4]](blases)
+                scalar = trace_blas_set[4, 4, .closest_hit, frame](
                     typed, UInt32(idx), scalar_ray
                 )
-                shadow = trace_blas_set[4, 4, .ANY_HIT, frame](
+                shadow = trace_blas_set[4, 4, .any_hit, frame](
                     typed, UInt32(idx), scalar_ray
                 )
             assert_equal(scalar.is_hit()[0], idx == 0 and lane % 4 in [0, 2])
@@ -511,22 +511,22 @@ def test_shared_blas_kernels_preserve_caller_frame_labels() raises:
     var triangles = build_cpu_triangle_blas_set[4, 4](
         [
             _mesh(1, 0),
-            List[Point3f32[.LOCAL]](),
+            List[Point3f32[.local]](),
         ]
     )
     var spheres = build_cpu_sphere_blas_set[4](
         [
-            List[Sphere[.LOCAL]](
-                length=1, fill=Sphere[.LOCAL](Point3f32[.LOCAL](0, 0, 3), 1)
+            List[Sphere[.local]](
+                length=1, fill=Sphere[.local](Point3f32[.local](0, 0, 3), 1)
             ),
-            List[Sphere[.LOCAL]](),
+            List[Sphere[.local]](),
         ]
     )
     var local_mesh = _mesh(1, 0)
     var borrowed_reference = build_cpu_triangle_blas_set[4, 4](
         ImmSpan(local_mesh)
     )
-    comptime for frame in [Frame.WORLD, Frame.LOCAL, Frame.CAMERA]:
+    comptime for frame in [Frame.world, Frame.local, Frame.camera]:
         var mesh = List[Point3f32[frame]]()
         for vertex in local_mesh:
             mesh.append(vertex.unsafe_convert[new_frame=frame]())

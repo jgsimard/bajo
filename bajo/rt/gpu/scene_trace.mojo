@@ -133,9 +133,9 @@ def _gpu_rt_scene_trace_path[
     var sample_radiance = queues.sample_radiance
     var capacity = Int(queues.capacity)
     var sample_base = queues.sample_base
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](path.ox, path.oy, path.oz),
-        Vec3f32[.WORLD](path.dx, path.dy, path.dz),
+    var ray = Rayf32[.world](
+        Point3f32[.world](path.ox, path.oy, path.oz),
+        Vec3f32[.world](path.dx, path.dy, path.dz),
         path.t_min,
         path.t_max,
     )
@@ -185,7 +185,7 @@ def _gpu_rt_scene_trace_path[
                 * environment_emission
                 * environment_mis_weight,
             )
-        elif integrator == .AO:
+        elif integrator == .ao:
             _accumulate_sample(
                 sample_radiance,
                 capacity,
@@ -219,7 +219,7 @@ def _gpu_rt_scene_trace_path[
             SurfaceId.kind_from_raw(surface_value),
             primary_emitter.radiance.max_component() > 0,
         ).value()
-    comptime if integrator == .AO:
+    comptime if integrator == .ao:
         var ao_rng = path_stage_rng(sampling, path.path_id, UInt32(1))
         var ao_ray = make_ao_ray(ray.at(closest_t), normal, ao_rng)
         _ = _append_shadow[False](
@@ -499,24 +499,24 @@ def _trace_scene_any[
     Formats: _GpuRtKernelFormats,
 ](
     scene: GpuRtSceneView,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     separate_traversal: Bool = False,
     texture_context: TextureRayContext[1] = {},
 ) -> Bool:
     if scene.opacity.count > 0:
         comptime if scene_kind.has_spheres():
-            if trace_gpu_opacity_spheres[Formats.sphere, .ANY_HIT](
+            if trace_gpu_opacity_spheres[Formats.sphere, .any_hit](
                 scene, ray, texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_triangles():
-            if trace_gpu_opacity_triangles[Formats.triangle, .ANY_HIT](
+            if trace_gpu_opacity_triangles[Formats.triangle, .any_hit](
                 scene, ray, texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_instances():
             if trace_gpu_opacity_instances[
-                Formats.tlas, Formats.blas, .ANY_HIT
+                Formats.tlas, Formats.blas, .any_hit
             ](scene, ray, texture_context).is_occluded():
                 return True
         return False
@@ -524,10 +524,10 @@ def _trace_scene_any[
         debug_assert["safe", _use_compiler_assume=True](Bool(scene.spheres))
         var spheres = scene.spheres.unsafe_value()
         var hit = trace_bounds_bvh[
-            .WORLD,
+            .world,
             Formats.sphere.node_width,
-            .ANY_HIT,
-            _intersect_sphere_leaf[.WORLD, Formats.sphere.leaf_width, .ANY_HIT],
+            .any_hit,
+            _intersect_sphere_leaf[.world, Formats.sphere.leaf_width, .any_hit],
             Formats.sphere.node_width == 2,
         ](
             spheres.nodes,
@@ -541,13 +541,13 @@ def _trace_scene_any[
         debug_assert["safe", _use_compiler_assume=True](Bool(scene.triangles))
         var triangles = scene.triangles.unsafe_value()
         var hit = trace_gpu_blas[
-            .WORLD,
+            .world,
             Formats.triangle.node_width,
-            .ANY_HIT,
+            .any_hit,
             _intersect_triangle_leaf[
-                .WORLD,
+                .world,
                 Formats.triangle.leaf_width,
-                .ANY_HIT,
+                .any_hit,
                 Formats.triangle.leaf_width > Formats.triangle.node_width
                 or Formats.triangle.leaf_width == 8,
             ],
@@ -570,11 +570,11 @@ def _trace_scene_any[
             Formats.tlas.leaf_width,
             Formats.blas.node_width,
             Formats.blas.leaf_width,
-            .ANY_HIT,
+            .any_hit,
             _intersect_triangle_leaf[
-                .LOCAL,
+                .local,
                 Formats.blas.leaf_width,
-                .ANY_HIT,
+                .any_hit,
                 Formats.blas.leaf_width > Formats.blas.node_width
                 or Formats.blas.leaf_width == 8,
             ],
@@ -613,12 +613,12 @@ def _gpu_rt_shadow_one[
     var capacity = Int(queues.capacity)
     var path_ids = queues.shadow_path_ids.unsafe_mut_cast[False]()
     var fields = queues.shadow_fields.unsafe_mut_cast[False]()
-    var work = load_gpu_rt_shadow[integrator != .AO](
+    var work = load_gpu_rt_shadow[integrator != .ao](
         path_ids, fields, capacity, idx
     )
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](work.ox, work.oy, work.oz),
-        Vec3f32[.WORLD](work.dx, work.dy, work.dz),
+    var ray = Rayf32[.world](
+        Point3f32[.world](work.ox, work.oy, work.oz),
+        Vec3f32[.world](work.dx, work.dy, work.dz),
         work.t_min,
         work.t_max,
     )
@@ -628,8 +628,8 @@ def _gpu_rt_shadow_one[
     ](
         scene,
         ray,
-        scene_kind == .TRIANGLES
-        and integrator == .MIS
+        scene_kind == .triangles
+        and integrator == .mis
         and capacity >= GPU_RT_LARGE_QUEUE_MIN_CAPACITY,
         textures.shadow_context(
             work.path_id, ray.d, ray.t_max, SIMD[.bool, 1](True)
@@ -637,7 +637,7 @@ def _gpu_rt_shadow_one[
     )
     var sample_radiance = queues.sample_radiance
     var sample_base = queues.sample_base
-    comptime if integrator == .AO:
+    comptime if integrator == .ao:
         var value = Color(0.08) if occluded else Color(1.0)
         _accumulate_sample(
             sample_radiance, capacity, sample_base, work.path_id, value
@@ -713,17 +713,17 @@ def enqueue_gpu_shadows[
                 comptime if not scene_kind.has_spheres():
                     comptime if not scene_kind.has_instances() or (
                         not scene_kind.has_triangles()
-                        and Formats.blas.layout != .CWBVH8
+                        and Formats.blas.layout != .cwbvh8
                     ):
                         limit = GPU_RT_DIRECT_WIDE_SHADOW_MAX_BLOCKS
                 blocks = min(blocks, limit)
 
         # NEE/MIS visibility has the same queue layout and accumulated values.
         # Only pure compressed triangles use a MIS-specific traversal boundary.
-        comptime visibility = Integrator.MIS if Integrator.uses_direct_lighting[
+        comptime visibility = Integrator.mis if Integrator.uses_direct_lighting[
             integrator
         ] and (
-            scene_kind != .TRIANGLES or Formats.triangle.layout != .CWBVH8
+            scene_kind != .triangles or Formats.triangle.layout != .cwbvh8
         ) else integrator
 
         def enqueue_shadow[ordered: Bool]() raises {imm}:

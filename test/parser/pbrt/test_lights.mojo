@@ -69,7 +69,7 @@ Shape "sphere"
     assert_almost_equal(lights.records[0].radiance.x, Float32(2), atol=2e-6)
     assert_almost_equal(lights.records[1].radiance.x, Float32(2), atol=2e-6)
     assert_equal(lights.records[2].radiance.x, Float32(7))
-    var local = lights.records[1].spot_inverse.vector(Vec3f32[.WORLD](2, 0, 1))
+    var local = lights.records[1].spot_inverse.vector(Vec3f32[.world](2, 0, 1))
     assert_almost_equal(local.x, Float32(1), atol=1e-6)
     assert_almost_equal(local.z, Float32(1), atol=1e-6)
 

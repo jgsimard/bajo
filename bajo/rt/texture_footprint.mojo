@@ -15,35 +15,35 @@ from bajo.core.texture_filter import TextureFootprint
 
 @fieldwise_init
 struct ShadingDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
-    var normal_dx: Vec3[.float32, .WORLD, Self.width]
-    var normal_dy: Vec3[.float32, .WORLD, Self.width]
-    var tangent_dx: Vec3[.float32, .WORLD, Self.width]
-    var tangent_dy: Vec3[.float32, .WORLD, Self.width]
+    var normal_dx: Vec3[.float32, .world, Self.width]
+    var normal_dy: Vec3[.float32, .world, Self.width]
+    var tangent_dx: Vec3[.float32, .world, Self.width]
+    var tangent_dy: Vec3[.float32, .world, Self.width]
 
     def __init__(out self):
-        self.normal_dx = Vec3[.float32, .WORLD, Self.width](0)
-        self.normal_dy = Vec3[.float32, .WORLD, Self.width](0)
-        self.tangent_dx = Vec3[.float32, .WORLD, Self.width](0)
-        self.tangent_dy = Vec3[.float32, .WORLD, Self.width](0)
+        self.normal_dx = Vec3[.float32, .world, Self.width](0)
+        self.normal_dy = Vec3[.float32, .world, Self.width](0)
+        self.tangent_dx = Vec3[.float32, .world, Self.width](0)
+        self.tangent_dy = Vec3[.float32, .world, Self.width](0)
 
     def get(self, lane: Int) -> ShadingDifferentials[1]:
         return ShadingDifferentials[1](
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.normal_dx.x[lane],
                 self.normal_dx.y[lane],
                 self.normal_dx.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.normal_dy.x[lane],
                 self.normal_dy.y[lane],
                 self.normal_dy.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.tangent_dx.x[lane],
                 self.tangent_dx.y[lane],
                 self.tangent_dx.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.tangent_dy.x[lane],
                 self.tangent_dy.y[lane],
                 self.tangent_dy.z[lane],
@@ -70,9 +70,9 @@ struct ShadingDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 def normalized_derivative[
     width: SIMDLength
 ](
-    value: Vec3[.float32, .WORLD, width],
-    derivative: Vec3[.float32, .WORLD, width],
-) -> Vec3[.float32, .WORLD, width]:
+    value: Vec3[.float32, .world, width],
+    derivative: Vec3[.float32, .world, width],
+) -> Vec3[.float32, .world, width]:
     var magnitude = length(value)
     var inverse = 1 / magnitude.gt(0).select(magnitude, 1)
     var unit = value * inverse
@@ -81,15 +81,15 @@ def normalized_derivative[
 
 struct SurfaceDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
     var footprint: TextureFootprint[Self.width]
-    var position_dx: Vec3[.float32, .WORLD, Self.width]
-    var position_dy: Vec3[.float32, .WORLD, Self.width]
+    var position_dx: Vec3[.float32, .world, Self.width]
+    var position_dy: Vec3[.float32, .world, Self.width]
     var valid: SIMD[.bool, Self.width]
 
     def __init__(
         out self,
         footprint: TextureFootprint[Self.width],
-        position_dx: Vec3[.float32, .WORLD, Self.width],
-        position_dy: Vec3[.float32, .WORLD, Self.width],
+        position_dx: Vec3[.float32, .world, Self.width],
+        position_dy: Vec3[.float32, .world, Self.width],
         valid: SIMD[.bool, Self.width] = SIMD[.bool, Self.width](fill=True),
     ):
         self.footprint = footprint
@@ -99,14 +99,14 @@ struct SurfaceDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
     def __init__(out self):
         self.footprint = TextureFootprint[Self.width].point()
-        self.position_dx = Vec3[.float32, .WORLD, Self.width](0)
-        self.position_dy = Vec3[.float32, .WORLD, Self.width](0)
+        self.position_dx = Vec3[.float32, .world, Self.width](0)
+        self.position_dy = Vec3[.float32, .world, Self.width](0)
         self.valid = SIMD[.bool, Self.width](fill=False)
 
     def mapped(
         self,
-        u_gradient: Vec3[.float32, .WORLD, Self.width],
-        v_gradient: Vec3[.float32, .WORLD, Self.width],
+        u_gradient: Vec3[.float32, .world, Self.width],
+        v_gradient: Vec3[.float32, .world, Self.width],
     ) -> Self:
         var finite_plane = isfinite(self.footprint.dudx)
         var fp = TextureFootprint[Self.width](
@@ -135,24 +135,24 @@ struct SurfaceDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
 @fieldwise_init
 struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
-    var origin_dx: Vec3[.float32, .WORLD, Self.width]
-    var origin_dy: Vec3[.float32, .WORLD, Self.width]
-    var direction_dx: Vec3[.float32, .WORLD, Self.width]
-    var direction_dy: Vec3[.float32, .WORLD, Self.width]
+    var origin_dx: Vec3[.float32, .world, Self.width]
+    var origin_dy: Vec3[.float32, .world, Self.width]
+    var direction_dx: Vec3[.float32, .world, Self.width]
+    var direction_dy: Vec3[.float32, .world, Self.width]
     var valid: SIMD[.bool, Self.width]
 
     def __init__(out self):
-        self.origin_dx = Vec3[.float32, .WORLD, Self.width](0)
-        self.origin_dy = Vec3[.float32, .WORLD, Self.width](0)
-        self.direction_dx = Vec3[.float32, .WORLD, Self.width](0)
-        self.direction_dy = Vec3[.float32, .WORLD, Self.width](0)
+        self.origin_dx = Vec3[.float32, .world, Self.width](0)
+        self.origin_dy = Vec3[.float32, .world, Self.width](0)
+        self.direction_dx = Vec3[.float32, .world, Self.width](0)
+        self.direction_dy = Vec3[.float32, .world, Self.width](0)
         self.valid = SIMD[.bool, Self.width](fill=False)
 
     @staticmethod
     def from_neighbors(
-        ray: Ray[.float32, .WORLD, Self.width],
-        x_ray: Ray[.float32, .WORLD, Self.width],
-        y_ray: Ray[.float32, .WORLD, Self.width],
+        ray: Ray[.float32, .world, Self.width],
+        x_ray: Ray[.float32, .world, Self.width],
+        y_ray: Ray[.float32, .world, Self.width],
         spacing: Float32,
     ) -> Self:
         var result = Self(
@@ -169,13 +169,13 @@ struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
     def specular(
         self,
-        incident: Vec3[.float32, .WORLD, Self.width],
-        outgoing: Vec3[.float32, .WORLD, Self.width],
-        normal: Vec3[.float32, .WORLD, Self.width],
-        normal_dx: Vec3[.float32, .WORLD, Self.width],
-        normal_dy: Vec3[.float32, .WORLD, Self.width],
-        position_dx: Vec3[.float32, .WORLD, Self.width],
-        position_dy: Vec3[.float32, .WORLD, Self.width],
+        incident: Vec3[.float32, .world, Self.width],
+        outgoing: Vec3[.float32, .world, Self.width],
+        normal: Vec3[.float32, .world, Self.width],
+        normal_dx: Vec3[.float32, .world, Self.width],
+        normal_dy: Vec3[.float32, .world, Self.width],
+        position_dx: Vec3[.float32, .world, Self.width],
+        position_dy: Vec3[.float32, .world, Self.width],
         relative_eta: SIMD[.float32, Self.width],
         delta: SIMD[.bool, Self.width],
     ) -> Self:
@@ -230,22 +230,22 @@ struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
     def get(self, lane: Int) -> RayDifferentials[1]:
         return RayDifferentials[1](
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.origin_dx.x[lane],
                 self.origin_dx.y[lane],
                 self.origin_dx.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.origin_dy.x[lane],
                 self.origin_dy.y[lane],
                 self.origin_dy.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.direction_dx.x[lane],
                 self.direction_dx.y[lane],
                 self.direction_dx.z[lane],
             ),
-            Vec3[.float32, .WORLD](
+            Vec3[.float32, .world](
                 self.direction_dy.x[lane],
                 self.direction_dy.y[lane],
                 self.direction_dy.z[lane],
@@ -255,11 +255,11 @@ struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
     def surface(
         self,
-        ray: Ray[.float32, .WORLD, Self.width],
+        ray: Ray[.float32, .world, Self.width],
         t: SIMD[.float32, Self.width],
-        normal: Vec3[.float32, .WORLD, Self.width],
-        dpdu: Vec3[.float32, .WORLD, Self.width],
-        dpdv: Vec3[.float32, .WORLD, Self.width],
+        normal: Vec3[.float32, .world, Self.width],
+        dpdu: Vec3[.float32, .world, Self.width],
+        dpdv: Vec3[.float32, .world, Self.width],
     ) -> SurfaceDifferentials[Self.width]:
         if not self.valid.reduce_or():
             return SurfaceDifferentials[Self.width]()
@@ -303,7 +303,7 @@ struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
         var fallback = (self.valid & ~plane_usable).select(
             bitcast[.float32](UInt32(0x7F800000)), 0
         )
-        var zero = Vec3[.float32, .WORLD, Self.width](0)
+        var zero = Vec3[.float32, .world, Self.width](0)
         return SurfaceDifferentials[Self.width](
             TextureFootprint[Self.width](
                 usable.select(dudx, fallback),
@@ -345,11 +345,11 @@ struct TextureRayContext[width: SIMDLength = 1](Copyable, ImplicitlyCopyable):
 
     def surface(
         self,
-        ray: Ray[.float32, .WORLD, Self.width],
+        ray: Ray[.float32, .world, Self.width],
         t: SIMD[.float32, Self.width],
-        normal: Vec3[.float32, .WORLD, Self.width],
-        dpdu: Vec3[.float32, .WORLD, Self.width],
-        dpdv: Vec3[.float32, .WORLD, Self.width],
+        normal: Vec3[.float32, .world, Self.width],
+        dpdu: Vec3[.float32, .world, Self.width],
+        dpdv: Vec3[.float32, .world, Self.width],
     ) -> SurfaceDifferentials[Self.width]:
         var result = self.rays.surface(ray, t, normal, dpdu, dpdv)
         var need_fallback = (
@@ -382,7 +382,7 @@ struct TextureRayContext[width: SIMDLength = 1](Copyable, ImplicitlyCopyable):
         # a stable extension outside the camera's visible hemisphere.
         x = Vec3.select(cosine.lt(-0.9999), -right, x)
         y = Vec3.select(cosine.lt(-0.9999), up, y)
-        var zero = Vec3[.float32, .WORLD, Self.width](0)
+        var zero = Vec3[.float32, .world, Self.width](0)
         var approximate = RayDifferentials[Self.width](
             zero,
             zero,
@@ -390,7 +390,7 @@ struct TextureRayContext[width: SIMDLength = 1](Copyable, ImplicitlyCopyable):
             y * self.angular_step,
             distance.gt(0),
         )
-        var camera_ray = Ray[.float32, .WORLD, Self.width](
+        var camera_ray = Ray[.float32, .world, Self.width](
             camera.origin.broadcast[Self.width](), direction
         )
         var fallback = approximate.surface(
@@ -424,7 +424,7 @@ def filter_sphere_pole[
     width: SIMDLength
 ](
     footprint: TextureFootprint[width],
-    dpdu: Vec3[.float32, .WORLD, width],
+    dpdu: Vec3[.float32, .world, width],
     active: SIMD[.bool, width],
 ) -> TextureFootprint[width]:
     """At a spherical UV pole the azimuth spans the entire texture domain."""

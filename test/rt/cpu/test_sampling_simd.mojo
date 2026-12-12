@@ -77,13 +77,13 @@ def _streams[length: SIMDLength]() raises:
 
 def test_zsobol_odd_sequence_preserves_streams_across_partial_batches() raises:
     var full = SamplingConfig.from_settings(
-        RenderSettings(9, 73, 5, UInt64(97), 4, .Z_SOBOL, 0, 5)
+        RenderSettings(9, 73, 5, UInt64(97), 4, .z_sobol, 0, 5)
     )
     var first = SamplingConfig.from_settings(
-        RenderSettings(9, 73, 2, UInt64(97), 4, .Z_SOBOL, 0, 5)
+        RenderSettings(9, 73, 2, UInt64(97), 4, .z_sobol, 0, 5)
     )
     var second = SamplingConfig.from_settings(
-        RenderSettings(9, 73, 3, UInt64(97), 4, .Z_SOBOL, 2, 5)
+        RenderSettings(9, 73, 3, UInt64(97), 4, .z_sobol, 2, 5)
     )
     for pixel in [0, 8, 9, 656]:
         for sample in range(5):
@@ -148,7 +148,7 @@ def _textures[length: SIMDLength]() raises:
         var u = SIMD[.float32, length](0)
         var v = u
         var active = SIMD[.bool, length](fill=True)
-        var normal = Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0)
+        var normal = Vec3[.float32, .world, length](0.0, 0.0, 1.0)
         for lane in range(Int(length)):
             ids[lane] = choices[(lane + offset) % 5]
             u[lane] = Float32(lane - offset) * 0.25
@@ -179,7 +179,7 @@ def _textures[length: SIMDLength]() raises:
             assert_equal(albedo.y[lane], scalar.y[0])
             assert_equal(albedo.z[lane], scalar.z[0])
             var expected = surfaces.shading_normal(
-                surface, Vec3[.float32, .WORLD, 1](0, 0, 1), u[lane], v[lane]
+                surface, Vec3[.float32, .world, 1](0, 0, 1), u[lane], v[lane]
             )
             assert_almost_equal(bumped.x[lane], expected.x[0], atol=1e-6)
             assert_almost_equal(bumped.y[lane], expected.y[0], atol=1e-6)
@@ -236,7 +236,7 @@ def _roughness_metadata_packets[width: SIMDLength]() raises:
         for lane in range(Int(width)):
             active[lane] = batch != 0 and (lane + batch) % 3 != 0
             ids[lane] = SurfaceId(
-                .COATED_DIFFUSE, UInt32((lane + batch) % 8)
+                .coated_diffuse, UInt32((lane + batch) % 8)
             ).value[0] if active[lane] else UInt32.max
             u[lane] = Float32(lane - batch) * 0.25 if active[lane] else bitcast[
                 .float32
@@ -314,11 +314,11 @@ def test_alias_distribution_preserves_sparse_hdr_weights_and_zero_boundary() rai
 def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
     var builder = SceneBuilder()
     var emitter = builder.add_emissive(Color(3, 2, 1))
-    builder.add_sphere(Point3f32[.WORLD](0, 3, 0), 1, emitter)
+    builder.add_sphere(Point3f32[.world](0, 3, 0), 1, emitter)
     builder.add_triangle(
-        Point3f32[.WORLD](-3, 4, -3),
-        Point3f32[.WORLD](3, 4, -3),
-        Point3f32[.WORLD](0, 4, 3),
+        Point3f32[.world](-3, 4, -3),
+        Point3f32[.world](3, 4, -3),
+        Point3f32[.world](0, 4, 3),
         builder.add_emissive(Color(0.5, 4, 2)),
     )
     if image_environment:
@@ -329,16 +329,16 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
             Environment.image(
                 texture,
                 Color(1),
-                Affine3f32[.WORLD, .LOCAL].identity(),
-                Affine3f32[.LOCAL, .WORLD].identity(),
+                Affine3f32[.world, .local].identity(),
+                Affine3f32[.local, .world].identity(),
             )
         )
     else:
         builder.set_environment(Environment.uniform(Color(0.25)))
     var world = CpuScene[4, 4](builder^.finish())
     var point = ShadingPoint[length](
-        Point3[.float32, .WORLD, length](0),
-        Vec3[.float32, .WORLD, length](0, 1, 0),
+        Point3[.float32, .world, length](0),
+        Vec3[.float32, .world, length](0, 1, 0),
         SIMD[.bool, length](fill=True),
     )
     for sampler in range(7):
@@ -358,8 +358,8 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
                     config, ids[lane], UInt32(0x80000001)
                 )
                 var scalar_point = ShadingPoint[1](
-                    Point3f32[.WORLD](0),
-                    Vec3[.float32, .WORLD, 1](0, 1, 0),
+                    Point3f32[.world](0),
+                    Vec3[.float32, .world, 1](0, 1, 0),
                     True,
                 )
                 var expected = _sample_direct_light_candidate(
@@ -433,19 +433,19 @@ def _emission_packets[width: SIMDLength]() raises:
             SurfaceId[width](ids), front, active
         )
         var pdf = _emissive_hit_light_pdf(
-            Vec3[.float32, .WORLD, width](0, 0, -2),
+            Vec3[.float32, .world, width](0, 0, -2),
             SIMD[.float32, width](3),
-            Vec3[.float32, .WORLD, width](0, 0, 1),
+            Vec3[.float32, .world, width](0, 0, 1),
             emission,
             4.0,
         )
-        var mis = _emissive_hit_weight_from_pdf[.MIS](
+        var mis = _emissive_hit_weight_from_pdf[.mis](
             UInt32(1), delta, SIMD[.float32, width](6), pdf
         )
-        var nee = _emissive_hit_weight_from_pdf[.NEE](
+        var nee = _emissive_hit_weight_from_pdf[.nee](
             UInt32(1), delta, SIMD[.float32, width](6), pdf
         )
-        var primary = _emissive_hit_weight_from_pdf[.MIS](
+        var primary = _emissive_hit_weight_from_pdf[.mis](
             UInt32(0), delta, SIMD[.float32, width](6), pdf
         )
         for lane in range(Int(width)):
@@ -510,15 +510,15 @@ def test_scalar_bsdf_setup_preserves_rng_draw_counts_for_all_samplers() raises:
             for _ in range(draws[scenario]):
                 _ = expected.f32()
             var point = ShadingPoint[1](
-                Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), scenario != 4
+                Point3f32[.world](0), Vec3f32[.world](0, 0, 1), scenario != 4
             )
-            var direction = Vec3f32[.WORLD](
+            var direction = Vec3f32[.world](
                 0.9, 0, -0.1
-            ) if scenario == 4 else Vec3f32[.WORLD](0, 0, -1)
+            ) if scenario == 4 else Vec3f32[.world](0, 0, -1)
             _ = sample_bsdf(
                 SurfaceId.from_raw(ids[scenario]),
                 surfaces,
-                Rayf32[.WORLD](Point3f32[.WORLD](0), direction),
+                Rayf32[.world](Point3f32[.world](0), direction),
                 point,
                 rng,
             )
@@ -546,7 +546,7 @@ def _packet_bsdf_draws[kind: MaterialKind, width: SIMDLength]() raises:
                 pattern != 3 or lane == Int(width) - 1
             )
             if active[lane]:
-                comptime if kind == .METAL:
+                comptime if kind == .metal:
                     indices[lane] = UInt32(
                         1 if pattern >= 2 and lane % 2 == 0 else 0
                     )
@@ -561,12 +561,12 @@ def _packet_bsdf_draws[kind: MaterialKind, width: SIMDLength]() raises:
         var expected = Rng[width](UInt64(2026), path_ids)
         var draws = 0
         if eligible:
-            draws = 2 if kind == .METAL else 1
+            draws = 2 if kind == .metal else 1
         for _ in range(draws):
             _ = expected.f32()
         var sampled = material.sample[kind](
-            Vec3[.float32, .WORLD, width](0.9, 0, -0.1),
-            Vec3[.float32, .WORLD, width](0, 0, 1),
+            Vec3[.float32, .world, width](0.9, 0, -0.1),
+            Vec3[.float32, .world, width](0, 0, 1),
             front,
             rng,
             active=active,
@@ -586,5 +586,5 @@ def _packet_bsdf_draws[kind: MaterialKind, width: SIMDLength]() raises:
 
 def test_packet_bsdf_setup_preserves_draws_for_masks_smooth_metals_and_tir() raises:
     comptime for width in [1, 4, 8, 16]:
-        _packet_bsdf_draws[.METAL, width]()
-        _packet_bsdf_draws[.DIELECTRIC, width]()
+        _packet_bsdf_draws[.metal, width]()
+        _packet_bsdf_draws[.dielectric, width]()

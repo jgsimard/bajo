@@ -49,7 +49,7 @@ def main() raises:
     var settings = scene.settings.copy()
     var camera = scene.camera
     var world = CpuScene[16, 16](scene^.take_data())
-    var result = render_wavefront[.MIS](settings, camera, world)
+    var result = render_wavefront[.mis](settings, camera, world)
     for pixel in result.pixels:
         if not pixel.is_finite()[0]:
             raise Error("render produced a non-finite pixel")

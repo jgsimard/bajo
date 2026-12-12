@@ -50,18 +50,18 @@ def _trace_triangle_bvh_camera_ray[
     wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
     leaf_vertices: Pointer[Float32, ImmUntrackedOrigin],
     root_idx: UInt32,
-    ray: Rayf32[.WORLD],
-) -> Hit[.WORLD]:
+    ray: Rayf32[.world],
+) -> Hit[.world]:
     # extra distance stack benchmarks positively for triangle BVH4;
     # BVH8 retains the lower-memory stack specialization.
     var hit = trace_bounds_bvh[
-        .WORLD,
+        .world,
         node_width,
-        .CLOSEST_HIT,
+        .closest_hit,
         _intersect_triangle_leaf[
-            .WORLD,
+            .world,
             leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
             node_width == 2 or leaf_width > node_width or leaf_width == 8,
             normalize_hit=False,
         ],
@@ -71,8 +71,8 @@ def _trace_triangle_bvh_camera_ray[
     ](wide_nodes, leaf_vertices, root_idx, ray)
     if hit.is_hit():
         hit.normal = normalize(
-            hit.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
-        ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+            hit.normal.unsafe_convert[new_kind=GeoKind.vector]()
+        ).unsafe_convert[new_kind=GeoKind.normal]()
     return hit
 
 
@@ -80,7 +80,7 @@ def trace_triangle_bvh_rays_kernel[
     frame: Frame,
     node_width: SIMDLength,
     leaf_width: SIMDLength,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
     wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
     leaf_vertices: Pointer[Float32, ImmUntrackedOrigin],
@@ -107,14 +107,14 @@ def trace_triangle_bvh_rays_kernel[
             normalize_hit=False,
         ],
         node_width == 4,
-        mode == .CLOSEST_HIT and node_width == 2,
-        mode == .CLOSEST_HIT and node_width == 4 and leaf_width == 2,
+        mode == .closest_hit and node_width == 2,
+        mode == .closest_hit and node_width == 4 and leaf_width == 2,
     ](wide_nodes, leaf_vertices, root_idx, ray)
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             hit.normal = normalize(
-                hit.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
-            ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+                hit.normal.unsafe_convert[new_kind=GeoKind.vector]()
+            ).unsafe_convert[new_kind=GeoKind.normal]()
     _store_packed_hit[frame](hit, hits, ray_count_int, ray_idx)
 
 
@@ -150,13 +150,13 @@ def trace_triangle_bvh_camera_instrumented_kernel[
     )
 
     var result = trace_bounds_bvh_with_stats[
-        .WORLD,
+        .world,
         node_width,
-        .CLOSEST_HIT,
+        .closest_hit,
         _intersect_triangle_leaf[
-            .WORLD,
+            .world,
             leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
             leaf_width > node_width or leaf_width == 8,
         ],
         node_width == 4,
@@ -166,7 +166,7 @@ def trace_triangle_bvh_camera_instrumented_kernel[
         root_idx,
         ray,
     )
-    _store_packed_hit[.WORLD](result.hit, hits, ray_count_int, ray_idx)
+    _store_packed_hit[.world](result.hit, hits, ray_count_int, ray_idx)
     result.stats.store(stats, ray_idx)
 
 
@@ -216,7 +216,7 @@ def _intersect_triangle_leaf[
         # Any-hit only needs the candidate mask, so it can always stay in
         # determinant-scaled space and return without paying for a reciprocal.
         # `division_free` remains the layout-tuned closest-hit policy.
-        comptime if mode == .ANY_HIT or division_free:
+        comptime if mode == .any_hit or division_free:
             # Reject misses and farther candidates in determinant-scaled space.
             # Only a surviving closest-hit candidate pays for a reciprocal.
             var scaled_hit = intersect_ray_tri_edges_scaled(
@@ -230,7 +230,7 @@ def _intersect_triangle_leaf[
             )
 
             if scaled_hit.mask:
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     return True
                 else:
                     var inv_det = 1.0 / scaled_hit.abs_det
@@ -240,7 +240,7 @@ def _intersect_triangle_leaf[
                     hit.prim = prim
                     hit.inst = EMPTY_LANE
                     hit.normal = cross(e1, e2).unsafe_convert[
-                        new_kind=GeoKind.NORMAL
+                        new_kind=GeoKind.normal
                     ]()
                     any_hit = True
         else:
@@ -255,7 +255,7 @@ def _intersect_triangle_leaf[
             )
 
             if tri_hit.mask:
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     return True
                 else:
                     hit.t = tri_hit.t
@@ -264,14 +264,14 @@ def _intersect_triangle_leaf[
                     hit.prim = prim
                     hit.inst = EMPTY_LANE
                     hit.normal = cross(e1, e2).unsafe_convert[
-                        new_kind=GeoKind.NORMAL
+                        new_kind=GeoKind.normal
                     ]()
                     any_hit = True
-    comptime if mode == .CLOSEST_HIT and normalize_hit:
+    comptime if mode == .closest_hit and normalize_hit:
         if any_hit:
             hit.normal = normalize(
-                hit.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
-            ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+                hit.normal.unsafe_convert[new_kind=GeoKind.vector]()
+            ).unsafe_convert[new_kind=GeoKind.normal]()
     return any_hit
 
 
@@ -314,7 +314,7 @@ def _intersect_cwbvh_triangle[
         v0_record[1],
         v0_record[2],
     )
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         return intersect_ray_tri_edges_any[frame](ray, v0, e1, e2, hit.t)
     var scaled_hit = intersect_ray_tri_edges_scaled(
         ray.o, ray.d, v0, e1, e2, hit.t, ray.t_min
@@ -328,7 +328,7 @@ def _intersect_cwbvh_triangle[
     hit.v = scaled_hit.v_scaled * inv_det
     hit.prim = prim
     hit.inst = EMPTY_LANE
-    hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.NORMAL]()
+    hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.normal]()
     return True
 
 
@@ -352,7 +352,7 @@ def _intersect_cwbvh_indexed_triangle[
     var v0 = Point3f32[frame](triangle.ptr_at_offset((0, 0)))
     var e1 = Point3f32[frame](triangle.ptr_at_offset((1, 0))) - v0
     var e2 = Point3f32[frame](triangle.ptr_at_offset((2, 0))) - v0
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         return intersect_ray_tri_edges_any[frame](ray, v0, e1, e2, hit.t)
     var scaled_hit = intersect_ray_tri_edges_scaled(
         ray.o, ray.d, v0, e1, e2, hit.t, ray.t_min
@@ -365,7 +365,7 @@ def _intersect_cwbvh_indexed_triangle[
     hit.v = scaled_hit.v_scaled * inv_det
     hit.prim = prim
     hit.inst = EMPTY_LANE
-    hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.NORMAL]()
+    hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.normal]()
     return True
 
 
@@ -407,7 +407,7 @@ def _trace_cwbvh8_filtered_impl[
     var octant_inverse = UInt32(7) - sign_code
     var ray_rcp = ray.reciprocal_direction[1]()
     var node_t_min = Float32(0)
-    comptime if frame == .LOCAL and mode == .ANY_HIT:
+    comptime if frame == .local and mode == .any_hit:
         # Local-space shadow queries use the measured TLAS culling policy.
         node_t_min = max(ray.t_min, 0)
 
@@ -443,7 +443,7 @@ def _trace_cwbvh8_filtered_impl[
             comptime if collect_stats:
                 stats.node_visits += 1
             var node_t_max = hit.t
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 node_t_max = ray.t_max
             var tasks = _intersect_cwbvh8_node_tasks[frame, max_leaf_size](
                 nodes,
@@ -498,7 +498,7 @@ def _trace_cwbvh8_filtered_impl[
                     ray,
                     hit,
                 )
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 if triangle_hit:
                     return Hit[frame].shadow_hit()
 
@@ -510,11 +510,11 @@ def _trace_cwbvh8_filtered_impl[
             node_group_base = UInt32(task)
             node_group_mask = UInt32(task >> UInt64(32))
 
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             hit.normal = normalize(
-                hit.normal.unsafe_convert[new_kind=GeoKind.VECTOR]()
-            ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+                hit.normal.unsafe_convert[new_kind=GeoKind.vector]()
+            ).unsafe_convert[new_kind=GeoKind.normal]()
     return hit
 
 
@@ -555,13 +555,13 @@ def _intersect_cwbvh_triangle_filtered[
     var v = candidate.v_scaled * inv_det
     if not filter.accept(primitive, u, v):
         return False
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         hit.t = candidate.t_scaled * inv_det
         hit.u = u
         hit.v = v
         hit.prim = primitive
         hit.inst = EMPTY_LANE
-        hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.NORMAL]()
+        hit.normal = cross(e1, e2).unsafe_convert[new_kind=GeoKind.normal]()
     return True
 
 

@@ -465,13 +465,13 @@ Shape "plymesh" "string filename" "assets/shared.ply"
             assert_almost_equal(uv[2], Float32(0.0 if reversed else 1.0))
             assert_almost_equal(uv[3], Float32(1.0 if reversed else 0.0))
         assert_true(
-            scene.data.triangle_instance_surfaces()[0].kind() == .LAMBERTIAN
+            scene.data.triangle_instance_surfaces()[0].kind() == .lambertian
         )
         assert_true(
-            scene.data.triangle_instance_surfaces()[2].kind() == .LAMBERTIAN
+            scene.data.triangle_instance_surfaces()[2].kind() == .lambertian
         )
         assert_true(
-            PrimitiveId(.TRIANGLE_INSTANCE, 2).value
+            PrimitiveId(.triangle_instance, 2).value
             in scene.data.emission().records
         )
         var albedo = (
@@ -573,9 +573,9 @@ def test_camera_include_stops_parent_at_world_begin() raises:
     )
     var camera = read_pbrt_camera("scene/main.pbrt", loader)
     var expected = Camera.from_vfov(
-        Point3f32[.WORLD](1.0, 2.0, 3.0),
-        Point3f32[.WORLD](-1.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Point3f32[.world](1.0, 2.0, 3.0),
+        Point3f32[.world](-1.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
         31.0,
     )
     expected.right = -expected.right
@@ -666,7 +666,7 @@ WorldEnd
     assert_almost_equal(scene.data.spheres()[0].center.y, 2.0)
     assert_almost_equal(scene.data.spheres()[0].center.z, 3.0)
     assert_almost_equal(scene.data.spheres()[0].radius, 1.0)
-    assert_true(scene.data.sphere_surfaces()[0].kind() == .LAMBERTIAN)
+    assert_true(scene.data.sphere_surfaces()[0].kind() == .lambertian)
 
 
 def test_coateddiffuse_material() raises:
@@ -678,7 +678,7 @@ Shape "sphere"
 """
     var scene = parse_pbrt(source)
     var surface = scene.data.sphere_surfaces()[0].copy()
-    assert_true(surface.kind() == .COATED_DIFFUSE)
+    assert_true(surface.kind() == .coated_diffuse)
     ref material = scene.data.surfaces().coated_diffuses[Int(surface.index())]
     var albedo = material.albedo
     assert_almost_equal(albedo.x, 0.4)
@@ -805,7 +805,7 @@ AttributeEnd
     assert_almost_equal(first_albedo.z, 0.1)
 
     var second = scene.data.sphere_surfaces()[1].copy()
-    assert_true(second.kind() == .COATED_DIFFUSE)
+    assert_true(second.kind() == .coated_diffuse)
     ref second_material = scene.data.surfaces().coated_diffuses[
         Int(second.index())
     ]
@@ -858,7 +858,7 @@ AttributeEnd
     loader.add_ply_file("scene/parts/meshes/triangle.ply", _triangle_ply())
 
     var scene = read_pbrt("scene/main.pbrt", loader)
-    assert_true(scene.data.environment().kind == EnvironmentKind.BLACK)
+    assert_true(scene.data.environment().kind == EnvironmentKind.black)
     assert_true(len(scene.data.triangle_meshes()) == 2)
     assert_true(len(scene.data.triangle_instances()) == 2)
     assert_true(len(scene.data.triangle_instance_surfaces()) == 2)
@@ -886,22 +886,22 @@ AttributeEnd
     assert_almost_equal(bounds._max.z[0], 4.0)
 
     assert_true(
-        scene.data.triangle_instance_surfaces()[0].kind() == .LAMBERTIAN
+        scene.data.triangle_instance_surfaces()[0].kind() == .lambertian
     )
     assert_true(
-        scene.data.triangle_instance_surfaces()[1].kind() == .LAMBERTIAN
+        scene.data.triangle_instance_surfaces()[1].kind() == .lambertian
     )
     assert_true(
-        PrimitiveId(.TRIANGLE_INSTANCE, 1).value
+        PrimitiveId(.triangle_instance, 1).value
         in scene.data.emission().records
     )
     assert_true(len(scene.data.lights().records) == 1)
 
     var world = CpuScene[16, 16](scene^.take_data())
     var hit = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](2.25, 3.25, 5.0),
-            Vec3f32[.WORLD](0.0, 0.0, -1.0),
+        Rayf32[.world](
+            Point3f32[.world](2.25, 3.25, 5.0),
+            Vec3f32[.world](0.0, 0.0, -1.0),
         )
     )
     assert_true(hit.hit[0])
@@ -936,12 +936,12 @@ Shape "sphere" "float radius" 1
 """,
     )
     var scene = read_pbrt("scene/main.pbrt", loader)
-    assert_true(scene.data.environment().kind == EnvironmentKind.UNIFORM)
+    assert_true(scene.data.environment().kind == EnvironmentKind.uniform)
     assert_almost_equal(scene.data.environment().scale.x[0], 1.0)
     var settings = scene.settings.copy()
     var camera = scene.camera
     var world = CpuScene[16, 16](scene^.take_data())
-    var result = render_wavefront[.MIS, 1, 64, False](settings, camera, world)
+    var result = render_wavefront[.mis, 1, 64, False](settings, camera, world)
     assert_true(len(result.pixels) == 16)
     var energy: Float32 = 0.0
     for pixel in result.pixels:
@@ -1008,7 +1008,7 @@ def test_path_depth_defaults_and_explicit_limits() raises:
     for header in ["", 'Integrator "path"\n', 'Integrator "volpath"\n']:
         var scene = parse_pbrt(header + 'WorldBegin\nShape "sphere"')
         assert_true(scene.settings.max_depth == 5)
-        assert_true(scene.integrator == .MIS)
+        assert_true(scene.integrator == .mis)
     for depth in [0, 1, 9]:
         var scene = parse_pbrt(
             'Integrator "volpath" "integer maxdepth" '
@@ -1270,12 +1270,12 @@ def test_parameter_pool_preserves_empty_duplicate_and_borrowed_values() raises:
     assert_equal(len(many), 1000)
     assert_equal(many[0], StringSpan("0"))
     assert_equal(many[999], StringSpan("999"))
-    var rgb = params.color("reflectance", Vec3f32[.WORLD](0))
+    var rgb = params.color("reflectance", Vec3f32[.world](0))
     assert_equal(rgb.x[0], Float32(0.2))
     assert_equal(rgb.z[0], Float32(0.6))
-    var alternate = params.color("alternate", Vec3f32[.WORLD](0))
+    var alternate = params.color("alternate", Vec3f32[.world](0))
     assert_equal(alternate.y[0], Float32(0.3))
-    assert_equal(params.color("光色", Vec3f32[.WORLD](0)).x[0], Float32(0.2))
+    assert_equal(params.color("光色", Vec3f32[.world](0)).x[0], Float32(0.2))
     assert_equal(
-        params.color("ignored", Vec3f32[.WORLD](0.7)).x[0], Float32(0.7)
+        params.color("ignored", Vec3f32[.world](0.7)).x[0], Float32(0.7)
     )

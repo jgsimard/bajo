@@ -14,7 +14,7 @@ from bajo.bvh.gpu.utils import upload_list
 def _check[
     block_size: Int, face_count: Int = 4097, rebuild: Bool = False
 ]() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
     for face in range(face_count):
@@ -22,9 +22,9 @@ def _check[
         var y = Float32(face // 19)
         points.extend(
             [
-                Point3f32[.WORLD](x, y, 0.0),
-                Point3f32[.WORLD](x + 0.5, y, 1.0),
-                Point3f32[.WORLD](x, y + 0.5, -1.0),
+                Point3f32[.world](x, y, 0.0),
+                Point3f32[.world](x + 0.5, y, 1.0),
+                Point3f32[.world](x, y + 0.5, -1.0),
             ]
         )
         indices.extend(
@@ -32,7 +32,7 @@ def _check[
         )
         groups.append(UInt32(face % 3))
     # An unreferenced vertex must still be validated and copied.
-    points.append(Point3f32[.WORLD](1000.0))
+    points.append(Point3f32[.world](1000.0))
     var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
     with DeviceContext() as ctx:
         var gpu = SpatialMesh(ctx, points, indices, groups)
@@ -43,7 +43,7 @@ def _check[
         var graph = gpu.create_update_graph[rebuild, block_size](ctx, input)
         for phase in range(4):
             for vertex in range(len(points)):
-                points[vertex] = Point3f32[.WORLD](
+                points[vertex] = Point3f32[.world](
                     Float32((vertex * 17 + phase) % 41),
                     Float32(vertex % 11) * -0.125,
                     Float32(phase) + Float32(vertex % 7),

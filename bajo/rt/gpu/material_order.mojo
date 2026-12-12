@@ -25,7 +25,7 @@ def gpu_rt_material_order_rays_kernel[
         var surface = queues.shade_surfaces[unsafe_offset=idx]
         return SurfaceId.index_from_raw(surface) if SurfaceId.kind_from_raw(
             surface
-        ) == .COATED_DIFFUSE else UInt32(coated_count)
+        ) == .coated_diffuse else UInt32(coated_count)
 
     gpu_rt_queue_order_rays[scatter](scratch, active, key)
 

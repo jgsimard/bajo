@@ -23,22 +23,22 @@ def _assert_capped_primary[integrator: Integrator]() raises:
     var builder = SceneBuilder()
     var light = builder.add_emissive(Color(0.75, 0.5, 0.25))
     builder.add_quad(
-        Point3f32[.WORLD](-10.0, -10.0, -5.0),
-        Point3f32[.WORLD](10.0, -10.0, -5.0),
-        Point3f32[.WORLD](10.0, 10.0, -5.0),
-        Point3f32[.WORLD](-10.0, 10.0, -5.0),
+        Point3f32[.world](-10.0, -10.0, -5.0),
+        Point3f32[.world](10.0, -10.0, -5.0),
+        Point3f32[.world](10.0, 10.0, -5.0),
+        Point3f32[.world](-10.0, 10.0, -5.0),
         light,
     )
     var world = builder^.finish()
     var settings = RenderSettings(17, 19, 3, UInt64(2026), 4)
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Point3f32[.WORLD](0.0, 0.0, -5.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Point3f32[.world](0.0, 0.0, -5.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         45.0,
     )
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.TRIANGLES](ctx, world)
+        var scene = prepare_gpu_scene[kind=.triangles](ctx, world)
         # Full, partial, and multiple chunks with non-warp-aligned sample counts.
         for capacity in [17 * 19 * 3, 53 * 3, 7 * 3]:
             var target = GpuRtRenderTarget(ctx, settings, camera, capacity)
@@ -58,31 +58,31 @@ def _assert_capped_primary[integrator: Integrator]() raises:
 
 
 def test_gpu_path_grid_cap_covers_all_samples() raises:
-    _assert_capped_primary[.PATH]()
+    _assert_capped_primary[.path]()
 
 
 def test_gpu_nee_grid_cap_covers_all_samples() raises:
-    _assert_capped_primary[.NEE]()
+    _assert_capped_primary[.nee]()
 
 
 def test_gpu_mis_grid_cap_covers_all_samples() raises:
-    _assert_capped_primary[.MIS]()
+    _assert_capped_primary[.mis]()
 
 
 def test_gpu_capped_mis_coated_instance_matches_uncapped() raises:
     var world = _textured_instance_world[True]()
     var settings = RenderSettings(8, 5, 8, UInt64(607), 6)
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         var full = GpuRtRenderTarget(ctx, settings, _camera())
-        enqueue_render_gpu[.MIS](ctx, full, scene, settings)
+        enqueue_render_gpu[.mis](ctx, full, scene, settings)
         var expected = download_gpu_pixels(ctx, full)
         var capped = GpuRtRenderTarget(ctx, settings, _camera())
         var zero = List[Float32](
             length=len(capped.arena.sample_radiance), fill=0.0
         )
         capped.arena.sample_radiance = upload_list(ctx, zero)
-        enqueue_render_gpu[.MIS, MAX_BLOCKS=1, SHADOW_MAX_BLOCKS=1](
+        enqueue_render_gpu[.mis, MAX_BLOCKS=1, SHADOW_MAX_BLOCKS=1](
             ctx, capped, scene, settings
         )
         var actual = download_gpu_pixels(ctx, capped)

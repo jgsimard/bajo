@@ -13,11 +13,11 @@ from bajo.bvh.spatial import SpatialMesh
 def main() raises:
     print("faces,winding_cache,median_refit_ms,checksum")
     for side in [16, 64, 256]:
-        var points = List[Point3f32[.WORLD]]()
+        var points = List[Point3f32[.world]]()
         var indices = List[UInt32]()
         for y in range(side + 1):
             for x in range(side + 1):
-                points.append(Point3f32[.WORLD](Float32(x), Float32(y), 0.0))
+                points.append(Point3f32[.world](Float32(x), Float32(y), 0.0))
         for y in range(side):
             for x in range(side):
                 var a = UInt32(y * (side + 1) + x)

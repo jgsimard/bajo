@@ -146,8 +146,8 @@ struct GpuRtSceneView(Copyable, DevicePassable):
     var environment_scale_x: Float32
     var environment_scale_y: Float32
     var environment_scale_z: Float32
-    var environment_world_to_light: Affine3f32[.WORLD, .LOCAL]
-    var environment_light_to_world: Affine3f32[.LOCAL, .WORLD]
+    var environment_world_to_light: Affine3f32[.world, .local]
+    var environment_light_to_world: Affine3f32[.local, .world]
     var spectral: Optional[GpuSpectralSceneView]
     var has_textures: Bool
     var environments: GpuEnvironmentView

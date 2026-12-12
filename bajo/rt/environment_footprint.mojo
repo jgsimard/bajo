@@ -46,10 +46,10 @@ def unfold_environment_uv[
 def environment_local_direction[
     width: SIMDLength
 ](
-    transform: Affine3f32[.WORLD, .LOCAL],
-    direction: Vec3[.float32, .WORLD, width],
-) -> Vec3[.float32, .LOCAL, width]:
-    return Vec3[.float32, .LOCAL, width](
+    transform: Affine3f32[.world, .local],
+    direction: Vec3[.float32, .world, width],
+) -> Vec3[.float32, .local, width]:
+    return Vec3[.float32, .local, width](
         transform.m00 * direction.x
         + transform.m01 * direction.y
         + transform.m02 * direction.z,
@@ -65,8 +65,8 @@ def environment_local_direction[
 def environment_texture_coordinates[
     width: SIMDLength
 ](
-    transform: Affine3f32[.WORLD, .LOCAL],
-    direction: Vec3[.float32, .WORLD, width],
+    transform: Affine3f32[.world, .local],
+    direction: Vec3[.float32, .world, width],
     context: TextureRayContext[width] = {},
 ) -> Tuple[SquareUV[width], TextureFootprint[width]]:
     var uv = equal_area_sphere_to_square(

@@ -129,7 +129,7 @@ def load_coated_parameters[
         gather_record_field[CoatedDiffuseLayout.THICKNESS](
             records, ids, uniform
         ),
-        gather_record_vec3[.WORLD, CoatedDiffuseLayout.LAYER_ALBEDO](
+        gather_record_vec3[.world, CoatedDiffuseLayout.LAYER_ALBEDO](
             records, ids, uniform
         ),
         gather_record_field[CoatedDiffuseLayout.G](records, ids, uniform),
@@ -139,10 +139,10 @@ def load_coated_parameters[
         gather_record_field[CoatedDiffuseLayout.N_SAMPLES](
             records, ids, uniform
         ),
-        gather_record_vec3[.WORLD, CoatedDiffuseLayout.CONDUCTOR_ETA](
+        gather_record_vec3[.world, CoatedDiffuseLayout.CONDUCTOR_ETA](
             records, ids, uniform
         ),
-        gather_record_vec3[.WORLD, CoatedDiffuseLayout.CONDUCTOR_K](
+        gather_record_vec3[.world, CoatedDiffuseLayout.CONDUCTOR_K](
             records, ids, uniform
         ),
         gather_record_field[CoatedDiffuseLayout.CONDUCTOR_ROUGHNESS](

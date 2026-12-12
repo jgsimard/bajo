@@ -214,7 +214,7 @@ def _gpu_rt_resolve_pixel[
             var weights = radiance.load[width=4, alignment=16](
                 (WaveSampleFloatAbi.FILTER_WEIGHT, sample_idx)
             )
-            var samples = Vec3[.float32, .WORLD, 4](r, g, b)
+            var samples = Vec3[.float32, .world, 4](r, g, b)
             comptime if apply_film:
                 samples = film.apply_sample(samples)
             samples = samples * weights

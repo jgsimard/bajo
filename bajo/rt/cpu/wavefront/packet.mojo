@@ -54,8 +54,8 @@ struct _DirectLightBatch[length: SIMDLength]:
     def __init__(out self):
         self.sample = DirectLightCandidate[Self.length].make_empty()
         self.point = ShadingPoint[Self.length](
-            Point3[.float32, .WORLD, Self.length](0.0),
-            Vec3[.float32, .WORLD, Self.length](0.0),
+            Point3[.float32, .world, Self.length](0.0),
+            Vec3[.float32, .world, Self.length](0.0),
             SIMD[.bool, Self.length](fill=False),
         )
         self.surface_kinds = 0
@@ -110,7 +110,7 @@ def _accumulate_direct_light_packet_runtime[
     """Evaluate collected NEE candidates with packet-wide BSDF and MIS math."""
     if not lights.sample.valid.reduce_or():
         return
-    var ray_direction = Vec3[.float32, .WORLD, length](
+    var ray_direction = Vec3[.float32, .world, length](
         paths.dx, paths.dy, paths.dz
     )
     var material = _MaterialParameters[length]()
@@ -126,15 +126,15 @@ def _accumulate_direct_light_packet_runtime[
         lights.point.footprint,
     )
     var coated_active = lights.sample.valid & lights.surface_kinds.eq(
-        MaterialKind.COATED_DIFFUSE.value()
+        MaterialKind.coated_diffuse.value()
     )
-    material.gather[.METAL](
+    material.gather[.metal](
         surfaces,
         lights.surface_indices,
         lights.sample.valid
-        & lights.surface_kinds.eq(MaterialKind.METAL.value()),
+        & lights.surface_kinds.eq(MaterialKind.metal.value()),
     )
-    material.load[.COATED_DIFFUSE, False](
+    material.load[.coated_diffuse, False](
         surfaces,
         lights.surface_indices,
         lights.point.uv_u,
@@ -144,14 +144,14 @@ def _accumulate_direct_light_packet_runtime[
         footprint=lights.point.footprint,
     )
 
-    var lambertian = _evaluate_material[.LAMBERTIAN, length](
+    var lambertian = _evaluate_material[.lambertian, length](
         ray_direction,
         lights.point.normal,
         material.albedo,
         material.parameter,
         lights.sample.direction,
     )
-    var metal = _evaluate_material[.METAL, length](
+    var metal = _evaluate_material[.metal, length](
         ray_direction,
         lights.point.normal,
         material.albedo,
@@ -165,18 +165,18 @@ def _accumulate_direct_light_packet_runtime[
         material.coated,
         lights.sample.direction,
         active=lights.sample.valid
-        & lights.surface_kinds.eq(MaterialKind.COATED_DIFFUSE.value()),
+        & lights.surface_kinds.eq(MaterialKind.coated_diffuse.value()),
         estimator_seed=estimator_seeds,
     )
-    var is_lambertian = lights.surface_kinds.eq(MaterialKind.LAMBERTIAN.value())
-    var is_metal = lights.surface_kinds.eq(MaterialKind.METAL.value())
-    var is_coated = lights.surface_kinds.eq(MaterialKind.COATED_DIFFUSE.value())
-    var is_dielectric = lights.surface_kinds.eq(MaterialKind.DIELECTRIC.value())
+    var is_lambertian = lights.surface_kinds.eq(MaterialKind.lambertian.value())
+    var is_metal = lights.surface_kinds.eq(MaterialKind.metal.value())
+    var is_coated = lights.surface_kinds.eq(MaterialKind.coated_diffuse.value())
+    var is_dielectric = lights.surface_kinds.eq(MaterialKind.dielectric.value())
     var dielectric = _MaterialParameters[length]()
-    dielectric.gather[.DIELECTRIC](
+    dielectric.gather[.dielectric](
         surfaces, lights.surface_indices, lights.sample.valid & is_dielectric
     )
-    var glass = dielectric.evaluate[.DIELECTRIC](
+    var glass = dielectric.evaluate[.dielectric](
         ray_direction,
         lights.point.normal,
         lights.sample.direction,
@@ -244,8 +244,8 @@ def _sample_bsdf_values[
     )
     var rng = path_stage_rng(sampling, batch.path_ids, stage)
     return material.sample[MATERIAL_KIND](
-        Vec3[.float32, .WORLD, length](batch.dx, batch.dy, batch.dz),
-        Vec3[.float32, .WORLD, length](batch.nx, batch.ny, batch.nz),
+        Vec3[.float32, .world, length](batch.dx, batch.dy, batch.dz),
+        Vec3[.float32, .world, length](batch.nx, batch.ny, batch.nz),
         batch.front_faces,
         rng,
         path_stage_seed(sampling, batch.path_ids, stage),
@@ -303,7 +303,7 @@ def _accumulate_environment_packet_runtime[
 ):
     if not misses.reduce_or():
         return
-    var direction = Vec3[.float32, .WORLD, length](
+    var direction = Vec3[.float32, .world, length](
         packet.dx, packet.dy, packet.dz
     )
     var emission = scene_environment_radiance(
@@ -347,14 +347,14 @@ def _shade_material_packets[
             batch.medium_boundaries,
             batch.front_faces,
             sampled.direction,
-            Vec3[.float32, .WORLD, length](batch.gnx, batch.gny, batch.gnz),
+            Vec3[.float32, .world, length](batch.gnx, batch.gny, batch.gnz),
         )
         var finished = finish_continuation[length](
             batch.path_ids,
-            Point3[.float32, .WORLD, length](batch.ox, batch.oy, batch.oz),
-            Vec3[.float32, .WORLD, length](batch.dx, batch.dy, batch.dz),
+            Point3[.float32, .world, length](batch.ox, batch.oy, batch.oz),
+            Vec3[.float32, .world, length](batch.dx, batch.dy, batch.dz),
             batch.hit_t,
-            Vec3[.float32, .WORLD, length](batch.tx, batch.ty, batch.tz),
+            Vec3[.float32, .world, length](batch.tx, batch.ty, batch.tz),
             media,
             sampled,
             sampled.ok,
@@ -391,7 +391,7 @@ def _trace_packets[
 ):
     # NEE and MIS share traversal, queues, BSDF sampling and light candidates.
     # Only their estimator weights differ, so compile that transport once.
-    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime transport = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
     _trace_packets_impl[
@@ -460,11 +460,11 @@ def _trace_packets_impl[
             )
             var direct_lights = _DirectLightBatch[length]()
             var valid_lanes = iota[.int, length]().lt(lane_count)
-            var ray_packet = Ray[.float32, .WORLD, length](
-                Point3[.float32, .WORLD, length](
+            var ray_packet = Ray[.float32, .world, length](
+                Point3[.float32, .world, length](
                     packet.ox, packet.oy, packet.oz
                 ),
-                Vec3[.float32, .WORLD, length](packet.dx, packet.dy, packet.dz),
+                Vec3[.float32, .world, length](packet.dx, packet.dy, packet.dz),
                 packet.t_min,
                 packet.t_max,
             )
@@ -498,7 +498,7 @@ def _trace_packets_impl[
                     surface_hits.hit
                     & valid_lanes
                     & (surface_hits.surface.value >> SURFACE_INDEX_BITS).eq(
-                        MaterialKind.MIX.value()
+                        MaterialKind.mix.value()
                     )
                 )
                 if mixed.reduce_or():
@@ -652,22 +652,22 @@ def _trace_packets_impl[
                 shade.set_hits(surface_hits)
                 lambertian_queue.append_packet_masked(
                     shade,
-                    kinds.eq(MaterialKind.LAMBERTIAN.value()) & valid_shade,
+                    kinds.eq(MaterialKind.lambertian.value()) & valid_shade,
                     lane_count,
                 )
                 metal_queue.append_packet_masked(
                     shade,
-                    kinds.eq(MaterialKind.METAL.value()) & valid_shade,
+                    kinds.eq(MaterialKind.metal.value()) & valid_shade,
                     lane_count,
                 )
                 dielectric_queue.append_packet_masked(
                     shade,
-                    kinds.eq(MaterialKind.DIELECTRIC.value()) & valid_shade,
+                    kinds.eq(MaterialKind.dielectric.value()) & valid_shade,
                     lane_count,
                 )
                 coated_diffuse_queue.append_packet_masked(
                     shade,
-                    kinds.eq(MaterialKind.COATED_DIFFUSE.value()) & valid_shade,
+                    kinds.eq(MaterialKind.coated_diffuse.value()) & valid_shade,
                     lane_count,
                 )
                 comptime if Integrator.uses_direct_lighting[integrator]:
@@ -688,8 +688,8 @@ def _trace_packets_impl[
                         world,
                         direct_lights.point,
                         light_rng,
-                        valid_shade & kinds.ne(MaterialKind.EMISSIVE.value()),
-                        kinds.eq(MaterialKind.DIELECTRIC.value()),
+                        valid_shade & kinds.ne(MaterialKind.emissive.value()),
+                        kinds.eq(MaterialKind.dielectric.value()),
                         environment_context=sampling.textures.environment_context[
                             length
                         ](),
@@ -736,19 +736,19 @@ def _trace_packets_impl[
                         sample_base,
                     )
             else:
-                var color = Vec3[.float32, .WORLD, length](0.0)
-                comptime if integrator == .NORMALS:
+                var color = Vec3[.float32, .world, length](0.0)
+                comptime if integrator == .normals:
                     color = Vec3.select(
                         surface_hits.hit,
                         (
                             surface_hits.normal
-                            + Vec3[.float32, .WORLD, length](1.0)
+                            + Vec3[.float32, .world, length](1.0)
                         )
                         * 0.5,
                         color,
                     )
                 else:
-                    comptime assert integrator == .AO
+                    comptime assert integrator == .ao
                     color = scene_environment_radiance(
                         world.scene_data(),
                         ray_packet.d,
@@ -768,7 +768,7 @@ def _trace_packets_impl[
                         var ao_value = blocked.select(Float32(0.08), 1.0)
                         color = Vec3.select(
                             hits,
-                            Vec3[.float32, .WORLD, length](
+                            Vec3[.float32, .world, length](
                                 ao_value, ao_value, ao_value
                             ),
                             color,
@@ -786,7 +786,7 @@ def _trace_packets_impl[
         comptime if Integrator.is_path_tracing[integrator]:
             if bounce == settings.max_depth:
                 break
-            _shade_material_packets[.LAMBERTIAN, length](
+            _shade_material_packets[.lambertian, length](
                 next_paths,
                 lambertian_queue,
                 world.scene_data().surfaces(),
@@ -794,7 +794,7 @@ def _trace_packets_impl[
                 sampling,
                 UInt32(bounce + 1),
             )
-            _shade_material_packets[.METAL, length](
+            _shade_material_packets[.metal, length](
                 next_paths,
                 metal_queue,
                 world.scene_data().surfaces(),
@@ -802,7 +802,7 @@ def _trace_packets_impl[
                 sampling,
                 UInt32(bounce + 1),
             )
-            _shade_material_packets[.DIELECTRIC, length](
+            _shade_material_packets[.dielectric, length](
                 next_paths,
                 dielectric_queue,
                 world.scene_data().surfaces(),
@@ -810,7 +810,7 @@ def _trace_packets_impl[
                 sampling,
                 UInt32(bounce + 1),
             )
-            _shade_material_packets[.COATED_DIFFUSE, length](
+            _shade_material_packets[.coated_diffuse, length](
                 next_paths,
                 coated_diffuse_queue,
                 world.scene_data().surfaces(),

@@ -614,7 +614,7 @@ Sources: [opacity records](bajo/rt/opacity.mojo),
 
 ### Z-Sobol sampling
 
-The PBRT parser now selects `Sampler.Z_SOBOL` for `Sampler "zsobol"`, retains
+The PBRT parser now selects `Sampler.z_sobol` for `Sampler "zsobol"`, retains
 its sample count, and honors the signed 32-bit `seed` parameter (default 0).
 The native viewer exposes the same sampler through `--sampler zsobol` and P.
 Existing sampler IDs remain unchanged; Z-Sobol is ID 6.

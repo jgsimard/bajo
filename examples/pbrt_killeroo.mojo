@@ -35,7 +35,7 @@ def main() raises:
     )
     var camera = scene.camera
     var world = CpuScene[16, 16](scene^.take_data())
-    var result = render_wavefront[.MIS](settings, camera, world)
+    var result = render_wavefront[.mis](settings, camera, world)
     write_ppm_from_colors(
         OUTPUT_PATH,
         IMAGE_WIDTH,

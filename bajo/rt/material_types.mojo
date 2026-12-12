@@ -34,10 +34,10 @@ comptime NO_TEXTURE = UInt32.max
 enum EnvironmentKind(DevicePassable, Writable):
     """Environment model."""
 
-    case BLACK
-    case PROCEDURAL
-    case UNIFORM
-    case IMAGE
+    case black
+    case procedural
+    case uniform
+    case image
 
     def value(self) -> UInt32:
         return UInt32(self._get_enum_discriminant())
@@ -46,13 +46,13 @@ enum EnvironmentKind(DevicePassable, Writable):
         debug_assert(value <= 3)
         match Int(value):
             case 0:
-                self = Self.BLACK
+                self = Self.black
             case 1:
-                self = Self.PROCEDURAL
+                self = Self.procedural
             case 2:
-                self = Self.UNIFORM
+                self = Self.uniform
             case _:
-                self = Self.IMAGE
+                self = Self.image
 
     comptime device_type: AnyType = Self
 
@@ -73,28 +73,28 @@ struct Environment(Copyable, Writable):
     var texture_index: UInt32
     var scale: Color
     var spectrum: UInt32
-    var world_to_light: Affine3f32[.WORLD, .LOCAL]
-    var light_to_world: Affine3f32[.LOCAL, .WORLD]
+    var world_to_light: Affine3f32[.world, .local]
+    var light_to_world: Affine3f32[.local, .world]
 
     def __init__(out self):
-        self.kind = .PROCEDURAL
+        self.kind = .procedural
         self.texture_index = NO_TEXTURE
         self.scale = Color(1.0)
         self.spectrum = NO_SPECTRUM
-        self.world_to_light = Affine3f32[.WORLD, .LOCAL].identity()
-        self.light_to_world = Affine3f32[.LOCAL, .WORLD].identity()
+        self.world_to_light = Affine3f32[.world, .local].identity()
+        self.light_to_world = Affine3f32[.local, .world].identity()
 
     @staticmethod
     def black() -> Self:
         var result = Self()
-        result.kind = .BLACK
+        result.kind = .black
         result.scale = Color(0.0)
         return result^
 
     @staticmethod
     def uniform(radiance: Color) -> Self:
         var result = Self()
-        result.kind = .UNIFORM
+        result.kind = .uniform
         result.scale = radiance
         return result^
 
@@ -102,11 +102,11 @@ struct Environment(Copyable, Writable):
     def image(
         texture_index: UInt32,
         scale: Color,
-        world_to_light: Affine3f32[.WORLD, .LOCAL],
-        light_to_world: Affine3f32[.LOCAL, .WORLD],
+        world_to_light: Affine3f32[.world, .local],
+        light_to_world: Affine3f32[.local, .world],
     ) -> Self:
         var result = Self()
-        result.kind = .IMAGE
+        result.kind = .image
         result.texture_index = texture_index
         result.scale = scale
         result.world_to_light = world_to_light.copy()
@@ -115,30 +115,30 @@ struct Environment(Copyable, Writable):
 
 
 enum MaterialKind(Equatable, ImplicitlyCopyable, Writable):
-    case LAMBERTIAN
-    case METAL
-    case DIELECTRIC
-    case EMISSIVE
-    case COATED_DIFFUSE
-    case MIX
+    case lambertian
+    case metal
+    case dielectric
+    case emissive
+    case coated_diffuse
+    case mix
 
-    comptime has_bsdf[kind: Self] = kind != Self.EMISSIVE
+    comptime has_bsdf[kind: Self] = kind != Self.emissive
 
     def __init__(out self, value: UInt32):
         debug_assert(value <= 5)
         match Int(value):
             case 0:
-                self = Self.LAMBERTIAN
+                self = Self.lambertian
             case 1:
-                self = Self.METAL
+                self = Self.metal
             case 2:
-                self = Self.DIELECTRIC
+                self = Self.dielectric
             case 3:
-                self = Self.EMISSIVE
+                self = Self.emissive
             case 4:
-                self = Self.COATED_DIFFUSE
+                self = Self.coated_diffuse
             case _:
-                self = Self.MIX
+                self = Self.mix
 
     def value(self) -> UInt32:
         return UInt32(self._get_enum_discriminant())
@@ -166,22 +166,22 @@ def sample_mix_branch(amount: Float32, mut random: Float32) -> Int:
 enum Integrator(Equatable, ImplicitlyCopyable, Writable):
     """Render algorithm."""
 
-    case PATH
-    case NORMALS
-    case AO
-    case NEE
-    case MIS
+    case path
+    case normals
+    case ao
+    case nee
+    case mis
 
     comptime is_path_tracing[integrator: Self] = (
-        integrator == Self.PATH
-        or integrator == Self.NEE
-        or integrator == Self.MIS
+        integrator == Self.path
+        or integrator == Self.nee
+        or integrator == Self.mis
     )
     comptime uses_direct_lighting[integrator: Self] = (
-        integrator == Self.NEE or integrator == Self.MIS
+        integrator == Self.nee or integrator == Self.mis
     )
     comptime uses_visibility[integrator: Self] = (
-        integrator == Self.AO or Self.uses_direct_lighting[integrator]
+        integrator == Self.ao or Self.uses_direct_lighting[integrator]
     )
 
 
@@ -190,7 +190,7 @@ struct PrimitiveId(Copyable, Writable):
     var value: UInt32
 
     def __init__(out self, kind: PrimitiveKind, index: UInt32):
-        debug_assert["safe", _use_compiler_assume=True](kind != .UNKNOWN)
+        debug_assert["safe", _use_compiler_assume=True](kind != .unknown)
         debug_assert["safe", _use_compiler_assume=True](
             index < (UInt32(1) << PRIMITIVE_INDEX_BITS)
         )
@@ -537,10 +537,10 @@ def gather_material_field[
 def _gather_albedo_fields[
     Material: Copyable, length: SIMDLength
 ](materials: ImmSpan[Material, _], ids: SIMD[.uint32, length]) -> Tuple[
-    Vec3[.float32, .WORLD, length], SIMD[.uint32, length]
+    Vec3[.float32, .world, length], SIMD[.uint32, length]
 ]:
     return (
-        Vec3[.float32, .WORLD, length](
+        Vec3[.float32, .world, length](
             gather_material_field[.float32, "albedo"](materials, ids, 0),
             gather_material_field[.float32, "albedo"](materials, ids, 1),
             gather_material_field[.float32, "albedo"](materials, ids, 2),
@@ -557,11 +557,11 @@ def _sample_material_texture[
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
     footprint: TextureFootprint[length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     comptime if filtered:
         comptime if scalar:
             var value = image.sample_scalar_filtered(u, v, footprint)
-            return Vec3[.float32, .WORLD, length](value, value, value)
+            return Vec3[.float32, .world, length](value, value, value)
         else:
             return image.sample_filtered(u, v, footprint)
     else:
@@ -589,17 +589,17 @@ struct SurfaceStore(Defaultable):
 
     def contains(self, surface: SurfaceId[1]) -> Bool:
         match surface.kind():
-            case .LAMBERTIAN:
+            case .lambertian:
                 return surface.index() < UInt32(len(self.lambertians))
-            case .METAL:
+            case .metal:
                 return surface.index() < UInt32(len(self.metals))
-            case .DIELECTRIC:
+            case .dielectric:
                 return surface.index() < UInt32(len(self.dielectrics))
-            case .EMISSIVE:
+            case .emissive:
                 return surface.index() < UInt32(len(self.emissives))
-            case .COATED_DIFFUSE:
+            case .coated_diffuse:
                 return surface.index() < UInt32(len(self.coated_diffuses))
-            case .MIX:
+            case .mix:
                 return surface.index() < UInt32(len(self.mix_amounts))
 
     def add_mix(
@@ -615,7 +615,7 @@ struct SurfaceStore(Defaultable):
             raise Error("mix amount must be within [0, 1]")
         if not self.contains(first) or not self.contains(second):
             raise Error("mix material reference is out of range")
-        if first.kind() == .EMISSIVE or second.kind() == .EMISSIVE:
+        if first.kind() == .emissive or second.kind() == .emissive:
             raise Error("mix materials must reference BSDFs")
         var index = UInt32(len(self.mix_amounts))
         self.mix_surfaces.append(first.value[0])
@@ -624,7 +624,7 @@ struct SurfaceStore(Defaultable):
         self.mix_texture_indices.append(texture_index)
         self.mix_uv_scales.append(u_scale)
         self.mix_uv_scales.append(v_scale)
-        return SurfaceId(.MIX, index)
+        return SurfaceId(.mix, index)
 
     def _albedo_metadata[
         length: SIMDLength = 1
@@ -632,13 +632,13 @@ struct SurfaceStore(Defaultable):
         self,
         surface: SurfaceId[length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    ) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.uint32, length]]:
-        var color = Vec3[.float32, .WORLD, length](0)
+    ) -> Tuple[Vec3[.float32, .world, length], SIMD[.uint32, length]]:
+        var color = Vec3[.float32, .world, length](0)
         var textures = SIMD[.uint32, length](NO_TEXTURE)
         comptime for kind in ParameterList.Of[
-            MaterialKind.LAMBERTIAN,
-            MaterialKind.METAL,
-            MaterialKind.COATED_DIFFUSE,
+            MaterialKind.lambertian,
+            MaterialKind.metal,
+            MaterialKind.coated_diffuse,
         ]():
             var selected = active & (surface.value >> SURFACE_INDEX_BITS).eq(
                 kind.value()
@@ -647,11 +647,11 @@ struct SurfaceStore(Defaultable):
                 continue
             var ids = selected.select(surface.value & SURFACE_INDEX_MASK, 0)
             var fields: Tuple[
-                Vec3[.float32, .WORLD, length], SIMD[.uint32, length]
+                Vec3[.float32, .world, length], SIMD[.uint32, length]
             ]
-            comptime if kind == .LAMBERTIAN:
+            comptime if kind == .lambertian:
                 fields = _gather_albedo_fields(self.lambertians, ids)
-            elif kind == .METAL:
+            elif kind == .metal:
                 fields = _gather_albedo_fields(self.metals, ids)
             else:
                 fields = _gather_albedo_fields(self.coated_diffuses, ids)
@@ -663,7 +663,7 @@ struct SurfaceStore(Defaultable):
         self, surface: SurfaceId[1]
     ) -> Tuple[UInt32, Float32, Float32, Float32]:
         match surface.kind():
-            case .COATED_DIFFUSE:
+            case .coated_diffuse:
                 ref material = self.coated_diffuses[Int(surface.index())]
                 return (
                     material.displacement_texture_index,
@@ -671,7 +671,7 @@ struct SurfaceStore(Defaultable):
                     material.displacement_u_scale,
                     material.displacement_v_scale,
                 )
-            case .DIELECTRIC:
+            case .dielectric:
                 ref material = self.dielectrics[Int(surface.index())]
                 return (
                     material.displacement_texture_index,
@@ -719,7 +719,7 @@ struct SurfaceStore(Defaultable):
             self.mix_surfaces,
             row_major(Coord(len(self.mix_surfaces) // 2, Idx[2])),
         )
-        while selected.kind() == .MIX:
+        while selected.kind() == .mix:
             var index = Int(selected.index())
             var amount = self.sample_mix_amount(index, u, v, footprint)
             var branch = sample_mix_branch(amount, random)
@@ -749,7 +749,7 @@ struct SurfaceStore(Defaultable):
         var selected = surface.copy()
         random = random.clamp(0, 0.99999994)
         var pending = active & (selected.value >> SURFACE_INDEX_BITS).eq(
-            MaterialKind.MIX.value()
+            MaterialKind.mix.value()
         )
         var scales = TileTensor(
             self.mix_uv_scales,
@@ -789,7 +789,7 @@ struct SurfaceStore(Defaultable):
             )
             selected.value = pending.select(child, selected.value)
             pending = active & (selected.value >> SURFACE_INDEX_BITS).eq(
-                MaterialKind.MIX.value()
+                MaterialKind.mix.value()
             )
         return selected^
 
@@ -859,15 +859,15 @@ struct SurfaceStore(Defaultable):
         surface: SurfaceId[length],
         front_face: SIMD[.bool, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var emitting = (
             active
             & front_face
             & (surface.value >> SURFACE_INDEX_BITS).eq(
-                MaterialKind.EMISSIVE.value()
+                MaterialKind.emissive.value()
             )
         )
-        var zero = Vec3[.float32, .WORLD, length](0.0)
+        var zero = Vec3[.float32, .world, length](0.0)
         if not emitting.reduce_or():
             return zero
         var ids = emitting.select(surface.value & SURFACE_INDEX_MASK, 0)
@@ -895,7 +895,7 @@ struct SurfaceStore(Defaultable):
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         footprint: TextureFootprint[length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         """Share filtered work within each image group; missing maps are identity.
         """
         return self._sample_texture_groups[length, True, scalar](
@@ -913,8 +913,8 @@ struct SurfaceStore(Defaultable):
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         footprint: TextureFootprint[length],
-    ) -> Vec3[.float32, .WORLD, length]:
-        var result = Vec3[.float32, .WORLD, length](1)
+    ) -> Vec3[.float32, .world, length]:
+        var result = Vec3[.float32, .world, length](1)
         var pending = indices.ne(NO_TEXTURE)
         var first = 0
         while pending.reduce_or():
@@ -951,13 +951,13 @@ struct SurfaceStore(Defaultable):
         indices: SIMD[.uint32, length],
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         """Share SIMD work within bilinear groups and gather shared maps.
 
         Bilinear samples share work within image groups. Missing maps
         contribute identity without reading their coordinates or storage.
         """
-        var result = Vec3[.float32, .WORLD, length](1.0)
+        var result = Vec3[.float32, .world, length](1.0)
         var mapped = indices.ne(NO_TEXTURE)
         if not mapped.reduce_or():
             return result
@@ -995,7 +995,7 @@ struct SurfaceStore(Defaultable):
         indices: SIMD[.uint32, length],
         safe_u: SIMD[.float32, length],
         safe_v: SIMD[.float32, length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         return self._sample_texture_groups[length, False, False, bilinear](
             indices, safe_u, safe_v, TextureFootprint[length].point()
         )
@@ -1009,7 +1009,7 @@ struct SurfaceStore(Defaultable):
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
         footprint: TextureFootprint[length] = TextureFootprint[length].point(),
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var albedo, textures = self._albedo_metadata(surface, active)
         if not textures.ne(NO_TEXTURE).reduce_or():
             return albedo
@@ -1024,16 +1024,16 @@ struct SurfaceStore(Defaultable):
     ](
         self,
         surface: SurfaceId[length],
-        normal: Vec3[.float32, .WORLD, length],
+        normal: Vec3[.float32, .world, length],
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-        dpdu: Vec3[.float32, .WORLD, length] = Vec3[.float32, .WORLD, length](
+        dpdu: Vec3[.float32, .world, length] = Vec3[.float32, .world, length](
             0.0
         ),
         front_face: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
         footprint: TextureFootprint[length] = TextureFootprint[length].point(),
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var base_normal = normal
         var normal_maps = SIMD[.uint32, length](NO_TEXTURE)
         for lane in range(Int(length)):
@@ -1107,11 +1107,11 @@ struct SurfaceStore(Defaultable):
     ](
         self,
         surface: SurfaceId[length],
-        normal: Vec3[.float32, .WORLD, length],
-        mapped: Vec3[.float32, .WORLD, length],
+        normal: Vec3[.float32, .world, length],
+        mapped: Vec3[.float32, .world, length],
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
-        tangent: Vec3[.float32, .WORLD, length],
+        tangent: Vec3[.float32, .world, length],
         front_face: SIMD[.bool, length],
         footprint: TextureFootprint[length],
         derivatives: ShadingDifferentials[length],
@@ -1121,7 +1121,7 @@ struct SurfaceStore(Defaultable):
         for lane in range(Int(length)):
             if active[lane]:
                 var value = SurfaceId.from_raw(surface.value[lane])
-                if value.kind() == .LAMBERTIAN or value.kind() == .EMISSIVE:
+                if value.kind() == .lambertian or value.kind() == .emissive:
                     continue
                 var bump = self._displacement_metadata(value)
                 changed[lane] = value.value[0] in self.normal_maps or (
@@ -1181,7 +1181,7 @@ struct SurfaceStore(Defaultable):
                     changed, derivative, derivatives.normal_dy
                 )
         var undefined = changed & ~finite_uv
-        var infinity = Vec3[.float32, .WORLD, length](
+        var infinity = Vec3[.float32, .world, length](
             bitcast[.float32](UInt32(0x7F800000))
         )
         result.normal_dx = Vec3.select(undefined, infinity, result.normal_dx)
@@ -1193,7 +1193,7 @@ struct SurfaceStore(Defaultable):
     ) -> SurfaceId[1]:
         var index = UInt32(len(self.lambertians))
         self.lambertians.append(Lambertian(albedo, texture_index))
-        return SurfaceId(.LAMBERTIAN, index)
+        return SurfaceId(.lambertian, index)
 
     def add_metal(
         mut self,
@@ -1203,12 +1203,12 @@ struct SurfaceStore(Defaultable):
     ) -> SurfaceId[1]:
         var index = UInt32(len(self.metals))
         self.metals.append(Metal(albedo, fuzz, texture_index))
-        return SurfaceId(.METAL, index)
+        return SurfaceId(.metal, index)
 
     def add_dielectric(mut self, refraction_index: Float32) -> SurfaceId[1]:
         var index = UInt32(len(self.dielectrics))
         self.dielectrics.append(Dielectric(refraction_index))
-        return SurfaceId(.DIELECTRIC, index)
+        return SurfaceId(.dielectric, index)
 
     def add_coated_diffuse(
         mut self,
@@ -1244,7 +1244,7 @@ struct SurfaceStore(Defaultable):
                 n_samples,
             )
         )
-        return SurfaceId(.COATED_DIFFUSE, index)
+        return SurfaceId(.coated_diffuse, index)
 
     def add_coated_conductor(
         mut self,
@@ -1280,7 +1280,7 @@ struct SurfaceStore(Defaultable):
                 conductor_roughness,
             )
         )
-        return SurfaceId(.COATED_DIFFUSE, index)
+        return SurfaceId(.coated_diffuse, index)
 
     def add_coated_conductor_reflectance(
         mut self,
@@ -1326,4 +1326,4 @@ struct SurfaceStore(Defaultable):
     def add_emissive(mut self, radiance: Color) -> SurfaceId[1]:
         var index = UInt32(len(self.emissives))
         self.emissives.append(Emissive(radiance))
-        return SurfaceId(.EMISSIVE, index)
+        return SurfaceId(.emissive, index)

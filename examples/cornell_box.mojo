@@ -111,17 +111,17 @@ def main() raises:
     )
     var world = CpuScene[16, 16](make_cornell_scene())
 
-    var path_result = render_wavefront[.PATH](settings, camera, world)
+    var path_result = render_wavefront[.path](settings, camera, world)
     write_ppm_from_colors(
         PATH_OUTPUT, IMAGE_WIDTH, IMAGE_HEIGHT, path_result.pixels
     )
 
-    var nee_result = render_wavefront[.NEE](settings, camera, world)
+    var nee_result = render_wavefront[.nee](settings, camera, world)
     write_ppm_from_colors(
         NEE_OUTPUT, IMAGE_WIDTH, IMAGE_HEIGHT, nee_result.pixels
     )
 
-    var mis_result = render_wavefront[.MIS](settings, camera, world)
+    var mis_result = render_wavefront[.mis](settings, camera, world)
     write_ppm_from_colors(
         MIS_OUTPUT, IMAGE_WIDTH, IMAGE_HEIGHT, mis_result.pixels
     )

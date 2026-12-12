@@ -125,8 +125,8 @@ struct _SegmentedSphereWideBuild[
     def into_blas_set(
         deinit self, mut ctx: DeviceContext
     ) raises -> GpuBlasSet[
-        .SPHERE,
-        GpuBvhLayout.WIDE,
+        .sphere,
+        GpuBvhLayout.wide,
         Self.node_width,
         Self.leaf_width,
     ]:
@@ -134,8 +134,8 @@ struct _SegmentedSphereWideBuild[
         return finalize_ordinary_wide_blas_set[
             Self.node_width,
             Self.leaf_width,
-            .SPHERE,
-            GpuBvhLayout.WIDE,
+            .sphere,
+            GpuBvhLayout.wide,
             SPHERE_LEAF_PACKED_STRIDE,
         ](ctx, self.hierarchy^, self.leaf_spheres^)
 
@@ -226,19 +226,19 @@ def _enqueue_segmented_sphere_wide[
 def build_gpu_sphere_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .HPLOC,
+    build_method: GpuBvhBuildMethod = .hploc,
 ](
     mut ctx: DeviceContext,
-    sphere_sets: ImmSpan[List[Sphere[.LOCAL]], _],
-) raises -> GpuBlasSet[.SPHERE, GpuBvhLayout.WIDE, node_width, leaf_width]:
+    sphere_sets: ImmSpan[List[Sphere[.local]], _],
+) raises -> GpuBlasSet[.sphere, GpuBvhLayout.wide, node_width, leaf_width]:
     debug_assert["safe", _use_compiler_assume=True](len(sphere_sets) > 0)
     var inputs = _flatten_sphere_sets(sphere_sets)
     if inputs.segments.item_count() == 0:
         return GpuBlasSet[
-            .SPHERE, GpuBvhLayout.WIDE, node_width, leaf_width
+            .sphere, GpuBvhLayout.wide, node_width, leaf_width
         ].empty(ctx, len(sphere_sets))
     var adapter = _enqueue_segmented_sphere_wide[
-        .LOCAL, node_width, leaf_width, build_method
+        .local, node_width, leaf_width, build_method
     ](ctx, inputs^)
     return adapter^.into_blas_set(ctx)
 
@@ -261,7 +261,7 @@ struct GpuSphereBvh[
         cwidth: Int,
         cheight: Int,
     ) raises:
-        comptime assert Self.frame == .WORLD
+        comptime assert Self.frame == .world
         enqueue_bvh_camera_trace[
             _trace_sphere_bvh_camera_ray[Self.node_width, Self.leaf_width]
         ](
@@ -324,7 +324,7 @@ def _build_gpu_sphere_bvh[
         frame,
         node_width,
         leaf_width,
-        .LBVH,
+        .lbvh,
     ](ctx, inputs^, measure_build)
     return adapter^.into_bvh(ctx, timings, measure_build)
 
@@ -336,18 +336,18 @@ def _trace_sphere_bvh_camera_ray[
     wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
     leaf_spheres: Pointer[Float32, ImmUntrackedOrigin],
     root_idx: UInt32,
-    ray: Rayf32[.WORLD],
-) -> Hit[.WORLD]:
+    ray: Rayf32[.world],
+) -> Hit[.world]:
     # extra distance stack benchmarks positively for sphere BVH2
     # BVH4 and BVH8 retain the lower-memory stack specialization
     return trace_bounds_bvh[
-        .WORLD,
+        .world,
         node_width,
-        .CLOSEST_HIT,
+        .closest_hit,
         _intersect_sphere_leaf[
-            .WORLD,
+            .world,
             leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
         ],
         node_width == 2,
     ](
@@ -397,7 +397,7 @@ def _intersect_sphere_leaf[
     if not hit_mask.reduce_or():
         return False
 
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         comptime if width == 4:
             prim_indices = ids.load[width=width, invariant=False](
                 Coord(Int(leaf_block_idx), 4, 0)
@@ -415,7 +415,7 @@ def _intersect_sphere_leaf[
         )
         var p = ray.o + min_t * ray.d
         hit.normal = normalize(p - lane_center).unsafe_convert[
-            new_kind=GeoKind.NORMAL
+            new_kind=GeoKind.normal
         ]()
 
     return True

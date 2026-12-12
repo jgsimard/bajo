@@ -161,17 +161,17 @@ struct GpuWideBoundsBvh[
         self.wide_nodes = wide_nodes^
         self.leaf_block_indices = leaf_block_indices^
 
-    def root_bounds(self) raises -> AABB[.WORLD]:
+    def root_bounds(self) raises -> AABB[.world]:
         with self.bounds_device.map_to_host() as host:
-            return AABB[.WORLD].load6(
+            return AABB[.world].load6(
                 Span(unsafe_ptr=host.unsafe_ptr(), length=len(host)), 0
             )
 
-    def centroid_bounds(self) raises -> AABB[.WORLD]:
+    def centroid_bounds(self) raises -> AABB[.world]:
         with self.bounds_device.map_to_host() as host:
-            return AABB[.WORLD].load6(
+            return AABB[.world].load6(
                 Span(unsafe_ptr=host.unsafe_ptr(), length=len(host)),
-                AABB[.WORLD].STRIDE,
+                AABB[.world].STRIDE,
             )
 
 

@@ -27,8 +27,8 @@ def test_pbrt_shared_objects_render_with_composed_transforms_on_gpu() raises:
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        var gpu = render_and_compare[.NORMALS](
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        var gpu = render_and_compare[.normals](
             ctx, settings, camera, world, scene, 2 * 4, atol=1e-5, rtol=1e-5
         )
         var energy: Float32 = 0
@@ -55,11 +55,11 @@ Shape "sphere"
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.SPHERES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.spheres](ctx, world.scene_data())
         comptime for integrator in [
-            Integrator.PATH,
-            Integrator.NEE,
-            Integrator.MIS,
+            Integrator.path,
+            Integrator.nee,
+            Integrator.mis,
         ]:
             var gpu = render_and_compare[integrator](
                 ctx,
@@ -94,8 +94,8 @@ Shape "trianglemesh"
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        var gpu = render_and_compare[.NORMALS](
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        var gpu = render_and_compare[.normals](
             ctx, settings, camera, world, scene, 2 * 4, atol=1e-5, rtol=1e-5
         )
         for pixel in gpu:
@@ -127,8 +127,8 @@ Sampler "halton" "integer pixelsamples" 4
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        var gpu = render_and_compare[.NORMALS](
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        var gpu = render_and_compare[.normals](
             ctx, settings, camera, world, scene, 2 * 4, atol=1e-5, rtol=1e-5
         )
         for pixel in gpu:
@@ -159,10 +159,10 @@ def test_coated_conductor_reflectance_cpu_gpu_path_and_mis() raises:
         var camera = parsed.camera
         var world = CpuScene[16, 16](parsed^.take_data())
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
-            comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+            comptime for integrator in [Integrator.path, Integrator.mis]:
                 var gpu = render_and_compare[integrator](
                     ctx,
                     settings,

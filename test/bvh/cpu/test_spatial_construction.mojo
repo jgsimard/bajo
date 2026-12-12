@@ -27,7 +27,7 @@ def test_construction_thresholds_uneven_groups_and_collisions() raises:
     ]
     var labels: List[UInt32] = [19, 4, 19, 100, 7]
     for count in sizes:
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         var groups = List[UInt32]()
         for face in range(count):
             var x = Float32((face * 17) % 31) * 0.25
@@ -39,8 +39,8 @@ def test_construction_thresholds_uneven_groups_and_collisions() raises:
                 z = 0.0
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, z),
-                    Point3f32[.WORLD](x + 0.5, y + 0.25, z + 0.125),
+                    Point3f32[.world](x, y, z),
+                    Point3f32[.world](x + 0.5, y + 0.25, z + 0.125),
                 )
             )
             groups.append(labels[face % len(labels)])
@@ -52,12 +52,12 @@ def test_construction_thresholds_uneven_groups_and_collisions() raises:
 
 def test_construction_zero_extents_and_overflowing_float32_centroids() raises:
     for kind in range(2):
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         for _ in range(16385):
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](Float32(0.0 if kind == 0 else 2.0e38)),
-                    Point3f32[.WORLD](Float32(0.0 if kind == 0 else 3.0e38)),
+                    Point3f32[.world](Float32(0.0 if kind == 0 else 2.0e38)),
+                    Point3f32[.world](Float32(0.0 if kind == 0 else 3.0e38)),
                 )
             )
         var tree = SpatialBoundsBvh(boxes)
@@ -67,7 +67,7 @@ def test_construction_zero_extents_and_overflowing_float32_centroids() raises:
 def _check_parallel_group_emission_thresholds_and_refit(
     group_count: Int,
 ) raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     var labels: List[UInt32] = [97, 3, 200, 17, 19, 21, 23, 25, UInt32.max]
     var sizes: List[Int] = [16383, 16384, 16385, 1, 2, 3, 4, 5, 6]
@@ -78,8 +78,8 @@ def _check_parallel_group_emission_thresholds_and_refit(
             var z = Float32((item * 19) % 7) + Float32(group) * 0.5
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, z),
-                    Point3f32[.WORLD](x + 0.5, y + 0.25, z + 0.125),
+                    Point3f32[.world](x, y, z),
+                    Point3f32[.world](x + 0.5, y + 0.25, z + 0.125),
                 )
             )
             groups.append(labels[group])
@@ -87,12 +87,12 @@ def _check_parallel_group_emission_thresholds_and_refit(
     check_forest(tree, boxes)
     for i in range(len(boxes)):
         boxes[i] = AABB(
-            Point3f32[.WORLD](
+            Point3f32[.world](
                 boxes[i]._min.x + 0.125,
                 boxes[i]._min.y - 0.25,
                 boxes[i]._min.z + 0.5,
             ),
-            Point3f32[.WORLD](
+            Point3f32[.world](
                 boxes[i]._max.x + 0.125,
                 boxes[i]._max.y - 0.25,
                 boxes[i]._max.z + 0.5,
@@ -110,7 +110,7 @@ def test_parallel_group_emission_thresholds_and_refit() raises:
 def test_morton_packet_tails_negative_coordinates() raises:
     var counts: List[Int] = [16391]
     for count in counts:
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         var groups = List[UInt32]()
         for i in range(count):
             var x = Float32((i * 17) % 127 - 63) * 0.25
@@ -118,8 +118,8 @@ def test_morton_packet_tails_negative_coordinates() raises:
             var z = Float32((i * 7) % 11 - 5) * 0.125
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, z),
-                    Point3f32[.WORLD](x + 0.5, y + 0.25, z),
+                    Point3f32[.world](x, y, z),
+                    Point3f32[.world](x + 0.5, y + 0.25, z),
                 )
             )
             groups.append(UInt32((i * 19) % 5))
@@ -136,7 +136,7 @@ def test_many_sparse_groups_preserve_membership_and_morton_order() raises:
         (257, 257),
         (16385, 65),
     ]:
-        var boxes = List[AABB[.WORLD]](capacity=count)
+        var boxes = List[AABB[.world]](capacity=count)
         var groups = List[UInt32](capacity=count)
         var labels = List[UInt32](capacity=group_count)
         for group in range(group_count):
@@ -148,8 +148,8 @@ def test_many_sparse_groups_preserve_membership_and_morton_order() raises:
             var y = Float32((face * 13) % 7)
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, 0.0),
-                    Point3f32[.WORLD](x + 0.5, y + 0.25, 0.0),
+                    Point3f32[.world](x, y, 0.0),
+                    Point3f32[.world](x + 0.5, y + 0.25, 0.0),
                 )
             )
             groups.append(labels[face % group_count])

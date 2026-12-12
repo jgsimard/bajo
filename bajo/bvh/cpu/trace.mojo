@@ -230,7 +230,7 @@ def _trace_bounds_bvh_impl[
             positive_z=True,
         ](origin_rcp_d, rcp_d, ordered, hit.t)
 
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         # stack entries are tagged child references, so they can represent either an internal node or a packed leaf
         var ordered_stack = Array[UInt64, CPU_STACK_SIZE](uninitialized=True)
         # Best-first traversal may retain more than a depth-sized frontier in
@@ -637,7 +637,7 @@ def trace_bounds_bvh_from_ref[
     single_child_fast_path: Bool = False,
     terminal_mask_fast_path: Bool = False,
     packed_meta: Bool = False,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
     reverse_any_order: Bool = False,
 ](
     nodes: ImmSpan[WideBvhNode[frame, bounds_width], _],

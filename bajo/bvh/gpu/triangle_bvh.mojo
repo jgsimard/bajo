@@ -194,7 +194,7 @@ struct _SegmentedTriangleWideBuild[
     def into_blas_set[
         layout: GpuBvhLayout
     ](deinit self, mut ctx: DeviceContext) raises -> GpuBlasSet[
-        .TRIANGLE,
+        .triangle,
         layout,
         Self.node_width,
         Self.leaf_width,
@@ -203,7 +203,7 @@ struct _SegmentedTriangleWideBuild[
         return finalize_ordinary_wide_blas_set[
             Self.node_width,
             Self.leaf_width,
-            .TRIANGLE,
+            .triangle,
             layout,
             TRI_LEAF_PACKED_STRIDE,
         ](ctx, self.hierarchy^, self.leaf_vertices^)
@@ -331,10 +331,10 @@ def _build_segmented_triangle_blas_set[
 ](
     mut ctx: DeviceContext,
     var inputs: _TriangleHostSegments,
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build ordinary wide BLASes as one segmented GPU workload."""
     if inputs.segments.item_count() == 0:
-        return GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width].empty(
+        return GpuBlasSet[.triangle, layout, node_width, leaf_width].empty(
             ctx, inputs.segments.segment_count()
         )
     var source_vertices = upload_list(ctx, inputs.packed_vertices)
@@ -356,7 +356,7 @@ def _finish_compressed_triangle_blas_set_via_wide[
     var source_vertices: DeviceBuffer[.float32],
     var leaf_bounds: DeviceBuffer[.float32],
     var payloads: DeviceBuffer[.uint32],
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build CWBVH8 through ordinary wide storage for segmented workloads."""
     var triangle_count = segments.item_count()
     var build = enqueue_segmented_wide_build[
@@ -410,7 +410,7 @@ def _finish_compressed_triangle_blas_set_via_wide[
     )
     ctx.synchronize()
 
-    return GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width](
+    return GpuBlasSet[.triangle, layout, node_width, leaf_width](
         descs^,
         compact_nodes^,
         triangles^,
@@ -428,13 +428,13 @@ def _build_segmented_compressed_triangle_blas_set[
 ](
     mut ctx: DeviceContext,
     var inputs: _TriangleHostSegments,
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build and encode every CWBVH8 BLAS as one segmented workload."""
     comptime assert node_width == 8 and leaf_width == 4
     comptime assert 1 <= max_leaf_size <= 3
 
     if inputs.segments.item_count() == 0:
-        return GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width].empty(
+        return GpuBlasSet[.triangle, layout, node_width, leaf_width].empty(
             ctx, inputs.segments.segment_count()
         )
     ref segments = inputs.segments
@@ -455,7 +455,7 @@ def _build_segmented_compressed_triangle_blas_set[
     # H-PLOC exposes its compact binary topology, so collapse can quantize and
     # emit CWBVH8 nodes directly.  This avoids materializing the ordinary wide
     # nodes and leaf-index blocks only to read them back in a second kernel.
-    comptime if build_method == .HPLOC:
+    comptime if build_method == .hploc:
         # The segmented collapse has better occupancy for batches of BLASes;
         # reserve the direct, single-segment kernel for the standalone case.
         if segments.segment_count() != 1:
@@ -558,7 +558,7 @@ def _build_segmented_compressed_triangle_blas_set[
             segments.segment_count(),
         )
         ctx.synchronize()
-        return GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width](
+        return GpuBlasSet[.triangle, layout, node_width, leaf_width](
             descs^,
             compact_nodes^,
             triangles^,
@@ -573,14 +573,14 @@ def _build_segmented_compressed_triangle_blas_set[
 def _build_gpu_triangle_blas_inputs[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .HPLOC,
-    layout: GpuBvhLayout = GpuBvhLayout.WIDE,
-    frame: Frame = .LOCAL,
+    build_method: GpuBvhBuildMethod = .hploc,
+    layout: GpuBvhLayout = GpuBvhLayout.wide,
+    frame: Frame = .local,
     max_leaf_size: Int = 3,
 ](
     mut ctx: DeviceContext,
     var inputs: _TriangleHostSegments,
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build typed BLAS storage; CWBVH8 supports one to three triangles per leaf.
 
     ``max_leaf_size`` controls CWBVH8 construction. Its task-mask encoding is
@@ -590,7 +590,7 @@ def _build_gpu_triangle_blas_inputs[
         inputs.segments.segment_count() > 0
     )
     comptime match layout:
-        case .CWBVH8:
+        case .cwbvh8:
             comptime assert node_width == 8 and leaf_width == 4
             return _build_segmented_compressed_triangle_blas_set[
                 frame,
@@ -600,7 +600,7 @@ def _build_gpu_triangle_blas_inputs[
                 layout,
                 max_leaf_size,
             ](ctx, inputs^)
-        case .WIDE:
+        case .wide:
             return _build_segmented_triangle_blas_set[
                 frame, node_width, leaf_width, build_method, layout
             ](ctx, inputs^)
@@ -609,14 +609,14 @@ def _build_gpu_triangle_blas_inputs[
 def build_gpu_triangle_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .HPLOC,
-    layout: GpuBvhLayout = GpuBvhLayout.WIDE,
-    frame: Frame = .LOCAL,
+    build_method: GpuBvhBuildMethod = .hploc,
+    layout: GpuBvhLayout = GpuBvhLayout.wide,
+    frame: Frame = .local,
     max_leaf_size: Int = 3,
 ](
     mut ctx: DeviceContext,
     vertex_sets: ImmSpan[List[Point3f32[frame]], _],
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build borrowed meshes; CWBVH8 allows one to three triangles per leaf."""
     var inputs = _flatten_triangle_sets(vertex_sets)
     return _build_gpu_triangle_blas_inputs[
@@ -627,14 +627,14 @@ def build_gpu_triangle_blas_set[
 def build_gpu_triangle_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .HPLOC,
-    layout: GpuBvhLayout = GpuBvhLayout.WIDE,
-    frame: Frame = .LOCAL,
+    build_method: GpuBvhBuildMethod = .hploc,
+    layout: GpuBvhLayout = GpuBvhLayout.wide,
+    frame: Frame = .local,
     max_leaf_size: Int = 3,
 ](
     mut ctx: DeviceContext,
     vertices: ImmSpan[Point3f32[frame], _],
-) raises -> GpuBlasSet[.TRIANGLE, layout, node_width, leaf_width]:
+) raises -> GpuBlasSet[.triangle, layout, node_width, leaf_width]:
     """Build one borrowed mesh without copying its point list."""
     var inputs = _flatten_triangle_sets(vertices)
     return _build_gpu_triangle_blas_inputs[
@@ -666,7 +666,7 @@ struct GpuTriangleBvh[
         cwidth: Int,
         cheight: Int,
     ) raises:
-        comptime assert Self.frame == .WORLD
+        comptime assert Self.frame == .world
         enqueue_bvh_camera_trace[
             _trace_triangle_bvh_camera_ray[Self.node_width, Self.leaf_width]
         ](
@@ -691,7 +691,7 @@ struct GpuTriangleBvh[
         cwidth: Int,
         cheight: Int,
     ) raises:
-        comptime assert Self.frame == .WORLD
+        comptime assert Self.frame == .world
         validate_camera_launch(
             d_camera_params, d_hits, ray_count, cwidth, cheight
         )
@@ -719,7 +719,7 @@ struct GpuTriangleBvh[
         )
 
     def launch_rays[
-        mode: TraceMode = .CLOSEST_HIT,
+        mode: TraceMode = .closest_hit,
     ](
         self,
         ctx: DeviceContext,
@@ -731,7 +731,7 @@ struct GpuTriangleBvh[
         validate_ray_launch(d_rays, d_hits, ray_count)
         comptime block_size = (
             64 if Self.node_width == 2
-            and mode == .CLOSEST_HIT else GPU_BOUNDS_BVH_BLOCK_SIZE
+            and mode == .closest_hit else GPU_BOUNDS_BVH_BLOCK_SIZE
         )
         ctx.enqueue_function[
             trace_triangle_bvh_rays_kernel[
@@ -756,7 +756,7 @@ def build_gpu_triangle_bvh[
     frame: Frame,
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .LBVH,
+    build_method: GpuBvhBuildMethod = .lbvh,
 ](
     mut ctx: DeviceContext,
     vertices: DeviceBuffer[.float32],
@@ -772,7 +772,7 @@ def build_gpu_triangle_bvh_measured[
     frame: Frame,
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .LBVH,
+    build_method: GpuBvhBuildMethod = .lbvh,
 ](
     mut ctx: DeviceContext,
     vertices: DeviceBuffer[.float32],

@@ -22,12 +22,12 @@ from bajo.bvh.spatial.mesh_query import MeshPointResult
 
 
 def exhaustive(
-    mesh: SpatialMesh[.WORLD],
-    p: Point3f32[.WORLD],
+    mesh: SpatialMesh[.world],
+    p: Point3f32[.world],
     cutoff: Float32,
     group: Int,
-) -> MeshPointResult[.WORLD]:
-    var result = MeshPointResult[.WORLD].miss()
+) -> MeshPointResult[.world]:
+    var result = MeshPointResult[.world].miss()
     if cutoff < 0.0:
         return result
     var best2 = Float64(cutoff) * Float64(cutoff)
@@ -52,7 +52,7 @@ def exhaustive(
                 Float32(hit.u),
                 Float32(hit.v),
                 0.0,
-                Point3f32[.WORLD](
+                Point3f32[.world](
                     Float32(hit.point.x),
                     Float32(hit.point.y),
                     Float32(hit.point.z),
@@ -70,17 +70,17 @@ def test_nearest_groups_ties_cutoffs_and_extreme_scales() raises:
         var scales = point_precision_scales()
         for fixture in range(len(scales) * 2):
             var scale = scales[fixture // 2]
-            var shift = Vec3f32[.WORLD](
+            var shift = Vec3f32[.world](
                 scale * (Float32(1048576.0) if fixture % 2 else Float32(0.0))
             )
             var cpu = make_point_precision_mesh(scale, shift, True)
             var gpu = make_point_precision_mesh(ctx, scale, shift, True)
             var params = List[Float32]()
             var roots = List[UInt32]()
-            var expected = List[MeshPointResult[.WORLD]]()
+            var expected = List[MeshPointResult[.world]]()
             for lane in range(count):
                 var p = (
-                    Point3f32[.WORLD](
+                    Point3f32[.world](
                         Float32(lane % 11 - 5) * scale * 0.173,
                         Float32((lane * 17) % 13 - 6) * scale * 0.157,
                         Float32(lane % 7 - 3) * scale * 0.191,
@@ -112,10 +112,10 @@ def test_nearest_groups_ties_cutoffs_and_extreme_scales() raises:
 
 
 def test_nearest_inclusive_cutoffs_surface_and_duplicate_faces() raises:
-    var points: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](1.0, 0.0, 0.0),
-        Point3f32[.WORLD](1.0, 1.0, 0.0),
-        Point3f32[.WORLD](1.0, 0.0, 1.0),
+    var points: List[Point3f32[.world]] = [
+        Point3f32[.world](1.0, 0.0, 0.0),
+        Point3f32[.world](1.0, 1.0, 0.0),
+        Point3f32[.world](1.0, 0.0, 1.0),
     ]
     var indices: List[UInt32] = [0, 1, 2, 0, 1, 2]
     with DeviceContext() as ctx:
@@ -162,17 +162,17 @@ def test_nearest_inclusive_cutoffs_surface_and_duplicate_faces() raises:
 
 
 def test_nearest_mixed_magnitudes_preserve_canonical_projection() raises:
-    var points: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](1e10, 0.0, 0.0),
-        Point3f32[.WORLD](1e-20, 0.0, 0.0),
-        Point3f32[.WORLD](1e-20, 1e10, 0.0),
+    var points: List[Point3f32[.world]] = [
+        Point3f32[.world](1e10, 0.0, 0.0),
+        Point3f32[.world](1e-20, 0.0, 0.0),
+        Point3f32[.world](1e-20, 1e10, 0.0),
     ]
     var indices: List[UInt32] = [0, 1, 2]
-    var probes: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](-1e10, -1e10, -1e10),
-        Point3f32[.WORLD](1e-20, -1e10, -1e10),
-        Point3f32[.WORLD](1e-20, 0.0, -1e10),
-        Point3f32[.WORLD](5e9, 5e9, 0.0),
+    var probes: List[Point3f32[.world]] = [
+        Point3f32[.world](-1e10, -1e10, -1e10),
+        Point3f32[.world](1e-20, -1e10, -1e10),
+        Point3f32[.world](1e-20, 0.0, -1e10),
+        Point3f32[.world](5e9, 5e9, 0.0),
     ]
     var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:

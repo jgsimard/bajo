@@ -9,24 +9,24 @@ struct CoatedParameters[length: SIMDLength = 1](TrivialRegisterPassable):
     var roughness: SIMD[.float32, Self.length]
     var eta: SIMD[.float32, Self.length]
     var thickness: SIMD[.float32, Self.length]
-    var layer_albedo: Vec3[.float32, .WORLD, Self.length]
+    var layer_albedo: Vec3[.float32, .world, Self.length]
     var g: SIMD[.float32, Self.length]
     var max_depth: SIMD[.float32, Self.length]
     var n_samples: SIMD[.float32, Self.length]
-    var conductor_eta: Vec3[.float32, .WORLD, Self.length]
-    var conductor_k: Vec3[.float32, .WORLD, Self.length]
+    var conductor_eta: Vec3[.float32, .world, Self.length]
+    var conductor_k: Vec3[.float32, .world, Self.length]
     var conductor_roughness: SIMD[.float32, Self.length]
 
     def __init__(out self):
         self.roughness = 1.0
         self.eta = 1.5
         self.thickness = 0.01
-        self.layer_albedo = Vec3[.float32, .WORLD, Self.length](0.0)
+        self.layer_albedo = Vec3[.float32, .world, Self.length](0.0)
         self.g = 0.0
         self.max_depth = 10.0
         self.n_samples = 1.0
-        self.conductor_eta = Vec3[.float32, .WORLD, Self.length](0.0)
-        self.conductor_k = Vec3[.float32, .WORLD, Self.length](0.0)
+        self.conductor_eta = Vec3[.float32, .world, Self.length](0.0)
+        self.conductor_k = Vec3[.float32, .world, Self.length](0.0)
         self.conductor_roughness = 0.0
 
     @staticmethod

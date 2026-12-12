@@ -45,12 +45,12 @@ def canon_sensor_sample[
     radiance: SampledSpectrum[width],
     wavelengths: SampledWavelengths[width],
     kind: FilmSensorKind = .canon_eos_5d_mkiv,
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     var responses = global_constant[CANON_RESPONSE]().unsafe_ptr()
     if kind == .canon_eos_100d:
         responses = global_constant[canon_eos_100d_response]().unsafe_ptr()
     comptime if is_gpu() or width == 1:
-        var result = Vec3[.float32, .WORLD, width](0)
+        var result = Vec3[.float32, .world, width](0)
         var weighted = radiance.safe_divide(wavelengths.pdf)
         var records = TileTensor(
             ptr=responses.unsafe_bitcast[Float32](),
@@ -63,7 +63,7 @@ def canon_sensor_sample[
             var response = gather_record_vec3(records, index)
             var value = weighted[channel] * 0.25
             result += Vec3.select(
-                valid, response * value, Vec3[.float32, .WORLD, width](0)
+                valid, response * value, Vec3[.float32, .world, width](0)
             )
         return result
     var weighted = radiance.safe_divide(wavelengths.pdf)
@@ -80,7 +80,7 @@ def canon_sensor_sample[
     var x = SampledSpectrum[width].from_packed(response.x)
     var y = SampledSpectrum[width].from_packed(response.y)
     var z = SampledSpectrum[width].from_packed(response.z)
-    return Vec3[.float32, .WORLD, width](
+    return Vec3[.float32, .world, width](
         ((SIMD[.float32, width](0) + x.s0) + x.s1) + x.s2 + x.s3,
         ((SIMD[.float32, width](0) + y.s0) + y.s1) + y.s2 + y.s3,
         ((SIMD[.float32, width](0) + z.s0) + z.s1) + z.s2 + z.s3,
@@ -125,13 +125,13 @@ def daylight(temperature: Float32, nm: Int) -> Color:
 
 def sensor_to_xyz(
     kind: FilmSensorKind, temperature: Float32
-) raises -> Mat[.float64, 3, 3, .WORLD]:
+) raises -> Mat[.float64, 3, 3, .world]:
     return _sensor_transform(kind, temperature, False)
 
 
 def sensor_from_rgb(
     kind: FilmSensorKind, temperature: Float32
-) raises -> Mat[.float64, 3, 3, .WORLD]:
+) raises -> Mat[.float64, 3, 3, .world]:
     """Fit RGB transport to measured sensor channels using the same swatches.
 
     Spectral transport integrates the measured response directly. RGB transport
@@ -143,8 +143,8 @@ def sensor_from_rgb(
 
 def _sensor_transform(
     kind: FilmSensorKind, temperature: Float32, rgb_to_sensor: Bool
-) raises -> Mat[.float64, 3, 3, .WORLD]:
-    comptime Matrix = Mat[.float64, 3, 3, .WORLD]
+) raises -> Mat[.float64, 3, 3, .world]:
+    comptime Matrix = Mat[.float64, 3, 3, .world]
     var identity = Matrix.identity()
     if kind == .cie1931 and temperature == 0:
         return identity^

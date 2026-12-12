@@ -59,14 +59,14 @@ def test_automatic_gpu_scene_selection_covers_all_geometry_combinations() raises
                 material,
             )
         if bits & 4:
-            var mesh: List[Point3f32[.LOCAL]] = [
-                Point3f32[.LOCAL](-1, -1, -2),
-                Point3f32[.LOCAL](1, -1, -2),
-                Point3f32[.LOCAL](0, 1, -2),
+            var mesh: List[Point3f32[.local]] = [
+                Point3f32[.local](-1, -1, -2),
+                Point3f32[.local](1, -1, -2),
+                Point3f32[.local](0, 1, -2),
             ]
             _ = builder.add_triangle_mesh_instance(
                 mesh,
-                Affine3f32[.LOCAL, .WORLD].identity(),
+                Affine3f32[.local, .world].identity(),
                 compute_bounds(mesh),
                 material,
             )

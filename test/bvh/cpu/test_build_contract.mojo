@@ -14,28 +14,28 @@ from bajo.bvh.cpu.builder.sah import (
 
 
 def test_parallel_sah_preserves_split_ties_and_stable_partition() raises:
-    var items = List[BoundsItem[.WORLD]]()
-    var centroids = AABB[.WORLD].invalid()
+    var items = List[BoundsItem[.world]]()
+    var centroids = AABB[.world].invalid()
     for i in range(37):
         var x = Float32((i * 7) % 13)
         var point = Point3W(x, x, x)
         items.append(
             BoundsItem(
-                AABB[.WORLD](point, point + Vec3W(0.5, 0.5, 0.5)), UInt32(i)
+                AABB[.world](point, point + Vec3W(0.5, 0.5, 0.5)), UInt32(i)
             )
         )
         centroids.grow(items[i].centroid)
     var indices = [UInt32(i) for i in range(len(items))]
-    var node = BoundsBvhNode[.WORLD]()
+    var node = BoundsBvhNode[.world]()
     node.set_leaf(0, UInt32(len(items)))
     # Five bins exercise a masked word tail; 41 workers include empty chunks.
     comptime for bins in [5, 16]:
-        var expected = _find_sah_split[.WORLD, bins](
+        var expected = _find_sah_split[.world, bins](
             node, centroids, indices, items
         )
         assert_equal(expected.axis, 0)
         for workers in [1, 3, 8, 41]:
-            var actual = _find_sah_split_parallel[.WORLD, bins](
+            var actual = _find_sah_split_parallel[.world, bins](
                 node, centroids, indices, items, workers
             )
             assert_equal(actual.axis, expected.axis)
@@ -71,7 +71,7 @@ def test_parallel_sah_preserves_split_ties_and_stable_partition() raises:
                 right.append(UInt32(i))
         for workers in [1, 3, 8, 41]:
             var partitioned = indices.copy()
-            var result = _partition_items_by_bin_parallel[.WORLD, 16](
+            var result = _partition_items_by_bin_parallel[.world, 16](
                 partitioned, items, 2, 33, 0, split_bin, 0.0, 1.0, workers
             )
             assert_equal(result.split_idx, 2 + len(left))
@@ -86,16 +86,16 @@ def test_parallel_sah_preserves_split_ties_and_stable_partition() raises:
 
 
 def test_parallel_hploc_microleaves_preserve_every_payload() raises:
-    var items = List[BoundsItem[.WORLD]]()
+    var items = List[BoundsItem[.world]]()
     for i in range(17001):
         var point = Point3W(Float32(i % 257), Float32(i // 257), 0.0)
         items.append(
             BoundsItem(
-                AABB[.WORLD](point, point + Vec3W(0.5, 0.5, 0.5)), UInt32(i)
+                AABB[.world](point, point + Vec3W(0.5, 0.5, 0.5)), UInt32(i)
             )
         )
     comptime for microleaf_size in [1, 4]:
-        var tree = BinaryBoundsBvh[.WORLD, 16, .HPLOC, microleaf_size](
+        var tree = BinaryBoundsBvh[.world, 16, .hploc, microleaf_size](
             items.copy()
         )
         var seen = List[Int](length=len(items), fill=0)
@@ -113,7 +113,7 @@ def test_parallel_hploc_microleaves_preserve_every_payload() raises:
 
 def test_parallel_sah_mixed_subtrees_preserve_every_payload() raises:
     var count = 65536
-    var items = List[BoundsItem[.WORLD]](capacity=count + 128)
+    var items = List[BoundsItem[.world]](capacity=count + 128)
     for i in range(count + 128):
         var x = Float32(i % 512) * 4.0 if i < count else 1000000.0
         var y = (
@@ -121,9 +121,9 @@ def test_parallel_sah_mixed_subtrees_preserve_every_payload() raises:
         )
         var point = Point3W(x, y, 0.0)
         items.append(
-            BoundsItem(AABB[.WORLD](point, point + Vec3W(0.5)), UInt32(i))
+            BoundsItem(AABB[.world](point, point + Vec3W(0.5)), UInt32(i))
         )
-    var tree = BinaryBoundsBvh[.WORLD, 16, .SAH](items.copy())
+    var tree = BinaryBoundsBvh[.world, 16, .sah](items.copy())
     var seen = List[Int](length=len(items), fill=0)
     for node in tree.nodes:
         if node.is_leaf():

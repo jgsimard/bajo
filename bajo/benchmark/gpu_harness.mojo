@@ -45,9 +45,9 @@ struct GpuRtBenchResult(Copyable):
 
 
 comptime GPU_RT_CAMERA = Camera.from_vfov(
-    Point3f32[.WORLD](0.0, 1.0, 3.2),
-    Point3f32[.WORLD](0.0, 1.0, -1.0),
-    Vec3f32[.WORLD](0.0, 1.0, 0.0),
+    Point3f32[.world](0.0, 1.0, 3.2),
+    Point3f32[.world](0.0, 1.0, -1.0),
+    Vec3f32[.world](0.0, 1.0, 0.0),
     28.0,
     4.2,
 )
@@ -60,10 +60,10 @@ def make_many_light_scene() raises -> SceneData:
     var light = builder.add_emissive(Color(8.0, 8.0, 8.0))
 
     builder.add_quad(
-        Point3f32[.WORLD](-1.2, 0.0, -2.0),
-        Point3f32[.WORLD](1.2, 0.0, -2.0),
-        Point3f32[.WORLD](1.2, 2.0, -2.0),
-        Point3f32[.WORLD](-1.2, 2.0, -2.0),
+        Point3f32[.world](-1.2, 0.0, -2.0),
+        Point3f32[.world](1.2, 0.0, -2.0),
+        Point3f32[.world](1.2, 2.0, -2.0),
+        Point3f32[.world](-1.2, 2.0, -2.0),
         matte,
     )
 
@@ -73,9 +73,9 @@ def make_many_light_scene() raises -> SceneData:
             var y = 0.20 + Float32(light_y) * 0.22
             var half_size = Float32(0.035)
             builder.add_triangle(
-                Point3f32[.WORLD](x - half_size, y - half_size, -1.45),
-                Point3f32[.WORLD](x, y + half_size, -1.45),
-                Point3f32[.WORLD](x + half_size, y - half_size, -1.45),
+                Point3f32[.world](x - half_size, y - half_size, -1.45),
+                Point3f32[.world](x, y + half_size, -1.45),
+                Point3f32[.world](x + half_size, y - half_size, -1.45),
                 light,
             )
 
@@ -119,10 +119,10 @@ def bench_gpu_integrator[
     MAX_BLOCKS: Int = GPU_RT_MAX_BLOCKS,
     SHADOW_MAX_BLOCKS: Int = MAX_BLOCKS,
     layout: GpuBvhLayout = (
-        GpuBvhLayout.CWBVH8 if node_width == 8
-        and leaf_width == 4 else GpuBvhLayout.WIDE
+        GpuBvhLayout.cwbvh8 if node_width == 8
+        and leaf_width == 4 else GpuBvhLayout.wide
     ),
-    kind: GpuRtSceneKind = .TRIANGLES,
+    kind: GpuRtSceneKind = .triangles,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
 ](
     ctx: DeviceContext,

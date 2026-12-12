@@ -13,8 +13,8 @@ from bajo.rt.spectral_shading_types import (
 def sample_spectral_material[
     kind: MaterialKind, width: SIMDLength
 ](
-    incident: Vec3[.float32, .WORLD, width],
-    normal: Vec3[.float32, .WORLD, width],
+    incident: Vec3[.float32, .world, width],
+    normal: Vec3[.float32, .world, width],
     albedo: SampledSpectrum[width],
     parameter: SIMD[.float32, width],
     front_face: SIMD[.bool, width],
@@ -28,7 +28,7 @@ def sample_spectral_material[
     var sampled = _sample_material[kind, width](
         incident,
         normal,
-        Vec3[.float32, .WORLD, width](1),
+        Vec3[.float32, .world, width](1),
         parameter,
         front_face,
         u,
@@ -37,7 +37,7 @@ def sample_spectral_material[
         w,
     )
     var weight = SampledSpectrum[width](sampled.weight.x)
-    comptime if kind != .DIELECTRIC:
+    comptime if kind != .dielectric:
         weight = weight * albedo
     return SpectralBsdfSample[width](
         sampled.direction,
@@ -52,24 +52,24 @@ def sample_spectral_material[
 def evaluate_spectral_material[
     kind: MaterialKind, width: SIMDLength
 ](
-    incident: Vec3[.float32, .WORLD, width],
-    normal: Vec3[.float32, .WORLD, width],
+    incident: Vec3[.float32, .world, width],
+    normal: Vec3[.float32, .world, width],
     albedo: SampledSpectrum[width],
     parameter: SIMD[.float32, width],
-    outgoing: Vec3[.float32, .WORLD, width],
+    outgoing: Vec3[.float32, .world, width],
     roughness: SIMD[.float32, width] = 0,
     front_face: SIMD[.bool, width] = SIMD[.bool, width](fill=True),
 ) -> SpectralBsdfEvaluation[width]:
     var evaluated = _evaluate_material[kind, width](
         incident,
         normal,
-        Vec3[.float32, .WORLD, width](1),
+        Vec3[.float32, .world, width](1),
         parameter,
         outgoing,
         roughness,
         front_face,
     )
     var value = SampledSpectrum[width](evaluated.value.x)
-    comptime if kind != .DIELECTRIC:
+    comptime if kind != .dielectric:
         value = value * albedo
     return SpectralBsdfEvaluation[width](value, evaluated.pdf, evaluated.delta)

@@ -43,8 +43,8 @@ def main() raises:
             262144,
         ]:
             for group_count in [0, 17]:
-                var boxes = List[AABB[.WORLD]](capacity=count)
-                var moved = List[AABB[.WORLD]](capacity=count)
+                var boxes = List[AABB[.world]](capacity=count)
+                var moved = List[AABB[.world]](capacity=count)
                 var flat = List[Float32](capacity=count * 6)
                 var groups = List[UInt32](capacity=count if group_count else 0)
                 for i in range(count):
@@ -52,14 +52,14 @@ def main() raises:
                     var y = Float32(i // 512)
                     boxes.append(
                         AABB(
-                            Point3f32[.WORLD](x, y, 0.0),
-                            Point3f32[.WORLD](x + 0.5, y + 0.5, 0.5),
+                            Point3f32[.world](x, y, 0.0),
+                            Point3f32[.world](x + 0.5, y + 0.5, 0.5),
                         )
                     )
                     moved.append(
                         AABB(
-                            Point3f32[.WORLD](x + 1.125, y + 2.25, -0.5),
-                            Point3f32[.WORLD](x + 1.625, y + 2.75, 0.0),
+                            Point3f32[.world](x + 1.125, y + 2.25, -0.5),
+                            Point3f32[.world](x + 1.625, y + 2.75, 0.0),
                         )
                     )
                     comptime for axis in range(3):

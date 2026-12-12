@@ -46,7 +46,7 @@ def _media[width: SIMDLength]() raises:
     # Independent infinite-distance expectations for channels with zero/nonzero
     # absorption, rather than only comparing two instantiations of the helper.
     var infinite = medium_transmittance(
-        Vec3[.float32, .WORLD, width](0, 0.2, 0),
+        Vec3[.float32, .world, width](0, 0.2, 0),
         SIMD[.float32, width](infinity),
     )
     for lane in range(Int(width)):
@@ -73,7 +73,7 @@ def test_spectral_medium_simd_matches_constant_absorption_law() raises:
 
     var builder = SceneBuilder()
     var surface = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, surface)
+    builder.add_sphere(Point3f32[.world](0), 1, surface)
     builder.media.absorption.append(Color(0.2))
     builder.media.spectra.append(UInt32.max)
     var world = CpuScene[16, 16](builder^.finish())
@@ -135,7 +135,7 @@ def _parameters[kind: MaterialKind, width: SIMDLength]() raises:
         for lane in range(Int(width)):
             var expected = Float32(1)
             if active[lane]:
-                comptime if kind == .METAL:
+                comptime if kind == .metal:
                     expected = Float32(Int(ids[lane])) / 7
                 else:
                     expected = 1 + Float32(Int(ids[lane])) / 7
@@ -150,8 +150,8 @@ def _parameters[kind: MaterialKind, width: SIMDLength]() raises:
 
 def test_material_parameter_packets_use_record_stride_and_masks() raises:
     comptime for width in [1, 4, 8, 16]:
-        _parameters[.METAL, width]()
-        _parameters[.DIELECTRIC, width]()
+        _parameters[.metal, width]()
+        _parameters[.dielectric, width]()
 
 
 def _surface_label_packets[width: SIMDLength]() raises:

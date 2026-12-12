@@ -39,10 +39,10 @@ struct SceneMedia:
         ids: SIMD[.uint32, length],
         distance: SIMD[.float32, length],
         active: SIMD[.bool, length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var absorbing = active & ids.ne(0)
         if not absorbing.reduce_or():
-            return Vec3[.float32, .WORLD, length](1.0)
+            return Vec3[.float32, .world, length](1.0)
         # Color is three adjacent scalar channels. Inactive IDs may be invalid;
         # vacuum row zero is always available in a validated scene.
         comptime assert size_of[Color]() == 3 * size_of[Float32]()

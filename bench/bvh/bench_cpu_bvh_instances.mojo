@@ -60,12 +60,12 @@ def _median_ns(values: List[Int]) -> Int:
 
 
 def make_instances(
-    bounds: AABB[.LOCAL],
+    bounds: AABB[.local],
     instance_x: Int = INSTANCE_X,
     instance_y: Int = INSTANCE_Y,
-) -> Tuple[List[Instance], AABB[.WORLD]]:
+) -> Tuple[List[Instance], AABB[.world]]:
     var instances = List[Instance](capacity=instance_x * instance_y)
-    var world_bounds = AABB[.WORLD].invalid()
+    var world_bounds = AABB[.world].invalid()
     var extent = bounds.extent()
     var spacing_x = max(extent.x, Float32(1.0e-6)) * 1.25
     var spacing_y = max(extent.y, Float32(1.0e-6)) * 1.25
@@ -73,11 +73,11 @@ def make_instances(
         for x in range(instance_x):
             var tx = (Float32(x) - Float32(instance_x - 1) * 0.5) * spacing_x
             var ty = (Float32(y) - Float32(instance_y - 1) * 0.5) * spacing_y
-            var transform = Affine3f32[.LOCAL, .WORLD].from_translation(
-                Vec3f32[.WORLD](tx, ty, 0.0)
+            var transform = Affine3f32[.local, .world].from_translation(
+                Vec3f32[.world](tx, ty, 0.0)
             )
             var instance = Instance(
-                transform, UInt32(0), bounds, PrimitiveKind.TRIANGLE
+                transform, UInt32(0), bounds, PrimitiveKind.triangle
             )
             world_bounds.grow(instance.bounds)
             instances.append(instance^)
@@ -88,14 +88,14 @@ def trace_scalar[
     mode: TraceMode,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
     for ray in rays:
         var hit = tlas.trace_blases[16, 16, mode](ray, blases)
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             if hit.is_occluded():
                 hits += 1
         else:
@@ -110,7 +110,7 @@ def trace_scalar[
                     + Float64(hit.prim)
                 )
                 hits += 1
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         checksum = Float64(hits)
     return (checksum, hits)
 
@@ -119,8 +119,8 @@ def trace_packet_closest[
     length: SIMDLength,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
@@ -147,9 +147,9 @@ def trace_packet_closest[
                 t_min[lane] = ray.t_min
                 t_max[lane] = ray.t_max
                 valid[lane] = True
-        var packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
-            Vec3[.float32, .WORLD, length](dx, dy, dz),
+        var packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
+            Vec3[.float32, .world, length](dx, dy, dz),
             t_min,
             t_max,
         )
@@ -175,8 +175,8 @@ def trace_packet_any[
     length: SIMDLength,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var hits = 0
     for base in range(0, len(rays), length):
@@ -202,9 +202,9 @@ def trace_packet_any[
                 t_min[lane] = ray.t_min
                 t_max[lane] = ray.t_max
                 valid[lane] = True
-        var packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
-            Vec3[.float32, .WORLD, length](dx, dy, dz),
+        var packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
+            Vec3[.float32, .world, length](dx, dy, dz),
             t_min,
             t_max,
         )
@@ -219,8 +219,8 @@ def benchmark_scalar[
     mode: TraceMode,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> TraceResult:
     var summary = trace_scalar[mode](tlas, blases, rays)
     var samples = List[Int](capacity=TRAVERSAL_REPEATS)
@@ -236,8 +236,8 @@ def benchmark_packet_closest[
     length: SIMDLength,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> TraceResult:
     var summary = trace_packet_closest[length](tlas, blases, rays)
     var samples = List[Int](capacity=TRAVERSAL_REPEATS)
@@ -253,8 +253,8 @@ def benchmark_packet_any[
     length: SIMDLength,
 ](
     tlas: CpuTlas[4, 1],
-    blases: CpuBlasSet[.TRIANGLE, 16, 16],
-    rays: List[Rayf32[.WORLD]],
+    blases: CpuBlasSet[.triangle, 16, 16],
+    rays: List[Rayf32[.world]],
 ) -> TraceResult:
     var summary = trace_packet_any[length](tlas, blases, rays)
     var samples = List[Int](capacity=TRAVERSAL_REPEATS)
@@ -272,8 +272,8 @@ def trace_flat_packet[
     mode: TraceMode,
     common_octant: Bool,
 ](
-    blas: CpuBlasSet[.TRIANGLE, 16, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    blas: CpuBlasSet[.triangle, 16, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
@@ -296,20 +296,20 @@ def trace_flat_packet[
                 dy[lane] = ray.d.y
                 dz[lane] = ray.d.z
                 valid[lane] = True
-        var packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
-            Vec3[.float32, .WORLD, length](dx, dy, dz),
+        var packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
+            Vec3[.float32, .world, length](dx, dy, dz),
             SIMD[.float32, length](0.0),
             SIMD[.float32, length](f32_max),
         )
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             var occluded = trace_blas_set_packet_any_hit[
-                16, leaf_width, length, common_octant, .WORLD
+                16, leaf_width, length, common_octant, .world
             ](blas, UInt32(0), packet, valid)
             hits += occluded.reduce_bit_count()
         else:
             var hit = trace_blas_set_packet[
-                16, leaf_width, length, common_octant, .WORLD
+                16, leaf_width, length, common_octant, .world
             ](blas, UInt32(0), packet, valid)
             comptime for lane in range(length):
                 if lane < lane_count and hit.is_hit()[lane]:
@@ -323,7 +323,7 @@ def trace_flat_packet[
                         + Float64(hit.prim[lane])
                     )
                     hits += 1
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         checksum = Float64(hits)
     return (checksum, hits)
 
@@ -332,16 +332,16 @@ def trace_flat_scalar[
     leaf_width: SIMDLength,
     mode: TraceMode,
 ](
-    blas: CpuBlasSet[.TRIANGLE, 16, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    blas: CpuBlasSet[.triangle, 16, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, Int]:
     var checksum = Float64(0.0)
     var hits = 0
     for ray in rays:
-        var hit = trace_blas_set[16, leaf_width, mode, .WORLD](
+        var hit = trace_blas_set[16, leaf_width, mode, .world](
             blas, UInt32(0), ray
         )
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             if hit.is_occluded():
                 hits += 1
         else:
@@ -356,7 +356,7 @@ def trace_flat_scalar[
                     + Float64(hit.prim)
                 )
                 hits += 1
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         checksum = Float64(hits)
     return (checksum, hits)
 
@@ -365,8 +365,8 @@ def benchmark_flat_scalar[
     leaf_width: SIMDLength,
     mode: TraceMode,
 ](
-    blas: CpuBlasSet[.TRIANGLE, 16, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    blas: CpuBlasSet[.triangle, 16, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> TraceResult:
     var summary = trace_flat_scalar[leaf_width, mode](blas, rays)
     var samples = List[Int](capacity=TRAVERSAL_REPEATS)
@@ -384,8 +384,8 @@ def benchmark_flat_packet[
     mode: TraceMode,
     common_octant: Bool,
 ](
-    blas: CpuBlasSet[.TRIANGLE, 16, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    blas: CpuBlasSet[.triangle, 16, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> TraceResult:
     var summary = trace_flat_packet[leaf_width, length, mode, common_octant](
         blas, rays
@@ -442,18 +442,18 @@ def benchmark_method[
     method: CpuBvhBuildMethod,
 ](
     case_name: String,
-    vertices: List[Point3f32[.LOCAL]],
+    vertices: List[Point3f32[.local]],
     instances: List[Instance],
-    rays: List[Rayf32[.WORLD]],
+    rays: List[Rayf32[.world]],
 ) raises:
-    var blases = build_cpu_triangle_blas_set[16, 16, method, .LOCAL](
+    var blases = build_cpu_triangle_blas_set[16, 16, method, .local](
         [vertices.copy()]
     )
     var tlas = CpuTlas[4, 1].__init__[method](instances)
     var build_times = List[Int](capacity=BUILD_REPEATS)
     for _ in range(BUILD_REPEATS):
         var start = perf_counter_ns()
-        var sample_blases = build_cpu_triangle_blas_set[16, 16, method, .LOCAL](
+        var sample_blases = build_cpu_triangle_blas_set[16, 16, method, .local](
             [vertices.copy()]
         )
         var sample_tlas = CpuTlas[4, 1].__init__[method](instances)
@@ -463,11 +463,11 @@ def benchmark_method[
     var build_ns = _median_ns(build_times)
 
     var closest = List[TraceResult]()
-    closest.append(benchmark_scalar[.CLOSEST_HIT](tlas, blases, rays))
+    closest.append(benchmark_scalar[.closest_hit](tlas, blases, rays))
     comptime for length in [16]:
         closest.append(benchmark_packet_closest[length](tlas, blases, rays))
     var any_hit = List[TraceResult]()
-    any_hit.append(benchmark_scalar[.ANY_HIT](tlas, blases, rays))
+    any_hit.append(benchmark_scalar[.any_hit](tlas, blases, rays))
     comptime for length in [16]:
         any_hit.append(benchmark_packet_any[length](tlas, blases, rays))
 
@@ -493,7 +493,7 @@ def benchmark_method[
 
 def benchmark_scene(
     case_name: String,
-    vertices: List[Point3f32[.LOCAL]],
+    vertices: List[Point3f32[.local]],
     instance_x: Int = INSTANCE_X,
     instance_y: Int = INSTANCE_Y,
 ) raises:
@@ -506,34 +506,34 @@ def benchmark_scene(
     var rays = camera[0].copy()
 
     comptime for method in [
-        CpuBvhBuildMethod.SAH,
-        CpuBvhBuildMethod.LBVH,
-        CpuBvhBuildMethod.HPLOC,
+        CpuBvhBuildMethod.sah,
+        CpuBvhBuildMethod.lbvh,
+        CpuBvhBuildMethod.hploc,
     ]:
         benchmark_method[method](case_name, vertices, instances, rays)
 
 
-def make_single_triangle() -> List[Point3f32[.LOCAL]]:
+def make_single_triangle() -> List[Point3f32[.local]]:
     """Minimal BLAS: leaves only TLAS, transform, and hit-payload overhead."""
     return [
-        Point3f32[.LOCAL](-0.75, -0.75, 0.0),
-        Point3f32[.LOCAL](0.75, -0.75, 0.0),
-        Point3f32[.LOCAL](0.0, 0.75, 0.0),
+        Point3f32[.local](-0.75, -0.75, 0.0),
+        Point3f32[.local](0.75, -0.75, 0.0),
+        Point3f32[.local](0.0, 0.75, 0.0),
     ]
 
 
-def make_flattened_triangle_grid() -> List[Point3f32[.WORLD]]:
+def make_flattened_triangle_grid() -> List[Point3f32[.world]]:
     """Same world geometry as the instances, stored in one packet BLAS."""
-    var vertices = List[Point3f32[.WORLD]](capacity=3 * INSTANCE_COUNT)
+    var vertices = List[Point3f32[.world]](capacity=3 * INSTANCE_COUNT)
     comptime spacing_x = Float32(1.5 * 1.25)
     comptime spacing_y = Float32(1.5 * 1.25)
     for y in range(INSTANCE_Y):
         for x in range(INSTANCE_X):
             var tx = (Float32(x) - Float32(INSTANCE_X - 1) * 0.5) * spacing_x
             var ty = (Float32(y) - Float32(INSTANCE_Y - 1) * 0.5) * spacing_y
-            vertices.append(Point3f32[.WORLD](tx - 0.75, ty - 0.75, 0.0))
-            vertices.append(Point3f32[.WORLD](tx + 0.75, ty - 0.75, 0.0))
-            vertices.append(Point3f32[.WORLD](tx, ty + 0.75, 0.0))
+            vertices.append(Point3f32[.world](tx - 0.75, ty - 0.75, 0.0))
+            vertices.append(Point3f32[.world](tx + 0.75, ty - 0.75, 0.0))
+            vertices.append(Point3f32[.world](tx, ty + 0.75, 0.0))
     return vertices^
 
 
@@ -541,12 +541,12 @@ def benchmark_flattened_mode[
     leaf_width: SIMDLength,
     mode: TraceMode,
 ](
-    blas: CpuBlasSet[.TRIANGLE, 16, leaf_width],
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    blas: CpuBlasSet[.triangle, 16, leaf_width],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
     build_ns: Int,
 ) raises:
-    comptime suffix = "closest-hit" if mode == .CLOSEST_HIT else "any-hit"
+    comptime suffix = "closest-hit" if mode == .closest_hit else "any-hit"
     print(t"\nFlattened triangle grid {suffix} benchmark")
     print(t"Triangles: {len(vertices) / 3}")
     print("Instances: 1")
@@ -584,23 +584,23 @@ def benchmark_flattened_mode[
 
 def benchmark_flattened_layout[
     leaf_width: SIMDLength,
-](vertices: List[Point3f32[.WORLD]], rays: List[Rayf32[.WORLD]]) raises:
-    var blas = build_cpu_triangle_blas_set[16, leaf_width, .SAH, .WORLD](
+](vertices: List[Point3f32[.world]], rays: List[Rayf32[.world]]) raises:
+    var blas = build_cpu_triangle_blas_set[16, leaf_width, .sah, .world](
         [vertices.copy()]
     )
     var build_times = List[Int](capacity=BUILD_REPEATS)
     for _ in range(BUILD_REPEATS):
         var start = perf_counter_ns()
-        var sample = build_cpu_triangle_blas_set[16, leaf_width, .SAH, .WORLD](
+        var sample = build_cpu_triangle_blas_set[16, leaf_width, .sah, .world](
             [vertices.copy()]
         )
         build_times.append(Int(perf_counter_ns() - start))
         blas = sample^
     var build_ns = _median_ns(build_times)
-    benchmark_flattened_mode[leaf_width, .CLOSEST_HIT](
+    benchmark_flattened_mode[leaf_width, .closest_hit](
         blas, vertices, rays, build_ns
     )
-    benchmark_flattened_mode[leaf_width, .ANY_HIT](
+    benchmark_flattened_mode[leaf_width, .any_hit](
         blas, vertices, rays, build_ns
     )
 
@@ -618,7 +618,7 @@ def run_benchmark() raises:
     print("CPU instanced closest-hit diagnostic benchmark")
     print(t"Traversal repeats: {TRAVERSAL_REPEATS}")
     print(t"Timing batches: {TRAVERSAL_BATCHES}")
-    var dragon = pack_obj_triangles[.LOCAL](OBJ_PATH)
+    var dragon = pack_obj_triangles[.local](OBJ_PATH)
     benchmark_scene("Instanced Dragon", dragon)
     benchmark_scene("Single Dragon", dragon, 1, 1)
     benchmark_scene("Instanced triangle", make_single_triangle())

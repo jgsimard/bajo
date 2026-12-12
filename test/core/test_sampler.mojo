@@ -142,13 +142,13 @@ def test_sz_prefix_is_a_four_dimensional_base4_net() raises:
 
 def test_sampler_sequence_ids() raises:
     var cases = [
-        Sampler.INDEPENDENT,
-        Sampler.HALTON,
-        Sampler.R2,
-        Sampler.OWEN_SOBOL,
-        Sampler.SZ,
-        Sampler.STBN,
-        Sampler.Z_SOBOL,
+        Sampler.independent,
+        Sampler.halton,
+        Sampler.r2,
+        Sampler.owen_sobol,
+        Sampler.sz,
+        Sampler.stbn,
+        Sampler.z_sobol,
     ]
     for id in range(len(cases)):
         assert_equal(Sampler(id), cases[id])
@@ -192,7 +192,7 @@ def test_zsobol_matches_independent_pbrt_index_and_sample_references() raises:
         var rng = Rng[1](
             UInt64(reference.seed),
             0,
-            sampler=.Z_SOBOL,
+            sampler=.z_sobol,
             sample_index=SIMD[.uint64, 1](reference.sample),
             pixel_id=pixel,
             image_width=reference.width,
@@ -216,7 +216,7 @@ def test_zsobol_prefixes_are_stratified_two_dimensional_nets() raises:
             var rng = Rng[1](
                 97,
                 0,
-                sampler=.Z_SOBOL,
+                sampler=.z_sobol,
                 sample_index=UInt64(sample),
                 pixel_id=301,
                 image_width=32,

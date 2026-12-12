@@ -104,25 +104,25 @@ from bajo.rt.cpu.wavefront.packet import (
 def test_retained_wavefront_workspace_matches_fresh_after_capacity_changes() raises:
     var world = CpuScene[16, 16](make_cornell_scene())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0, 1, 3.2),
-        Point3f32[.WORLD](0, 1, -1),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 1, 3.2),
+        Point3f32[.world](0, 1, -1),
+        Vec3f32[.world](0, 1, 0),
         28,
         4.2,
     )
-    var workspace = CpuWavefrontWorkspace[16, .MIS]()
+    var workspace = CpuWavefrontWorkspace[16, .mis]()
     for width, samples in [(8, 1), (96, 3), (24, 9), (8, 1)]:
         var settings = RenderSettings(
             width, width * 9 // 16, samples, UInt64(2026), 4
         )
-        var expected = render_wavefront[.MIS](settings, camera, world)
+        var expected = render_wavefront[.mis](settings, camera, world)
         var actual = render_wavefront_configured[
-            .AUTO_COHERENT,
-            .MIS,
+            .auto_coherent,
+            .mis,
             16,
             1024,
             True,
-            .TASK_PARTITIONS,
+            .task_partitions,
             16,
             16,
             16,
@@ -141,9 +141,9 @@ def test_pinhole_primary_paths_preserve_sampler_dimensions_and_signed_zero() rai
     for aperture in [Float32(0), 0.6]:
         for bits in [UInt32(0), 0x80000000, 0xBF800000]:
             var camera = Camera.from_vfov(
-                Point3f32[.WORLD](bitcast[.float32](bits), 1, 3.2),
-                Point3f32[.WORLD](0, 1, -1),
-                Vec3f32[.WORLD](0, 1, 0),
+                Point3f32[.world](bitcast[.float32](bits), 1, 3.2),
+                Point3f32[.world](0, 1, -1),
+                Vec3f32[.world](0, 1, 0),
                 28,
                 4.2,
                 aperture,
@@ -162,7 +162,7 @@ def test_pinhole_primary_paths_preserve_sampler_dimensions_and_signed_zero() rai
                     var ids = iota[.uint32, 16]() + UInt32(index * 16)
                     var pixels = ids / UInt32(2)
                     var rng = path_stage_rng(sampling, ids, UInt32(0))
-                    var lens = random_in_unit_disk[.WORLD, 16](rng)
+                    var lens = random_in_unit_disk[.world, 16](rng)
                     var ray = camera.make_ray_sampled(
                         (pixels % UInt32(16)).cast[.float32](),
                         (pixels / UInt32(16)).cast[.float32](),
@@ -212,7 +212,7 @@ def test_cpu_scene_displacement_capability_tracks_nonzero_maps() raises:
         ref material = builder.surfaces.coated_diffuses[Int(surface.index())]
         material.displacement_texture_index = texture
         material.displacement_scale = scale
-        builder.add_sphere(Point3f32[.WORLD](0, 0, -2), 1, surface)
+        builder.add_sphere(Point3f32[.world](0, 0, -2), 1, surface)
         var world = CpuScene[16, 16](builder^.finish())
         assert_equal(world.has_displacement(), scale != 0)
 
@@ -221,21 +221,21 @@ def test_bounded_geometry_preserves_equal_distance_priority() raises:
     var builder = SceneBuilder()
     var first = builder.add_lambertian(Color(1, 0, 0))
     var second = builder.add_lambertian(Color(0, 1, 0))
-    builder.add_sphere(Point3f32[.WORLD](0, 0, -2), 1, first)
+    builder.add_sphere(Point3f32[.world](0, 0, -2), 1, first)
     builder.add_triangle(
-        Point3f32[.WORLD](-1, -1, -1),
-        Point3f32[.WORLD](1, -1, -1),
-        Point3f32[.WORLD](0, 1, -1),
+        Point3f32[.world](-1, -1, -1),
+        Point3f32[.world](1, -1, -1),
+        Point3f32[.world](0, 1, -1),
         second,
     )
     var world = CpuScene[16, 16](builder^.finish())
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, -1), 0.001, 100
+    var ray = Rayf32[.world](
+        Point3f32[.world](0), Vec3f32[.world](0, 0, -1), 0.001, 100
     )
     var scalar = world.trace_surface(ray)
     assert_equal(scalar.surface.value[0], first.value[0])
     var wide = world.trace_surface(
-        Ray[.float32, .WORLD, 16](
+        Ray[.float32, .world, 16](
             ray.o.broadcast[16](),
             ray.d.broadcast[16](),
             SIMD[.float32, 16](ray.t_min),
@@ -252,28 +252,28 @@ def test_parallel_light_preparation_preserves_prefix_and_instance_order() raises
     var light = builder.add_emissive(Color(0.03, 0.5, 0.2))
     var matte = builder.add_lambertian(Color(0.5))
     builder.add_triangle(
-        Point3f32[.WORLD](0, 0, 2),
-        Point3f32[.WORLD](1, 0, 2),
-        Point3f32[.WORLD](0, 1, 2),
+        Point3f32[.world](0, 0, 2),
+        Point3f32[.world](1, 0, 2),
+        Point3f32[.world](0, 1, 2),
         light,
     )
-    builder.add_sphere(Point3f32[.WORLD](3, 0, 0), 1, light)
-    var vertices = List[Point3f32[.LOCAL]]()
+    builder.add_sphere(Point3f32[.world](3, 0, 0), 1, light)
+    var vertices = List[Point3f32[.local]]()
     for _ in range(1024):
         vertices.extend(
             [
-                Point3f32[.LOCAL](0),
-                Point3f32[.LOCAL](1, 0, 0),
-                Point3f32[.LOCAL](0, 1, 0),
+                Point3f32[.local](0),
+                Point3f32[.local](1, 0, 0),
+                Point3f32[.local](0, 1, 0),
             ]
         )
     var mesh = builder.add_owned_triangle_mesh(
         vertices^, List[Float32](), List[Float32]()
     )
-    var bounds = AABB[.LOCAL](Point3f32[.LOCAL](0), Point3f32[.LOCAL](1, 1, 0))
+    var bounds = AABB[.local](Point3f32[.local](0), Point3f32[.local](1, 1, 0))
     for i in range(8):
-        var transform = Affine3f32[.LOCAL, .WORLD].from_scale(
-            Vec3f32[.LOCAL](Float32(-2 if i % 4 == 0 else 2), 3, 1)
+        var transform = Affine3f32[.local, .world].from_scale(
+            Vec3f32[.local](Float32(-2 if i % 4 == 0 else 2), 3, 1)
         )
         transform.tx = Float32(i)
         var surface = light.copy()
@@ -283,8 +283,8 @@ def test_parallel_light_preparation_preserves_prefix_and_instance_order() raises
     var data = builder^.finish()
     ref lights = data.lights()
     assert_equal(len(lights.records), 4098)
-    assert_true(lights.records[0].primitive.kind() == .TRIANGLE)
-    assert_true(lights.records[1].primitive.kind() == .SPHERE)
+    assert_true(lights.records[0].primitive.kind() == .triangle)
+    assert_true(lights.records[1].primitive.kind() == .sphere)
     var total = Float32(0)
     for i in range(len(lights.records)):
         total += lights.records[i].weight
@@ -297,14 +297,14 @@ def test_parallel_light_preparation_preserves_prefix_and_instance_order() raises
 
 def _front_point() -> ShadingPoint[1]:
     return ShadingPoint(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
         True,
     )
 
 
 def test_equal_area_sphere_to_square_is_width_generic() raises:
-    var directions = Vec3[.float32, .WORLD, 4](
+    var directions = Vec3[.float32, .world, 4](
         SIMD[.float32, 4](1.0, 0.0, 0.0, -1.0),
         SIMD[.float32, 4](0.0, 1.0, 0.0, -1.0),
         SIMD[.float32, 4](0.0, 0.0, 1.0, -1.0),
@@ -312,7 +312,7 @@ def test_equal_area_sphere_to_square_is_width_generic() raises:
     var packet = equal_area_sphere_to_square(directions)
     for lane in range(4):
         var scalar = equal_area_sphere_to_square(
-            Vec3f32[.WORLD](
+            Vec3f32[.world](
                 directions.x[lane], directions.y[lane], directions.z[lane]
             )
         )
@@ -323,7 +323,7 @@ def test_equal_area_sphere_to_square_is_width_generic() raises:
 def test_environment_distribution_tracks_texel_importance() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0.0, 0.0, -1.0), 0.5, matte)
+    builder.add_sphere(Point3f32[.world](0.0, 0.0, -1.0), 0.5, matte)
     var pixels: List[Float32] = [1.0, 0.0, 0.0, 0.0, 0.0, 3.0]
     var texture_index = builder.surfaces.add_image_texture(
         ImageTexture(2, 1, pixels^)
@@ -332,8 +332,8 @@ def test_environment_distribution_tracks_texel_importance() raises:
         Environment.image(
             texture_index,
             Color(1.0),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.world, .local].identity(),
+            Affine3f32[.local, .world].identity(),
         )
     )
     var scene = builder^.finish()
@@ -343,8 +343,8 @@ def test_environment_distribution_tracks_texel_importance() raises:
     assert_almost_equal(scene.environment_weight(), 8.0 * pi / 3.0)
     assert_almost_equal(scene.total_light_weight(), scene.environment_weight())
 
-    var red_direction = equal_area_square_to_sphere[.WORLD, 1](0.25, 0.5)
-    var blue_direction = equal_area_square_to_sphere[.WORLD, 1](0.75, 0.5)
+    var red_direction = equal_area_square_to_sphere[.world, 1](0.25, 0.5)
+    var blue_direction = equal_area_square_to_sphere[.world, 1](0.75, 0.5)
     var red_pdf = environment_light_pdf(
         scene.environment(),
         scene.surfaces(),
@@ -365,18 +365,18 @@ def test_environment_distribution_tracks_texel_importance() raises:
 
 def test_orient_surface_normal_is_width_generic() raises:
     var scalar = orient_surface_normal(
-        Vec3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Vec3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
     )
     assert_true(scalar.front_face)
-    assert_vec_equal(scalar.normal, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+    assert_vec_equal(scalar.normal, Vec3f32[.world](0.0, 0.0, 1.0))
 
-    var directions = Vec3[.float32, .WORLD, 2](
+    var directions = Vec3[.float32, .world, 2](
         SIMD[.float32, 2](0.0),
         SIMD[.float32, 2](0.0),
         SIMD[.float32, 2](-1.0, 1.0),
     )
-    var outward = Vec3[.float32, .WORLD, 2](0.0, 0.0, 1.0)
+    var outward = Vec3[.float32, .world, 2](0.0, 0.0, 1.0)
     var packet = orient_surface_normal(directions, outward)
     assert_true(packet.front_face[0])
     assert_false(packet.front_face[1])
@@ -385,7 +385,7 @@ def test_orient_surface_normal_is_width_generic() raises:
 
 
 def test_signed_sphere_acceleration_policy() raises:
-    var sphere = Sphere[.WORLD](Point3f32[.WORLD](1.0, 2.0, 3.0), -2.5)
+    var sphere = Sphere[.world](Point3f32[.world](1.0, 2.0, 3.0), -2.5)
     var acceleration = sphere.for_acceleration()
     assert_almost_equal(sphere.physical_radius(), 2.5)
     assert_almost_equal(acceleration.radius, 2.5)
@@ -395,34 +395,34 @@ def test_signed_sphere_acceleration_policy() raises:
 
 
 def test_triangle_geometry_policy() raises:
-    var v0 = Point3f32[.WORLD](0.0, 0.0, 0.0)
-    var v1 = Point3f32[.WORLD](1.0, 0.0, 0.0)
-    var v2 = Point3f32[.WORLD](0.0, 1.0, 0.0)
+    var v0 = Point3f32[.world](0.0, 0.0, 0.0)
+    var v1 = Point3f32[.world](1.0, 0.0, 0.0)
+    var v2 = Point3f32[.world](0.0, 1.0, 0.0)
     assert_true(triangle_is_valid(v0, v1, v2))
     assert_almost_equal(triangle_area(v0, v1, v2), 0.5)
-    assert_false(triangle_is_valid(v0, v1, Point3f32[.WORLD](2.0, 0.0, 0.0)))
+    assert_false(triangle_is_valid(v0, v1, Point3f32[.world](2.0, 0.0, 0.0)))
 
 
 def test_geometry_structs_own_validity_and_orientation_queries() raises:
-    var identity = Affine3f32[.LOCAL, .WORLD].identity()
+    var identity = Affine3f32[.local, .world].identity()
     assert_true(identity.is_finite()[0])
     assert_false(identity.reverses_orientation()[0])
 
-    var mirrored = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](-1.0, 1.0, 1.0)
+    var mirrored = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](-1.0, 1.0, 1.0)
     )
     assert_true(mirrored.reverses_orientation()[0])
 
-    var finite_bounds = AABB[.WORLD].point(Point3f32[.WORLD](1.0, 2.0, 3.0))
+    var finite_bounds = AABB[.world].point(Point3f32[.world](1.0, 2.0, 3.0))
     assert_true(finite_bounds.is_finite()[0])
     assert_true(finite_bounds.is_valid()[0])
-    assert_false(AABB[.WORLD].invalid().is_valid()[0])
+    assert_false(AABB[.world].invalid().is_valid()[0])
 
     var nonfinite = identity.copy()
     nonfinite.m00 = bitcast[.float32](UInt32(0x7FC00000))
     assert_false(nonfinite.is_finite()[0])
 
-    var points = Vec3[.float32, .WORLD, 2](
+    var points = Vec3[.float32, .world, 2](
         SIMD[.float32, 2](1.0, nonfinite.m00[0]),
         SIMD[.float32, 2](2.0),
         SIMD[.float32, 2](3.0),
@@ -458,17 +458,17 @@ def test_materials_own_domain_validation() raises:
 
 def test_reflect_and_fresnel_schlick() raises:
     var reflected = reflect(
-        Vec3f32[.WORLD](1.0, -1.0, 0.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](1.0, -1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
     )
-    assert_vec_equal(reflected, Vec3f32[.WORLD](1.0, 1.0, 0.0))
+    assert_vec_equal(reflected, Vec3f32[.world](1.0, 1.0, 0.0))
 
     assert_almost_equal(fresnel_schlick(1.0, 1.5), 0.04, atol=1e-5)
 
 
 def test_surface_id_is_packed() raises:
     var surface = SurfaceId(MaterialKind(UInt32(2)), UInt32(123))
-    assert_equal(surface.kind(), MaterialKind.DIELECTRIC)
+    assert_equal(surface.kind(), MaterialKind.dielectric)
     assert_equal(surface.index(), UInt32(123))
     assert_equal(surface.value, (UInt32(2) << UInt32(28)) | UInt32(123))
     var decoded = SurfaceId.from_raw(surface.value[0])
@@ -481,12 +481,12 @@ def test_surface_id_is_packed() raises:
 
 def test_enum_kind_ids_preserve_packed_ids() raises:
     var materials = [
-        MaterialKind.LAMBERTIAN,
-        MaterialKind.METAL,
-        MaterialKind.DIELECTRIC,
-        MaterialKind.EMISSIVE,
-        MaterialKind.COATED_DIFFUSE,
-        MaterialKind.MIX,
+        MaterialKind.lambertian,
+        MaterialKind.metal,
+        MaterialKind.dielectric,
+        MaterialKind.emissive,
+        MaterialKind.coated_diffuse,
+        MaterialKind.mix,
     ]
     for id in range(len(materials)):
         var surface = SurfaceId(materials[id], UInt32(123))
@@ -494,16 +494,16 @@ def test_enum_kind_ids_preserve_packed_ids() raises:
         assert_equal(SurfaceId.from_raw(surface.value[0]).kind(), materials[id])
 
     var primitives = [
-        PrimitiveKind.TRIANGLE,
-        PrimitiveKind.SPHERE,
-        PrimitiveKind.TRIANGLE_INSTANCE,
+        PrimitiveKind.triangle,
+        PrimitiveKind.sphere,
+        PrimitiveKind.triangle_instance,
     ]
     for id in range(len(primitives)):
         var primitive = PrimitiveId(primitives[id], UInt32(123))
         assert_equal(primitive.value, (UInt32(id) << 28) | UInt32(123))
         assert_equal(primitive.kind(), primitives[id])
-    assert_equal(PrimitiveKind.UNKNOWN.value(), UInt32.max)
-    assert_equal(PrimitiveKind(UInt32.max), PrimitiveKind.UNKNOWN)
+    assert_equal(PrimitiveKind.unknown.value(), UInt32.max)
+    assert_equal(PrimitiveKind(UInt32.max), PrimitiveKind.unknown)
 
 
 def test_surface_hit_is_width_generic() raises:
@@ -511,56 +511,56 @@ def test_surface_hit_is_width_generic() raises:
     hits.normal.x[2] = 1.0
     hits.normal.y[2] = 2.0
     hits.normal.z[2] = 3.0
-    hits.surface.value[2] = SurfaceId(.METAL, UInt32(7)).value
+    hits.surface.value[2] = SurfaceId(.metal, UInt32(7)).value
     hits.t[2] = 4.5
     hits.front_face[2] = False
     hits.hit[2] = True
 
     var lane = hits.get(2)
-    assert_vec_equal(lane.normal, Vec3f32[.WORLD](1.0, 2.0, 3.0))
-    assert_equal(lane.surface.kind(), .METAL)
+    assert_vec_equal(lane.normal, Vec3f32[.world](1.0, 2.0, 3.0))
+    assert_equal(lane.surface.kind(), .metal)
     assert_equal(lane.surface.index(), UInt32(7))
     assert_almost_equal(lane.t, 4.5)
     assert_false(lane.front_face)
     assert_true(lane.hit)
 
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0, 0.0, 1.0),
-        Vec3f32[.WORLD](0.0, 0.0, 2.0),
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.0, 0.0, 1.0),
+        Vec3f32[.world](0.0, 0.0, 2.0),
     )
     var shading = ShadingPoint.from_hit(ray, lane)
-    assert_vec_equal(shading.p, Point3f32[.WORLD](0.0, 0.0, 10.0))
+    assert_vec_equal(shading.p, Point3f32[.world](0.0, 0.0, 10.0))
     assert_vec_equal(shading.normal, lane.normal)
     assert_false(shading.front_face)
 
 
 def test_light_alias_table_matches_power_distribution() raises:
     var lights = LightStore()
-    var surface = SurfaceId(.EMISSIVE, UInt32(0))
+    var surface = SurfaceId(.emissive, UInt32(0))
     lights.append(
         LightRecord.sphere(
-            PrimitiveId(PrimitiveKind.SPHERE, UInt32(0)),
+            PrimitiveId(PrimitiveKind.sphere, UInt32(0)),
             surface.copy(),
             1.0,
-            Point3f32[.WORLD](0.0),
+            Point3f32[.world](0.0),
             1.0,
         )
     )
     lights.append(
         LightRecord.sphere(
-            PrimitiveId(PrimitiveKind.SPHERE, UInt32(1)),
+            PrimitiveId(PrimitiveKind.sphere, UInt32(1)),
             surface.copy(),
             3.0,
-            Point3f32[.WORLD](0.0),
+            Point3f32[.world](0.0),
             1.0,
         )
     )
     lights.append(
         LightRecord.sphere(
-            PrimitiveId(PrimitiveKind.SPHERE, UInt32(2)),
+            PrimitiveId(PrimitiveKind.sphere, UInt32(2)),
             surface.copy(),
             6.0,
-            Point3f32[.WORLD](0.0),
+            Point3f32[.world](0.0),
             1.0,
         )
     )
@@ -595,13 +595,13 @@ def test_scene_builder_finalizes_derived_lights() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
     var light = builder.add_emissive(Color(6.0, 4.0, 2.0))
-    builder.add_sphere(Point3f32[.WORLD](0.0, 0.0, -1.0), 0.5, matte)
-    builder.add_sphere(Point3f32[.WORLD](0.0, 2.0, -1.0), 0.25, light)
+    builder.add_sphere(Point3f32[.world](0.0, 0.0, -1.0), 0.5, matte)
+    builder.add_sphere(Point3f32[.world](0.0, 2.0, -1.0), 0.25, light)
     builder.add_quad(
-        Point3f32[.WORLD](-1.0, -1.0, -2.0),
-        Point3f32[.WORLD](1.0, -1.0, -2.0),
-        Point3f32[.WORLD](1.0, 1.0, -2.0),
-        Point3f32[.WORLD](-1.0, 1.0, -2.0),
+        Point3f32[.world](-1.0, -1.0, -2.0),
+        Point3f32[.world](1.0, -1.0, -2.0),
+        Point3f32[.world](1.0, 1.0, -2.0),
+        Point3f32[.world](-1.0, 1.0, -2.0),
         matte,
     )
 
@@ -610,7 +610,7 @@ def test_scene_builder_finalizes_derived_lights() raises:
     assert_equal(len(scene.triangle_surfaces()), 2)
     assert_equal(len(scene.lights().records), 1)
     assert_equal(
-        scene.lights().records[0].primitive.kind(), PrimitiveKind.SPHERE
+        scene.lights().records[0].primitive.kind(), PrimitiveKind.sphere
     )
     assert_true(scene.lights().total_weight > 0.0)
 
@@ -618,14 +618,14 @@ def test_scene_builder_finalizes_derived_lights() raises:
 def test_scene_builder_finalizes_emissive_triangle_instance_lights() raises:
     var builder = SceneBuilder()
     var light = builder.add_emissive(Color(4.0))
-    var mesh = List[Point3f32[.LOCAL]]()
-    mesh.append(Point3f32[.LOCAL](-1.0, -1.0, 0.0))
-    mesh.append(Point3f32[.LOCAL](1.0, -1.0, 0.0))
-    mesh.append(Point3f32[.LOCAL](0.0, 1.0, 0.0))
+    var mesh = List[Point3f32[.local]]()
+    mesh.append(Point3f32[.local](-1.0, -1.0, 0.0))
+    mesh.append(Point3f32[.local](1.0, -1.0, 0.0))
+    mesh.append(Point3f32[.local](0.0, 1.0, 0.0))
     var bounds = compute_bounds(mesh)
     _ = builder.add_triangle_mesh_instance(
         mesh,
-        Affine3f32[.LOCAL, .WORLD].from_scale(Vec3f32[.LOCAL](-1.0, 1.0, 1.0)),
+        Affine3f32[.local, .world].from_scale(Vec3f32[.local](-1.0, 1.0, 1.0)),
         bounds,
         light,
     )
@@ -633,12 +633,12 @@ def test_scene_builder_finalizes_emissive_triangle_instance_lights() raises:
     var scene = builder^.finish()
     assert_equal(len(scene.lights().records), 1)
     ref record = scene.lights().records[0]
-    assert_equal(record.primitive.kind(), PrimitiveKind.TRIANGLE_INSTANCE)
+    assert_equal(record.primitive.kind(), PrimitiveKind.triangle_instance)
     assert_equal(record.primitive.index(), UInt32(0))
     assert_almost_equal(record.weight, 8.0)
-    assert_vec_equal(record.p0, Point3f32[.WORLD](1.0, -1.0, 0.0))
-    assert_vec_equal(record.p1, Point3f32[.WORLD](0.0, 1.0, 0.0))
-    assert_vec_equal(record.p2, Point3f32[.WORLD](-1.0, -1.0, 0.0))
+    assert_vec_equal(record.p0, Point3f32[.world](1.0, -1.0, 0.0))
+    assert_vec_equal(record.p1, Point3f32[.world](0.0, 1.0, 0.0))
+    assert_vec_equal(record.p2, Point3f32[.world](-1.0, -1.0, 0.0))
 
 
 def _scene_with_texture(
@@ -646,7 +646,7 @@ def _scene_with_texture(
 ) raises -> SceneData:
     var builder = SceneBuilder()
     var surface = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0.0), 1.0, surface)
+    builder.add_sphere(Point3f32[.world](0.0), 1.0, surface)
     _ = builder.surfaces.add_image_texture(ImageTexture(width, height, pixels^))
     return builder^.finish()
 
@@ -704,39 +704,39 @@ def test_texture_validation_retains_dimension_and_storage_checks() raises:
 def test_scene_builder_rejects_invalid_material_domains() raises:
     var invalid_albedo = SceneBuilder()
     var albedo_surface = invalid_albedo.add_lambertian(Color(1.01, 0.5, 0.5))
-    invalid_albedo.add_sphere(Point3f32[.WORLD](0.0), 1.0, albedo_surface)
+    invalid_albedo.add_sphere(Point3f32[.world](0.0), 1.0, albedo_surface)
     with assert_raises():
         _ = invalid_albedo^.finish()
 
     var invalid_fuzz = SceneBuilder()
     var metal_surface = invalid_fuzz.add_metal(Color(0.5), 1.01)
-    invalid_fuzz.add_sphere(Point3f32[.WORLD](0.0), 1.0, metal_surface)
+    invalid_fuzz.add_sphere(Point3f32[.world](0.0), 1.0, metal_surface)
     with assert_raises():
         _ = invalid_fuzz^.finish()
 
     var invalid_ior = SceneBuilder()
     var glass_surface = invalid_ior.add_dielectric(0.0)
-    invalid_ior.add_sphere(Point3f32[.WORLD](0.0), 1.0, glass_surface)
+    invalid_ior.add_sphere(Point3f32[.world](0.0), 1.0, glass_surface)
     with assert_raises():
         _ = invalid_ior^.finish()
 
     var invalid_emission = SceneBuilder()
     var light_surface = invalid_emission.add_emissive(Color(1.0, -0.1, 1.0))
-    invalid_emission.add_sphere(Point3f32[.WORLD](0.0), 1.0, light_surface)
+    invalid_emission.add_sphere(Point3f32[.world](0.0), 1.0, light_surface)
     with assert_raises():
         _ = invalid_emission^.finish()
 
     var nonfinite_material = SceneBuilder()
     var nan = bitcast[.float32](UInt32(0x7FC00000))
     var nan_surface = nonfinite_material.add_lambertian(Color(nan, 0.5, 0.5))
-    nonfinite_material.add_sphere(Point3f32[.WORLD](0.0), 1.0, nan_surface)
+    nonfinite_material.add_sphere(Point3f32[.world](0.0), 1.0, nan_surface)
     with assert_raises():
         _ = nonfinite_material^.finish()
 
     var overflowed_light = SceneBuilder()
     var f32_max = bitcast[.float32](UInt32(0x7F7FFFFF))
     var overflowed_surface = overflowed_light.add_emissive(Color(f32_max))
-    overflowed_light.add_sphere(Point3f32[.WORLD](0.0), 1.0, overflowed_surface)
+    overflowed_light.add_sphere(Point3f32[.world](0.0), 1.0, overflowed_surface)
     with assert_raises():
         _ = overflowed_light^.finish()
 
@@ -744,7 +744,7 @@ def test_scene_builder_rejects_invalid_material_domains() raises:
 def test_scene_builder_rejects_invalid_geometry() raises:
     var zero_radius = SceneBuilder()
     var zero_radius_surface = zero_radius.add_lambertian(Color(0.5))
-    zero_radius.add_sphere(Point3f32[.WORLD](0.0), 0.0, zero_radius_surface)
+    zero_radius.add_sphere(Point3f32[.world](0.0), 0.0, zero_radius_surface)
     with assert_raises():
         _ = zero_radius^.finish()
 
@@ -752,7 +752,7 @@ def test_scene_builder_rejects_invalid_geometry() raises:
     var nan = bitcast[.float32](UInt32(0x7FC00000))
     var sphere_surface = nonfinite_sphere.add_lambertian(Color(0.5))
     nonfinite_sphere.add_sphere(
-        Point3f32[.WORLD](nan, 0.0, 0.0), 1.0, sphere_surface
+        Point3f32[.world](nan, 0.0, 0.0), 1.0, sphere_surface
     )
     with assert_raises():
         _ = nonfinite_sphere^.finish()
@@ -760,9 +760,9 @@ def test_scene_builder_rejects_invalid_geometry() raises:
     var degenerate_triangle = SceneBuilder()
     var triangle_surface = degenerate_triangle.add_lambertian(Color(0.5))
     degenerate_triangle.add_triangle(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Point3f32[.WORLD](1.0, 0.0, 0.0),
-        Point3f32[.WORLD](2.0, 0.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Point3f32[.world](1.0, 0.0, 0.0),
+        Point3f32[.world](2.0, 0.0, 0.0),
         triangle_surface,
     )
     with assert_raises():
@@ -770,13 +770,13 @@ def test_scene_builder_rejects_invalid_geometry() raises:
 
     var degenerate_mesh = SceneBuilder()
     var mesh_surface = degenerate_mesh.add_lambertian(Color(0.5))
-    var vertices = List[Point3f32[.LOCAL]]()
-    vertices.append(Point3f32[.LOCAL](0.0, 0.0, 0.0))
-    vertices.append(Point3f32[.LOCAL](1.0, 0.0, 0.0))
-    vertices.append(Point3f32[.LOCAL](2.0, 0.0, 0.0))
+    var vertices = List[Point3f32[.local]]()
+    vertices.append(Point3f32[.local](0.0, 0.0, 0.0))
+    vertices.append(Point3f32[.local](1.0, 0.0, 0.0))
+    vertices.append(Point3f32[.local](2.0, 0.0, 0.0))
     _ = degenerate_mesh.add_triangle_mesh_instance(
         vertices,
-        Affine3f32[.LOCAL, .WORLD].identity(),
+        Affine3f32[.local, .world].identity(),
         compute_bounds(vertices),
         mesh_surface,
     )
@@ -785,17 +785,17 @@ def test_scene_builder_rejects_invalid_geometry() raises:
 
 
 def test_scene_builder_validates_and_rebuilds_instance_derivatives() raises:
-    var vertices = List[Point3f32[.LOCAL]]()
-    vertices.append(Point3f32[.LOCAL](-1.0, -2.0, 0.0))
-    vertices.append(Point3f32[.LOCAL](3.0, -2.0, 0.0))
-    vertices.append(Point3f32[.LOCAL](0.0, 4.0, 0.0))
+    var vertices = List[Point3f32[.local]]()
+    vertices.append(Point3f32[.local](-1.0, -2.0, 0.0))
+    vertices.append(Point3f32[.local](3.0, -2.0, 0.0))
+    vertices.append(Point3f32[.local](0.0, 4.0, 0.0))
 
     var stale_bounds = SceneBuilder()
     var stale_surface = stale_bounds.add_lambertian(Color(0.5))
     _ = stale_bounds.add_triangle_mesh_instance(
         vertices,
-        Affine3f32[.LOCAL, .WORLD].identity(),
-        AABB[.LOCAL].invalid(),
+        Affine3f32[.local, .world].identity(),
+        AABB[.local].invalid(),
         stale_surface,
     )
     var scene = stale_bounds^.finish()
@@ -809,8 +809,8 @@ def test_scene_builder_validates_and_rebuilds_instance_derivatives() raises:
 
     var singular_transform = SceneBuilder()
     var singular_surface = singular_transform.add_lambertian(Color(0.5))
-    var singular = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](1.0, 0.0, 1.0)
+    var singular = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](1.0, 0.0, 1.0)
     )
     _ = singular_transform.add_triangle_mesh_instance(
         vertices, singular, compute_bounds(vertices), singular_surface
@@ -820,13 +820,13 @@ def test_scene_builder_validates_and_rebuilds_instance_derivatives() raises:
 
     var overflowed_bounds = SceneBuilder()
     var overflow_surface = overflowed_bounds.add_lambertian(Color(0.5))
-    var large_vertices = List[Point3f32[.LOCAL]]()
-    large_vertices.append(Point3f32[.LOCAL](1.0, 0.0, 0.0))
-    large_vertices.append(Point3f32[.LOCAL](2.0, 0.0, 0.0))
-    large_vertices.append(Point3f32[.LOCAL](1.0, 1.0, 0.0))
+    var large_vertices = List[Point3f32[.local]]()
+    large_vertices.append(Point3f32[.local](1.0, 0.0, 0.0))
+    large_vertices.append(Point3f32[.local](2.0, 0.0, 0.0))
+    large_vertices.append(Point3f32[.local](1.0, 1.0, 0.0))
     var f32_max = bitcast[.float32](UInt32(0x7F7FFFFF))
-    var enormous = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](f32_max, 1.0, 1.0)
+    var enormous = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](f32_max, 1.0, 1.0)
     )
     _ = overflowed_bounds.add_triangle_mesh_instance(
         large_vertices,
@@ -855,15 +855,15 @@ def test_wavefront_philox_streams_are_deterministic_and_separate() raises:
 
 
 def test_zsobol_settings_validate_the_full_pixel_sample_domain() raises:
-    var settings = RenderSettings(9, 73, 3, UInt64(0), 5, .Z_SOBOL, 0, 5)
+    var settings = RenderSettings(9, 73, 3, UInt64(0), 5, .z_sobol, 0, 5)
     settings.validate()
     var sampling = SamplingConfig.from_settings(settings)
     assert_equal(sampling.image_width, UInt32(9))
     assert_equal(sampling.image_height, UInt32(73))
     assert_equal(sampling.sequence_length, UInt32(5))
-    var boundary = RenderSettings(1 << 26, 1, 1, UInt64(0), 1, .Z_SOBOL)
+    var boundary = RenderSettings(1 << 26, 1, 1, UInt64(0), 1, .z_sobol)
     boundary.validate()
-    var too_large = RenderSettings(1 << 27, 1, 1, UInt64(0), 1, .Z_SOBOL)
+    var too_large = RenderSettings(1 << 27, 1, 1, UInt64(0), 1, .z_sobol)
     with assert_raises():
         too_large.validate()
 
@@ -930,32 +930,32 @@ def test_russian_roulette_is_deterministic_and_unbiased() raises:
 
 def test_emissive_hit_pdf_and_integrator_weight_are_shared() raises:
     var light_pdf = _emissive_hit_light_pdf(
-        Vec3f32[.WORLD](0.0, 0.0, -2.0),
+        Vec3f32[.world](0.0, 0.0, -2.0),
         3.0,
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
         Color(2.0),
         4.0,
     )
     assert_almost_equal(light_pdf, 18.0)
     assert_almost_equal(
-        _emissive_hit_weight_from_pdf[.PATH](UInt32(1), False, 6.0, light_pdf),
+        _emissive_hit_weight_from_pdf[.path](UInt32(1), False, 6.0, light_pdf),
         1.0,
     )
     assert_almost_equal(
-        _emissive_hit_weight_from_pdf[.NEE](UInt32(1), False, 6.0, light_pdf),
+        _emissive_hit_weight_from_pdf[.nee](UInt32(1), False, 6.0, light_pdf),
         0.0,
     )
     assert_almost_equal(
-        _emissive_hit_weight_from_pdf[.MIS](UInt32(1), False, 6.0, 8.0),
+        _emissive_hit_weight_from_pdf[.mis](UInt32(1), False, 6.0, 8.0),
         0.36,
         atol=1.0e-6,
     )
     assert_almost_equal(
-        _emissive_hit_weight_from_pdf[.MIS](UInt32(0), False, 6.0, 8.0),
+        _emissive_hit_weight_from_pdf[.mis](UInt32(0), False, 6.0, 8.0),
         1.0,
     )
     assert_almost_equal(
-        _emissive_hit_weight_from_pdf[.MIS](UInt32(1), True, 6.0, 8.0),
+        _emissive_hit_weight_from_pdf[.mis](UInt32(1), True, 6.0, 8.0),
         1.0,
     )
 
@@ -966,8 +966,8 @@ def test_lambertian_scatter_is_explicit() raises:
     var surfaces = SurfaceStore()
     var surface = surfaces.add_lambertian(material.albedo)
     var point = _front_point()
-    var incoming = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+    var incoming = Rayf32[.world](
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, -1.0)
     )
 
     var scattered = sample_bsdf(surface, surfaces, incoming, point, rng)
@@ -992,8 +992,8 @@ def test_metal_scatter_can_absorb() raises:
     var surfaces = SurfaceStore()
     var surface = surfaces.add_metal(material.albedo, material.fuzz)
     var point = _front_point()
-    var incoming = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+    var incoming = Rayf32[.world](
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, -1.0)
     )
 
     var scattered = sample_bsdf(surface, surfaces, incoming, point, rng)
@@ -1016,8 +1016,8 @@ def test_dielectric_scatter_is_explicit() raises:
     var surfaces = SurfaceStore()
     var surface = surfaces.add_dielectric(material.refraction_index)
     var point = _front_point()
-    var incoming = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+    var incoming = Rayf32[.world](
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, -1.0)
     )
 
     var scattered = sample_bsdf(surface, surfaces, incoming, point, rng)
@@ -1049,12 +1049,12 @@ def test_world_hit_maps_material_and_normal() raises:
     var matte = builder.add_lambertian(Color(0.5))
     var light = builder.add_emissive(Color(4.0))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.5,
         matte,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](10.0, 0.0, -1.0),
+        Point3f32[.world](10.0, 0.0, -1.0),
         0.25,
         light,
     )
@@ -1063,7 +1063,7 @@ def test_world_hit_maps_material_and_normal() raises:
     assert_equal(len(world.scene_data().lights().records), 1)
     assert_equal(
         world.scene_data().lights().records[0].primitive.kind(),
-        PrimitiveKind.SPHERE,
+        PrimitiveKind.sphere,
     )
     assert_equal(
         world.scene_data().lights().records[0].surface.value, light.value
@@ -1071,24 +1071,24 @@ def test_world_hit_maps_material_and_normal() raises:
     assert_true(world.scene_data().lights().total_weight > 0.0)
 
     var trace_result = world.trace(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.0),
-            Vec3f32[.WORLD](0.0, 0.0, -1.0),
+        Rayf32[.world](
+            Point3f32[.world](0.0),
+            Vec3f32[.world](0.0, 0.0, -1.0),
         )
     )
     match trace_result:
         case .some(ref hit):
-            assert_equal(hit.primitive.kind(), PrimitiveKind.SPHERE)
+            assert_equal(hit.primitive.kind(), PrimitiveKind.sphere)
             assert_equal(hit.primitive.index(), UInt32(0))
             assert_equal(hit.surface.kind(), matte.kind())
             assert_equal(hit.surface.index(), matte.index())
             assert_true(hit.front_face)
-            assert_vec_equal(hit.normal, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+            assert_vec_equal(hit.normal, Vec3f32[.world](0.0, 0.0, 1.0))
             assert_almost_equal(hit.t, 0.5)
             var compact = world.trace_surface(
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](0.0),
-                    Vec3f32[.WORLD](0.0, 0.0, -1.0),
+                Rayf32[.world](
+                    Point3f32[.world](0.0),
+                    Vec3f32[.world](0.0, 0.0, -1.0),
                 )
             )
             assert_true(compact.hit)
@@ -1099,9 +1099,9 @@ def test_world_hit_maps_material_and_normal() raises:
             raise Error("expected ray hit")
 
     var miss_result = world.trace(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.0),
-            Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Rayf32[.world](
+            Point3f32[.world](0.0),
+            Vec3f32[.world](0.0, 1.0, 0.0),
         )
     )
     match miss_result:
@@ -1115,7 +1115,7 @@ def test_world_preserves_signed_radius_normals() raises:
     var builder = SceneBuilder()
     var glass = builder.add_dielectric(1.5)
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         -0.5,
         glass,
     )
@@ -1124,16 +1124,16 @@ def test_world_preserves_signed_radius_normals() raises:
 
     var hit = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
     assert_false(hit.front_face)
-    assert_vec_equal(hit.normal, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+    assert_vec_equal(hit.normal, Vec3f32[.world](0.0, 0.0, 1.0))
     assert_almost_equal(hit.t, 0.5)
 
 
@@ -1141,9 +1141,9 @@ def test_world_hits_triangle() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.25, 0.5, 0.75))
     builder.add_triangle(
-        Point3f32[.WORLD](-1.0, -1.0, -2.0),
-        Point3f32[.WORLD](1.0, -1.0, -2.0),
-        Point3f32[.WORLD](0.0, 1.0, -2.0),
+        Point3f32[.world](-1.0, -1.0, -2.0),
+        Point3f32[.world](1.0, -1.0, -2.0),
+        Point3f32[.world](0.0, 1.0, -2.0),
         matte,
     )
     var scene = builder^.finish()
@@ -1151,38 +1151,38 @@ def test_world_hits_triangle() raises:
 
     var hit = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
-    assert_equal(hit.primitive.kind(), PrimitiveKind.TRIANGLE)
+    assert_equal(hit.primitive.kind(), PrimitiveKind.triangle)
     assert_equal(hit.primitive.index(), UInt32(0))
     assert_equal(hit.surface.value, matte.value)
     assert_true(hit.front_face)
-    assert_vec_equal(hit.normal, Vec3f32[.WORLD](0.0, 0.0, 1.0))
+    assert_vec_equal(hit.normal, Vec3f32[.world](0.0, 0.0, 1.0))
     assert_almost_equal(hit.t, 2.0)
 
     var back_hit = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0, 0.0, -4.0),
-                Vec3f32[.WORLD](0.0, 0.0, 1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0, 0.0, -4.0),
+                Vec3f32[.world](0.0, 0.0, 1.0),
             )
         )
         .value()
         .copy()
     )
     assert_false(back_hit.front_face)
-    assert_vec_equal(back_hit.normal, Vec3f32[.WORLD](0.0, 0.0, -1.0))
+    assert_vec_equal(back_hit.normal, Vec3f32[.world](0.0, 0.0, -1.0))
     assert_almost_equal(back_hit.t, 2.0)
     var compact = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.0),
-            Vec3f32[.WORLD](0.0, 0.0, -1.0),
+        Rayf32[.world](
+            Point3f32[.world](0.0),
+            Vec3f32[.world](0.0, 0.0, -1.0),
         )
     )
     assert_true(compact.hit)
@@ -1197,14 +1197,14 @@ def test_world_picks_closest_sphere_or_triangle() raises:
     var tri_surface = builder.add_metal(Color(0.9), 0.0)
 
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.25,
         sphere_surface,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-1.0, -1.0, -2.0),
-        Point3f32[.WORLD](1.0, -1.0, -2.0),
-        Point3f32[.WORLD](0.0, 1.0, -2.0),
+        Point3f32[.world](-1.0, -1.0, -2.0),
+        Point3f32[.world](1.0, -1.0, -2.0),
+        Point3f32[.world](0.0, 1.0, -2.0),
         tri_surface,
     )
     var scene = builder^.finish()
@@ -1212,15 +1212,15 @@ def test_world_picks_closest_sphere_or_triangle() raises:
 
     var hit = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
-    assert_equal(hit.primitive.kind(), PrimitiveKind.SPHERE)
+    assert_equal(hit.primitive.kind(), PrimitiveKind.sphere)
     assert_equal(hit.surface.value, sphere_surface.value)
     assert_almost_equal(hit.t, 0.75)
 
@@ -1228,13 +1228,13 @@ def test_world_picks_closest_sphere_or_triangle() raises:
 def test_add_triangle_mesh_assigns_surface_per_triangle() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.3, 0.4, 0.5))
-    var mesh = List[Point3f32[.WORLD]]()
-    mesh.append(Point3f32[.WORLD](-1.0, -1.0, -2.0))
-    mesh.append(Point3f32[.WORLD](1.0, -1.0, -2.0))
-    mesh.append(Point3f32[.WORLD](0.0, 1.0, -2.0))
-    mesh.append(Point3f32[.WORLD](-1.0, -1.0, -3.0))
-    mesh.append(Point3f32[.WORLD](1.0, -1.0, -3.0))
-    mesh.append(Point3f32[.WORLD](0.0, 1.0, -3.0))
+    var mesh = List[Point3f32[.world]]()
+    mesh.append(Point3f32[.world](-1.0, -1.0, -2.0))
+    mesh.append(Point3f32[.world](1.0, -1.0, -2.0))
+    mesh.append(Point3f32[.world](0.0, 1.0, -2.0))
+    mesh.append(Point3f32[.world](-1.0, -1.0, -3.0))
+    mesh.append(Point3f32[.world](1.0, -1.0, -3.0))
+    mesh.append(Point3f32[.world](0.0, 1.0, -3.0))
 
     builder.add_triangle_mesh(mesh, matte)
     var scene = builder^.finish()
@@ -1244,15 +1244,15 @@ def test_add_triangle_mesh_assigns_surface_per_triangle() raises:
 
     var hit = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
-    assert_equal(hit.primitive.kind(), PrimitiveKind.TRIANGLE)
+    assert_equal(hit.primitive.kind(), PrimitiveKind.triangle)
     assert_equal(hit.surface.value, matte.value)
     assert_almost_equal(hit.t, 2.0)
 
@@ -1262,13 +1262,13 @@ def test_triangle_mesh_instances_use_instance_surfaces() raises:
     var matte = builder.add_lambertian(Color(0.2, 0.4, 0.8))
     var metal = builder.add_metal(Color(0.9, 0.8, 0.7), 0.0)
 
-    var mesh = List[Point3f32[.LOCAL]]()
-    mesh.append(Point3f32[.LOCAL](-0.5, -0.5, -2.0))
-    mesh.append(Point3f32[.LOCAL](0.5, -0.5, -2.0))
-    mesh.append(Point3f32[.LOCAL](0.0, 0.5, -2.0))
+    var mesh = List[Point3f32[.local]]()
+    mesh.append(Point3f32[.local](-0.5, -0.5, -2.0))
+    mesh.append(Point3f32[.local](0.5, -0.5, -2.0))
+    mesh.append(Point3f32[.local](0.0, 0.5, -2.0))
     var mesh_bounds = compute_bounds(mesh)
 
-    var transform = Affine3f32[.LOCAL, .WORLD].identity()
+    var transform = Affine3f32[.local, .world].identity()
     var mesh_idx = builder.add_triangle_mesh_instance(
         mesh,
         transform,
@@ -1276,8 +1276,8 @@ def test_triangle_mesh_instances_use_instance_surfaces() raises:
         matte,
     )
 
-    var t = Affine3f32[.LOCAL, .WORLD].from_translation(
-        Vec3f32[.WORLD](1.5, 0.0, 0.0)
+    var t = Affine3f32[.local, .world].from_translation(
+        Vec3f32[.world](1.5, 0.0, 0.0)
     )
     builder.add_triangle_instance(
         mesh_idx,
@@ -1291,37 +1291,37 @@ def test_triangle_mesh_instances_use_instance_surfaces() raises:
 
     var hit0 = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
-    assert_equal(hit0.primitive.kind(), PrimitiveKind.TRIANGLE_INSTANCE)
+    assert_equal(hit0.primitive.kind(), PrimitiveKind.triangle_instance)
     assert_equal(hit0.primitive.index(), UInt32(0))
     assert_equal(hit0.surface.value, matte.value)
     assert_almost_equal(hit0.t, 2.0)
 
     var hit1 = (
         world.trace(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](1.5, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](1.5, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
         .value()
         .copy()
     )
-    assert_equal(hit1.primitive.kind(), PrimitiveKind.TRIANGLE_INSTANCE)
+    assert_equal(hit1.primitive.kind(), PrimitiveKind.triangle_instance)
     assert_equal(hit1.primitive.index(), UInt32(1))
     assert_equal(hit1.surface.value, metal.value)
     assert_almost_equal(hit1.t, 2.0)
     var compact = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](1.5, 0.0, 0.0),
-            Vec3f32[.WORLD](0.0, 0.0, -1.0),
+        Rayf32[.world](
+            Point3f32[.world](1.5, 0.0, 0.0),
+            Vec3f32[.world](0.0, 0.0, -1.0),
         )
     )
     assert_true(compact.hit)
@@ -1351,9 +1351,9 @@ def _check_world_occlusion_packets[
     ]
     for pattern in range(3):
         for first in range(len(xs)):
-            var rays = Ray[.float32, .WORLD, length](
-                Point3[.float32, .WORLD, length](0.0),
-                Vec3[.float32, .WORLD, length](0.0, 0.0, -1.0),
+            var rays = Ray[.float32, .world, length](
+                Point3[.float32, .world, length](0.0),
+                Vec3[.float32, .world, length](0.0, 0.0, -1.0),
                 0.001,
                 5.0,
             )
@@ -1373,9 +1373,9 @@ def _check_world_occlusion_packets[
                 assert_equal(actual[lane], expected[lane])
                 if valid[lane]:
                     var scalar = world.occluded(
-                        Rayf32[.WORLD](
-                            Point3f32[.WORLD](rays.o.x[lane], 0.0, 0.0),
-                            Vec3f32[.WORLD](0.0, 0.0, -1.0),
+                        Rayf32[.world](
+                            Point3f32[.world](rays.o.x[lane], 0.0, 0.0),
+                            Vec3f32[.world](0.0, 0.0, -1.0),
                             rays.t_min[lane],
                             rays.t_max[lane],
                         )
@@ -1388,24 +1388,24 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
     var matte = builder.add_lambertian(Color(0.5))
 
     builder.add_sphere(
-        Point3f32[.WORLD](-2.0, 0.0, -2.0),
+        Point3f32[.world](-2.0, 0.0, -2.0),
         0.5,
         matte,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-0.75, -0.75, -3.0),
-        Point3f32[.WORLD](0.75, -0.75, -3.0),
-        Point3f32[.WORLD](0.0, 0.75, -3.0),
+        Point3f32[.world](-0.75, -0.75, -3.0),
+        Point3f32[.world](0.75, -0.75, -3.0),
+        Point3f32[.world](0.0, 0.75, -3.0),
         matte,
     )
 
-    var mesh = List[Point3f32[.LOCAL]]()
-    mesh.append(Point3f32[.LOCAL](-0.5, -0.5, -4.0))
-    mesh.append(Point3f32[.LOCAL](0.5, -0.5, -4.0))
-    mesh.append(Point3f32[.LOCAL](0.0, 0.5, -4.0))
+    var mesh = List[Point3f32[.local]]()
+    mesh.append(Point3f32[.local](-0.5, -0.5, -4.0))
+    mesh.append(Point3f32[.local](0.5, -0.5, -4.0))
+    mesh.append(Point3f32[.local](0.0, 0.5, -4.0))
     var mesh_bounds = compute_bounds(mesh)
-    var transform = Affine3f32[.LOCAL, .WORLD].from_translation(
-        Vec3f32[.WORLD](2.0, 0.0, 0.0)
+    var transform = Affine3f32[.local, .world].from_translation(
+        Vec3f32[.world](2.0, 0.0, 0.0)
     )
     _ = builder.add_triangle_mesh_instance(
         mesh,
@@ -1417,54 +1417,54 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
     var scene = builder^.finish()
     var world = CpuScene[16, 16](scene^)
 
-    var sphere_ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](-2.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, -1.0),
+    var sphere_ray = Rayf32[.world](
+        Point3f32[.world](-2.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, -1.0),
         0.001,
         3.0,
     )
     assert_true(world.occluded(sphere_ray))
     assert_false(
         world.occluded(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](-2.0, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](-2.0, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 1.0,
             )
         )
     )
 
-    var triangle_ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0),
-        Vec3f32[.WORLD](0.0, 0.0, -1.0),
+    var triangle_ray = Rayf32[.world](
+        Point3f32[.world](0.0),
+        Vec3f32[.world](0.0, 0.0, -1.0),
         0.001,
         4.0,
     )
     assert_true(world.occluded(triangle_ray))
     assert_false(
         world.occluded(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 2.0,
             )
         )
     )
 
-    var instance_ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](2.0, 0.0, 0.0),
-        Vec3f32[.WORLD](0.0, 0.0, -1.0),
+    var instance_ray = Rayf32[.world](
+        Point3f32[.world](2.0, 0.0, 0.0),
+        Vec3f32[.world](0.0, 0.0, -1.0),
         0.001,
         5.0,
     )
     assert_true(world.occluded(instance_ray))
     assert_false(
         world.occluded(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](2.0, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](2.0, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 3.0,
             )
@@ -1473,9 +1473,9 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
 
     assert_false(
         world.occluded(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](5.0, 0.0, 0.0),
-                Vec3f32[.WORLD](0.0, 0.0, -1.0),
+            Rayf32[.world](
+                Point3f32[.world](5.0, 0.0, 0.0),
+                Vec3f32[.world](0.0, 0.0, -1.0),
             )
         )
     )
@@ -1485,7 +1485,7 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
     var distant_builder = SceneBuilder()
     var distant_matte = distant_builder.add_lambertian(Color(0.5))
     distant_builder.add_sphere(
-        Point3f32[.WORLD](1000.0, 0.0, 0.0), 1.0, distant_matte
+        Point3f32[.world](1000.0, 0.0, 0.0), 1.0, distant_matte
     )
     var distant_world = CpuScene[16, 16](distant_builder^.finish())
     _check_world_occlusion_packets[1](distant_world, False)
@@ -1513,20 +1513,20 @@ def test_normal_and_ao_integrators_match_unoccluded_plane() raises:
     # Every primary ray hits the same front-facing plane. Its normal color and
     # unoccluded AO are known independently of either rendering implementation.
     builder.add_triangle(
-        Point3f32[.WORLD](-100, -100, -1),
-        Point3f32[.WORLD](100, -100, -1),
-        Point3f32[.WORLD](0, 100, -1),
+        Point3f32[.world](-100, -100, -1),
+        Point3f32[.world](100, -100, -1),
+        Point3f32[.world](0, 100, -1),
         matte,
     )
     var world = CpuScene[16, 16](builder^.finish())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 0),
-        Point3f32[.WORLD](0, 0, -1),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 0),
+        Point3f32[.world](0, 0, -1),
+        Vec3f32[.world](0, 1, 0),
         90,
     )
-    comptime for integrator in [Integrator.NORMALS, Integrator.AO]:
-        var expected = Color(0.5, 0.5, 1) if integrator == .NORMALS else Color(
+    comptime for integrator in [Integrator.normals, Integrator.ao]:
+        var expected = Color(0.5, 0.5, 1) if integrator == .normals else Color(
             1
         )
         var parallel = render_wavefront[integrator](settings, camera, world)
@@ -1545,20 +1545,20 @@ def test_wavefront_tiny_render() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.5,
         matte,
     )
     var scene = builder^.finish()
     var world = CpuScene[4, 8](scene^)
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         90.0,
     )
 
-    var result = render_wavefront[.PATH](settings, camera, world)
+    var result = render_wavefront[.path](settings, camera, world)
     assert_equal(len(result.pixels), 6)
     assert_equal(result.timings.pixel_count, 6)
     assert_equal(result.timings.sample_count, 12)
@@ -1570,8 +1570,8 @@ def test_wavefront_tiny_render() raises:
     # Whole-pixel chunks preserve Philox stream ownership and accumulation
     # order. The small chunk also exercises a target not divisible by samples
     # per pixel.
-    var chunked = render_wavefront[.PATH, 1, 3, False](settings, camera, world)
-    var parallel = render_wavefront[.PATH, 1, 3, True](settings, camera, world)
+    var chunked = render_wavefront[.path, 1, 3, False](settings, camera, world)
+    var parallel = render_wavefront[.path, 1, 3, True](settings, camera, world)
     assert_pixels_close(chunked.pixels, result.pixels)
     assert_pixels_close(parallel.pixels, result.pixels)
 
@@ -1585,39 +1585,39 @@ def test_packet_widths_match_width1_for_mixed_bsdfs() raises:
     var rough_metal = builder.add_metal(Color(0.8, 0.75, 0.65), 0.35)
     var glass = builder.add_dielectric(1.5)
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, -100.6, -1.5),
+        Point3f32[.world](0.0, -100.6, -1.5),
         100.0,
         ground,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](-1.1, 0.0, -1.5),
+        Point3f32[.world](-1.1, 0.0, -1.5),
         0.55,
         diffuse,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.5),
+        Point3f32[.world](0.0, 0.0, -1.5),
         0.55,
         rough_metal,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](1.1, 0.0, -1.5),
+        Point3f32[.world](1.1, 0.0, -1.5),
         0.55,
         glass,
     )
     var scene = builder^.finish()
     var world = CpuScene[16, 16](scene^)
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.35, 2.5),
-        Point3f32[.WORLD](0.0, 0.0, -1.5),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.35, 2.5),
+        Point3f32[.world](0.0, 0.0, -1.5),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         52.0,
     )
 
-    var packet1 = render_wavefront[.PATH, 1, PARALLEL=False](
+    var packet1 = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
     comptime for width in [4, 16]:
-        var packet = render_wavefront[.PATH, width, PARALLEL=False](
+        var packet = render_wavefront[.path, width, PARALLEL=False](
             settings, camera, world
         )
         assert_pixels_close(packet.pixels, packet1.pixels)
@@ -1628,18 +1628,18 @@ def test_direct_light_integrators_render_cornell() raises:
     var settings = RenderSettings(9, 7, 2, UInt64(2026))
     var world = CpuScene[16, 16](make_cornell_scene())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 1.0, 3.2),
-        Point3f32[.WORLD](0.0, 1.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 1.0, 3.2),
+        Point3f32[.world](0.0, 1.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         28.0,
         4.2,
     )
     assert_true(len(world.scene_data().lights().records) > 0)
     assert_true(world.scene_data().lights().total_weight > 0.0)
     for light in world.scene_data().lights().records:
-        assert_equal(light.surface.kind(), .EMISSIVE)
+        assert_equal(light.surface.kind(), .emissive)
         assert_true(light.weight > 0.0)
-    comptime for integrator in [Integrator.NEE, Integrator.MIS]:
+    comptime for integrator in [Integrator.nee, Integrator.mis]:
         var result = render_wavefront[integrator](settings, camera, world)
         var packet1 = render_wavefront[integrator, 1, PARALLEL=False](
             settings, camera, world
@@ -1661,16 +1661,16 @@ def test_environment_pdf_reuses_rotated_packet_radiance() raises:
     var surfaces = SurfaceStore()
     var pixels: List[Float32] = [1.0, 0.0, 0.0, 0.0, 0.0, 3.0]
     var texture = surfaces.add_image_texture(ImageTexture(2, 1, pixels^))
-    var rotation = Affine3f32[.WORLD, .LOCAL].identity()
+    var rotation = Affine3f32[.world, .local].identity()
     rotation.m00 = -1.0
     rotation.m22 = -1.0
-    var inverse = Affine3f32[.LOCAL, .WORLD].identity()
+    var inverse = Affine3f32[.local, .world].identity()
     inverse.m00 = -1.0
     inverse.m22 = -1.0
     var environment = Environment.image(
         texture, Color(2.0, 1.0, 0.5), rotation, inverse
     )
-    var directions = Vec3[.float32, .WORLD, 4](
+    var directions = Vec3[.float32, .world, 4](
         SIMD[.float32, 4](1.0, -1.0, 0.0, 0.0),
         SIMD[.float32, 4](0.0, 0.0, 1.0, -1.0),
         SIMD[.float32, 4](0.0),
@@ -1713,27 +1713,27 @@ def test_environment_pdf_reuses_rotated_packet_radiance() raises:
 def test_instance_packet_matches_scalar_normals_and_uvs() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    var vertices: List[Point3f32[.LOCAL]] = [
-        Point3f32[.LOCAL](0.0, 0.0, 0.0),
-        Point3f32[.LOCAL](1.0, 0.0, 0.0),
-        Point3f32[.LOCAL](0.0, 1.0, 0.0),
+    var vertices: List[Point3f32[.local]] = [
+        Point3f32[.local](0.0, 0.0, 0.0),
+        Point3f32[.local](1.0, 0.0, 0.0),
+        Point3f32[.local](0.0, 1.0, 0.0),
     ]
     var normals: List[Float32] = [0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0]
     var texcoords: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
-    var transform = Affine3f32[.LOCAL, .WORLD].identity()
+    var transform = Affine3f32[.local, .world].identity()
     transform.m00 = 2.0
     var bounds = compute_bounds(vertices)
     _ = builder.add_owned_triangle_mesh_instance(
         vertices^, normals^, texcoords^, transform, bounds, matte
     )
     var world = CpuScene[4, 4](builder^.finish())
-    var rays = Ray[.float32, .WORLD, 4](
-        Point3[.float32, .WORLD, 4](
+    var rays = Ray[.float32, .world, 4](
+        Point3[.float32, .world, 4](
             SIMD[.float32, 4](0.5, 3.0, 0.5, 0.5),
             SIMD[.float32, 4](0.25),
             SIMD[.float32, 4](1.0, 1.0, -1.0, 1.0),
         ),
-        Vec3[.float32, .WORLD, 4](
+        Vec3[.float32, .world, 4](
             SIMD[.float32, 4](0.0),
             SIMD[.float32, 4](0.0),
             SIMD[.float32, 4](-1.0, -1.0, 1.0, -1.0),
@@ -1748,9 +1748,9 @@ def test_instance_packet_matches_scalar_normals_and_uvs() raises:
     assert_true(packet.hit[2])
     assert_false(packet.hit[3])
     for lane in range(3):
-        var scalar_ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]),
-            Vec3f32[.WORLD](rays.d.x[lane], rays.d.y[lane], rays.d.z[lane]),
+        var scalar_ray = Rayf32[.world](
+            Point3f32[.world](rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]),
+            Vec3f32[.world](rays.d.x[lane], rays.d.y[lane], rays.d.z[lane]),
             rays.t_min[lane],
             rays.t_max[lane],
         )
@@ -1794,7 +1794,7 @@ def test_direct_light_packet_matches_scalar_for_mixed_materials() raises:
     direct.point.uv_v = 0.4
     direct.point.normal.z = 1.0
     direct.sample.direction.z = 1.0
-    direct.sample.emission = Vec3[.float32, .WORLD, 4](2.0)
+    direct.sample.emission = Vec3[.float32, .world, 4](2.0)
     direct.sample.light_pdf = 0.4
     direct.sample.surface_cosine = 1.0
     direct.sample.valid = SIMD[.bool, 4](True, True, True, False)
@@ -1805,7 +1805,7 @@ def test_direct_light_packet_matches_scalar_for_mixed_materials() raises:
     var sampling = SamplingConfig.from_settings(
         RenderSettings(4, 1, 1, UInt64(2026))
     )
-    _accumulate_direct_light_packet[.MIS, 4](
+    _accumulate_direct_light_packet[.mis, 4](
         pixels,
         paths,
         direct,
@@ -1816,11 +1816,11 @@ def test_direct_light_packet_matches_scalar_for_mixed_materials() raises:
         sampling,
         UInt32(1),
     )
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, -1.0), 0.001, 10.0
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, -1.0), 0.001, 10.0
     )
     var point = ShadingPoint(
-        Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, 1.0), True, 0.2, 0.4
+        Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, 1.0), True, 0.2, 0.4
     )
     for lane in range(3):
         var evaluated = evaluate_bsdf(
@@ -1828,7 +1828,7 @@ def test_direct_light_packet_matches_scalar_for_mixed_materials() raises:
             surfaces,
             ray,
             point,
-            Vec3f32[.WORLD](0.0, 0.0, 1.0),
+            Vec3f32[.world](0.0, 0.0, 1.0),
             estimator_seed=path_stage_seed(
                 sampling, paths.path_ids[lane], UInt32(1)
             ),
@@ -1850,21 +1850,21 @@ def test_wavefront_workers_reuse_chunks_without_changing_pixels() raises:
     )
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0.0, 0.0, -1.0), 0.5, matte)
+    builder.add_sphere(Point3f32[.world](0.0, 0.0, -1.0), 0.5, matte)
     var world = CpuScene[16, 16](builder^.finish())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0.0),
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         90.0,
     )
-    var serial = render_wavefront[.PATH, 4, 7, False](settings, camera, world)
+    var serial = render_wavefront[.path, 4, 7, False](settings, camera, world)
     comptime for mode_idx in range(2):
         comptime mode = (
-            CpuSchedulerMode.RUNTIME_DEFAULT,
-            CpuSchedulerMode.TASK_PARTITIONS,
+            CpuSchedulerMode.runtime_default,
+            CpuSchedulerMode.task_partitions,
         )[mode_idx]
-        var parallel = render_wavefront[.PATH, 4, 7, True, mode](
+        var parallel = render_wavefront[.path, 4, 7, True, mode](
             settings, camera, world
         )
         for lane in range(len(serial.pixels)):
@@ -1876,7 +1876,7 @@ def test_wavefront_workers_reuse_chunks_without_changing_pixels() raises:
 def test_environment_packet_accumulates_only_misses() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0.0, 0.0, -2.0), 0.5, matte)
+    builder.add_sphere(Point3f32[.world](0.0, 0.0, -2.0), 0.5, matte)
     var texels: List[Float32] = [1.0, 0.25, 0.5, 0.1, 0.8, 0.2]
     var texture = builder.surfaces.add_image_texture(
         ImageTexture(2, 1, texels^)
@@ -1884,8 +1884,8 @@ def test_environment_packet_accumulates_only_misses() raises:
     builder.environment = Environment.image(
         texture,
         Color(1.0),
-        Affine3f32[.WORLD, .LOCAL].identity(),
-        Affine3f32[.LOCAL, .WORLD].identity(),
+        Affine3f32[.world, .local].identity(),
+        Affine3f32[.local, .world].identity(),
     )
     var world = CpuScene[16, 16](builder^.finish())
     ref scene = world.scene_data()
@@ -1896,7 +1896,7 @@ def test_environment_packet_accumulates_only_misses() raises:
     paths.ty = 0.75
     paths.tz = 1.0
     var pixels = List[Color](length=4, fill=Color(0.25))
-    _accumulate_environment_packet[4, .PATH, 16, 16](
+    _accumulate_environment_packet[4, .path, 16, 16](
         pixels,
         paths,
         4,
@@ -1907,7 +1907,7 @@ def test_environment_packet_accumulates_only_misses() raises:
     )
     for pixel in pixels:
         assert_vec_equal(pixel, Color(0.25))
-    _accumulate_environment_packet[4, .PATH, 16, 16](
+    _accumulate_environment_packet[4, .path, 16, 16](
         pixels,
         paths,
         3,
@@ -1917,7 +1917,7 @@ def test_environment_packet_accumulates_only_misses() raises:
         0,
     )
     var radiance = filtered_environment_radiance(
-        scene.environment(), scene.surfaces(), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+        scene.environment(), scene.surfaces(), Vec3f32[.world](0.0, 0.0, 1.0)
     )
     var expected = Color(0.25) + Color(0.5, 0.75, 1.0) * radiance
     assert_vec_equal(pixels[0], expected)
@@ -1957,7 +1957,7 @@ def test_textured_coated_packet_scattering_matches_scalar() raises:
     batch.tx = 1.0
     batch.ty = 1.0
     batch.tz = 1.0
-    var packet = _sample_bsdf_values[.COATED_DIFFUSE, 4](
+    var packet = _sample_bsdf_values[.coated_diffuse, 4](
         batch,
         2,
         surfaces,
@@ -1968,14 +1968,14 @@ def test_textured_coated_packet_scattering_matches_scalar() raises:
     for lane in range(2):
         var rng = path_stage_rng(sampling, batch.path_ids[lane], UInt32(1))
         var scalar = sample_bsdf(
-            SurfaceId(.COATED_DIFFUSE, batch.surface_indices[lane]),
+            SurfaceId(.coated_diffuse, batch.surface_indices[lane]),
             surfaces,
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0), Vec3f32[.WORLD](0.0, 0.0, -1.0)
+            Rayf32[.world](
+                Point3f32[.world](0.0), Vec3f32[.world](0.0, 0.0, -1.0)
             ),
             ShadingPoint(
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                Point3f32[.world](0.0),
+                Vec3f32[.world](0.0, 0.0, 1.0),
                 True,
                 batch.uv_u[lane],
                 batch.uv_v[lane],

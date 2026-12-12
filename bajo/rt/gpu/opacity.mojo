@@ -87,23 +87,23 @@ struct _GpuOpacityFilter(Copyable, TriangleHitFilter):
     var texcoord_offset: UInt32
     var texcoords: ImmPointer[Float32, ImmUntrackedOrigin]
     var sample: Float32
-    var ray: Rayf32[.WORLD]
+    var ray: Rayf32[.world]
     var context: TextureRayContext[1]
     var charts: ImmPointer[Float32, ImmUntrackedOrigin]
     var chart_first: UInt32
-    var inverse: Affine3f32[.WORLD, .LOCAL]
+    var inverse: Affine3f32[.world, .local]
 
     def footprint(self, primitive: UInt32) -> TextureFootprint[1]:
         if not self.context.rays.valid[0] and not self.context.camera:
             return TextureFootprint[1].point()
-        var chart: TriangleTextureChart[.WORLD]
+        var chart: TriangleTextureChart[.world]
         if self.shape_key == UInt32.max:
-            chart = TriangleTextureChart[.WORLD].load(
+            chart = TriangleTextureChart[.world].load(
                 self.charts, self.chart_first + primitive
             )
         else:
             chart = (
-                TriangleTextureChart[.LOCAL]
+                TriangleTextureChart[.local]
                 .load(self.charts, self.chart_first + primitive)
                 .world(self.inverse)
             )
@@ -122,7 +122,7 @@ struct _GpuOpacityFilter(Copyable, TriangleHitFilter):
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
         var key = self.shape_key
         if key == UInt32.max:
-            key = PrimitiveId(.TRIANGLE, primitive).value
+            key = PrimitiveId(.triangle, primitive).value
         var tu = u + v
         var tv = v
         if self.texcoord_offset != NO_TEXTURE:
@@ -153,9 +153,9 @@ def trace_gpu_opacity_triangles[
     format: GpuRtBvhFormat, mode: TraceMode
 ](
     scene: GpuRtSceneView,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     texture_context: TextureRayContext[1] = {},
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     var triangles = scene.triangles.unsafe_value()
     var filter = _GpuOpacityFilter(
         scene.opacity,
@@ -167,10 +167,10 @@ def trace_gpu_opacity_triangles[
         texture_context,
         triangles.charts,
         0,
-        Affine3f32[.WORLD, .LOCAL].identity(),
+        Affine3f32[.world, .local].identity(),
     )
     return trace_gpu_blas_filtered[
-        .WORLD, format.node_width, format.leaf_width, mode, format.layout
+        .world, format.node_width, format.leaf_width, mode, format.layout
     ](triangles.nodes, triangles.leaves, triangles.root, ray, filter)
 
 
@@ -188,8 +188,8 @@ def _opacity_instance_leaf[
     state: _OpacityTlasState,
     block: UInt32,
     count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     var found = False
     var transforms = ImmSpan(
@@ -208,12 +208,12 @@ def _opacity_instance_leaf[
         var desc = BlasDesc.load(state.instances.blas_descs, mesh)
         if desc.prim_count == 0:
             continue
-        var inverse = Affine3f32[.WORLD, .LOCAL].load(
+        var inverse = Affine3f32[.world, .local].load(
             transforms, Int(index) * Affine3f32.STRIDE
         )
         var filter = _GpuOpacityFilter(
             state.opacity,
-            PrimitiveId(.TRIANGLE_INSTANCE, index).value,
+            PrimitiveId(.triangle_instance, index).value,
             state.instances.texcoord_offsets[unsafe_offset=Int(mesh)],
             state.instances.texcoords,
             state.sample,
@@ -224,7 +224,7 @@ def _opacity_instance_leaf[
             inverse.copy(),
         )
         var local = trace_gpu_blas_filtered[
-            .LOCAL,
+            .local,
             blas_format.node_width,
             blas_format.leaf_width,
             mode,
@@ -236,9 +236,9 @@ def _opacity_instance_leaf[
             inverse.ray(ray, hit.t),
             filter,
         )
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             if local.is_occluded():
-                hit = Hit[.WORLD].shadow_hit()
+                hit = Hit[.world].shadow_hit()
                 return True
         else:
             found |= promote_tlas_local_hit(local, index, hit)
@@ -249,28 +249,28 @@ def trace_gpu_opacity_instances[
     tlas_format: GpuRtBvhFormat, blas_format: GpuRtBvhFormat, mode: TraceMode
 ](
     scene: GpuRtSceneView,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     texture_context: TextureRayContext[1] = {},
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     var instances = scene.instances.unsafe_value()
     var state = _OpacityTlasState(
         instances, scene.opacity, opacity_ray_sample(ray), texture_context
     )
     var hit = trace_bounds_bvh_state[
-        .WORLD,
+        .world,
         tlas_format.node_width,
         mode,
         _OpacityTlasState,
         _opacity_instance_leaf[tlas_format.leaf_width, blas_format, mode],
         tlas_format.node_width == 2,
     ](instances.tlas_nodes, state, instances.tlas_root, ray)
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             var transforms = ImmSpan(
                 unsafe_ptr=instances.inv_transforms,
                 length=Int(instances.count) * Affine3f32.STRIDE,
             )
-            var inverse = Affine3f32[.WORLD, .LOCAL].load(
+            var inverse = Affine3f32[.world, .local].load(
                 transforms, Int(hit.inst) * Affine3f32.STRIDE
             )
             finalize_tlas_hit_normal(hit, inverse)
@@ -291,8 +291,8 @@ def _opacity_sphere_leaf[
     state: _OpacitySphereState,
     block: UInt32,
     count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     var found = False
     var fields = TileTensor(
@@ -306,7 +306,7 @@ def _opacity_sphere_leaf[
         var primitive = words.load[invariant=False](Coord(4, lane))
         if primitive == EMPTY_LANE:
             continue
-        var center = Point3f32[.WORLD](
+        var center = Point3f32[.world](
             fields.load[invariant=False](Coord(0, lane)),
             fields.load[invariant=False](Coord(1, lane)),
             fields.load[invariant=False](Coord(2, lane)),
@@ -347,7 +347,7 @@ def _opacity_sphere_leaf[
             if not opacity_accepts(
                 gpu_opacity_value(
                     state.opacity,
-                    PrimitiveId(.SPHERE, primitive).value,
+                    PrimitiveId(.sphere, primitive).value,
                     uv[0],
                     uv[1],
                     footprint,
@@ -355,12 +355,12 @@ def _opacity_sphere_leaf[
                 state.sample,
             ):
                 continue
-            comptime if mode == .ANY_HIT:
-                hit = Hit[.WORLD].shadow_hit()
+            comptime if mode == .any_hit:
+                hit = Hit[.world].shadow_hit()
                 return True
             hit.t = t
             hit.prim = primitive
-            hit.normal = normal.unsafe_convert[new_kind=GeoKind.NORMAL]()
+            hit.normal = normal.unsafe_convert[new_kind=GeoKind.normal]()
             found = True
     return found
 
@@ -369,15 +369,15 @@ def trace_gpu_opacity_spheres[
     format: GpuRtBvhFormat, mode: TraceMode
 ](
     scene: GpuRtSceneView,
-    ray: Rayf32[.WORLD],
+    ray: Rayf32[.world],
     texture_context: TextureRayContext[1] = {},
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     var spheres = scene.spheres.unsafe_value()
     var state = _OpacitySphereState(
         spheres, scene.opacity, opacity_ray_sample(ray), texture_context
     )
     return trace_bounds_bvh_state[
-        .WORLD,
+        .world,
         format.node_width,
         mode,
         _OpacitySphereState,

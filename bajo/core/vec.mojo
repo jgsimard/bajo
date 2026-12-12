@@ -8,22 +8,22 @@ from bajo.core.frame import Frame
 
 
 enum GeoKind:
-    case VECTOR
-    case POINT
-    case NORMAL
+    case vector
+    case point
+    case normal
 
 
 comptime Vec2[dtype: DType, frame: Frame, width: SIMDLength = 1] = Geo2[
-    dtype, GeoKind.VECTOR, frame, width
+    dtype, GeoKind.vector, frame, width
 ]
 comptime Vec3[dtype: DType, frame: Frame, width: SIMDLength = 1] = Geo3[
-    dtype, GeoKind.VECTOR, frame, width
+    dtype, GeoKind.vector, frame, width
 ]
 comptime Point3[dtype: DType, frame: Frame, width: SIMDLength = 1] = Geo3[
-    dtype, GeoKind.POINT, frame, width
+    dtype, GeoKind.point, frame, width
 ]
 comptime Normal3[dtype: DType, frame: Frame, width: SIMDLength = 1] = Geo3[
-    dtype, GeoKind.NORMAL, frame, width
+    dtype, GeoKind.normal, frame, width
 ]
 
 
@@ -196,7 +196,7 @@ struct Geo3[dtype: DType, kind: GeoKind, frame: Frame, width: SIMDLength = 1](
     @__allow_legacy_custom_self_type
     def __add__(self: Self.V3, rhs: Self.V3) -> Self.V3:
         # TODO: put this into where when it works
-        # comptime assert self.kind == GeoKind.VECTOR
+        # comptime assert self.kind == GeoKind.vector
         return Self.V3(
             self.x + rhs.x,
             self.y + rhs.y,

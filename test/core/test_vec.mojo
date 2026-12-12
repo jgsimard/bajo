@@ -16,12 +16,12 @@ from bajo.core import (
 
 
 def test_select_uses_mask_per_simd_lane() raises:
-    var if_true = Vec3[.float32, .WORLD, 4](
+    var if_true = Vec3[.float32, .world, 4](
         SIMD[.float32, 4](1.0, 2.0, 3.0, 4.0),
         SIMD[.float32, 4](5.0, 6.0, 7.0, 8.0),
         SIMD[.float32, 4](9.0, 10.0, 11.0, 12.0),
     )
-    var if_false = Vec3[.float32, .WORLD, 4](-1.0)
+    var if_false = Vec3[.float32, .world, 4](-1.0)
     var selected = Vec3.select(
         SIMD[.bool, 4](True, False, True, False), if_true, if_false
     )
@@ -33,14 +33,14 @@ def test_select_uses_mask_per_simd_lane() raises:
 
 
 def test_component_abs_and_clamp_preserve_packet_lanes() raises:
-    var value = Vec3[.float32, .WORLD, 4](
+    var value = Vec3[.float32, .world, 4](
         SIMD[.float32, 4](-2.0, -0.5, 0.5, 3.0),
         SIMD[.float32, 4](4.0, -3.0, 2.0, -1.0),
         SIMD[.float32, 4](-0.25, 0.25, -5.0, 5.0),
     )
     assert_vec_equal(
         value.abs(),
-        Vec3[.float32, .WORLD, 4](
+        Vec3[.float32, .world, 4](
             SIMD[.float32, 4](2.0, 0.5, 0.5, 3.0),
             SIMD[.float32, 4](4.0, 3.0, 2.0, 1.0),
             SIMD[.float32, 4](0.25, 0.25, 5.0, 5.0),
@@ -50,7 +50,7 @@ def test_component_abs_and_clamp_preserve_packet_lanes() raises:
     var upper = SIMD[.float32, 4](1.0, 1.0, 2.0, 2.0)
     assert_vec_equal(
         value.clamp(lower, upper),
-        Vec3[.float32, .WORLD, 4](
+        Vec3[.float32, .world, 4](
             SIMD[.float32, 4](-1.0, 0.0, 0.5, 2.0),
             SIMD[.float32, 4](1.0, 0.0, 2.0, 1.0),
             SIMD[.float32, 4](-0.25, 0.25, 0.0, 2.0),
@@ -105,7 +105,7 @@ def test_load_store_span_with_nonzero_base() raises:
     value.store(data, 3)
     var loaded = Vec3W.load(data, 3)
     var pointer_loaded = Vec3W(data.unsafe_ptr().unsafe_offset(3))
-    var point = Point3f32[.LOCAL](data.unsafe_ptr().unsafe_offset(3))
+    var point = Point3f32[.local](data.unsafe_ptr().unsafe_offset(3))
 
     assert_vec_equal(loaded, value)
     assert_vec_equal(pointer_loaded, value)
@@ -117,14 +117,14 @@ def test_load_store_span_with_nonzero_base() raises:
 
 
 def test_compiletime_indexed_assignment_and_setter_compatibility() raises:
-    var value = Vec3[.float32, .WORLD, 4](0.0)
+    var value = Vec3[.float32, .world, 4](0.0)
     comptime for axis in range(3):
         value[axis] = SIMD[.float32, 4](Float32(axis + 1))
     value[1] += SIMD[.float32, 4](2.0)
-    assert_vec_equal(value, Vec3[.float32, .WORLD, 4](1.0, 4.0, 3.0))
+    assert_vec_equal(value, Vec3[.float32, .world, 4](1.0, 4.0, 3.0))
     value.__setitem__[0](SIMD[.float32, 4](5.0))
     value.set_axis[2](SIMD[.float32, 4](6.0))
-    assert_vec_equal(value, Vec3[.float32, .WORLD, 4](5.0, 4.0, 6.0))
+    assert_vec_equal(value, Vec3[.float32, .world, 4](5.0, 4.0, 6.0))
     var axis = 1
     value[axis] = SIMD[.float32, 4](7.0)
-    assert_vec_equal(value, Vec3[.float32, .WORLD, 4](5.0, 7.0, 6.0))
+    assert_vec_equal(value, Vec3[.float32, .world, 4](5.0, 7.0, 6.0))

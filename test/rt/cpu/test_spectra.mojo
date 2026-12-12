@@ -282,7 +282,7 @@ def test_original_rgb_table_coefficients_and_spectra_match_independent_cpp() rai
                 )
     # Different colors occupy different SIMD lanes and different table axes.
     comptime for width in [4, 16]:
-        var rgb = Vec3[.float32, .WORLD, width](0)
+        var rgb = Vec3[.float32, .world, width](0)
         for lane in range(width):
             rgb.x[lane] = rgbs[lane % 12].x
             rgb.y[lane] = rgbs[lane % 12].y
@@ -321,7 +321,7 @@ def test_d65_normalization_and_spectral_rgb_round_trip() raises:
     film.use_cie1931()
     ref rgbs = global_constant[REFERENCE_RGB]()
     for index in [0, 1, 2, 11]:
-        var xyz = Vec3[.float64, .WORLD](0)
+        var xyz = Vec3[.float64, .world](0)
         for nm in range(360, 831):
             var sample = SampledWavelengths[1](
                 SampledSpectrum[1](Float32(nm)), SampledSpectrum[1](1)
@@ -361,7 +361,7 @@ def test_spectral_film_clamps_integrated_sensor_before_output_conversion() raise
             SampledSpectrum[width](2, 3, 5, 7), reference_wavelengths[width]()
         )
         assert_true(rgb.x[0] < 0)
-        var sensor = Vec3[.float32, .WORLD, width](
+        var sensor = Vec3[.float32, .world, width](
             rgb.x * film.sensor_red.x
             + rgb.y * film.sensor_red.y
             + rgb.z * film.sensor_red.z,
@@ -600,7 +600,7 @@ def _check_rgb_lookup_packets[
     width: SIMDLength
 ](table: RgbSpectrumView[_]) raises:
     for batch in range(12):
-        var rgb = Vec3[.float32, .WORLD, width](0)
+        var rgb = Vec3[.float32, .world, width](0)
         for lane in range(Int(width)):
             var index = batch * Int(width) + lane
             rgb.x[lane] = Float32((index * 13) % 257) / 256

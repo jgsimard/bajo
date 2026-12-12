@@ -20,7 +20,7 @@ def assert_quat_equal[
 
 
 def _test_from_axis_angle_mul[T: DType]() raises where T.is_floating_point():
-    comptime F = Frame.WORLD
+    comptime F = Frame.world
     comptime S = Scalar[T]
     comptime Q = Quaternion[T, F]
 
@@ -45,7 +45,7 @@ def test_from_axis_angle_mul() raises:
 
 
 def test_mul_rotate() raises:
-    comptime F = Frame.WORLD
+    comptime F = Frame.world
     comptime T = DType.float32
     comptime S = Scalar[T]
 
@@ -65,7 +65,7 @@ def test_mul_rotate() raises:
 
 
 def _test_rotate[T: DType]() raises where T.is_floating_point():
-    comptime F = Frame.WORLD
+    comptime F = Frame.world
     comptime S = Scalar[T]
 
     # Rotate (1, 0, 0) 90 degrees around Y axis -> should be (0, 0, -1)

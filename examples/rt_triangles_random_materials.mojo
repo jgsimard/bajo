@@ -39,26 +39,26 @@ comptime IMAGE_HEIGHT = 540
 comptime SAMPLES_PER_PIXEL = 50
 comptime MAX_DEPTH = 8
 comptime RNG_SEED = UInt64(2026)
-comptime INTEGRATOR = Integrator.PATH
+comptime INTEGRATOR = Integrator.path
 comptime MESH_COUNT = len(OBJ_PATHS)
 comptime COPY_COUNT = 3
-comptime _PointW = Point3f32[.WORLD]
-comptime _VecL = Vec3f32[.LOCAL]
-comptime _VecW = Vec3f32[.WORLD]
-comptime _BoundsL = AABB[.LOCAL]
-comptime _BoundsW = AABB[.WORLD]
+comptime _PointW = Point3f32[.world]
+comptime _VecL = Vec3f32[.local]
+comptime _VecW = Vec3f32[.world]
+comptime _BoundsL = AABB[.local]
+comptime _BoundsW = AABB[.world]
 
 
 def _random_surface(mut builder: SceneBuilder, mut rng: Rng[1]) -> SurfaceId[1]:
     var choose = rng.f32()
     if choose < 0.58:
-        var albedo = rng.vec3f32[.WORLD](0.15, 0.95) * rng.vec3f32[.WORLD](
+        var albedo = rng.vec3f32[.world](0.15, 0.95) * rng.vec3f32[.world](
             0.35, 1.0
         )
         return builder.add_lambertian(albedo)
 
     if choose < 0.88:
-        var albedo = rng.vec3f32[.WORLD](0.45, 1.0)
+        var albedo = rng.vec3f32[.world](0.45, 1.0)
         var fuzz = rng.f32(0.0, 0.22)
         return builder.add_metal(albedo, fuzz)
 

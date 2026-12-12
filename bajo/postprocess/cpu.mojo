@@ -38,7 +38,7 @@ def _store_color_packet[
 ](
     target: MutPointer[Color, _],
     first: Int,
-    color: Vec3[.float32, .WORLD, length],
+    color: Vec3[.float32, .world, length],
     valid_count: Int,
 ):
     """Interleave RGB into contiguous stores, masking the final pixel packet."""

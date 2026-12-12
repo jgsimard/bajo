@@ -160,7 +160,7 @@ def test_device_palette_and_raw_fallback_recover_texels_and_sample_domains() rai
     var surfaces = make_textures()
     var builder = SceneBuilder(surfaces=make_textures())
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
+    builder.add_sphere(Point3f32[.world](0), 1, matte)
     var world = builder^.finish()
     var plan = plan_texture_upload(world.surfaces())
     with DeviceContext() as ctx:

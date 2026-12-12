@@ -105,7 +105,7 @@ def test_parallel_packing_preserves_fans_lines_and_chunk_offsets() raises:
     assert_true(len(_pack_obj_triangles_parallel(empty, 8, 1)) == 0)
     var no_faces = ObjMesh()
     assert_true(len(_pack_obj_triangles_parallel(no_faces, 8, 1)) == 0)
-    var world = _pack_obj_triangles_parallel[Frame.WORLD](mesh, 8, 1)
+    var world = _pack_obj_triangles_parallel[Frame.world](mesh, 8, 1)
     assert_true(len(world) == len(indices))
     for corner in range(len(indices)):
         var base = 3 * Int(indices[corner].p)

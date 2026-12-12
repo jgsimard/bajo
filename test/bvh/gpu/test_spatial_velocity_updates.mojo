@@ -14,10 +14,10 @@ def test_velocity_publication_rejection_alias_and_clear() raises:
     with DeviceContext() as ctx:
         var sizes = List[Int]([0, 3, 342, 21846])
         for count in sizes:
-            var points = List[Point3f32[.WORLD]]()
+            var points = List[Point3f32[.world]]()
             for vertex in range(count):
                 points.append(
-                    Point3f32[.WORLD](
+                    Point3f32[.world](
                         Float32(vertex % 17),
                         Float32(vertex % 13),
                         Float32(vertex % 11),

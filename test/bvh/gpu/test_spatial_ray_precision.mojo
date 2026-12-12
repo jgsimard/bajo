@@ -15,9 +15,9 @@ from bajo.bvh.gpu.utils import upload_list, _device_span
 
 
 def exhaustive(
-    mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
-) -> MeshRayResult[.WORLD]:
-    var result = MeshRayResult[.WORLD].miss()
+    mesh: SpatialMesh[.world], ray: Rayf32[.world], group: Int
+) -> MeshRayResult[.world]:
+    var result = MeshRayResult[.world].miss()
     for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
             continue
@@ -31,7 +31,7 @@ def exhaustive(
             or (hit.t == result.t and UInt32(face) < result.face)
         ):
             var n = triangle_normal(a, b, c)
-            var direction = Vec3[.float64, .WORLD](
+            var direction = Vec3[.float64, .world](
                 Float64(ray.d.x), Float64(ray.d.y), Float64(ray.d.z)
             )
             result = MeshRayResult(
@@ -40,14 +40,14 @@ def exhaustive(
                 Float32(hit.u),
                 Float32(hit.v),
                 hit.t,
-                Vec3f32[.WORLD](Float32(n.x), Float32(n.y), Float32(n.z)),
+                Vec3f32[.world](Float32(n.x), Float32(n.y), Float32(n.z)),
                 dot(n, direction) < 0.0,
             )
     return result
 
 
 def exhaustive_count(
-    mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
+    mesh: SpatialMesh[.world], ray: Rayf32[.world], group: Int
 ) -> UInt32:
     var hits = UInt32(0)
     for face in range(len(mesh.view().indices) // 3):
@@ -65,7 +65,7 @@ def exhaustive_count(
 
 
 def exhaustive_parity(
-    mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
+    mesh: SpatialMesh[.world], ray: Rayf32[.world], group: Int
 ) -> Tuple[UInt32, Bool]:
     var hits = UInt32(0)
     for face in range(len(mesh.view().indices) // 3):
@@ -101,17 +101,17 @@ def ray_kernel[
     var lane = Int(global_idx.x)
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
     )
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](
+    var ray = Rayf32[.world](
+        Point3f32[.world](
             params[lane * 8], params[lane * 8 + 1], params[lane * 8 + 2]
         ),
-        Vec3f32[.WORLD](
+        Vec3f32[.world](
             params[lane * 8 + 3], params[lane * 8 + 4], params[lane * 8 + 5]
         ),
         params[lane * 8 + 6],
@@ -154,17 +154,17 @@ def test_ray_groups_ties_slabs_cutoffs_and_extreme_scales() raises:
         )
         for fixture in range(len(scales) * 2):
             var scale = scales[fixture // 2]
-            var shift = Vec3f32[.WORLD](
+            var shift = Vec3f32[.world](
                 scale * (Float32(1048576.0) if fixture % 2 else Float32(0.0))
             )
-            var points = List[Point3f32[.WORLD]]()
+            var points = List[Point3f32[.world]]()
             var indices = List[UInt32]()
             var groups = List[UInt32]()
             for face in range(258):
                 var seed = face % 129
                 var axis = seed % 3
                 var p = (
-                    Point3f32[.WORLD](
+                    Point3f32[.world](
                         Float32(seed % 17 - 8) * scale * 0.125,
                         Float32((seed * 7) % 19 - 9) * scale * 0.125,
                         Float32(seed % 5 - 2) * scale * 0.125,
@@ -183,7 +183,7 @@ def test_ray_groups_ties_slabs_cutoffs_and_extreme_scales() raises:
             var gpu = SpatialMesh(ctx, points, indices, groups)
             var params = List[Float32]()
             var roots = List[UInt32]()
-            var expected = List[MeshRayResult[.WORLD]]()
+            var expected = List[MeshRayResult[.world]]()
             var expected_counts = List[UInt32]()
             var expected_votes = List[UInt32]()
             var expected_ambiguous = List[Bool]()
@@ -205,7 +205,7 @@ def test_ray_groups_ties_slabs_cutoffs_and_extreme_scales() raises:
                     u = 1.0
                     v = 0.0
                 var target = p + (b - p) * u + (c - p) * v
-                var direction = Vec3f32[.WORLD](0.0)
+                var direction = Vec3f32[.world](0.0)
                 direction[axis] = scale
                 if lane % 9 == 1:
                     direction[axis] = 1.0
@@ -225,12 +225,12 @@ def test_ray_groups_ties_slabs_cutoffs_and_extreme_scales() raises:
                 elif lane % 9 == 7:
                     direction[axis] = -scale
                 elif lane % 9 == 8:
-                    direction = Vec3f32[.WORLD](0.0)
+                    direction = Vec3f32[.world](0.0)
                 var negative = lane % 7 == 0
                 var origin = target + direction * (
                     Float32(2.0) if negative else Float32(-2.0)
                 )
-                var ray = Rayf32[.WORLD](
+                var ray = Rayf32[.world](
                     origin,
                     direction,
                     Float32(-4.0) if negative else Float32(0.0),
@@ -323,21 +323,21 @@ def test_ray_subnormal_slabs_with_normal_direction() raises:
         for fixture in range(6):
             var axis = fixture % 3
             var sign = Float32(1.0 if fixture < 3 else -1.0)
-            var a = Point3f32[.WORLD](0.0)
+            var a = Point3f32[.world](0.0)
             a[axis] = sign * Float32(1e-38)
             var b = a
             var c = a
             b[(axis + 1) % 3] = 1.0
             c[(axis + 2) % 3] = 1.0
-            var points: List[Point3f32[.WORLD]] = [a, b, c]
+            var points: List[Point3f32[.world]] = [a, b, c]
             var indices: List[UInt32] = [0, 1, 2, 0, 1, 2]
             var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
             var gpu = SpatialMesh(ctx, points, indices)
-            var origin = Point3f32[.WORLD](0.25)
+            var origin = Point3f32[.world](0.25)
             origin[axis] = 0.0
-            var direction = Vec3f32[.WORLD](0.0)
+            var direction = Vec3f32[.world](0.0)
             direction[axis] = sign * Float32(1e-10)
-            var ray = Rayf32[.WORLD](
+            var ray = Rayf32[.world](
                 origin, direction, Float32(5e-29), Float32(2e-28)
             )
             var hit = exhaustive(cpu, ray, -1)
@@ -392,7 +392,7 @@ def test_ray_provisional_winners_near_coincident_planes_and_cutoffs() raises:
     comptime count = 96
     with DeviceContext() as ctx:
         for scale in List[Float32]([Float32(1e-5), Float32(1.0), Float32(1e5)]):
-            var points = List[Point3f32[.WORLD]]()
+            var points = List[Point3f32[.world]]()
             var indices = List[UInt32]()
             var groups = List[UInt32]()
             # Reverse depth order and repeat near-coincident planes. Different
@@ -406,9 +406,9 @@ def test_ray_provisional_winners_near_coincident_planes_and_cutoffs() raises:
                 var base = UInt32(len(points))
                 points.extend(
                     [
-                        Point3f32[.WORLD](-extent, -extent, z),
-                        Point3f32[.WORLD](extent, -extent, z),
-                        Point3f32[.WORLD](-extent, extent, z),
+                        Point3f32[.world](-extent, -extent, z),
+                        Point3f32[.world](extent, -extent, z),
+                        Point3f32[.world](-extent, extent, z),
                     ]
                 )
                 indices.extend([base, base + 1, base + 2])
@@ -417,12 +417,12 @@ def test_ray_provisional_winners_near_coincident_planes_and_cutoffs() raises:
             var gpu = SpatialMesh(ctx, points, indices, groups)
             var params = List[Float32]()
             var roots = List[UInt32]()
-            var expected = List[MeshRayResult[.WORLD]]()
+            var expected = List[MeshRayResult[.world]]()
             for lane in range(count):
                 var group = lane % 3 - 1
-                var ray = Rayf32[.WORLD](
-                    Point3f32[.WORLD](-0.25 * scale, -0.125 * scale, -scale),
-                    Vec3f32[.WORLD](
+                var ray = Rayf32[.world](
+                    Point3f32[.world](-0.25 * scale, -0.125 * scale, -scale),
+                    Vec3f32[.world](
                         0.013 * scale, 0.017 * scale, 1.011 * scale
                     ),
                     0.0,

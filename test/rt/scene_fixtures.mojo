@@ -14,12 +14,12 @@ def _sphere_scene_data() raises -> SceneData:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5, 0.6, 0.7))
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
         0.5,
         matte,
     )
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, -100.5, -1.0),
+        Point3f32[.world](0.0, -100.5, -1.0),
         100.0,
         matte,
     )
@@ -30,15 +30,15 @@ def _triangle_scene_data() raises -> SceneData:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.35, 0.65, 0.25))
     builder.add_triangle(
-        Point3f32[.WORLD](-1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, 1.0, -1.0),
+        Point3f32[.world](-1.5, -1.0, -1.0),
+        Point3f32[.world](1.5, -1.0, -1.0),
+        Point3f32[.world](1.5, 1.0, -1.0),
         matte,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-1.5, -1.0, -1.0),
-        Point3f32[.WORLD](1.5, 1.0, -1.0),
-        Point3f32[.WORLD](-1.5, 1.0, -1.0),
+        Point3f32[.world](-1.5, -1.0, -1.0),
+        Point3f32[.world](1.5, 1.0, -1.0),
+        Point3f32[.world](-1.5, 1.0, -1.0),
         matte,
     )
     return builder^.finish()
@@ -74,14 +74,14 @@ def _textured_instance_world[
         matte = builder.surfaces.add_lambertian(
             Color(0.8, 0.7, 0.6), texture_idx
         )
-    var mesh: List[Point3f32[.LOCAL]] = [
-        Point3f32[.LOCAL](-1.25, -1.0, -1.0),
-        Point3f32[.LOCAL](1.25, -1.0, -1.0),
-        Point3f32[.LOCAL](0.0, 1.0, -1.0),
+    var mesh: List[Point3f32[.local]] = [
+        Point3f32[.local](-1.25, -1.0, -1.0),
+        Point3f32[.local](1.25, -1.0, -1.0),
+        Point3f32[.local](0.0, 1.0, -1.0),
     ]
     var mesh_idx = builder.add_triangle_mesh_instance(
         mesh,
-        Affine3f32[.LOCAL, .WORLD].identity(),
+        Affine3f32[.local, .world].identity(),
         compute_bounds(mesh),
         matte,
     )
@@ -104,8 +104,8 @@ def _textured_instance_world[
 
 def _camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0.0, 0.0, 0.0),
-        Point3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Point3f32[.world](0.0, 0.0, 0.0),
+        Point3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         90.0,
     )

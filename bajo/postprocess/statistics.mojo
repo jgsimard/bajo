@@ -84,9 +84,9 @@ def accumulate_sample(
     # Inactive camera samples have a zero contribution to this component.
     # Store their squared weights directly, avoiding subtraction of two large
     # nearly equal weight sums when reconstructing a constant HDR image.
-    if component != DenoiseComponent.DIFFUSE or y <= 0:
+    if component != DenoiseComponent.diffuse or y <= 0:
         metadata[pixel, CascadeLayout.INACTIVE_DIFFUSE] += w * w
-    if component == DenoiseComponent.PASSTHROUGH or y <= 0:
+    if component == DenoiseComponent.passthrough or y <= 0:
         comptime for c in range(3):
             metadata[pixel, CascadeLayout.PASSTHROUGH + c] += w * Float64(
                 color[c]
@@ -175,9 +175,9 @@ def reconstruct_component[
     layer: Int,
     n_bins: Int,
     samples: Int,
-    coefficients: Vec3[.float32, .WORLD, length],
+    coefficients: Vec3[.float32, .world, length],
     reweight: Bool,
-) -> Tuple[Vec3[.float32, .WORLD, length], SIMD[.float32, length]]:
+) -> Tuple[Vec3[.float32, .world, length], SIMD[.float32, length]]:
     var count = width * height
     var metadata = TileTensor(
         ptr=meta, layout=row_major(Coord(count, Idx[CascadeLayout.META]))
@@ -198,7 +198,7 @@ def reconstruct_component[
     var normalization = gather_record_field[0](metadata, pixel)
     var valid = ~normalization.le(0)
     if not valid.reduce_or():
-        return Vec3[.float32, .WORLD, length](0), SIMD[.float32, length](0)
+        return Vec3[.float32, .world, length](0), SIMD[.float32, length](0)
     normalization = valid.select(normalization, 1)
     var weights = Array[SIMD[.float64, length], CascadeLayout.MAX_BINS](fill=0)
     var result = Array[SIMD[.float64, length], 3](fill=0)
@@ -234,12 +234,12 @@ def reconstruct_component[
             (luma.x * result[0] + luma.y * result[1] + luma.z * result[2])
             / normalization,
         )
-    var color = Vec3[.float32, .WORLD, length](
+    var color = Vec3[.float32, .world, length](
         (result[0] / normalization).cast[.float32](),
         (result[1] / normalization).cast[.float32](),
         (result[2] / normalization).cast[.float32](),
     )
-    color = Vec3.select(valid, color, Vec3[.float32, .WORLD, length](0))
+    color = Vec3.select(valid, color, Vec3[.float32, .world, length](0))
     if (
         layer == 1
         or (
@@ -377,7 +377,7 @@ struct DenoiseStatistics:
                 or not isfinite(y)
                 or not isfinite(batch.weights[i])
                 or batch.weights[i] < 0
-                or batch.components[i] > DenoiseComponent.GLOSSY.value()
+                or batch.components[i] > DenoiseComponent.glossy.value()
             ):
                 raise Error(
                     "denoising samples must be finite with nonnegative weights"

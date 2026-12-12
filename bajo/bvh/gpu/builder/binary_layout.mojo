@@ -69,7 +69,7 @@ def _encoded_bounds(
     leaf_bounds: ImmSpan[Float32, _],
     leaf_ids: ImmSpan[UInt32, _],
     node_bounds: ImmSpan[Float32, _],
-) -> AABB[.WORLD]:
+) -> AABB[.world]:
     """Load bounds for either encoded leaf or internal binary topology."""
     if is_leaf_ref(encoded):
         var sorted_leaf_idx = decode_ref_index(encoded)
@@ -78,7 +78,7 @@ def _encoded_bounds(
             "encoded leaf index is outside the leaf-id span",
         )
         var item_idx = UInt32(leaf_ids.unsafe_get(Int(sorted_leaf_idx)))
-        return AABB[.WORLD].load6(leaf_bounds, Int(item_idx) * AABB.STRIDE)
+        return AABB[.world].load6(leaf_bounds, Int(item_idx) * AABB.STRIDE)
     return _load_and_union_node_bounds(node_bounds, decode_ref_index(encoded))
 
 
@@ -96,10 +96,10 @@ def _write_child_bounds(
 
 def _load_and_union_node_bounds(
     node_bounds: ImmSpan[Float32, _], parent: UInt32
-) -> AABB[.WORLD]:
+) -> AABB[.world]:
     var b = _node_bounds_base(parent)
-    var b1 = AABB[.WORLD].load6(node_bounds, b)
-    var b2 = AABB[.WORLD].load6(node_bounds, b + 6)
+    var b1 = AABB[.world].load6(node_bounds, b)
+    var b2 = AABB[.world].load6(node_bounds, b + 6)
     return AABB.merge(b1, b2)
 
 
@@ -115,14 +115,14 @@ def _segment_for_item(offsets: ImmSpan[UInt32, _], item_idx: Int) -> Int:
     return low
 
 
-def _warp_reduce_bounds(bounds: AABB[.WORLD]) -> AABB[.WORLD]:
-    return AABB[.WORLD](
-        Point3f32[.WORLD](
+def _warp_reduce_bounds(bounds: AABB[.world]) -> AABB[.world]:
+    return AABB[.world](
+        Point3f32[.world](
             warp.min(bounds._min.x),
             warp.min(bounds._min.y),
             warp.min(bounds._min.z),
         ),
-        Point3f32[.WORLD](
+        Point3f32[.world](
             warp.max(bounds._max.x),
             warp.max(bounds._max.y),
             warp.max(bounds._max.z),
@@ -157,12 +157,12 @@ def compute_segment_bounds_partials_kernel[
         + (partial_idx - segment_partial_begin) * BOUNDS_REDUCE_CHUNK
     )
     var last = min(first + BOUNDS_REDUCE_CHUNK, segment_leaf_end)
-    var bounds = AABB[.WORLD].invalid()
-    var centroid_bounds = AABB[.WORLD].invalid()
+    var bounds = AABB[.world].invalid()
+    var centroid_bounds = AABB[.world].invalid()
 
     for leaf_idx in range(first + lane_id(), last, WARP_SIZE):
         var b = leaf_idx * AABB.STRIDE
-        var aabb = AABB[.WORLD].load6(leaf_bounds, b)
+        var aabb = AABB[.world].load6(leaf_bounds, b)
 
         bounds.grow(aabb)
         centroid_bounds.grow(aabb.centroid())
@@ -200,14 +200,14 @@ def reduce_segment_bounds_partials_kernel[
         segment_in_begin + (out_idx - segment_out_begin) * BOUNDS_REDUCE_CHUNK
     )
     var last = min(first + BOUNDS_REDUCE_CHUNK, segment_in_end)
-    var bounds = AABB[.WORLD].invalid()
-    var centroid_bounds = AABB[.WORLD].invalid()
+    var bounds = AABB[.world].invalid()
+    var centroid_bounds = AABB[.world].invalid()
 
     for i in range(first + lane_id(), last, WARP_SIZE):
         var b = i * REDUCED_BOUNDS_STRIDE
 
-        var partial_bounds = AABB[.WORLD].load6(in_partials, b)
-        var partial_centroid_bounds = AABB[.WORLD].load6(
+        var partial_bounds = AABB[.world].load6(in_partials, b)
+        var partial_centroid_bounds = AABB[.world].load6(
             in_partials, b + AABB.STRIDE
         )
 
@@ -497,16 +497,16 @@ struct GpuBinaryBoundsBvh:
     def blocks_internal(self) -> Int:
         return ceildiv(max(self.internal_count, 1), GPU_BOUNDS_BVH_BLOCK_SIZE)
 
-    def root_bounds(self, segment_idx: Int = 0) raises -> AABB[.WORLD]:
+    def root_bounds(self, segment_idx: Int = 0) raises -> AABB[.world]:
         with self.bounds_device.map_to_host() as h:
-            return AABB[.WORLD].load6(
+            return AABB[.world].load6(
                 Span(unsafe_ptr=h.unsafe_ptr(), length=len(h)),
                 segment_idx * REDUCED_BOUNDS_STRIDE,
             )
 
-    def centroid_bounds(self, segment_idx: Int = 0) raises -> AABB[.WORLD]:
+    def centroid_bounds(self, segment_idx: Int = 0) raises -> AABB[.world]:
         with self.bounds_device.map_to_host() as h:
-            return AABB[.WORLD].load6(
+            return AABB[.world].load6(
                 Span(unsafe_ptr=h.unsafe_ptr(), length=len(h)),
                 segment_idx * REDUCED_BOUNDS_STRIDE + AABB.STRIDE,
             )

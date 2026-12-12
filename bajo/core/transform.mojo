@@ -400,10 +400,10 @@ struct Affine3[dtype: DType, From: Frame, To: Frame, width: SIMDLength = 1](
                     fma(inverse.m12, n.y, inverse.m22 * n.z),
                 ),
             )
-        ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+        ).unsafe_convert[new_kind=GeoKind.normal]()
 
     def translation[
-        kind: GeoKind = GeoKind.VECTOR
+        kind: GeoKind = GeoKind.vector
     ](self) -> Geo3[Self.dtype, kind, Self.To, Self.width]:
         return Geo3[Self.dtype, kind, Self.To, Self.width](
             self.tx, self.ty, self.tz

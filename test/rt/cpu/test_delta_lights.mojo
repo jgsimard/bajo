@@ -22,7 +22,7 @@ def test_delta_selection_probability_shadow_bounds_and_mis_weight() raises:
         assert_true(world.scene_data().lights().records[0].kind() == kind)
         var rng = Rng[1](seed=19, id=0)
         var point = ShadingPoint[1](
-            Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+            Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
         )
         var sample = _sample_direct_light_candidate(world, point, rng)
         assert_true(sample.valid[0] and sample.is_delta[0])
@@ -36,7 +36,7 @@ def test_delta_selection_probability_shadow_bounds_and_mis_weight() raises:
             assert_true(sample.shadow_t_max > 1e20)
             assert_equal(sample.radiance_scale, Float32(1))
         var nee = _direct_light_scale(
-            Integrator.NEE,
+            Integrator.nee,
             sample.surface_cosine,
             sample.light_pdf,
             Float32(1) / pi,
@@ -44,7 +44,7 @@ def test_delta_selection_probability_shadow_bounds_and_mis_weight() raises:
             sample.is_delta,
         )
         var mis = _direct_light_scale(
-            Integrator.MIS,
+            Integrator.mis,
             sample.surface_cosine,
             sample.light_pdf,
             Float32(1) / pi,
@@ -61,7 +61,7 @@ def test_point_spot_and_distant_render_known_lambertian_irradiance() raises:
     var settings = RenderSettings(1, 1, 4, 27, max_depth=1)
     for kind in [LightKind.point, LightKind.spot, LightKind.distant]:
         var world = CpuScene[4, 4](delta_scene(kind))
-        comptime for integrator in [Integrator.NEE, Integrator.MIS]:
+        comptime for integrator in [Integrator.nee, Integrator.mis]:
             comptime for width in [1, 4, 16]:
                 var result = render_wavefront[
                     integrator,
@@ -84,23 +84,23 @@ def test_spot_has_cubic_cosine_falloff_and_preserves_affine_cones() raises:
     var inner = cos(Float32(20) * (pi / 180))
     var cosine = 0.25 * inner + 0.75 * outer
     var radius = sqrt(1 - cosine * cosine)
-    var direction = Vec3f32[.WORLD](radius * 0.6, radius * 0.8, cosine)
+    var direction = Vec3f32[.world](radius * 0.6, radius * 0.8, cosine)
     var spot = DeltaLight.spot(
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), Color(1), 30, 10
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), Color(1), 30, 10
     )
-    var transform = Affine3f32[.WORLD, .WORLD].identity()
+    var transform = Affine3f32[.world, .world].identity()
     transform.m00 = 2
     transform.m01 = 0.3
     var light = spot.transformed(transform)
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, matte)
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, matte)
     builder.environment = Environment.black()
     builder.delta_lights.append(light^)
     var world = CpuScene[4, 4](builder^.finish())
     var position = transform.vector(direction) * 2
     var point = ShadingPoint[1](
-        Point3f32[.WORLD](position.x, position.y, position.z),
+        Point3f32[.world](position.x, position.y, position.z),
         -normalize(position),
         True,
     )
@@ -124,20 +124,20 @@ def test_finite_shadows_stop_at_the_source_and_distant_shadows_do_not() raises:
     for distant in [False, True]:
         for behind in [False, True]:
             var light = DeltaLight.distant(
-                Vec3f32[.WORLD](0, 0, 1), Color(1)
+                Vec3f32[.world](0, 0, 1), Color(1)
             ) if distant else DeltaLight.point(
-                Point3f32[.WORLD](0, 0, 2), Color(1)
+                Point3f32[.world](0, 0, 2), Color(1)
             )
             var builder = SceneBuilder()
             var black = builder.add_lambertian(Color(0))
             builder.add_sphere(
-                Point3f32[.WORLD](0, 0, Float32(4 if behind else 1)), 0.1, black
+                Point3f32[.world](0, 0, Float32(4 if behind else 1)), 0.1, black
             )
             builder.delta_lights.append(light^)
             builder.environment = Environment.black()
             var world = CpuScene[4, 4](builder^.finish())
             var point = ShadingPoint[1](
-                Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+                Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
             )
             var rng = Rng[1](seed=7, id=0)
             var sample = _sample_direct_light_candidate(world, point, rng)
@@ -157,13 +157,13 @@ def test_authored_spectral_point_matches_independent_unit_environment() raises:
     var point = CpuScene[4, 4](unit_spectral_scene(True))
     var environment = CpuScene[4, 4](unit_spectral_scene(False))
     var settings = RenderSettings(
-        5, 3, 8, 73, max_depth=1, color_mode=.SPECTRAL
+        5, 3, 8, 73, max_depth=1, color_mode=.spectral
     )
     var actual = render_wavefront[
-        .MIS, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
+        .mis, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
     ](settings, delta_camera(), point)
     var reference = render_wavefront[
-        .PATH, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
+        .path, 4, 17, False, world_bvh_width=4, instance_bvh_width=4
     ](settings, delta_camera(), environment)
     var energy = Float32(0)
     for index in range(len(actual.pixels)):

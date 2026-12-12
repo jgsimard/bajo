@@ -16,16 +16,16 @@ from bajo.core.intersect import (
 
 def _case(
     data: ImmSpan[Float32, _], lane: Int
-) -> Tuple[AABB[.WORLD], Rayf32[.WORLD], Float32, Float32]:
+) -> Tuple[AABB[.world], Rayf32[.world], Float32, Float32]:
     var i = lane * 16
     return (
         AABB(
-            Point3f32[.WORLD](data[i], data[i + 1], data[i + 2]),
-            Point3f32[.WORLD](data[i + 3], data[i + 4], data[i + 5]),
+            Point3f32[.world](data[i], data[i + 1], data[i + 2]),
+            Point3f32[.world](data[i + 3], data[i + 4], data[i + 5]),
         ),
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](data[i + 6], data[i + 7], data[i + 8]),
-            Vec3f32[.WORLD](data[i + 9], data[i + 10], data[i + 11]),
+        Rayf32[.world](
+            Point3f32[.world](data[i + 6], data[i + 7], data[i + 8]),
+            Vec3f32[.world](data[i + 9], data[i + 10], data[i + 11]),
             data[i + 12],
             data[i + 13],
         ),
@@ -45,7 +45,7 @@ def _precision_kernel[
     if lane >= Int(count):
         return
     var box, ray, radius, cutoff = _case(data, lane)
-    var inverse = Vec3[.float64, .WORLD](0.0)
+    var inverse = Vec3[.float64, .world](0.0)
     for axis in range(3):
         if ray.d[axis] != 0.0:
             inverse[axis] = 1.0 / Float64(ray.d[axis])

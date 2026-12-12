@@ -58,7 +58,7 @@ def compute_bounds_morton_codes_kernel[
     var segment_idx = 0
     comptime if keys_dtype == .uint64:
         segment_idx = _segment_for_item(segment_offsets, i)
-    var centroid_bounds = AABB[.WORLD].load6(
+    var centroid_bounds = AABB[.world].load6(
         bounds_device,
         segment_idx * 2 * AABB.STRIDE + AABB.STRIDE,
     )
@@ -66,7 +66,7 @@ def compute_bounds_morton_codes_kernel[
     var inv_extent = centroid_bounds.extent().safe_inv()
 
     var b = i * AABB.STRIDE
-    var bounds = AABB[.WORLD].load6(leaf_bounds, b)
+    var bounds = AABB[.world].load6(leaf_bounds, b)
     var c = (bounds.centroid() - cmin) * inv_extent
 
     var morton_code = morton3(c.x, c.y, c.z)
@@ -276,7 +276,7 @@ def build_lbvh_topology_and_bounds_kernel(
     var internal_begin = Int(internal_segment_offsets.unsafe_get(segment_idx))
 
     var item_idx = Int(sorted_leaf_ids.unsafe_get(sorted_idx))
-    var bounds = AABB[.WORLD].load6(leaf_bounds, item_idx * AABB.STRIDE)
+    var bounds = AABB[.world].load6(leaf_bounds, item_idx * AABB.STRIDE)
     var current_encoded = encode_leaf_ref(UInt32(sorted_idx))
     var range_left = sorted_idx
     var range_right = sorted_idx

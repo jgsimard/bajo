@@ -21,11 +21,11 @@ from .wavefront import (
 
 def render_wavefront_configured[
     traversal_mode: CpuTraversalMode,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
     *adaptive_packet_sizes: SIMDLength,
@@ -51,11 +51,11 @@ def render_wavefront_configured[
 
 def render_wavefront_configured[
     traversal_mode: CpuTraversalMode,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
     *adaptive_packet_sizes: SIMDLength,
@@ -81,11 +81,11 @@ def render_wavefront_configured[
 
 
 def render_wavefront[
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
 ](
@@ -95,7 +95,7 @@ def render_wavefront[
 ) raises -> RenderResult:
     """Render RGB with the default auto-coherent CPU scene traversal."""
     return render_wavefront_configured[
-        CpuTraversalMode.AUTO_COHERENT,
+        CpuTraversalMode.auto_coherent,
         integrator,
         length,
         CHUNK_PATHS,

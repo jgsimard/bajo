@@ -85,26 +85,26 @@ def test_gpu_gaussian_reconstructs_light_outside_the_nominal_pixel() raises:
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.TRIANGLES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.triangles](ctx, world.scene_data())
         var target = GpuRtRenderTarget(ctx, settings, camera)
-        for integrator in [Integrator.PATH, Integrator.NEE, Integrator.MIS]:
+        for integrator in [Integrator.path, Integrator.nee, Integrator.mis]:
             var cpu: RenderResult
-            if integrator == .PATH:
-                cpu = render_wavefront[.PATH, 4](settings, camera, world)
-            elif integrator == .NEE:
-                cpu = render_wavefront[.NEE, 4](settings, camera, world)
+            if integrator == .path:
+                cpu = render_wavefront[.path, 4](settings, camera, world)
+            elif integrator == .nee:
+                cpu = render_wavefront[.nee, 4](settings, camera, world)
             else:
-                cpu = render_wavefront[.MIS, 4](settings, camera, world)
-            if integrator == .PATH:
-                enqueue_render_gpu[.PATH](ctx, target, scene, settings)
-            elif integrator == .NEE:
-                enqueue_render_gpu[.NEE](ctx, target, scene, settings)
+                cpu = render_wavefront[.mis, 4](settings, camera, world)
+            if integrator == .path:
+                enqueue_render_gpu[.path](ctx, target, scene, settings)
+            elif integrator == .nee:
+                enqueue_render_gpu[.nee](ctx, target, scene, settings)
             else:
-                enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+                enqueue_render_gpu[.mis](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             assert_pixels_close(gpu, cpu.pixels, atol=1e-6)
             assert_almost_equal(gpu[0].x, Float32(0.074630116), atol=0.003)
         settings.filter = ReconstructionFilter()
-        enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+        enqueue_render_gpu[.path](ctx, target, scene, settings)
         var box = download_gpu_pixels(ctx, target)
         assert_equal(box[0].x, Float32(0))

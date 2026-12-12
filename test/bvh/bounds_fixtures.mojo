@@ -16,7 +16,7 @@ def key(bits: UInt32) -> UInt32:
 
 
 def check_bits(
-    tree: SpatialBoundsBvh[.WORLD], boxes: ImmSpan[AABB[.WORLD], _]
+    tree: SpatialBoundsBvh[.world], boxes: ImmSpan[AABB[.world], _]
 ) raises:
     var roots = List[UInt32]()
     if len(boxes) > 0:

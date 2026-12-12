@@ -73,32 +73,32 @@ from test.bvh.fixtures import _brute_triangle_trace, _brute_sphere_trace
 
 
 def test_any_hit_continuation_accepts_tagged_leaf_references() raises:
-    var nodes = List[WideBvhNode[.WORLD, 4]]()
-    nodes.append(WideBvhNode[.WORLD, 4]())
+    var nodes = List[WideBvhNode[.world, 4]]()
+    nodes.append(WideBvhNode[.world, 4]())
 
     def leaf_fn(
-        ray: Rayf32[.WORLD],
-        _origin: Point3[.float32, .WORLD, 4],
-        _direction: Vec3[.float32, .WORLD, 4],
+        ray: Rayf32[.world],
+        _origin: Point3[.float32, .world, 4],
+        _direction: Vec3[.float32, .world, 4],
         _ray_a: SIMD[.float32, 4],
         _ray_inv_a: SIMD[.float32, 4],
         leaf_idx: UInt32,
-        mut _hit: Hit[.WORLD],
+        mut _hit: Hit[.world],
     ) -> Bool:
         return leaf_idx == 7 and ray.t_min <= 2.0 and ray.t_max >= 2.0
 
     for leaf in range(7, 9):
         for limit in range(1, 4):
-            var ray = Rayf32[.WORLD](
+            var ray = Rayf32[.world](
                 Point3W(0.0), Vec3W(0.0, 0.0, 1.0), 0.0, Float32(limit)
             )
             var hit = trace_bounds_bvh_from_ref[
-                frame=.WORLD, bounds_width=4, leaf_width=4, mode=.ANY_HIT
+                frame=.world, bounds_width=4, leaf_width=4, mode=.any_hit
             ](
                 nodes,
                 ray,
                 encode_leaf_ref(UInt32(leaf)),
-                Hit[.WORLD].miss(ray.t_max),
+                Hit[.world].miss(ray.t_max),
                 leaf_fn,
             )
             assert_true(hit.is_occluded() == (leaf == 7 and limit >= 2))
@@ -108,13 +108,13 @@ def test_overlapping_wide_frontiers_spill_without_losing_tasks() raises:
     # An acyclic tree whose overlapping bounds create >1000 pending tasks.
     # Closest-hit must visit every leaf; any-hit must reach the deep terminal.
     comptime depth = 80
-    var nodes = List[WideBvhNode[.WORLD, 16]]()
+    var nodes = List[WideBvhNode[.world, 16]]()
     for index in range(depth * 16):
-        var node = WideBvhNode[.WORLD, 16]()
+        var node = WideBvhNode[.world, 16]()
         if index < depth:
-            node.aabb = AxisAlignedBoundingBox[.float32, .WORLD, 16](
-                Point3[.float32, .WORLD, 16](-1, -1, 1),
-                Point3[.float32, .WORLD, 16](1, 1, 2),
+            node.aabb = AxisAlignedBoundingBox[.float32, .world, 16](
+                Point3[.float32, .world, 16](-1, -1, 1),
+                Point3[.float32, .world, 16](1, 1, 2),
             )
             for lane in range(15):
                 node.data[lane] = UInt32(depth + index * 15 + lane)
@@ -130,26 +130,26 @@ def test_overlapping_wide_frontiers_spill_without_losing_tasks() raises:
             node.aabb._max.z[0] = 2
             node.data[0] = encode_leaf_ref(UInt32(index))
         nodes.append(node^)
-    comptime for mode in [TraceMode.CLOSEST_HIT, TraceMode.ANY_HIT]:
+    comptime for mode in [TraceMode.closest_hit, TraceMode.any_hit]:
         var visited = 0
 
         def leaf_fn(
-            ray: Rayf32[.WORLD],
-            _origin: Point3[.float32, .WORLD, 4],
-            _direction: Vec3[.float32, .WORLD, 4],
+            ray: Rayf32[.world],
+            _origin: Point3[.float32, .world, 4],
+            _direction: Vec3[.float32, .world, 4],
             _a: SIMD[.float32, 4],
             _inv: SIMD[.float32, 4],
             _leaf: UInt32,
-            mut _hit: Hit[.WORLD],
+            mut _hit: Hit[.world],
         ) {mut visited} -> Bool:
             visited += 1
-            return mode == .ANY_HIT
+            return mode == .any_hit
 
-        var ray = Rayf32[.WORLD](Point3W(0), Vec3W(0, 0, 1))
+        var ray = Rayf32[.world](Point3W(0), Vec3W(0, 0, 1))
         var hit = trace_bounds_bvh_from_ref[
-            frame=.WORLD, bounds_width=16, leaf_width=4, mode=mode
-        ](nodes, ray, 0, Hit[.WORLD].miss(ray.t_max), leaf_fn)
-        comptime if mode == .CLOSEST_HIT:
+            frame=.world, bounds_width=16, leaf_width=4, mode=mode
+        ](nodes, ray, 0, Hit[.world].miss(ray.t_max), leaf_fn)
+        comptime if mode == .closest_hit:
             assert_equal(visited, depth * 15 + 1)
             assert_true(not hit.is_hit())
         else:
@@ -158,23 +158,23 @@ def test_overlapping_wide_frontiers_spill_without_losing_tasks() raises:
 
 
 def test_shadow_hit_sentinel_distinguishes_bounded_miss() raises:
-    assert_true(Hit[.WORLD].shadow_hit().is_occluded())
-    assert_true(not Hit[.WORLD].miss(4.0).is_occluded())
+    assert_true(Hit[.world].shadow_hit().is_occluded())
+    assert_true(not Hit[.world].miss(4.0).is_occluded())
 
 
 def test_hit_load_store_span_with_nonzero_index() raises:
     var data = List[Float32](length=2 * Hit.STRIDE, fill=-1.0)
-    var expected = Hit[.WORLD](
+    var expected = Hit[.world](
         0.25,
         0.5,
         UInt32(7),
         UInt32(3),
-        Normal3f32[.WORLD](1.0, 2.0, 3.0),
+        Normal3f32[.world](1.0, 2.0, 3.0),
         4.0,
     )
 
     expected.store(data, 1)
-    var actual = Hit[.WORLD].load(data, 1)
+    var actual = Hit[.world].load(data, 1)
 
     assert_almost_equal(actual.u, expected.u)
     assert_almost_equal(actual.v, expected.v)
@@ -375,13 +375,13 @@ def _assert_triangle_blas_matches_bruteforce[
     bounds_width: SIMDLength,
     leaf_width: SIMDLength = bounds_width,
 ](
-    blases: CpuBlasSet[.TRIANGLE, bounds_width, leaf_width],
+    blases: CpuBlasSet[.triangle, bounds_width, leaf_width],
     verts: List[Point3f32[frame]],
     origin: Point3f32[frame],
     check_shadow: Bool = False,
 ) raises:
     var ray = _z_ray(origin)
-    var hit = trace_blas_set[bounds_width, leaf_width, .CLOSEST_HIT, frame](
+    var hit = trace_blas_set[bounds_width, leaf_width, .closest_hit, frame](
         blases, UInt32(0), ray
     )
 
@@ -392,7 +392,7 @@ def _assert_triangle_blas_matches_bruteforce[
     )
     var brute_hit = brute.is_hit()
     if check_shadow:
-        var shadow = trace_blas_set[bounds_width, leaf_width, .ANY_HIT, frame](
+        var shadow = trace_blas_set[bounds_width, leaf_width, .any_hit, frame](
             blases, UInt32(0), ray
         )
         assert_true(shadow.is_occluded() == brute_hit)
@@ -421,13 +421,13 @@ def _assert_triangle_blas_matches_bruteforce[
 def _assert_sphere_blas_matches_bruteforce[
     frame: Frame, width: SIMDLength
 ](
-    blases: CpuBlasSet[.SPHERE, width],
+    blases: CpuBlasSet[.sphere, width],
     spheres: List[Sphere[frame]],
     origin: Point3f32[frame],
     check_shadow: Bool = False,
 ) raises:
     var ray = _z_ray(origin)
-    var hit = trace_blas_set[width, width, .CLOSEST_HIT, frame](
+    var hit = trace_blas_set[width, width, .closest_hit, frame](
         blases, UInt32(0), ray
     )
 
@@ -438,7 +438,7 @@ def _assert_sphere_blas_matches_bruteforce[
     )
     var brute_hit = brute.is_hit()
     if check_shadow:
-        var shadow = trace_blas_set[width, width, .ANY_HIT, frame](
+        var shadow = trace_blas_set[width, width, .any_hit, frame](
             blases, UInt32(0), ray
         )
         assert_true(shadow.is_occluded() == brute_hit)
@@ -481,56 +481,56 @@ def _test_bounds_bvh_leaf_invariant[
 def test_bounds_bvh_leaf_invariants() raises:
     comptime for w in [2, 16]:
         comptime for method in [
-            CpuBvhBuildMethod.MEDIAN,
-            CpuBvhBuildMethod.SAH,
-            CpuBvhBuildMethod.LBVH,
-            CpuBvhBuildMethod.HPLOC,
+            CpuBvhBuildMethod.median,
+            CpuBvhBuildMethod.sah,
+            CpuBvhBuildMethod.lbvh,
+            CpuBvhBuildMethod.hploc,
         ]:
-            _test_bounds_bvh_leaf_invariant[.WORLD, w, method]()
+            _test_bounds_bvh_leaf_invariant[.world, w, method]()
 
 
 def test_parallel_sah_builder_leaf_invariants() raises:
     # Cross the parallel-build threshold and validate both the compacted
     # binary storage and the final wide leaf ranges.
-    var verts = _make_random_xy_triangles[.WORLD](5000, UInt64(909090))
+    var verts = _make_random_xy_triangles[.world](5000, UInt64(909090))
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 16, .SAH](items^)
+    var builder = BinaryBoundsBvh[.world, 16, .sah](items^)
 
     assert_true(Int(builder.nodes_used) == len(builder.nodes))
     _assert_builder_leaf_sizes_at_most(builder, UInt32(16))
 
-    _assert_wide_leaf_ranges_at_most_width[.WORLD, 16, .SAH](builder)
+    _assert_wide_leaf_ranges_at_most_width[.world, 16, .sah](builder)
 
 
 def test_parallel_median_builder_leaf_invariants() raises:
-    var verts = _make_random_xy_triangles[.WORLD](1500, UInt64(919191))
+    var verts = _make_random_xy_triangles[.world](1500, UInt64(919191))
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 16, .MEDIAN](items^)
+    var builder = BinaryBoundsBvh[.world, 16, .median](items^)
 
     assert_true(Int(builder.nodes_used) == len(builder.nodes))
     _assert_builder_leaf_sizes_at_most(builder, UInt32(16))
 
-    _assert_wide_leaf_ranges_at_most_width[.WORLD, 16, .MEDIAN](builder)
+    _assert_wide_leaf_ranges_at_most_width[.world, 16, .median](builder)
 
 
 def test_parallel_radix_lbvh_builder_leaf_invariants() raises:
-    var verts = _make_random_xy_triangles[.WORLD](17000, UInt64(929292))
+    var verts = _make_random_xy_triangles[.world](17000, UInt64(929292))
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 16, .LBVH](items^)
+    var builder = BinaryBoundsBvh[.world, 16, .lbvh](items^)
 
     assert_true(Int(builder.nodes_used) == len(builder.nodes))
     _assert_builder_leaf_sizes_at_most(builder, UInt32(16))
 
-    _assert_wide_leaf_ranges_at_most_width[.WORLD, 16, .LBVH](builder)
+    _assert_wide_leaf_ranges_at_most_width[.world, 16, .lbvh](builder)
 
 
 def test_parallel_hploc_builder_leaf_invariants() raises:
     # Cross the H-PLOC parallel topology/emission threshold and validate the
     # compacted binary storage and final wide leaf ranges.
-    var verts = _make_random_xy_triangles[.WORLD](5000, UInt64(939393))
+    var verts = _make_random_xy_triangles[.world](5000, UInt64(939393))
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 16, .HPLOC](items.copy())
-    var repeated = BinaryBoundsBvh[.WORLD, 16, .HPLOC](items^)
+    var builder = BinaryBoundsBvh[.world, 16, .hploc](items.copy())
+    var repeated = BinaryBoundsBvh[.world, 16, .hploc](items^)
 
     assert_true(Int(builder.nodes_used) == len(builder.nodes))
     _assert_builder_leaf_sizes_at_most(builder, UInt32(16))
@@ -538,11 +538,11 @@ def test_parallel_hploc_builder_leaf_invariants() raises:
     for i, item_idx in enumerate(builder.item_indices):
         assert_equal(item_idx, repeated.item_indices[i])
 
-    _assert_wide_leaf_ranges_at_most_width[.WORLD, 16, .HPLOC](builder)
+    _assert_wide_leaf_ranges_at_most_width[.world, 16, .hploc](builder)
 
 
 def _reference_hploc_neighbors(
-    boxes: List[AABB[.WORLD]], search_radius: Int
+    boxes: List[AABB[.world]], search_radius: Int
 ) -> List[Int]:
     # Keep an independent, scalar oracle in the test rather than production.
     var nearest = List[Int]()
@@ -553,7 +553,7 @@ def _reference_hploc_neighbors(
             for candidate in [position + radius, position - radius]:
                 if 0 <= candidate < len(boxes):
                     var area = (
-                        AABB[.WORLD]
+                        AABB[.world]
                         .merge(boxes[position], boxes[candidate])
                         .surface_area()[0]
                     )
@@ -578,7 +578,7 @@ def test_hploc_simd_neighbors_match_reference() raises:
     for tied in range(2):
         for cluster_count in range(2, 33):
             var bounds = _HplocClusterBounds()
-            var boxes = List[AABB[.WORLD]]()
+            var boxes = List[AABB[.world]]()
             for i in range(cluster_count):
                 var x = _rng_f32(rng, -20.0, 20.0)
                 var y = _rng_f32(rng, -20.0, 20.0)
@@ -586,9 +586,9 @@ def test_hploc_simd_neighbors_match_reference() raises:
                 var dx = _rng_f32(rng, 0.0, 4.0)
                 var dy = _rng_f32(rng, 0.0, 4.0)
                 var dz = _rng_f32(rng, 0.0, 4.0)
-                var box = AABB[.WORLD](
+                var box = AABB[.world](
                     Point3W(x, y, z), Point3W(x + dx, y + dy, z + dz)
-                ) if not tied else AABB[.WORLD](Point3W(0.0), Point3W(1.0))
+                ) if not tied else AABB[.world](Point3W(0.0), Point3W(1.0))
                 boxes.append(box)
                 bounds.set(i, box)
             bounds.initialize_padding(cluster_count)
@@ -642,7 +642,7 @@ def test_cpu_lbvh_radix_sort_orders_all_bytes() raises:
 
 
 def test_ray_rcp_direction_uses_finite_parallel_axes() raises:
-    var ray = Rayf32[.WORLD](Point3W(0.0), Vec3W(2.0, 0.0, -4.0))
+    var ray = Rayf32[.world](Point3W(0.0), Vec3W(2.0, 0.0, -4.0))
     var rcp_dir = ray.reciprocal_direction[4]()
 
     assert_almost_equal(rcp_dir.x, 0.5)
@@ -669,7 +669,7 @@ def test_bounds_item_bounds_and_payload_mapping() raises:
 
 
 def test_bounds_sah_clear_separation() raises:
-    var verts: List[Point3f32[.WORLD]] = [
+    var verts: List[Point3f32[.world]] = [
         Point3W(-11.0, -1.0, 0.0),
         Point3W(-9.0, -1.0, 0.0),
         Point3W(-10.0, 1.0, 0.0),  # Tri 0, centered near x=-10
@@ -678,10 +678,10 @@ def test_bounds_sah_clear_separation() raises:
         Point3W(10.0, 1.0, 0.0),  # Tri 1, centered near x=10
     ]
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 2, .SAH](items^)
+    var builder = BinaryBoundsBvh[.world, 2, .sah](items^)
     var centroid_bounds = builder.update_node_bounds_and_centroid_bounds(0)
 
-    var split = _find_sah_split[.WORLD, 16](
+    var split = _find_sah_split[.world, 16](
         builder.nodes[0],
         centroid_bounds,
         builder.item_indices,
@@ -693,7 +693,7 @@ def test_bounds_sah_clear_separation() raises:
     assert_true(split.cost < 20.0)
     assert_true(split.bin >= 0)
 
-    var partition = _partition_items_by_bin[.WORLD, 16](
+    var partition = _partition_items_by_bin[.world, 16](
         builder.item_indices,
         builder.items,
         0,
@@ -713,7 +713,7 @@ def test_bounds_sah_clear_separation() raises:
 
 
 def test_bounds_sah_degenerate() raises:
-    var verts: List[Point3f32[.WORLD]] = [
+    var verts: List[Point3f32[.world]] = [
         Point3W(0.0, 0.0, 0.0),
         Point3W(1.0, 0.0, 0.0),
         Point3W(0.0, 1.0, 0.0),
@@ -722,10 +722,10 @@ def test_bounds_sah_degenerate() raises:
         Point3W(0.0, 1.0, 0.0),
     ]
     var items = _make_bounds_items(verts)
-    var builder = BinaryBoundsBvh[.WORLD, 2, .SAH](items^)
+    var builder = BinaryBoundsBvh[.world, 2, .sah](items^)
     var centroid_bounds = builder.update_node_bounds_and_centroid_bounds(0)
 
-    var split = _find_sah_split[.WORLD, 16](
+    var split = _find_sah_split[.world, 16](
         builder.nodes[0],
         centroid_bounds,
         builder.item_indices,
@@ -737,10 +737,10 @@ def test_bounds_sah_degenerate() raises:
 
 
 def test_triangle_bvh2_leaf_size_equals_width_returns_nearest_triangle() raises:
-    var verts = _make_depth_pair[.WORLD]()
-    var blases = build_cpu_triangle_blas_set[2, 2, .MEDIAN, .WORLD]([verts^])
+    var verts = _make_depth_pair[.world]()
+    var blases = build_cpu_triangle_blas_set[2, 2, .median, .world]([verts^])
 
-    var hit = trace_blas_set[2, 2, .CLOSEST_HIT, .WORLD](
+    var hit = trace_blas_set[2, 2, .closest_hit, .world](
         blases, UInt32(0), _z_ray(Point3W(0.0, 0.0, 0.0))
     )
 
@@ -754,13 +754,13 @@ def _test_triangle_bvh_matches_bruteforce[
     method: CpuBvhBuildMethod,
 ]() raises:
     var n = 3 * Int(width) + 1
-    var verts = _make_strip[.WORLD](n)
-    var blases = build_cpu_triangle_blas_set[width, width, method, .WORLD](
+    var verts = _make_strip[.world](n)
+    var blases = build_cpu_triangle_blas_set[width, width, method, .world](
         [verts.copy()]
     )
 
     for i in range(n):
-        _assert_triangle_blas_matches_bruteforce[.WORLD, width](
+        _assert_triangle_blas_matches_bruteforce[.world, width](
             blases,
             verts,
             _triangle_center_xy(verts, i),
@@ -768,7 +768,7 @@ def _test_triangle_bvh_matches_bruteforce[
         )
 
     for i in range(8):
-        _assert_triangle_blas_matches_bruteforce[.WORLD, width](
+        _assert_triangle_blas_matches_bruteforce[.world, width](
             blases,
             verts,
             Point3W(100.0 + Float32(i), 100.0, 0.0),
@@ -779,10 +779,10 @@ def _test_triangle_bvh_matches_bruteforce[
 def test_triangle_bvh_matches_bruteforce() raises:
     comptime for w in [2, 16]:
         comptime for method in [
-            CpuBvhBuildMethod.MEDIAN,
-            CpuBvhBuildMethod.SAH,
-            CpuBvhBuildMethod.LBVH,
-            CpuBvhBuildMethod.HPLOC,
+            CpuBvhBuildMethod.median,
+            CpuBvhBuildMethod.sah,
+            CpuBvhBuildMethod.lbvh,
+            CpuBvhBuildMethod.hploc,
         ]:
             _test_triangle_bvh_matches_bruteforce[w, method]()
 
@@ -792,8 +792,8 @@ def _test_triangle_bvh16_leaf_width[
     method: CpuBvhBuildMethod,
 ]() raises:
     var n = 48
-    var verts = _make_strip[.WORLD](n)
-    var blases = build_cpu_triangle_blas_set[16, leaf_width, method, .WORLD](
+    var verts = _make_strip[.world](n)
+    var blases = build_cpu_triangle_blas_set[16, leaf_width, method, .world](
         [verts.copy()]
     )
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
@@ -802,19 +802,19 @@ def _test_triangle_bvh16_leaf_width[
     assert_true(desc.leaf_block_count > 0)
 
     for i in range(n):
-        _assert_triangle_blas_matches_bruteforce[.WORLD, 16, leaf_width](
+        _assert_triangle_blas_matches_bruteforce[.world, 16, leaf_width](
             blases,
             verts,
             _triangle_center_xy(verts, i),
         )
 
     assert_true(
-        trace_blas_set[16, leaf_width, .ANY_HIT, .WORLD](
+        trace_blas_set[16, leaf_width, .any_hit, .world](
             blases, UInt32(0), _z_ray(_triangle_center_xy(verts, 0))
         ).is_occluded()
     )
     assert_true(
-        not trace_blas_set[16, leaf_width, .ANY_HIT, .WORLD](
+        not trace_blas_set[16, leaf_width, .any_hit, .world](
             blases,
             UInt32(0),
             _z_ray(Point3W(100.0, 100.0, 0.0)),
@@ -824,24 +824,24 @@ def _test_triangle_bvh16_leaf_width[
 
 def test_triangle_bvh16_decoupled_leaf_widths() raises:
     comptime for leaf_width in [2, 16]:
-        comptime for method in [CpuBvhBuildMethod.SAH, CpuBvhBuildMethod.HPLOC]:
+        comptime for method in [CpuBvhBuildMethod.sah, CpuBvhBuildMethod.hploc]:
             _test_triangle_bvh16_leaf_width[leaf_width, method]()
 
 
 def test_triangle_bvh16_greedy_lbvh_collapse_matches_bruteforce() raises:
     var n = 257
-    var verts = _make_strip[.WORLD](n)
-    var greedy = build_cpu_triangle_blas_set[16, 16, .LBVH, .WORLD, 0, False](
+    var verts = _make_strip[.world](n)
+    var greedy = build_cpu_triangle_blas_set[16, 16, .lbvh, .world, 0, False](
         [verts.copy()]
     )
     for i in range(n):
-        _assert_triangle_blas_matches_bruteforce[.WORLD, 16, 16](
+        _assert_triangle_blas_matches_bruteforce[.world, 16, 16](
             greedy,
             verts,
             _triangle_center_xy(verts, i),
         )
     assert_true(
-        not trace_blas_set[16, 16, .ANY_HIT, .WORLD](
+        not trace_blas_set[16, 16, .any_hit, .world](
             greedy,
             UInt32(0),
             _z_ray(Point3W(1000.0, 1000.0, 0.0)),
@@ -854,15 +854,15 @@ def test_large_lbvh_radix_scratch_and_parallel_emit_match_known_rays() raises:
     # in the single-BLAS path with a non-power-of-two primitive count.
     var tri_count = 131073
     var target_prim = 65536
-    var verts = _make_strip[.WORLD](tri_count)
-    var blases = build_cpu_triangle_blas_set[16, 16, .LBVH, .WORLD](
+    var verts = _make_strip[.world](tri_count)
+    var blases = build_cpu_triangle_blas_set[16, 16, .lbvh, .world](
         [verts.copy()]
     )
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
     assert_true(desc.prim_count == UInt32(tri_count))
     assert_true(desc.node_count > UInt32(0))
 
-    var hit = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+    var hit = trace_blas_set[16, 16, .closest_hit, .world](
         blases,
         UInt32(0),
         _z_ray(_triangle_center_xy(verts, target_prim)),
@@ -871,7 +871,7 @@ def test_large_lbvh_radix_scratch_and_parallel_emit_match_known_rays() raises:
     assert_true(hit.prim == UInt32(target_prim))
     assert_almost_equal(hit.t, 2.0)
     assert_true(
-        not trace_blas_set[16, 16, .ANY_HIT, .WORLD](
+        not trace_blas_set[16, 16, .any_hit, .world](
             blases,
             UInt32(0),
             _z_ray(Point3W(0.0, 100.0, 0.0)),
@@ -881,7 +881,7 @@ def test_large_lbvh_radix_scratch_and_parallel_emit_match_known_rays() raises:
 
 def _assert_packet_hits_equal[
     length: SIMDLength
-](actual: Hit[.WORLD, length], expected: Hit[.WORLD, length],) raises:
+](actual: Hit[.world, length], expected: Hit[.world, length],) raises:
     for lane in range(length):
         assert_true(actual.prim[lane] == expected.prim[lane])
         assert_true(actual.inst[lane] == expected.inst[lane])
@@ -894,8 +894,8 @@ def _assert_packet_hits_equal[
 
 
 def _test_triangle_packet_paths_match[length: SIMDLength]() raises:
-    var verts = _make_strip[.WORLD](64)
-    var blases = build_cpu_triangle_blas_set[16, 16, .SAH, .WORLD](
+    var verts = _make_strip[.world](64)
+    var blases = build_cpu_triangle_blas_set[16, 16, .sah, .world](
         [verts.copy()]
     )
     var ox = SIMD[.float32, length](0.0)
@@ -909,15 +909,15 @@ def _test_triangle_packet_paths_match[length: SIMDLength]() raises:
             ox[lane] = center.x
             oy[lane] = center.y
 
-    var packet = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](ox, oy, 0.0),
-        Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0),
+    var packet = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](ox, oy, 0.0),
+        Vec3[.float32, .world, length](0.0, 0.0, 1.0),
     )
     var valid = SIMD[.bool, length](fill=True)
-    var production = trace_blas_set_packet[16, 16, length, False, .WORLD](
+    var production = trace_blas_set_packet[16, 16, length, False, .world](
         blases, UInt32(0), packet, valid
     )
-    var common_octant = trace_blas_set_packet[16, 16, length, True, .WORLD](
+    var common_octant = trace_blas_set_packet[16, 16, length, True, .world](
         blases, UInt32(0), packet, valid
     )
     _assert_packet_hits_equal(common_octant, production)
@@ -945,24 +945,24 @@ def _test_triangle_packet_paths_match[length: SIMDLength]() raises:
             valid[lane] = lane % 5 != 4
             if lane % 6 == 1:
                 limit[lane] = 1.0
-        packet = Ray[.float32, .WORLD, length](
-            Point3[.float32, .WORLD, length](ox, oy, oz),
+        packet = Ray[.float32, .world, length](
+            Point3[.float32, .world, length](ox, oy, oz),
             direction.broadcast[length](),
             1e-4,
             limit,
         )
-        production = trace_blas_set_packet[16, 16, length, False, .WORLD](
+        production = trace_blas_set_packet[16, 16, length, False, .world](
             blases, UInt32(0), packet, valid
         )
-        common_octant = trace_blas_set_packet[16, 16, length, True, .WORLD](
+        common_octant = trace_blas_set_packet[16, 16, length, True, .world](
             blases, UInt32(0), packet, valid
         )
         _assert_packet_hits_equal(common_octant, production)
         var occluded = trace_blas_set_packet_any_hit[
-            16, 16, length, True, .WORLD
+            16, 16, length, True, .world
         ](blases, UInt32(0), packet, valid)
         for lane in range(Int(length)):
-            var ray = Rayf32[.WORLD](
+            var ray = Rayf32[.world](
                 Point3W(ox[lane], oy[lane], oz[lane]),
                 direction,
                 1e-4,
@@ -973,12 +973,12 @@ def _test_triangle_packet_paths_match[length: SIMDLength]() raises:
             var expected_prim = expected.prim if should_hit else UInt32(
                 EMPTY_LANE
             )
-            var scalar = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+            var scalar = trace_blas_set[16, 16, .closest_hit, .world](
                 blases, UInt32(0), ray
             )
             assert_equal(scalar.prim, expected_prim)
             assert_equal(
-                trace_blas_set[16, 16, .ANY_HIT, .WORLD](
+                trace_blas_set[16, 16, .any_hit, .world](
                     blases, UInt32(0), ray
                 ).is_occluded(),
                 should_hit,
@@ -1002,8 +1002,8 @@ def test_triangle_packet_paths_match() raises:
 
 
 def _test_triangle_packet_any_hit_matches_scalar[length: SIMDLength]() raises:
-    var verts = _make_strip[.WORLD](64)
-    var blases = build_cpu_triangle_blas_set[16, 16, .SAH, .WORLD](
+    var verts = _make_strip[.world](64)
+    var blases = build_cpu_triangle_blas_set[16, 16, .sah, .world](
         [verts.copy()]
     )
     var ox = SIMD[.float32, length](0.0)
@@ -1017,28 +1017,28 @@ def _test_triangle_packet_any_hit_matches_scalar[length: SIMDLength]() raises:
             ox[lane] = center.x
             oy[lane] = center.y
 
-    var packet = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](ox, oy, 0.0),
-        Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0),
+    var packet = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](ox, oy, 0.0),
+        Vec3[.float32, .world, length](0.0, 0.0, 1.0),
     )
     var valid = SIMD[.bool, length](fill=True)
     valid[length - 1] = False
     var packet_occluded = trace_blas_set_packet_any_hit[
-        16, 16, length, False, .WORLD
+        16, 16, length, False, .world
     ](blases, UInt32(0), packet, valid)
     var coherent_occluded = trace_blas_set_packet_any_hit[
-        16, 16, length, True, .WORLD
+        16, 16, length, True, .world
     ](blases, UInt32(0), packet, valid)
 
     for lane in range(length):
         var scalar_occluded = False
         if valid[lane]:
-            scalar_occluded = trace_blas_set[16, 16, .ANY_HIT, .WORLD](
+            scalar_occluded = trace_blas_set[16, 16, .any_hit, .world](
                 blases,
                 UInt32(0),
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](ox[lane], oy[lane], 0.0),
-                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                Rayf32[.world](
+                    Point3f32[.world](ox[lane], oy[lane], 0.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
                 ),
             ).is_occluded()
         assert_true(packet_occluded[lane] == scalar_occluded)
@@ -1070,11 +1070,11 @@ struct _AdaptiveStreamTestSink(AdaptiveStreamHitSink):
 def _test_adaptive_stream_matches_scalar[
     size_sequence: Int,
 ]() raises:
-    var verts = _make_strip[.WORLD](64)
-    var blases = build_cpu_triangle_blas_set[16, 16, .SAH, .WORLD](
+    var verts = _make_strip[.world](64)
+    var blases = build_cpu_triangle_blas_set[16, 16, .sah, .world](
         [verts.copy()]
     )
-    var rays = List[Rayf32[.WORLD]](capacity=37)
+    var rays = List[Rayf32[.world]](capacity=37)
     for i in range(37):
         var center = _triangle_center_xy(verts, (7 * i) % 64)
         var dx = Float32(0.001)
@@ -1085,7 +1085,7 @@ def _test_adaptive_stream_matches_scalar[
             dy = -0.001
         if i % 10 == 0:
             center = Point3W(1000.0, 1000.0, 0.0)
-        rays.append(Rayf32[.WORLD](center, Vec3f32[.WORLD](dx, dy, 1.0)))
+        rays.append(Rayf32[.world](center, Vec3f32[.world](dx, dy, 1.0)))
 
     var sink = _AdaptiveStreamTestSink(len(rays))
     comptime match size_sequence:
@@ -1102,7 +1102,7 @@ def _test_adaptive_stream_matches_scalar[
                 blases, UInt32(0), rays, sink
             )
     for i in range(len(rays)):
-        var expected = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+        var expected = trace_blas_set[16, 16, .closest_hit, .world](
             blases, UInt32(0), rays[i]
         )
         assert_true(sink.prims[i] == expected.prim)
@@ -1117,7 +1117,7 @@ def test_adaptive_stream_matches_scalar() raises:
 
 def _check_packed_triangle_packet[
     length: SIMDLength
-](host: CpuBlasSet[.TRIANGLE, 16]) raises:
+](host: CpuBlasSet[.triangle, 16]) raises:
     var ox = SIMD[.float32, length](0.0)
     var oy = SIMD[.float32, length](0.0)
     for lane in range(length):
@@ -1127,32 +1127,32 @@ def _check_packed_triangle_packet[
         else:
             ox[lane] = Float32(lane)
             oy[lane] = 0.25
-    var rays = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](ox, oy, 0.0),
-        Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0),
+    var rays = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](ox, oy, 0.0),
+        Vec3[.float32, .world, length](0.0, 0.0, 1.0),
     )
     var valid = SIMD[.bool, length](fill=True)
     valid[length - 1] = False
-    var packet = trace_blas_set_packet[16, 16, length, False, .WORLD](
+    var packet = trace_blas_set_packet[16, 16, length, False, .world](
         host, UInt32(0), rays, valid
     )
-    var coherent = trace_blas_set_packet[16, 16, length, True, .WORLD](
+    var coherent = trace_blas_set_packet[16, 16, length, True, .world](
         host, UInt32(0), rays, valid
     )
     var fixed = trace_blas_set_packet_selected[
-        16, 16, length, CpuTraversalMode.FIXED_PACKET, .WORLD
+        16, 16, length, CpuTraversalMode.fixed_packet, .world
     ](host, UInt32(0), rays, valid)
     var automatic = trace_blas_set_packet_selected[
-        16, 16, length, CpuTraversalMode.AUTO_COHERENT, .WORLD
+        16, 16, length, CpuTraversalMode.auto_coherent, .world
     ](host, UInt32(0), rays, valid)
     var adaptive_168 = trace_blas_set_packet_adaptive[
-        16, 16, length, 16, 8, frame=.WORLD
+        16, 16, length, 16, 8, frame=.world
     ](host, UInt32(0), rays, valid)
     var adaptive_1684 = trace_blas_set_packet_adaptive[
-        16, 16, length, 16, 8, 4, frame=.WORLD
+        16, 16, length, 16, 8, 4, frame=.world
     ](host, UInt32(0), rays, valid)
     var adaptive_84 = trace_blas_set_packet_adaptive[
-        16, 16, length, 8, 4, frame=.WORLD
+        16, 16, length, 8, 4, frame=.world
     ](host, UInt32(0), rays, valid)
     _assert_packet_hits_equal(fixed, packet)
     _assert_packet_hits_equal(automatic, packet)
@@ -1161,12 +1161,12 @@ def _check_packed_triangle_packet[
     _assert_packet_hits_equal(adaptive_84, packet)
     for lane in range(length):
         if valid[lane]:
-            var scalar = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+            var scalar = trace_blas_set[16, 16, .closest_hit, .world](
                 host,
                 UInt32(0),
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](ox[lane], oy[lane], 0.0),
-                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                Rayf32[.world](
+                    Point3f32[.world](ox[lane], oy[lane], 0.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
                 ),
             )
             assert_true(packet.prim[lane] == scalar.prim[0])
@@ -1179,36 +1179,36 @@ def _check_packed_triangle_packet[
 
 
 def test_packed_triangle_packet_matches_scalar_widths() raises:
-    var verts = _make_strip[.WORLD](64)
-    var host = build_cpu_triangle_blas_set[16, 16, .SAH, .WORLD]([verts^])
+    var verts = _make_strip[.world](64)
+    var host = build_cpu_triangle_blas_set[16, 16, .sah, .world]([verts^])
     _check_packed_triangle_packet[4](host)
     _check_packed_triangle_packet[16](host)
 
 
 def _check_packed_sphere_packet[
     length: SIMDLength
-](host: CpuBlasSet[.SPHERE, 16]) raises:
+](host: CpuBlasSet[.sphere, 16]) raises:
     var ox = SIMD[.float32, length](0.0)
     for lane in range(length):
         if lane % 3 == 0:
             ox[lane] = 100.0
-    var rays = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](ox, 0.0, 0.0),
-        Vec3[.float32, .WORLD, length](0.0, 0.0, 1.0),
+    var rays = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](ox, 0.0, 0.0),
+        Vec3[.float32, .world, length](0.0, 0.0, 1.0),
     )
     var valid = SIMD[.bool, length](fill=True)
     valid[length - 1] = False
-    var packet = trace_blas_set_packet[16, 16, length, Frame.WORLD](
+    var packet = trace_blas_set_packet[16, 16, length, Frame.world](
         host, UInt32(0), rays, valid
     )
     for lane in range(length):
         if valid[lane]:
-            var scalar = trace_blas_set[16, 16, .CLOSEST_HIT, .WORLD](
+            var scalar = trace_blas_set[16, 16, .closest_hit, .world](
                 host,
                 UInt32(0),
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](ox[lane], 0.0, 0.0),
-                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                Rayf32[.world](
+                    Point3f32[.world](ox[lane], 0.0, 0.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
                 ),
             )
             assert_true(packet.prim[lane] == scalar.prim[0])
@@ -1218,8 +1218,8 @@ def _check_packed_sphere_packet[
 
 
 def test_packed_sphere_packet_matches_scalar_widths() raises:
-    var spheres: List = [Sphere[.WORLD](Point3f32[.WORLD](0.0, 0.0, 2.0), 1.0)]
-    var host = build_cpu_sphere_blas_set[16, .SAH, .WORLD]([spheres^])
+    var spheres: List = [Sphere[.world](Point3f32[.world](0.0, 0.0, 2.0), 1.0)]
+    var host = build_cpu_sphere_blas_set[16, .sah, .world]([spheres^])
     _check_packed_sphere_packet[4](host)
     _check_packed_sphere_packet[16](host)
 
@@ -1254,19 +1254,19 @@ def _test_coherent_packet_frustum_is_conservative[
         dy[lane] = sign_y * (0.2 + 0.03 * Float32(lane))
         dz[lane] = sign_z * (0.8 + 0.05 * Float32(lane))
 
-    var rays = Ray[.float32, .WORLD, length](
-        Point3[.float32, .WORLD, length](ox, oy, oz),
-        Vec3[.float32, .WORLD, length](dx, dy, dz),
+    var rays = Ray[.float32, .world, length](
+        Point3[.float32, .world, length](ox, oy, oz),
+        Vec3[.float32, .world, length](dx, dy, dz),
     )
     var valid = SIMD[.bool, length](fill=True)
     valid[length - 1] = False
     var reciprocal_direction = rays.reciprocal_direction()
     var frustum = _coherent_packet_frustum[
-        .WORLD, length, positive_x, positive_y, positive_z
+        .world, length, positive_x, positive_y, positive_z
     ](rays, valid, reciprocal_direction)
 
-    var bounds_min = Point3[.float32, .WORLD, length](0.0)
-    var bounds_max = Point3[.float32, .WORLD, length](0.0)
+    var bounds_min = Point3[.float32, .world, length](0.0)
+    var bounds_max = Point3[.float32, .world, length](0.0)
     for child in range(length):
         var distance = 2.0 + Float32(child)
         var center_x = sign_x * distance * 0.4
@@ -1282,19 +1282,19 @@ def _test_coherent_packet_frustum_is_conservative[
         bounds_max.z[child] = center_z + 1.0
 
     var frustum_mask = _intersect_coherent_packet_frustum[
-        .WORLD, length, positive_x, positive_y, positive_z
+        .world, length, positive_x, positive_y, positive_z
     ](bounds_min, bounds_max, frustum, Float32(f32_max))
     var exact_child_hits = 0
     for child in range(length):
         var exact = intersect_ray_aabb_rcp(
             rays.o,
             reciprocal_direction,
-            Point3[.float32, .WORLD, length](
+            Point3[.float32, .world, length](
                 bounds_min.x[child],
                 bounds_min.y[child],
                 bounds_min.z[child],
             ),
-            Point3[.float32, .WORLD, length](
+            Point3[.float32, .world, length](
                 bounds_max.x[child],
                 bounds_max.y[child],
                 bounds_max.z[child],
@@ -1319,7 +1319,7 @@ def test_coherent_packet_frustum_is_conservative() raises:
 
 
 def test_sphere_bounds() raises:
-    var s = Sphere(Point3f32[.WORLD](1.0, 2.0, 3.0), 2.0)
+    var s = Sphere(Point3f32[.world](1.0, 2.0, 3.0), 2.0)
     var b = s.bounds()
 
     assert_almost_equal(b._min.x, -1.0)
@@ -1332,14 +1332,14 @@ def test_sphere_bounds() raises:
 
 
 def test_sphere_bvh4_single_leaf_layout_and_hit() raises:
-    var spheres = _make_spheres[.WORLD]()
-    var blases = build_cpu_sphere_blas_set[4, .SAH, .WORLD]([spheres^])
+    var spheres = _make_spheres[.world]()
+    var blases = build_cpu_sphere_blas_set[4, .sah, .world]([spheres^])
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
     assert_true(desc.node_count == 1)
     assert_true(desc.leaf_block_count == 1)
     assert_true(desc.prim_count == 4)
 
-    var hit = trace_blas_set[4, 4, .CLOSEST_HIT, .WORLD](
+    var hit = trace_blas_set[4, 4, .closest_hit, .world](
         blases, UInt32(0), _z_ray(Point3W(0.0, 0.0, 0.0))
     )
 
@@ -1352,28 +1352,28 @@ def _test_sphere_bvh_matches_bruteforce[
     width: SIMDLength,
     method: CpuBvhBuildMethod,
 ]() raises:
-    var spheres = _make_spheres[.WORLD]()
-    var blases = build_cpu_sphere_blas_set[width, method, .WORLD](
+    var spheres = _make_spheres[.world]()
+    var blases = build_cpu_sphere_blas_set[width, method, .world](
         [spheres.copy()]
     )
 
-    _assert_sphere_blas_matches_bruteforce[.WORLD, width](
+    _assert_sphere_blas_matches_bruteforce[.world, width](
         blases,
         spheres,
         Point3W(0.0, 0.0, 0.0),
         check_shadow=True,
     )
-    _assert_sphere_blas_matches_bruteforce[.WORLD, width](
+    _assert_sphere_blas_matches_bruteforce[.world, width](
         blases,
         spheres,
         Point3W(4.0, 0.0, 0.0),
     )
-    _assert_sphere_blas_matches_bruteforce[.WORLD, width](
+    _assert_sphere_blas_matches_bruteforce[.world, width](
         blases,
         spheres,
         Point3W(-4.0, 0.0, 0.0),
     )
-    _assert_sphere_blas_matches_bruteforce[.WORLD, width](
+    _assert_sphere_blas_matches_bruteforce[.world, width](
         blases,
         spheres,
         Point3W(100.0, 0.0, 0.0),
@@ -1384,18 +1384,18 @@ def _test_sphere_bvh_matches_bruteforce[
 def test_sphere_bvh_matches_bruteforce() raises:
     comptime for w in [2, 16]:
         comptime for method in [
-            CpuBvhBuildMethod.MEDIAN,
-            CpuBvhBuildMethod.SAH,
-            CpuBvhBuildMethod.LBVH,
-            CpuBvhBuildMethod.HPLOC,
+            CpuBvhBuildMethod.median,
+            CpuBvhBuildMethod.sah,
+            CpuBvhBuildMethod.lbvh,
+            CpuBvhBuildMethod.hploc,
         ]:
             _test_sphere_bvh_matches_bruteforce[w, method]()
 
 
 def test_segmented_triangle_blases_allow_empty_segments() raises:
-    var empty = List[Point3f32[.WORLD]]()
-    var vertices = _make_strip[.WORLD](2)
-    var blases = build_cpu_triangle_blas_set[4, 4, .SAH, .WORLD](
+    var empty = List[Point3f32[.world]]()
+    var vertices = _make_strip[.world](2)
+    var blases = build_cpu_triangle_blas_set[4, 4, .sah, .world](
         [empty^, vertices^]
     )
     var empty_desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
@@ -1417,21 +1417,21 @@ def test_segmented_triangle_blases_allow_empty_segments() raises:
 
     var ray = _z_ray(Point3W(0.0, 0.0, 0.0))
     assert_true(
-        not trace_blas_set[4, 4, .CLOSEST_HIT, .WORLD](
+        not trace_blas_set[4, 4, .closest_hit, .world](
             blases, UInt32(0), ray
         ).is_hit()
     )
     assert_true(
-        trace_blas_set[4, 4, .CLOSEST_HIT, .WORLD](
+        trace_blas_set[4, 4, .closest_hit, .world](
             blases, UInt32(1), ray
         ).is_hit()
     )
-    var rays = Ray[.float32, .WORLD, 4](
-        Point3[.float32, .WORLD, 4](0.0, 0.0, 0.0),
-        Vec3[.float32, .WORLD, 4](0.0, 0.0, 1.0),
+    var rays = Ray[.float32, .world, 4](
+        Point3[.float32, .world, 4](0.0, 0.0, 0.0),
+        Vec3[.float32, .world, 4](0.0, 0.0, 1.0),
     )
     assert_true(
-        not trace_blas_set_packet[4, 4, 4, False, .WORLD](
+        not trace_blas_set_packet[4, 4, 4, False, .world](
             blases, UInt32(0), rays
         )
         .is_hit()
@@ -1440,9 +1440,9 @@ def test_segmented_triangle_blases_allow_empty_segments() raises:
 
 
 def test_segmented_sphere_blases_allow_empty_segments() raises:
-    var empty = List[Sphere[.WORLD]]()
-    var spheres: List = [Sphere[.WORLD](Point3f32[.WORLD](0.0, 0.0, 2.0), 1.0)]
-    var blases = build_cpu_sphere_blas_set[4, .SAH, .WORLD]([empty^, spheres^])
+    var empty = List[Sphere[.world]]()
+    var spheres: List = [Sphere[.world](Point3f32[.world](0.0, 0.0, 2.0), 1.0)]
+    var blases = build_cpu_sphere_blas_set[4, .sah, .world]([empty^, spheres^])
     var empty_desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
     var filled_desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(1))
     assert_true(empty_desc.node_count == 0)
@@ -1462,21 +1462,21 @@ def test_segmented_sphere_blases_allow_empty_segments() raises:
 
     var ray = _z_ray(Point3W(0.0, 0.0, 0.0))
     assert_true(
-        not trace_blas_set[4, 4, .CLOSEST_HIT, .WORLD](
+        not trace_blas_set[4, 4, .closest_hit, .world](
             blases, UInt32(0), ray
         ).is_hit()
     )
     assert_true(
-        trace_blas_set[4, 4, .CLOSEST_HIT, .WORLD](
+        trace_blas_set[4, 4, .closest_hit, .world](
             blases, UInt32(1), ray
         ).is_hit()
     )
-    var rays = Ray[.float32, .WORLD, 4](
-        Point3[.float32, .WORLD, 4](0.0, 0.0, 0.0),
-        Vec3[.float32, .WORLD, 4](0.0, 0.0, 1.0),
+    var rays = Ray[.float32, .world, 4](
+        Point3[.float32, .world, 4](0.0, 0.0, 0.0),
+        Vec3[.float32, .world, 4](0.0, 0.0, 1.0),
     )
     assert_true(
-        not trace_blas_set_packet[4, 4, 4, Frame.WORLD](blases, UInt32(0), rays)
+        not trace_blas_set_packet[4, 4, 4, Frame.world](blases, UInt32(0), rays)
         .is_hit()
         .reduce_or()
     )
@@ -1492,8 +1492,8 @@ def test_packet_range_simd_keeps_unselected_hit_lanes_and_octants() raises:
     comptime for width in [8, 16, 32]:
         comptime for count in [4, 8]:
             for base in range(width - count + 1):
-                var target = Hit[.WORLD, width].miss(100)
-                var source = Hit[.WORLD, count].miss(10)
+                var target = Hit[.world, width].miss(100)
+                var source = Hit[.world, count].miss(10)
                 source.u = iota[.float32, count]() + 1
                 source.v = source.u + 11
                 source.prim = iota[.uint32, count]() + 1000
@@ -1516,20 +1516,20 @@ def test_packet_range_simd_keeps_unselected_hit_lanes_and_octants() raises:
                     else:
                         assert_equal(target.t[lane], Float32(100))
                         assert_equal(target.prim[lane], UInt32(0xFFFFFFFF))
-                var rays = Ray[.float32, .WORLD, width](
-                    Point3[.float32, .WORLD, width](0),
-                    Vec3[.float32, .WORLD, width](1),
+                var rays = Ray[.float32, .world, width](
+                    Point3[.float32, .world, width](0),
+                    Vec3[.float32, .world, width](1),
                 )
                 var active = SIMD[.bool, width](fill=True)
                 assert_true(
-                    _packet_range_has_common_octant[.WORLD, width, count](
+                    _packet_range_has_common_octant[.world, width, count](
                         rays, active, base
                     )
                 )
                 for lane in range(width):
                     active[lane] = False
                     assert_equal(
-                        _packet_range_has_common_octant[.WORLD, width, count](
+                        _packet_range_has_common_octant[.world, width, count](
                             rays, active, base
                         ),
                         lane < base or lane >= base + count,
@@ -1537,7 +1537,7 @@ def test_packet_range_simd_keeps_unselected_hit_lanes_and_octants() raises:
                     active[lane] = True
                     rays.d.z[lane] = -1
                     assert_equal(
-                        _packet_range_has_common_octant[.WORLD, width, count](
+                        _packet_range_has_common_octant[.world, width, count](
                             rays, active, base
                         ),
                         lane < base or lane >= base + count,

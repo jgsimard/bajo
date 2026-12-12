@@ -47,15 +47,15 @@ def _probe[
     var index = Int(global_idx.x)
     if index >= 256:
         return
-    var direction = equal_area_square_to_sphere[.WORLD, 1](
+    var direction = equal_area_square_to_sphere[.world, 1](
         (Float32(index % 16) + 0.5) / 16, (Float32(index // 16) + 0.5) / 16
     )
     var context = TextureRayContext[1](
         rays=RayDifferentials[1](
-            Vec3f32[.WORLD](0),
-            Vec3f32[.WORLD](0),
-            Vec3f32[.WORLD](0.35, 0.12, 0),
-            Vec3f32[.WORLD](-0.08, 0.27, 0.05),
+            Vec3f32[.world](0),
+            Vec3f32[.world](0),
+            Vec3f32[.world](0.35, 0.12, 0),
+            Vec3f32[.world](-0.08, 0.27, 0.05),
             True,
         )
     )
@@ -70,8 +70,8 @@ def _probe[
     output[unsafe_offset=index * 19 + 4] = _gpu_environment_pdf[True](
         scene, direction
     )
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0, 0, 1), Vec3f32[.WORLD](0, 0, -1)
+    var ray = Rayf32[.world](
+        Point3f32[.world](0, 0, 1), Vec3f32[.world](0, 0, -1)
     )
     var path = DeviceWavePath(
         UInt32(index), 0, 0, 1, 0.001, 0, 0, -1, 1e30, 1, 1, 1, 0, True
@@ -81,10 +81,10 @@ def _probe[
             path,
             ray,
             1,
-            Vec3f32[.WORLD](0, 0, 1),
-            SurfaceId[1](.LAMBERTIAN, 0).value[0],
+            Vec3f32[.world](0, 0, 1),
+            SurfaceId[1](.lambertian, 0).value[0],
             scene,
-            SamplingConfig(39, .INDEPENDENT, 1, 0, 1, 256),
+            SamplingConfig(39, .independent, 1, 0, 1, 256),
             0,
         )
         comptime first = 12 if spectral else 5
@@ -106,10 +106,10 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
     resources.prepare_lighting(world.scene_data())
     var lighting = resources.lighting.value().view(resources.rgb.view())
     var point = ShadingPoint[1](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
     )
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[.spheres](ctx, world.scene_data())
         scene.enable_spectral(ctx)
         var output = ctx.enqueue_create_buffer[.float32](256 * 19)
         ctx.enqueue_function[_probe[True]](
@@ -117,16 +117,16 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
         )
         with output.map_to_host() as values:
             for index in range(256):
-                var direction = equal_area_square_to_sphere[.WORLD, 1](
+                var direction = equal_area_square_to_sphere[.world, 1](
                     (Float32(index % 16) + 0.5) / 16,
                     (Float32(index // 16) + 0.5) / 16,
                 )
                 var context = TextureRayContext[1](
                     rays=RayDifferentials[1](
-                        Vec3f32[.WORLD](0),
-                        Vec3f32[.WORLD](0),
-                        Vec3f32[.WORLD](0.35, 0.12, 0),
-                        Vec3f32[.WORLD](-0.08, 0.27, 0.05),
+                        Vec3f32[.world](0),
+                        Vec3f32[.world](0),
+                        Vec3f32[.world](0.35, 0.12, 0),
+                        Vec3f32[.world](-0.08, 0.27, 0.05),
                         True,
                     )
                 )
@@ -151,7 +151,7 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                 )
                 for spectral in [False, True]:
                     var rng = path_stage_rng(
-                        SamplingConfig(39, .INDEPENDENT, 1, 0, 1, 256),
+                        SamplingConfig(39, .independent, 1, 0, 1, 256),
                         UInt32(index),
                         wavefront_rng_light_stage(0),
                     )
@@ -189,18 +189,18 @@ def test_device_split_uniform_renders_match_independent_single_environment() rai
             32,
             41,
             max_depth=1,
-            color_mode=RenderColorMode.SPECTRAL if spectral else RenderColorMode.RGB,
+            color_mode=RenderColorMode.spectral if spectral else RenderColorMode.rgb,
         )
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[.TRIANGLES](
+            var scene = prepare_gpu_scene[.triangles](
                 ctx, uniform_environments(True, spectral)
             )
             if spectral:
                 scene.enable_spectral(ctx)
             comptime for integrator in [
-                Integrator.PATH,
-                Integrator.NEE,
-                Integrator.MIS,
+                Integrator.path,
+                Integrator.nee,
+                Integrator.mis,
             ]:
                 var reference = render_wavefront[
                     integrator,
@@ -234,7 +234,7 @@ def _spectral_probe[
     var wavelengths = SampledWavelengths[1](
         SampledSpectrum[1](450, 550, 650, 750), SampledSpectrum[1](1)
     )
-    var result = _environment(scene, Vec3f32[.WORLD](0, 0, 1), wavelengths)
+    var result = _environment(scene, Vec3f32[.world](0, 0, 1), wavelengths)
     for index in range(4):
         output[unsafe_offset=index] = result.packed()[index]
 
@@ -247,7 +247,7 @@ def test_device_authored_environment_spectra_match_independent_planck_reference(
 
     var data = blackbody_environments()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[.SPHERES](ctx, data)
+        var scene = prepare_gpu_scene[.spheres](ctx, data)
         scene.enable_spectral(ctx)
         var output = ctx.enqueue_create_buffer[.float32](4)
         ctx.enqueue_function[_spectral_probe[True]](

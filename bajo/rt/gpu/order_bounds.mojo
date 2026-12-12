@@ -21,12 +21,12 @@ def _wide_order_bounds[
     nodes: Pointer[Float32, ImmUntrackedOrigin],
     root: UInt32,
 ) -> Tuple[
-    Point3f32[.WORLD], Point3f32[.WORLD]
+    Point3f32[.world], Point3f32[.world]
 ]:
-    var low = Point3f32[.WORLD](
+    var low = Point3f32[.world](
         max_finite[.float32](), max_finite[.float32](), max_finite[.float32]()
     )
-    var high = Point3f32[.WORLD](
+    var high = Point3f32[.world](
         -max_finite[.float32](),
         -max_finite[.float32](),
         -max_finite[.float32](),
@@ -48,11 +48,11 @@ def _wide_order_bounds[
 def _compressed_order_bounds(
     nodes: Pointer[Float32, ImmUntrackedOrigin],
     root: UInt32,
-) -> Tuple[Point3f32[.WORLD], Point3f32[.WORLD]]:
+) -> Tuple[Point3f32[.world], Point3f32[.world]]:
     var fields = TileTensor(ptr=nodes, layout=row_major(Int(root) + 1, 20))
-    var low = Point3f32[.WORLD](fields.ptr_at_offset((Int(root), 0)))
+    var low = Point3f32[.world](fields.ptr_at_offset((Int(root), 0)))
     var exp = bitcast[.uint32](fields[Int(root), 3])
-    var high = Point3f32[.WORLD](
+    var high = Point3f32[.world](
         low.x + 255.0 * _scale_from_exponent(exp & 255),
         low.y + 255.0 * _scale_from_exponent((exp >> 8) & 255),
         low.z + 255.0 * _scale_from_exponent((exp >> 16) & 255),
@@ -63,17 +63,17 @@ def _compressed_order_bounds(
 def gpu_rt_order_bounds[
     kind: GpuRtSceneKind,
     Formats: _GpuRtKernelFormats,
-](scene: GpuRtSceneView) -> Tuple[Point3f32[.WORLD], Point3f32[.WORLD]]:
-    var low = Point3f32[.WORLD](
+](scene: GpuRtSceneView) -> Tuple[Point3f32[.world], Point3f32[.world]]:
+    var low = Point3f32[.world](
         max_finite[.float32](), max_finite[.float32](), max_finite[.float32]()
     )
-    var high = Point3f32[.WORLD](
+    var high = Point3f32[.world](
         -max_finite[.float32](),
         -max_finite[.float32](),
         -max_finite[.float32](),
     )
 
-    def include(a: Point3f32[.WORLD], b: Point3f32[.WORLD]) {mut}:
+    def include(a: Point3f32[.world], b: Point3f32[.world]) {mut}:
         low.x = min(low.x, a.x)
         low.y = min(low.y, a.y)
         low.z = min(low.z, a.z)
@@ -89,9 +89,9 @@ def gpu_rt_order_bounds[
         include(a, b)
     comptime if kind.has_triangles():
         var t = scene.triangles.unsafe_value()
-        var a: Point3f32[.WORLD]
-        var b: Point3f32[.WORLD]
-        comptime if Formats.triangle.layout == .CWBVH8:
+        var a: Point3f32[.world]
+        var b: Point3f32[.world]
+        comptime if Formats.triangle.layout == .cwbvh8:
             a, b = _compressed_order_bounds(t.nodes, t.root)
         else:
             a, b = _wide_order_bounds[Formats.triangle.node_width](

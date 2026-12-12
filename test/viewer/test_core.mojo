@@ -51,7 +51,7 @@ def test_builtin_scene_loads_camera_and_render_settings() raises:
     assert_equal(scene.camera.origin.z[0], Float32(3.2))
     assert_equal(scene.settings.image_width, 320)
     assert_equal(scene.settings.image_height, 214)
-    assert_true(scene.integrator == Integrator.PATH)
+    assert_true(scene.integrator == Integrator.path)
     scene.settings.validate()
     with assert_raises():
         _ = viewer_scene_index("missing")
@@ -85,7 +85,7 @@ def test_pbrt_loading_preserves_authored_camera_and_settings() raises:
     assert_equal(scene.state.settings.image_height, 16)
     assert_equal(scene.state.settings.samples_per_pixel, 7)
     assert_equal(scene.state.settings.max_depth, 4)
-    assert_true(scene.state.settings.sampler == Sampler.HALTON)
+    assert_true(scene.state.settings.sampler == Sampler.halton)
     assert_true(scene.state.settings.film.sensor_kind == .canon_eos_100d)
     scene.state.settings.validate()
 
@@ -112,7 +112,7 @@ def test_cpu_preparation_moves_geometry_and_retains_acceleration() raises:
         Int(scene.scene_data().triangle_vertices().unsafe_ptr()), geometry
     )
     with assert_raises():
-        scene.prepare_cpu[.LBVH]()
+        scene.prepare_cpu[.lbvh]()
     assert_equal(
         Int(scene.cpu_scene().triangle_bvh.value().nodes.unsafe_ptr()), nodes
     )
@@ -121,17 +121,17 @@ def test_cpu_preparation_moves_geometry_and_retains_acceleration() raises:
 def test_native_owner_preserves_shared_meshes_and_instance_transforms() raises:
     var builder = SceneBuilder()
     var material = builder.add_lambertian(Color(0.5))
-    var vertices: List[Point3f32[.LOCAL]] = [
-        Point3f32[.LOCAL](-1, 0, 0),
-        Point3f32[.LOCAL](1, 0, 0),
-        Point3f32[.LOCAL](0, 1, 0),
+    var vertices: List[Point3f32[.local]] = [
+        Point3f32[.local](-1, 0, 0),
+        Point3f32[.local](1, 0, 0),
+        Point3f32[.local](0, 1, 0),
     ]
     var bounds = compute_bounds(vertices)
     var mesh = builder.add_owned_triangle_mesh(
         vertices^, List[Float32](), List[Float32]()
     )
-    var transform = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](1, 2, 1)
+    var transform = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](1, 2, 1)
     )
     transform.tx = -2
     builder.add_triangle_instance(mesh, transform, bounds, material)
@@ -143,7 +143,7 @@ def test_native_owner_preserves_shared_meshes_and_instance_transforms() raises:
             builder^.finish(),
             viewer_camera(Point3W(0, 1, 5), 0, 0, 45),
             RenderSettings(8, 8, 1, UInt64(1234)),
-            .PATH,
+            .path,
         )
     )
     var storage = Int(scene.scene_data().triangle_meshes()[0].unsafe_ptr())

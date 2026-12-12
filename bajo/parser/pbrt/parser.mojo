@@ -61,12 +61,12 @@ from bajo.parser.pbrt.spectrum import _load_named_optical_spectrum
 from bajo.core.spectrum import PiecewiseLinearSpectrum
 
 
-comptime _Transform = Affine3f32[.LOCAL, .WORLD]
-comptime _LocalTransform = Affine3f32[.LOCAL, .LOCAL]
-comptime _PointL = Point3f32[.LOCAL]
-comptime _PointW = Point3f32[.WORLD]
-comptime _VecL = Vec3f32[.LOCAL]
-comptime _VecW = Vec3f32[.WORLD]
+comptime _Transform = Affine3f32[.local, .world]
+comptime _LocalTransform = Affine3f32[.local, .local]
+comptime _PointL = Point3f32[.local]
+comptime _PointW = Point3f32[.world]
+comptime _VecL = Vec3f32[.local]
+comptime _VecW = Vec3f32[.world]
 
 
 @fieldwise_init
@@ -501,7 +501,7 @@ struct _CameraOptions(Copyable):
                 "PBRT camera transform must be finite and invertible"
             )
         self.coordinate_systems["camera"] = inverse.inv.unsafe_convert_frames[
-            .LOCAL, .WORLD
+            .local, .world
         ]()
         if not isfinite(self.fov) or self.fov <= 0.0 or self.fov >= 180.0:
             raise self.source.invalid_input(
@@ -534,7 +534,7 @@ struct _CameraOptions(Copyable):
                 # format boundary: a declared camera transform maps world to view.
                 camera = Camera.from_world_to_camera(
                     self.camera_transform.unsafe_convert_frames[
-                        .WORLD, .CAMERA
+                        .world, .camera
                     ](),
                     self.fov,
                     self.focal_distance,
@@ -687,7 +687,7 @@ struct _FloatTexture(Copyable):
 @fieldwise_init
 struct _PlyAsset(Copyable):
     var mesh_index: UInt32
-    var bounds: AABB[.LOCAL]
+    var bounds: AABB[.local]
     var reverse_orientation: Bool
     var opposite_index: Optional[UInt32]
 
@@ -762,12 +762,12 @@ struct _Builder(
         self.image_width = 640
         self.image_height = 480
         self.samples_per_pixel = 16
-        self.sampler = .INDEPENDENT
+        self.sampler = .independent
         self.rng_seed = 2026
         self.max_depth = 5
         # PBRT path/volpath combine light and BSDF sampling with MIS. Bistro
         # has no participating media, so its default uses this surface path.
-        self.integrator = .MIS
+        self.integrator = .mis
         self.scene.set_environment(Environment.black())
         self.film = {}
         self.output_filename = ""
@@ -980,7 +980,7 @@ struct _Builder(
     def _queue_ply_mesh(
         mut self, path: String, surface: SurfaceId[1]
     ) raises PbrtError:
-        var empty_bounds = AABB[.LOCAL].point(_PointL(0.0))
+        var empty_bounds = AABB[.local].point(_PointL(0.0))
         if path not in self.ply_assets:
             var mesh_index = self._empty_ply_mesh()
             self.ply_assets[path] = _PlyAsset(
@@ -1217,17 +1217,17 @@ def _parse_transform_matrix[
     To: Frame
 ](
     values: ImmSpan[StringSpan[_], _], *, source: PbrtSource
-) raises PbrtError -> Affine3f32[.LOCAL, To]:
+) raises PbrtError -> Affine3f32[.local, To]:
     if len(values) != 16:
         raise source.invalid_input("PBRT transform matrix requires 16 values")
-    var matrix = Mat[.float32, 4, 4, .LOCAL](uninitialized=True)
+    var matrix = Mat[.float32, 4, 4, .local](uninitialized=True)
     for row in range(4):
         for column in range(4):
             matrix[row][column] = _parse_f32(
                 values[4 * column + row], source=source
             )
     try:
-        return Affine3f32[.LOCAL, To].from_matrix(matrix)
+        return Affine3f32[.local, To].from_matrix(matrix)
     except error:
         raise source.invalid_input(error)
 
@@ -1411,8 +1411,8 @@ def _delta_light(
     var spectrum = _append_spectrum(
         builder, SpectrumSource.product(source.spectrum, factor)
     )
-    var position = from_point.unsafe_convert[new_frame=.WORLD]()
-    var forward = (to_point - from_point).unsafe_convert[new_frame=.WORLD]()
+    var position = from_point.unsafe_convert[new_frame=.world]()
+    var forward = (to_point - from_point).unsafe_convert[new_frame=.world]()
     try:
         var light: DeltaLight
         if model == "point":
@@ -1429,7 +1429,7 @@ def _delta_light(
         else:
             light = DeltaLight.distant(-forward, source.scale * scale, spectrum)
         var transformed = light.transformed(
-            builder.state.transform.unsafe_convert_frames[.WORLD, .WORLD]()
+            builder.state.transform.unsafe_convert_frames[.world, .world]()
         )
         transformed.validate()
         builder.scene.delta_lights.append(transformed^)
@@ -1856,14 +1856,14 @@ def _surface(
         or model == "matte"
         or model == "coateddiffuse"
         or model == "coatedconductor"
-        or surface.kind() == .METAL
+        or surface.kind() == .metal
     ):
         var fallback = Color(0.5)
-        if surface.kind() == .METAL:
+        if surface.kind() == .metal:
             fallback = builder.scene.surfaces.metals[
                 Int(surface.index())
             ].albedo
-        elif surface.kind() == .COATED_DIFFUSE:
+        elif surface.kind() == .coated_diffuse:
             fallback = builder.scene.surfaces.coated_diffuses[
                 Int(surface.index())
             ].albedo
@@ -1873,7 +1873,7 @@ def _surface(
         builder.scene.surfaces.albedo_spectra[
             surface.value[0]
         ] = reflectance.spectrum
-    if surface.kind() == .DIELECTRIC:
+    if surface.kind() == .dielectric:
         ref material = builder.scene.surfaces.dielectrics[Int(surface.index())]
         var source: SpectrumSource
         if material.eta_spectrum != NO_TEXTURE:
@@ -1910,7 +1910,7 @@ def _surface(
         builder.scene.surfaces.dielectric_eta_sources[
             surface.value[0]
         ] = _append_spectrum(builder, source)
-    if surface.kind() == .COATED_DIFFUSE:
+    if surface.kind() == .coated_diffuse:
         var layer = _radiometric_parameter(builder, params, "albedo", Color(0))
         builder.scene.surfaces.layer_albedo_spectra[
             surface.value[0]
@@ -2256,7 +2256,7 @@ def _shape[
             var local_vertices = List[_PointL]()
             var packed_normals = List[Float32]()
             var packed_texcoords = List[Float32]()
-            var local_bounds = AABB[.LOCAL].invalid()
+            var local_bounds = AABB[.local].invalid()
             # Leave unused point strings unevaluated and retain the original
             # index-before-coordinate validation order.
             var vertices = List[Optional[_PointW]](
@@ -2551,20 +2551,20 @@ def _parse_scene_directives[
                 builder.rng_seed = 2026
                 match sampler_name:
                     case "halton":
-                        builder.sampler = .HALTON
+                        builder.sampler = .halton
                     case "sobol":
-                        builder.sampler = .OWEN_SOBOL
+                        builder.sampler = .owen_sobol
                     case "zsobol":
-                        builder.sampler = .Z_SOBOL
+                        builder.sampler = .z_sobol
                     case "independent":
-                        builder.sampler = .INDEPENDENT
+                        builder.sampler = .independent
                     case _:
                         raise lexer.source.unsupported(
                             t"unsupported PBRT sampler: {sampler_name}"
                         )
                 var params = _parse_params(lexer)
                 var allowed = List[String](["integer pixelsamples"])
-                if builder.sampler == .Z_SOBOL:
+                if builder.sampler == .z_sobol:
                     allowed.extend(
                         [String("integer seed"), "string randomization"]
                     )
@@ -2572,7 +2572,7 @@ def _parse_scene_directives[
                 builder.samples_per_pixel = params.integer(
                     "integer pixelsamples", 16
                 )
-                if builder.sampler == .Z_SOBOL:
+                if builder.sampler == .z_sobol:
                     var randomization = params.string_or_empty(
                         "string randomization"
                     )
@@ -2598,7 +2598,7 @@ def _parse_scene_directives[
                     raise lexer.source.unsupported(
                         "only the PBRT path/volpath integrators are supported"
                     )
-                builder.integrator = .MIS
+                builder.integrator = .mis
                 var params = _parse_params(lexer)
                 params.require_supported(
                     t"integrator '{integrator_name}'",
@@ -2988,20 +2988,20 @@ def _parse_scene_directives[
                         sphere_begin, len(builder.scene.spheres)
                     ):
                         bindings.apply(
-                            builder.scene, PrimitiveId(.SPHERE, UInt32(index))
+                            builder.scene, PrimitiveId(.sphere, UInt32(index))
                         )
                     for index in range(
                         triangle_begin, len(builder.scene.triangle_surfaces)
                     ):
                         bindings.apply(
-                            builder.scene, PrimitiveId(.TRIANGLE, UInt32(index))
+                            builder.scene, PrimitiveId(.triangle, UInt32(index))
                         )
                     for index in range(
                         instance_begin, len(builder.scene.triangle_instances)
                     ):
                         bindings.apply(
                             builder.scene,
-                            PrimitiveId(.TRIANGLE_INSTANCE, UInt32(index)),
+                            PrimitiveId(.triangle_instance, UInt32(index)),
                         )
 
             case "Include":
@@ -3235,12 +3235,12 @@ def _transform_directive(
                 _rotation_transform(v[0], v[1], v[2], v[3], source=lexer.source)
             )
         case "Transform":
-            transform = _parse_transform_matrix[.WORLD](
+            transform = _parse_transform_matrix[.world](
                 _bracket_values(lexer), source=lexer.source
             )
         case "ConcatTransform":
             transform = transform.compose(
-                _parse_transform_matrix[.LOCAL](
+                _parse_transform_matrix[.local](
                     _bracket_values(lexer), source=lexer.source
                 )
             )

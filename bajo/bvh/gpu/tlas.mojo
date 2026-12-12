@@ -66,8 +66,8 @@ def _intersect_tlas_instance_block[
     blas_node_width: SIMDLength,
     blas_leaf_width: SIMDLength,
     mode: TraceMode,
-    blas_leaf_fn: GpuLeafFn[.LOCAL],
-    blas_layout: GpuBvhLayout = .WIDE,
+    blas_leaf_fn: GpuLeafFn[.local],
+    blas_layout: GpuBvhLayout = .wide,
 ](
     tlas_leaf_instances: ImmPointer[UInt32, _],
     inst_inv_transform: ImmPointer[Float32, _],
@@ -79,8 +79,8 @@ def _intersect_tlas_instance_block[
     blas_count: Int,
     leaf_block_idx: UInt32,
     item_count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     var hit_any = False
     var inst_inv_transform_span = Span(
@@ -115,7 +115,7 @@ def _intersect_tlas_instance_block[
             if blas_desc.prim_count == 0:
                 continue
             var transform_base = Int(inst_idx) * Affine3f32.STRIDE
-            var inverse = Affine3f32[.WORLD, .LOCAL].load(
+            var inverse = Affine3f32[.world, .local].load(
                 inst_inv_transform_span, transform_base
             )
 
@@ -128,18 +128,18 @@ def _intersect_tlas_instance_block[
                 Int(blas_desc.leaf_f32_base)
             )
             var local_hit = trace_gpu_blas_descriptor[
-                .LOCAL,
+                .local,
                 blas_node_width,
                 mode,
                 blas_leaf_fn,
                 blas_layout,
-                blas_node_width == 4 and mode == .CLOSEST_HIT,
-                blas_node_width == 2 and mode == .CLOSEST_HIT,
+                blas_node_width == 4 and mode == .closest_hit,
+                blas_node_width == 2 and mode == .closest_hit,
             ](local_nodes, local_leaves, blas_desc, local_ray)
 
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 if local_hit.is_occluded():
-                    hit = Hit[.WORLD].shadow_hit()
+                    hit = Hit[.world].shadow_hit()
                     hit.inst = inst_idx
                     return True
             else:
@@ -154,14 +154,14 @@ def _intersect_tlas_leaf_state[
     blas_node_width: SIMDLength,
     blas_leaf_width: SIMDLength,
     mode: TraceMode,
-    blas_leaf_fn: GpuLeafFn[.LOCAL],
-    blas_layout: GpuBvhLayout = .WIDE,
+    blas_leaf_fn: GpuLeafFn[.local],
+    blas_layout: GpuBvhLayout = .wide,
 ](
     state: GpuTlasLeafState,
     leaf_block_idx: UInt32,
     item_count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     return _intersect_tlas_instance_block[
         tlas_leaf_width,
@@ -192,8 +192,8 @@ def _trace_tlas_ray[
     blas_node_width: SIMDLength,
     blas_leaf_width: SIMDLength,
     mode: TraceMode,
-    blas_leaf_fn: GpuLeafFn[.LOCAL],
-    blas_layout: GpuBvhLayout = .WIDE,
+    blas_leaf_fn: GpuLeafFn[.local],
+    blas_layout: GpuBvhLayout = .wide,
 ](
     tlas_wide_nodes: ImmPointer[Float32, _],
     tlas_leaf_instances: ImmPointer[UInt32, _],
@@ -205,8 +205,8 @@ def _trace_tlas_ray[
     instance_count: Int,
     blas_count: Int,
     tlas_root_idx: UInt32,
-    ray: Rayf32[.WORLD],
-) -> Hit[.WORLD]:
+    ray: Rayf32[.world],
+) -> Hit[.world]:
     var leaf_state = GpuTlasLeafState(
         tlas_leaf_instances.unsafe_origin_cast[ImmUntrackedOrigin](),
         inst_inv_transform.unsafe_origin_cast[ImmUntrackedOrigin](),
@@ -225,32 +225,32 @@ def _trace_tlas_ray[
         blas_leaf_fn,
         blas_layout,
     ]
-    var hit: Hit[.WORLD]
-    comptime if mode == .CLOSEST_HIT:
+    var hit: Hit[.world]
+    comptime if mode == .closest_hit:
         hit = trace_ordered_bounds_bvh_state[
-            .WORLD,
+            .world,
             tlas_node_width,
             GpuTlasLeafState,
             leaf_fn,
         ](tlas_wide_nodes, leaf_state, tlas_root_idx, ray)
     else:
         hit = trace_bounds_bvh_state[
-            .WORLD,
+            .world,
             tlas_node_width,
             mode,
             GpuTlasLeafState,
             leaf_fn,
             tlas_node_width == 2,
             # Preserve the existing any-hit ordering for each BLAS layout.
-            blas_layout != .CWBVH8,
+            blas_layout != .cwbvh8,
         ](tlas_wide_nodes, leaf_state, tlas_root_idx, ray)
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             var inverse_span = Span(
                 unsafe_ptr=inst_inv_transform,
                 length=instance_count * Affine3f32.STRIDE,
             )
-            var inverse = Affine3f32[.WORLD, .LOCAL].load(
+            var inverse = Affine3f32[.world, .local].load(
                 inverse_span, Int(hit.inst) * Affine3f32.STRIDE
             )
             finalize_tlas_hit_normal(hit, inverse)
@@ -263,7 +263,7 @@ def _trace_tlas_camera_kernel[
     tlas_leaf_width: SIMDLength,
     blas_node_width: SIMDLength,
     blas_leaf_width: SIMDLength,
-    blas_layout: GpuBvhLayout = .WIDE,
+    blas_layout: GpuBvhLayout = .wide,
     single_view: Bool = False,
 ](
     tlas_wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
@@ -297,32 +297,32 @@ def _trace_tlas_camera_kernel[
         inv_height,
     )
 
-    comptime assert kind == .TRIANGLE or kind == .SPHERE
-    comptime if kind == .SPHERE:
-        comptime assert blas_layout == .WIDE
+    comptime assert kind == .triangle or kind == .sphere
+    comptime if kind == .sphere:
+        comptime assert blas_layout == .wide
     comptime trace_ray = (
         _trace_tlas_ray[
             tlas_node_width,
             tlas_leaf_width,
             blas_node_width,
             blas_leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
             _intersect_sphere_leaf[
-                .LOCAL,
+                .local,
                 blas_leaf_width,
-                .CLOSEST_HIT,
+                .closest_hit,
             ],
         ] if kind
-        == .SPHERE else _trace_tlas_ray[
+        == .sphere else _trace_tlas_ray[
             tlas_node_width,
             tlas_leaf_width,
             blas_node_width,
             blas_leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
             _intersect_triangle_leaf[
-                .LOCAL,
+                .local,
                 blas_leaf_width,
-                .CLOSEST_HIT,
+                .closest_hit,
                 blas_leaf_width > blas_node_width or blas_leaf_width == 8,
             ],
             blas_layout,
@@ -375,10 +375,10 @@ def _trace_tlas_rays_kernel[
     var input_index = index
     comptime if ordered_output:
         input_index = Int(output_indices[unsafe_offset=index])
-    var ray = _load_packed_ray[.WORLD](rays, Int(count), input_index)
-    comptime assert kind == .TRIANGLE or kind == .SPHERE
-    comptime if kind == .SPHERE:
-        comptime assert blas_layout == .WIDE
+    var ray = _load_packed_ray[.world](rays, Int(count), input_index)
+    comptime assert kind == .triangle or kind == .sphere
+    comptime if kind == .sphere:
+        comptime assert blas_layout == .wide
     comptime trace_ray = (
         _trace_tlas_ray[
             tlas_node_width,
@@ -386,16 +386,16 @@ def _trace_tlas_rays_kernel[
             blas_node_width,
             blas_leaf_width,
             mode,
-            _intersect_sphere_leaf[.LOCAL, blas_leaf_width, mode],
+            _intersect_sphere_leaf[.local, blas_leaf_width, mode],
         ] if kind
-        == .SPHERE else _trace_tlas_ray[
+        == .sphere else _trace_tlas_ray[
             tlas_node_width,
             tlas_leaf_width,
             blas_node_width,
             blas_leaf_width,
             mode,
             _intersect_triangle_leaf[
-                .LOCAL,
+                .local,
                 blas_leaf_width,
                 mode,
                 blas_leaf_width > blas_node_width or blas_leaf_width == 8,
@@ -418,7 +418,7 @@ def _trace_tlas_rays_kernel[
     )
     var output_index = index
     comptime if ordered_output:
-        comptime if mode == .CLOSEST_HIT:
+        comptime if mode == .closest_hit:
             # An explicit reload avoids keeping the input index alive through
             # traversal. Relaxed loads add no ordering requirement here.
             output_index = Int(
@@ -438,7 +438,7 @@ struct GpuTlas[
     blas_node_width: SIMDLength,
     tlas_leaf_width: SIMDLength = tlas_node_width,
     blas_leaf_width: SIMDLength = blas_node_width,
-    blas_layout: GpuBvhLayout = GpuBvhLayout.WIDE,
+    blas_layout: GpuBvhLayout = GpuBvhLayout.wide,
 ]:
     """Primitive-typed TLAS owning its tree and instance buffers.
 
@@ -509,7 +509,7 @@ struct GpuTlas[
         )
 
     def launch_rays[
-        mode: TraceMode = .CLOSEST_HIT,
+        mode: TraceMode = .closest_hit,
     ](
         self,
         ctx: DeviceContext,
@@ -529,7 +529,7 @@ struct GpuTlas[
         )
 
     def launch_ordered_rays[
-        mode: TraceMode = .CLOSEST_HIT,
+        mode: TraceMode = .closest_hit,
     ](
         self,
         ctx: DeviceContext,
@@ -543,7 +543,7 @@ struct GpuTlas[
         rays: DeviceBuffer[.float32],
         hits: DeviceBuffer[.float32],
         ray_count: Int,
-        scene_bounds: AABB[.WORLD],
+        scene_bounds: AABB[.world],
     ) raises:
         """Sort ray indices, read original rays and restore original hit order.
 
@@ -683,7 +683,7 @@ def _build_gpu_tlas[
     debug_assert["safe", _use_compiler_assume=True](
         inst_count > 0, "passed empty input."
     )
-    var leaf_bounds = List[Float32](capacity=inst_count * AABB[.WORLD].STRIDE)
+    var leaf_bounds = List[Float32](capacity=inst_count * AABB[.world].STRIDE)
     var payloads = List[UInt32](capacity=inst_count)
     var inv_transforms = List[Float32](capacity=inst_count * Affine3f32.STRIDE)
     var blas_indices = List[UInt32](capacity=inst_count)
@@ -756,8 +756,8 @@ def build_gpu_tlas[
     blas_node_width: SIMDLength,
     tlas_leaf_width: SIMDLength = tlas_node_width,
     blas_leaf_width: SIMDLength = blas_node_width,
-    method: GpuBvhBuildMethod = .LBVH,
-    blas_layout: GpuBvhLayout = GpuBvhLayout.WIDE,
+    method: GpuBvhBuildMethod = .lbvh,
+    blas_layout: GpuBvhLayout = GpuBvhLayout.wide,
 ](
     mut ctx: DeviceContext,
     instances: ImmSpan[Instance, _],
@@ -787,8 +787,8 @@ def build_gpu_tlas_measured[
     blas_node_width: SIMDLength,
     tlas_leaf_width: SIMDLength = tlas_node_width,
     blas_leaf_width: SIMDLength = blas_node_width,
-    method: GpuBvhBuildMethod = .LBVH,
-    blas_layout: GpuBvhLayout = GpuBvhLayout.WIDE,
+    method: GpuBvhBuildMethod = .lbvh,
+    blas_layout: GpuBvhLayout = GpuBvhLayout.wide,
 ](
     mut ctx: DeviceContext,
     instances: ImmSpan[Instance, _],

@@ -38,10 +38,10 @@ def test_gpu_emissive_diffuse_continues_reflection_and_matches_path_and_mis() ra
             var camera = parsed.camera
             var world = CpuScene[16, 16](parsed^.take_data())
             with DeviceContext() as ctx:
-                var scene = prepare_gpu_scene[kind=.INSTANCES](
+                var scene = prepare_gpu_scene[kind=.instances](
                     ctx, world.scene_data()
                 )
-                comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+                comptime for integrator in [Integrator.path, Integrator.mis]:
                     var gpu = render_and_compare[integrator](
                         ctx,
                         settings,
@@ -52,7 +52,7 @@ def test_gpu_emissive_diffuse_continues_reflection_and_matches_path_and_mis() ra
                         atol=1e-5,
                         rtol=1e-5,
                     )
-                    if integrator == .PATH:
+                    if integrator == .path:
                         var expected = Color(0.1, 0.1, 0.075)
                         if two_sided or not back:
                             expected += Color(0.1, 0.2, 0.3)
@@ -83,8 +83,8 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 1 -1 2 0 1 2]
     var camera = parsed.camera
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
-        comptime for integrator in [Integrator.MIS]:
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
+        comptime for integrator in [Integrator.mis]:
             var gpu = render_and_compare[integrator](
                 ctx,
                 settings,
@@ -106,10 +106,10 @@ def test_emissive_coated_and_dielectric_surfaces_continue_their_bsdfs() raises:
         var camera = parsed.camera
         var world = CpuScene[16, 16](parsed^.take_data())
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
-            comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+            comptime for integrator in [Integrator.path, Integrator.mis]:
                 var gpu = render_and_compare[integrator](
                     ctx,
                     settings,
@@ -150,17 +150,17 @@ AttributeEnd
     var settings = RenderSettings(1, 1, 4, UInt64(17), 2)
     var world = CpuScene[4, 4](parsed^.take_data())
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.ALL](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.all](ctx, world.scene_data())
         for index in range(3):
             var x = Float32(index * 3 - 3)
             var camera = Camera.from_vfov(
-                Point3f32[.WORLD](x, 0, 2),
-                Point3f32[.WORLD](x, 0, 0),
-                Vec3f32[.WORLD](0, 1, 0),
+                Point3f32[.world](x, 0, 2),
+                Point3f32[.world](x, 0, 0),
+                Vec3f32[.world](0, 1, 0),
                 5.0,
             )
             var target = GpuRtRenderTarget(ctx, settings, camera, 4)
-            enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+            enqueue_render_gpu[.path](ctx, target, scene, settings)
             var gpu = download_gpu_pixels(ctx, target)
             for channel in range(3):
                 var expected = Float32(
@@ -178,13 +178,13 @@ def test_gpu_depth_limits_preserve_terminal_emission_without_scattering() raises
         var camera = parsed.camera
         var world = CpuScene[16, 16](parsed^.take_data())
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](
+            var scene = prepare_gpu_scene[kind=.instances](
                 ctx, world.scene_data()
             )
             for depth in range(3 if not diffuse else 1):
                 settings.max_depth = depth
                 var expected = depth_scene_expected(depth, diffuse, miss)
-                comptime for integrator in [Integrator.PATH, Integrator.MIS]:
+                comptime for integrator in [Integrator.path, Integrator.mis]:
                     var cpu = render_wavefront[integrator, 4](
                         settings, camera, world
                     )

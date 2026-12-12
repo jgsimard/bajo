@@ -30,8 +30,8 @@ def make_lbvh_camera() -> Camera:
     var yaw = degrees_to_radians(yaw_degrees)
     var pitch = degrees_to_radians(pitch_degrees)
     var cos_pitch = cos(pitch)
-    var origin = Point3f32[.WORLD](0.0, 6.0, -28.0)
-    var forward = Vec3f32[.WORLD](
+    var origin = Point3f32[.world](0.0, 6.0, -28.0)
+    var forward = Vec3f32[.world](
         sin(yaw) * cos_pitch,
         sin(pitch),
         -cos(yaw) * cos_pitch,
@@ -39,7 +39,7 @@ def make_lbvh_camera() -> Camera:
     return Camera.from_vfov(
         origin,
         origin + forward,
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         35.0,
         10.0,
         0.0,
@@ -55,25 +55,25 @@ def make_lbvh_scene() raises -> SceneData:
     var light_surface = builder.add_emissive(Color(18.0, 16.0, 13.0))
 
     builder.add_sphere(
-        Point3f32[.WORLD](0.0, 12.0, 0.0),
+        Point3f32[.world](0.0, 12.0, 0.0),
         2.0,
         light_surface,
     )
 
     builder.add_triangle(
-        Point3f32[.WORLD](-26.0, 0.0, -26.0),
-        Point3f32[.WORLD](26.0, 0.0, -26.0),
-        Point3f32[.WORLD](26.0, 0.0, 26.0),
+        Point3f32[.world](-26.0, 0.0, -26.0),
+        Point3f32[.world](26.0, 0.0, -26.0),
+        Point3f32[.world](26.0, 0.0, 26.0),
         ground_surface,
     )
     builder.add_triangle(
-        Point3f32[.WORLD](-26.0, 0.0, -26.0),
-        Point3f32[.WORLD](26.0, 0.0, 26.0),
-        Point3f32[.WORLD](-26.0, 0.0, 26.0),
+        Point3f32[.world](-26.0, 0.0, -26.0),
+        Point3f32[.world](26.0, 0.0, 26.0),
+        Point3f32[.world](-26.0, 0.0, 26.0),
         ground_surface,
     )
 
-    var mesh_bounds = List[AABB[.LOCAL]](capacity=len(LBVH_OBJ_PATHS))
+    var mesh_bounds = List[AABB[.local]](capacity=len(LBVH_OBJ_PATHS))
     try:
         comptime for mesh in range(len(LBVH_OBJ_PATHS)):
             var vertices = pack_obj_triangles(LBVH_OBJ_PATHS[mesh])
@@ -107,7 +107,7 @@ def make_lbvh_scene() raises -> SceneData:
                 )
                 var angle = rng.f32(-1.0, 1.0)
                 var rotation = Quat.from_axis_angle(
-                    Vec3f32[.LOCAL](0.0, 1.0, 0.0), angle
+                    Vec3f32[.local](0.0, 1.0, 0.0), angle
                 )
                 var cell_x = (
                     Float32(x) - Float32(LBVH_GRID_X - 1) * 0.5
@@ -122,7 +122,7 @@ def make_lbvh_scene() raises -> SceneData:
                     bounds,
                     rotation,
                     scale,
-                    Vec3f32[.WORLD](cell_x + local_x, 0.0, cell_z),
+                    Vec3f32[.world](cell_x + local_x, 0.0, cell_z),
                 )
                 builder.add_triangle_instance(
                     UInt32(mesh_idx),

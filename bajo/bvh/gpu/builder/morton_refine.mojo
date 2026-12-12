@@ -61,16 +61,16 @@ def refine_morton_tiles_kernel[
     if block.sum[block_size=tile_size, broadcast=True](UInt32(eligible)) == 0:
         return
     if lane < count:
-        var box = AABB[.WORLD].load6(leaf_bounds, Int(item) * AABB.STRIDE)
+        var box = AABB[.world].load6(leaf_bounds, Int(item) * AABB.STRIDE)
         var center = box.centroid()
         comptime for axis in range(3):
             centers[unsafe_offset=axis * tile_size + lane] = center[axis]
     barrier()
     if eligible:
-        var bounds = AABB[.WORLD].invalid()
+        var bounds = AABB[.world].invalid()
         for i in range(lane, end):
             bounds.grow(
-                Point3f32[.WORLD](
+                Point3f32[.world](
                     centers[unsafe_offset=i],
                     centers[unsafe_offset=tile_size + i],
                     centers[unsafe_offset=2 * tile_size + i],
@@ -78,7 +78,7 @@ def refine_morton_tiles_kernel[
             )
         var inverse = bounds.extent().safe_inv()
         for i in range(lane, end):
-            var center = Point3f32[.WORLD](
+            var center = Point3f32[.world](
                 centers[unsafe_offset=i],
                 centers[unsafe_offset=tile_size + i],
                 centers[unsafe_offset=2 * tile_size + i],

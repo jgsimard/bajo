@@ -34,16 +34,16 @@ from bajo.rt.lighting import _sample_triangle_light_surface, light_sample_uv
 from test.parser.png_fixtures import _encode
 
 
-def _ray(t_max: Float32 = 100.0) -> Rayf32[.WORLD]:
-    return Rayf32[.WORLD](
-        Point3f32[.WORLD](0.2, 0.3, 2), Vec3f32[.WORLD](0, 0, -1), 1e-4, t_max
+def _ray(t_max: Float32 = 100.0) -> Rayf32[.world]:
+    return Rayf32[.world](
+        Point3f32[.world](0.2, 0.3, 2), Vec3f32[.world](0, 0, -1), 1e-4, t_max
     )
 
 
 def test_opacity_rejects_unknown_primitive_kind() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1.0, matte)
+    builder.add_sphere(Point3f32[.world](0), 1.0, matte)
     builder.opacity.records[UInt32(3) << 28] = Opacity(
         1.0, NO_TEXTURE, 1.0, 1.0
     )
@@ -98,9 +98,9 @@ def test_transparent_only_instance_is_invisible_to_primary_and_shadow_packets() 
     )
     var parsed = read_pbrt("main.pbrt", loader)
     var world = CpuScene[4, 4](parsed^.take_data())
-    var rays = Ray[.float32, .WORLD, 4](
-        Point3[.float32, .WORLD, 4](0.2, 0.3, 2),
-        Vec3[.float32, .WORLD, 4](0, 0, -1),
+    var rays = Ray[.float32, .world, 4](
+        Point3[.float32, .world, 4](0.2, 0.3, 2),
+        Vec3[.float32, .world, 4](0, 0, -1),
     )
     var valid = SIMD[.bool, 4](True, False, True, False)
     var hit = world.trace_surface(rays, valid)
@@ -119,9 +119,9 @@ Shape "trianglemesh" "point3 P" [-10 -10 0 10 -10 0 0 10 0] "float alpha" .25
     var world = CpuScene[4, 4](parsed^.take_data())
     var accepted = 0
     for index in range(4096):
-        var ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](Float32(index) / 8192.0, 0.1, 2),
-            Vec3f32[.WORLD](0, 0, -1),
+        var ray = Rayf32[.world](
+            Point3f32[.world](Float32(index) / 8192.0, 0.1, 2),
+            Vec3f32[.world](0, 0, -1),
         )
         var primary = world.trace_surface(ray)
         var shadow = world.occluded(ray)
@@ -155,8 +155,8 @@ def test_masked_emitter_sampling_preserves_pdf_and_fractional_coverage() raises:
     var masked = CpuScene[4, 4](masked_parsed^.take_data())
     var transparent = CpuScene[4, 4](transparent_parsed^.take_data())
     var point = ShadingPoint[4](
-        Point3[.float32, .WORLD, 4](0.0),
-        Vec3[.float32, .WORLD, 4](0, 0, 1),
+        Point3[.float32, .world, 4](0.0),
+        Vec3[.float32, .world, 4](0, 0, 1),
         SIMD[.bool, 4](fill=True),
     )
     var accepted = 0
@@ -208,7 +208,7 @@ def test_png_masked_emitter_is_dark_and_opaque_half_still_illuminates() raises:
             var settings = parsed.settings.copy()
             var camera = parsed.camera
             var world = CpuScene[16, 16](parsed^.take_data())
-            var image = render_wavefront[.MIS, 4](settings, camera, world)
+            var image = render_wavefront[.mis, 4](settings, camera, world)
             var energy = Float32(0.0)
             for pixel in image.pixels:
                 energy += pixel.x + pixel.y + pixel.z
@@ -224,9 +224,9 @@ def test_fractional_emissive_hit_uses_position_stable_alpha() raises:
     var tested = 0
     var masked = 0
     for index in range(1024):
-        var ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](Float32(index) / 4096.0, 0, 0),
-            Vec3f32[.WORLD](0, 0, 1),
+        var ray = Rayf32[.world](
+            Point3f32[.world](Float32(index) / 4096.0, 0, 0),
+            Vec3f32[.world](0, 0, 1),
         )
         var hit = world.trace_surface(ray)
         if hit.hit:
@@ -271,9 +271,9 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 0 1 2 1 -1 2]
 
 
 def _check_opacity_packet[width: SIMDLength](world: CpuScene[4, 4]) raises:
-    var rays = Ray[.float32, .WORLD, width](
-        Point3[.float32, .WORLD, width](0),
-        Vec3[.float32, .WORLD, width](0, 0, -1),
+    var rays = Ray[.float32, .world, width](
+        Point3[.float32, .world, width](0),
+        Vec3[.float32, .world, width](0, 0, -1),
     )
     var valid = SIMD[.bool, width](fill=True)
     for lane in range(Int(width)):
@@ -287,9 +287,9 @@ def _check_opacity_packet[width: SIMDLength](world: CpuScene[4, 4]) raises:
     var shadow = world.occluded(rays, valid)
     var samples = opacity_ray_sample(rays)
     for lane in range(Int(width)):
-        var ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]),
-            Vec3f32[.WORLD](rays.d.x[lane], rays.d.y[lane], rays.d.z[lane]),
+        var ray = Rayf32[.world](
+            Point3f32[.world](rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]),
+            Vec3f32[.world](rays.d.x[lane], rays.d.y[lane], rays.d.z[lane]),
             rays.t_min[lane],
             rays.t_max[lane],
         )
@@ -331,17 +331,17 @@ AttributeEnd
 def test_sphere_alpha_rejects_front_root_and_accepts_back_root() raises:
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.5))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
+    builder.add_sphere(Point3f32[.world](0), 1, matte)
     var texture = builder.surfaces.add_image_texture(
         ImageTexture(1, 2, [1, 1, 1, 1, 1, 1], [1, 0])
     )
-    builder.opacity.records[PrimitiveId(.SPHERE, 0).value] = Opacity(
+    builder.opacity.records[PrimitiveId(.sphere, 0).value] = Opacity(
         1, texture, 1, 1
     )
     var world = CpuScene[4, 4](builder^.finish())
-    var rays = Ray[.float32, .WORLD, 8](
-        Point3[.float32, .WORLD, 8](0.70710678, 0, 2),
-        Vec3[.float32, .WORLD, 8](0, 0, -1),
+    var rays = Ray[.float32, .world, 8](
+        Point3[.float32, .world, 8](0.70710678, 0, 2),
+        Vec3[.float32, .world, 8](0, 0, -1),
     )
     var hit = world.trace_surface(rays)
     for lane in range(8):
@@ -379,7 +379,7 @@ def test_point_opacity_hash_packets_preserve_scalar_golden_bits() raises:
     ]
     comptime for width in [1, 2, 4, 8, 16, 32]:
         for first in range(len(cases)):
-            var points = Point3[.float32, .WORLD, width](0)
+            var points = Point3[.float32, .world, width](0)
             var expected = SIMD[.uint32, width](0)
             for lane in range(width):
                 var bits = cases[(first + lane) % len(cases)]
@@ -431,7 +431,7 @@ def test_scalar_opacity_pyramids_retain_channels_policies_and_shared_storage() r
                 ],
             )
     for index in range(13):
-        var key = PrimitiveId(.SPHERE, UInt32(index)).value
+        var key = PrimitiveId(.sphere, UInt32(index)).value
         ref opacity = data.opacity().records[key]
         for sample in range(12):
             var u = Float32(sample) / 7 - 0.3

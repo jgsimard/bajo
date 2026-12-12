@@ -30,7 +30,7 @@ struct ViewerState(Copyable, Writable):
         out self,
         camera: Camera,
         settings: RenderSettings,
-        integrator: Integrator = .PATH,
+        integrator: Integrator = .path,
     ):
         self.camera = camera
         self.settings = settings.copy()
@@ -75,7 +75,7 @@ struct ViewerScene[
     def has_cpu_scene(self) -> Bool:
         return Bool(self._cpu)
 
-    def prepare_cpu[build_method: CpuBvhBuildMethod = .SAH](mut self) raises:
+    def prepare_cpu[build_method: CpuBvhBuildMethod = .sah](mut self) raises:
         """Prepare once; changing the builder requires a newly loaded scene."""
         if self._cpu:
             if self._cpu_build_method.value() != build_method:

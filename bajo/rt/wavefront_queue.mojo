@@ -27,14 +27,14 @@ comptime PATH_INDEX_MASK = UInt32(0x7FFFFFFF)
 
 struct WavePath(Copyable, Writable):
     var path_id: UInt32
-    var ray: Rayf32[.WORLD]
+    var ray: Rayf32[.world]
     var throughput: Color
     var medium_id: UInt32
 
     def __init__(
         out self,
         path_id: UInt32,
-        ray: Rayf32[.WORLD],
+        ray: Rayf32[.world],
         throughput: Color,
         medium_id: UInt32 = 0,
     ):

@@ -93,11 +93,11 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
     @inline(InlineLevel.always if is_gpu() else InlineLevel.automatic)
     def coefficients[
         width: SIMDLength
-    ](self, rgb: Vec3[.float32, .WORLD, width]) -> SigmoidPolynomial[width]:
+    ](self, rgb: Vec3[.float32, .world, width]) -> SigmoidPolynomial[width]:
         var result = SigmoidPolynomial[width](0, 0, 0)
         comptime for lane in range(Int(width)):
             var polynomial = self._color_coefficients(
-                Vec3[.float32, .WORLD](rgb.x[lane], rgb.y[lane], rgb.z[lane])
+                Vec3[.float32, .world](rgb.x[lane], rgb.y[lane], rgb.z[lane])
             )
             result.a[lane] = polynomial.a[0]
             result.b[lane] = polynomial.b[0]
@@ -108,7 +108,7 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
     # search and interpolation into every lane of every spectral material.
     @inline(InlineLevel.always if is_gpu() else InlineLevel.automatic)
     def _color_coefficients(
-        self, rgb: Vec3[.float32, .WORLD]
+        self, rgb: Vec3[.float32, .world]
     ) -> SigmoidPolynomial[1]:
         var r = rgb.x
         var g = rgb.y
@@ -193,7 +193,7 @@ struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
         width: SIMDLength
     ](
         self,
-        rgb: Vec3[.float32, .WORLD, width],
+        rgb: Vec3[.float32, .world, width],
         wavelengths: SampledWavelengths[width],
         kind: UInt32 = 0,
     ) -> SampledSpectrum[width]:

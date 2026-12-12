@@ -153,12 +153,12 @@ def test_gaussian_reconstructs_light_outside_the_nominal_pixel() raises:
     var world = CpuScene[16, 16](parsed^.take_data())
     var box = settings.copy()
     box.filter = ReconstructionFilter()
-    var unfiltered = render_wavefront[.PATH, 4](box, camera, world)
+    var unfiltered = render_wavefront[.path, 4](box, camera, world)
     assert_equal(unfiltered.pixels[0].x, Float32(0))
     comptime for integrator in [
-        Integrator.PATH,
-        Integrator.NEE,
-        Integrator.MIS,
+        Integrator.path,
+        Integrator.nee,
+        Integrator.mis,
     ]:
         comptime for width in [1, 4, 16]:
             var result = render_wavefront[integrator, width](
@@ -178,9 +178,9 @@ def test_filter_weight_is_applied_after_sample_clamping() raises:
     var world = CpuScene[16, 16](parsed^.take_data())
     var expected = settings.film.apply_sample(Color(36, 12, 12))
     comptime for integrator in [
-        Integrator.PATH,
-        Integrator.NEE,
-        Integrator.MIS,
+        Integrator.path,
+        Integrator.nee,
+        Integrator.mis,
     ]:
         var result = render_wavefront[integrator, 4](settings, camera, world)
         for pixel in result.pixels:

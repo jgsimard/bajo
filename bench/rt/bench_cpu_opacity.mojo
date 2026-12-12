@@ -38,16 +38,16 @@ def main() raises:
                     matte,
                 )
                 builder.opacity.records[
-                    PrimitiveId(.SPHERE, index).value
+                    PrimitiveId(.sphere, index).value
                 ] = Opacity(
                     Float32(0.3) if layer == 0 else Float32(1), NO_TEXTURE, 1, 1
                 )
     var world = CpuScene[16, 16](builder^.finish())
-    var packets = List[Ray[.float32, .WORLD, 16]]()
+    var packets = List[Ray[.float32, .world, 16]]()
     for block in range(256):
-        var ray = Ray[.float32, .WORLD, 16](
-            Point3[.float32, .WORLD, 16](0),
-            Vec3[.float32, .WORLD, 16](0, 0, -1),
+        var ray = Ray[.float32, .world, 16](
+            Point3[.float32, .world, 16](0),
+            Vec3[.float32, .world, 16](0, 0, -1),
         )
         for lane in range(16):
             var index = block * 16 + lane

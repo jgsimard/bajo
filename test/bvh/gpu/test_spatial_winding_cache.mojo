@@ -31,16 +31,16 @@ def _winding_kernel[
     var lane = Int(global_idx.x)
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
-        device_winding=DeviceWindingView[ImmUntrackedOrigin, .WORLD](
-            BoundsQueryView[ImmUntrackedOrigin, .WORLD](wb, wn), offsets, faces
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
+        device_winding=DeviceWindingView[ImmUntrackedOrigin, .world](
+            BoundsQueryView[ImmUntrackedOrigin, .world](wb, wn), offsets, faces
         ),
     )
-    var p = Point3f32[.WORLD](
+    var p = Point3f32[.world](
         Float32(lane % 11) * 0.17,
         Float32(lane % 7) * 0.13,
         Float32(lane % 5) * 0.11,
@@ -49,12 +49,12 @@ def _winding_kernel[
 
 
 def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
-    append_tetra(points, indices, Point3f32[.WORLD](0.25), 0.5, reverse=True)
+    append_tetra(points, indices, Point3f32[.world](0.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](0.25), 0.5, reverse=True)
     append_tetra(
-        points, indices, Point3f32[.WORLD](2.0), 1.0, bad_orientation=True
+        points, indices, Point3f32[.world](2.0), 1.0, bad_orientation=True
     )
     var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:
@@ -72,7 +72,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
         for phase in range(5):
             if phase > 0:
                 for vertex in range(len(points)):
-                    points[vertex] = points[vertex] + Vec3f32[.WORLD](
+                    points[vertex] = points[vertex] + Vec3f32[.world](
                         0.03, Float32(vertex % 3) * 0.005, -0.02
                     )
                 cpu.refit(points)
@@ -108,7 +108,7 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
             ctx.synchronize()
             with output.map_to_host() as data:
                 for lane in range(77):
-                    var p = Point3f32[.WORLD](
+                    var p = Point3f32[.world](
                         Float32(lane % 11) * 0.17,
                         Float32(lane % 7) * 0.13,
                         Float32(lane % 5) * 0.11,
@@ -136,19 +136,19 @@ def test_device_winding_updates_graphs_open_faces_and_orientation() raises:
 def check_parallel_winding_refit[
     components: Int, block_size: Int, rebuild: Bool = False
 ]() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](3.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](3.0), 1.0)
     for component in range(1, components):
         append_tetra(
             points,
             indices,
-            Point3f32[.WORLD](4.0 + Float32(component) * 3.0, 3.0, 3.0),
+            Point3f32[.world](4.0 + Float32(component) * 3.0, 3.0, 3.0),
             1.0,
             reverse=component % 2 == 0,
         )
     # Validation must include vertices that no face references.
-    points.append(Point3f32[.WORLD](100.0))
+    points.append(Point3f32[.world](100.0))
     var original = points.copy()
     var cpu = SpatialMesh(DeviceContext.cpu(), points, indices)
     with DeviceContext() as ctx:
@@ -162,7 +162,7 @@ def check_parallel_winding_refit[
         var output = ctx.enqueue_create_buffer[.float64](77)
         var graph = gpu.create_update_graph[rebuild, block_size](ctx, input)
         for phase in range(4):
-            var shift = Vec3f32[.WORLD](
+            var shift = Vec3f32[.world](
                 Float32(-3.0 if phase % 2 == 0 else 0.0)
             )
             for vertex in range(len(points)):
@@ -204,7 +204,7 @@ def check_parallel_winding_refit[
             ctx.synchronize()
             with output.map_to_host() as data:
                 for lane in range(77):
-                    var p = Point3f32[.WORLD](
+                    var p = Point3f32[.world](
                         Float32(lane % 11) * 0.17,
                         Float32(lane % 7) * 0.13,
                         Float32(lane % 5) * 0.11,
@@ -239,10 +239,10 @@ def test_parallel_winding_refit_graph_and_rejected_unused_vertex() raises:
 
 
 def test_gpu_winding_enables_cache_from_uncached_host() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
-    append_tetra(points, indices, Point3f32[.WORLD](0.25), 0.5, reverse=True)
+    append_tetra(points, indices, Point3f32[.world](0.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](0.25), 0.5, reverse=True)
     var cpu = SpatialMesh(
         DeviceContext.cpu(), points, indices, cache_winding=False
     )
@@ -275,7 +275,7 @@ def test_gpu_winding_enables_cache_from_uncached_host() raises:
         ctx.synchronize()
         with output.map_to_host() as values:
             for q in range(77):
-                var point = Point3f32[.WORLD](
+                var point = Point3f32[.world](
                     Float32(q % 11) * 0.17,
                     Float32(q % 7) * 0.13,
                     Float32(q % 5) * 0.11,
@@ -296,15 +296,15 @@ def test_parallel_winding_rebuild_graph_and_rejected_unused_vertex() raises:
 def test_winding_storage_empty_open_mixed_and_disjoint_views() raises:
     # Include zero component/node buffers, all-open faces and mixed topology.
     for mode in range(3):
-        var points = List[Point3f32[.WORLD]]()
+        var points = List[Point3f32[.world]]()
         var indices = List[UInt32]()
         if mode == 2:
-            append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
+            append_tetra(points, indices, Point3f32[.world](0.0), 1.0)
         if mode > 0:
             var first = UInt32(len(points))
-            points.append(Point3f32[.WORLD](3.0, 0.0, 0.0))
-            points.append(Point3f32[.WORLD](4.0, 0.0, 0.0))
-            points.append(Point3f32[.WORLD](3.0, 1.0, 0.0))
+            points.append(Point3f32[.world](3.0, 0.0, 0.0))
+            points.append(Point3f32[.world](4.0, 0.0, 0.0))
+            points.append(Point3f32[.world](3.0, 1.0, 0.0))
             indices.extend([first, first + 1, first + 2])
         var host = SpatialMesh(DeviceContext.cpu(), points, indices)
         with DeviceContext() as ctx:
@@ -386,7 +386,7 @@ def test_winding_storage_empty_open_mixed_and_disjoint_views() raises:
 
 
 def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     for y in range(side):
         var v = Float32(y) * (Float32(2 * pi) / Float32(side))
@@ -394,7 +394,7 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
             var u = Float32(x) * (Float32(2 * pi) / Float32(side))
             var radius = Float32(1) + Float32(0.25) * cos(v)
             points.append(
-                Point3f32[.WORLD](
+                Point3f32[.world](
                     radius * cos(u), radius * sin(u), Float32(0.25) * sin(v)
                 )
             )
@@ -405,13 +405,13 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
             indices.extend([a, b, c, b, d, c])
     # One large closed component, one tiny component and an open face share
     # the cache. Both kernels must write disjoint component ranges.
-    append_tetra(points, indices, Point3f32[.WORLD](4, 0, 0), 1)
+    append_tetra(points, indices, Point3f32[.world](4, 0, 0), 1)
     var first = UInt32(len(points))
     points.extend(
         [
-            Point3f32[.WORLD](7, 0, 0),
-            Point3f32[.WORLD](8, 0, 0),
-            Point3f32[.WORLD](7, 1, 0),
+            Point3f32[.world](7, 0, 0),
+            Point3f32[.world](8, 0, 0),
+            Point3f32[.world](7, 1, 0),
         ]
     )
     indices.extend([first, first + 1, first + 2])
@@ -436,7 +436,7 @@ def check_component_hybrid_graph_and_failed_update[side: Int]() raises:
         var graph = gpu.create_update_graph[True](ctx, input)
         for phase in range(3):
             for i in range(len(points)):
-                points[i] = points[i] + Vec3f32[.WORLD](0.03, -0.02, 0.01)
+                points[i] = points[i] + Vec3f32[.world](0.03, -0.02, 0.01)
             host.refit(points)
             with input.map_to_host() as mapped:
                 for i in range(len(points)):

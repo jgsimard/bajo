@@ -58,7 +58,7 @@ struct SceneOpacity(Defaultable):
 
 def opacity_ray_sample[
     length: SIMDLength = 1
-](ray: Ray[.float32, .WORLD, length]) -> SIMD[.float32, length]:
+](ray: Ray[.float32, .world, length]) -> SIMD[.float32, length]:
     """A deterministic primary/shadow decision independent of BVH order."""
     var seed = SIMD[.uint32, length](UInt32(0xA511E9B3))
     for value in [ray.o.x, ray.o.y, ray.o.z, ray.d.x, ray.d.y, ray.d.z]:
@@ -68,7 +68,7 @@ def opacity_ray_sample[
 
 def opacity_point_sample[
     length: SIMDLength = 1
-](point: Point3[.float32, .WORLD, length]) -> SIMD[.float32, length]:
+](point: Point3[.float32, .world, length]) -> SIMD[.float32, length]:
     """Position-stable coverage for area-light emission, independent of RNG."""
     var seed = SIMD[.uint32, length](UInt32(0x728E5B29))
     for value in [point.x, point.y, point.z]:
@@ -78,7 +78,7 @@ def opacity_point_sample[
 
 def opacity_sphere_uv[
     length: SIMDLength = 1
-](normal: Vec3[.float32, .WORLD, length]) -> Tuple[
+](normal: Vec3[.float32, .world, length]) -> Tuple[
     SIMD[.float32, length], SIMD[.float32, length]
 ]:
     var phi = atan2(normal.y, normal.x)

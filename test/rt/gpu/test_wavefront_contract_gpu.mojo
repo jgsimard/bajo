@@ -43,9 +43,9 @@ def _path(path_id: UInt32) -> WavePath:
     var x = Float32(path_id)
     return WavePath(
         path_id,
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](x, x + 1.0, x + 2.0),
-            Vec3f32[.WORLD](x + 3.0, -(x + 4.0), x + 5.0),
+        Rayf32[.world](
+            Point3f32[.world](x, x + 1.0, x + 2.0),
+            Vec3f32[.world](x + 3.0, -(x + 4.0), x + 5.0),
             0.01,
             x + 1000.0,
         ),

@@ -25,7 +25,7 @@ def make_camera_ray_from_samples[
     pixel_v: SIMD[.float32, length],
     lens_u: SIMD[.float32, length],
     lens_v: SIMD[.float32, length],
-) -> Ray[.float32, .WORLD, length]:
+) -> Ray[.float32, .world, length]:
     """Construct a primary ray from backend-provided camera samples."""
     return camera.make_ray_sampled[length](
         px,
@@ -43,21 +43,21 @@ def make_camera_ray_from_samples[
 def spawn_surface_ray[
     length: SIMDLength
 ](
-    point: Point3[.float32, .WORLD, length],
-    direction: Vec3[.float32, .WORLD, length],
+    point: Point3[.float32, .world, length],
+    direction: Vec3[.float32, .world, length],
     t_max: SIMD[.float32, length] = max_finite[.float32](),
-) -> Ray[.float32, .WORLD, length]:
+) -> Ray[.float32, .world, length]:
     """Spawn a secondary ray using the renderer's shared lower bound."""
-    return Ray[.float32, .WORLD, length](point, direction, RT_RAY_T_MIN, t_max)
+    return Ray[.float32, .world, length](point, direction, RT_RAY_T_MIN, t_max)
 
 
 def make_ao_ray[
     length: SIMDLength = 1
 ](
-    point: Point3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    point: Point3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     mut rng: Rng[length],
-) -> Ray[.float32, .WORLD, length]:
+) -> Ray[.float32, .world, length]:
     """Sample the shared finite-distance ambient-occlusion query."""
-    var direction = normalize(random_on_hemisphere[.WORLD, length](rng, normal))
+    var direction = normalize(random_on_hemisphere[.world, length](rng, normal))
     return spawn_surface_ray(point, direction, RT_AO_DISTANCE)

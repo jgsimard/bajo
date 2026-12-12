@@ -17,8 +17,8 @@ def _verify[
     block_size: Int, kind: Int
 ](
     ctx: DeviceContext,
-    cpu: SpatialBoundsBvh[.WORLD],
-    gpu: GpuSpatialBoundsBvh[.WORLD],
+    cpu: SpatialBoundsBvh[.world],
+    gpu: GpuSpatialBoundsBvh[.world],
 ) raises:
     var count = len(cpu.item_bounds)
     var output = ctx.enqueue_create_buffer[.uint32](count * 4)
@@ -43,27 +43,27 @@ def _verify[
                 root = EMPTY_LANE
             var view = cpu.view()
             var query = view.query_aabb(
-                AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)), root
+                AABB(Point3f32[.world](0.0), Point3f32[.world](1.0)), root
             )
             comptime if kind == 1:
                 query = view.query_ray(
-                    Rayf32[.WORLD](
-                        Point3f32[.WORLD](0.5, 0.5, -1.0),
-                        Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                    Rayf32[.world](
+                        Point3f32[.world](0.5, 0.5, -1.0),
+                        Vec3f32[.world](0.0, 0.0, 1.0),
                     ),
                     root,
                 )
             elif kind == 2:
-                query = view.query_sphere(Point3f32[.WORLD](1.0), 0.4, root)
+                query = view.query_sphere(Point3f32[.world](1.0), 0.4, root)
             elif kind == 3:
                 query = view.query_capsule(
-                    Point3f32[.WORLD](0.5, 0.5, -1.0),
-                    Vec3f32[.WORLD](0.0, 0.0, 4.0),
+                    Point3f32[.world](0.5, 0.5, -1.0),
+                    Vec3f32[.world](0.0, 0.0, 4.0),
                     0.25,
                     root,
                 )
             if block == 3:
-                query = view.query_sphere(Point3f32[.WORLD](0.0), -1.0)
+                query = view.query_sphere(Point3f32[.world](0.0), -1.0)
             var expected = List[UInt32](length=count, fill=0)
             var item = UInt32(0)
             while query.next(item):
@@ -76,13 +76,13 @@ def _verify[
 
 
 def test_block_queries_multiple_blocks_groups_partial_batches_and_updates() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     for i in range(79):
-        var p = Point3f32[.WORLD](
+        var p = Point3f32[.world](
             Float32(i % 7) * 0.15, Float32(i % 5) * 0.2, Float32(i % 3) * 0.4
         )
-        boxes.append(AABB(p, p + Vec3f32[.WORLD](0.2)))
+        boxes.append(AABB(p, p + Vec3f32[.world](0.2)))
         groups.append(UInt32(i % 2))
     var cpu = SpatialBoundsBvh(boxes, groups)
     with DeviceContext() as ctx:
@@ -90,8 +90,8 @@ def test_block_queries_multiple_blocks_groups_partial_batches_and_updates() rais
         for phase in range(3):
             if phase > 0:
                 boxes[0] = AABB(
-                    Point3f32[.WORLD](Float32(phase)),
-                    Point3f32[.WORLD](Float32(phase) + 0.25),
+                    Point3f32[.world](Float32(phase)),
+                    Point3f32[.world](Float32(phase) + 0.25),
                 )
                 if phase == 1:
                     cpu.refit(boxes)
@@ -111,7 +111,7 @@ def test_block_queries_multiple_blocks_groups_partial_batches_and_updates() rais
 
 
 def test_block_queries_empty_tree() raises:
-    var cpu = SpatialBoundsBvh[.WORLD](List[AABB[.WORLD]]())
+    var cpu = SpatialBoundsBvh[.world](List[AABB[.world]]())
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, cpu.copy())
         _verify[32, 0](ctx, cpu, gpu)
@@ -125,13 +125,13 @@ def _cutoff_kernel[
     output: MutSpan[UInt32, MutUntrackedOrigin],
 ):
     var lane = Int(thread_idx.x)
-    var view = BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes)
+    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
     var query = view.query_ray(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.5, 0.5, 0.0), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+        Rayf32[.world](
+            Point3f32[.world](0.5, 0.5, 0.0), Vec3f32[.world](0.0, 0.0, 1.0)
         )
     )
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .WORLD, block_size](query^)
+    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
     output[lane] = 0
     var item = UInt32(999)
     var valid = batch.next(item, 2.0)
@@ -148,13 +148,13 @@ def _cutoff_kernel[
 
 
 def test_block_ray_cutoffs_remain_monotonic() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     for i in range(59):
         var z = Float32(1.0 if i == 0 else 5.0 + Float32(i) * 0.1)
         boxes.append(
             AABB(
-                Point3f32[.WORLD](0.0, 0.0, z),
-                Point3f32[.WORLD](1.0, 1.0, z + 0.25),
+                Point3f32[.world](0.0, 0.0, z),
+                Point3f32[.world](1.0, 1.0, z + 0.25),
             )
         )
     with DeviceContext() as ctx:
@@ -180,19 +180,19 @@ def _wrong_shape_kernel[
     nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
     output: MutSpan[UInt32, MutUntrackedOrigin],
 ):
-    var view = BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes)
+    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
     var query = view.query_aabb(
-        AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
+        AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
     )
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .WORLD, block_size](query^)
+    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
     var index = UInt32(99)
     var valid = batch.next(index)
     output[thread_idx.x] = UInt32(valid or batch.batch_valid or index != 99)
 
 
 def test_block_wrong_launch_shape_returns_empty_without_scratch_overflow() raises:
-    var boxes: List[AABB[.WORLD]] = [
-        AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
+    var boxes: List[AABB[.world]] = [
+        AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
     ]
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes))

@@ -221,12 +221,12 @@ def test_sample_sidecar_preserves_raw_transport_bits() raises:
     var camera = Camera.from_vfov(
         Point3W(0, 0, 3), Point3W(0), Vec3W(0, 1, 0), 10
     )
-    for mode in [RenderColorMode.RGB, RenderColorMode.SPECTRAL]:
+    for mode in [RenderColorMode.rgb, RenderColorMode.spectral]:
         var settings = RenderSettings(3, 2, 5, 2026, 2, color_mode=mode)
         settings.filter = ReconstructionFilter.gaussian()
-        var raw = render_wavefront[.MIS, 4](settings, camera, world)
+        var raw = render_wavefront[.mis, 4](settings, camera, world)
         settings.collect_denoise = True
-        var collected = render_wavefront[.MIS, 4](settings, camera, world)
+        var collected = render_wavefront[.mis, 4](settings, camera, world)
         assert_equal(len(collected.denoise_samples.value().colors), 30)
         for i in range(6):
             for c in range(3):
@@ -332,7 +332,7 @@ def test_packet_reconstruction_filter_borders_tails_masks_and_bootstrap() raises
 def test_packet_color_stores_preserve_bits_and_tail_guards() raises:
     comptime for width in [1, 2, 4, 8, 16, 32]:
         var ids = iota[.uint32, width]()
-        var color = Vec3[.float32, .WORLD, width](
+        var color = Vec3[.float32, .world, width](
             bitcast[.float32](ids + UInt32(0x80000000)),
             bitcast[.float32](ids + UInt32(0x7FC00000)),
             bitcast[.float32](ids + UInt32(0x7F800000)),

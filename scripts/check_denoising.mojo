@@ -81,7 +81,7 @@ def cpu_check(
     var world = CpuScene[16, 16](data^)
     var settings = low.copy()
     settings.collect_denoise = True
-    var noisy = render_wavefront[.MIS](settings, camera, world)
+    var noisy = render_wavefront[.mis](settings, camera, world)
     var guides = make_cpu_denoise_guides(
         world, camera, low.image_width, low.image_height
     )
@@ -97,7 +97,7 @@ def cpu_check(
         "cascade MiB",
         Float64(len(stats.bins) * 8) / 1048576,
     )
-    var reference = render_wavefront[.MIS](high, camera, world)
+    var reference = render_wavefront[.mis](high, camera, world)
     report(
         prefix,
         low,
@@ -117,7 +117,7 @@ def gpu_check[
     prefix: String,
 ) raises:
     var renderer = GpuRtPreparedRenderer[kind](low, camera, data)
-    var preview = renderer.preview[.MIS](low, camera, 1, True)
+    var preview = renderer.preview[.mis](low, camera, 1, True)
     if preview.postprocess_error:
         raise Error(preview.postprocess_error)
     var raw = List[Color]()
@@ -141,7 +141,7 @@ def gpu_check[
         Float64(len(renderer._preview.value().statistics.value().bins) * 8)
         / 1048576,
     )
-    var reference = renderer.render[.MIS](high, camera)
+    var reference = renderer.render[.mis](high, camera)
     report(prefix, low, raw, filtered, reference.pixels)
 
 
@@ -169,7 +169,7 @@ def main() raises:
                 Point3W(0, 1, 3.2), Point3W(0, 1, -1), Vec3W(0, 1, 0), 40
             ),
             RenderSettings(width, width, spp, 2026, 6),
-            .MIS,
+            .mis,
         )
     else:
         scene = read_pbrt(path)
@@ -191,10 +191,10 @@ def main() raises:
         if len(data.spheres()) != 0:
             raise Error("quality check supports triangle/instance scenes")
         if len(data.triangle_instances()) == 0:
-            gpu_check[.TRIANGLES](data, camera, low, high, prefix)
+            gpu_check[.triangles](data, camera, low, high, prefix)
         elif len(data.triangle_vertices()) == 0:
-            gpu_check[.INSTANCES](data, camera, low, high, prefix)
+            gpu_check[.instances](data, camera, low, high, prefix)
         else:
-            gpu_check[.TRIANGLES_INSTANCES](data, camera, low, high, prefix)
+            gpu_check[.triangles_instances](data, camera, low, high, prefix)
     else:
         cpu_check(data^, camera, low, high, prefix)

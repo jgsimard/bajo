@@ -88,16 +88,16 @@ def _collapse_encoded_bounds[
     leaf_ids: ImmSpan[UInt32, _],
     node_bounds: ImmSpan[Float32, _],
     compact_bounds: ImmPointer[Float32, _],
-) -> AABB[.WORLD]:
+) -> AABB[.world]:
     comptime if compact_hploc:
         if is_leaf_ref(encoded):
             var sorted_leaf_idx = decode_ref_index(encoded)
             var item_idx = sorted_leaf_idx
             comptime if not sorted_leaf_bounds:
                 item_idx = leaf_ids.unsafe_get(Int(sorted_leaf_idx))
-            return AABB[.WORLD].load6(leaf_bounds, Int(item_idx) * AABB.STRIDE)
+            return AABB[.world].load6(leaf_bounds, Int(item_idx) * AABB.STRIDE)
         var base = Int(decode_ref_index(encoded)) * AABB.STRIDE
-        return AABB[.WORLD].load6(compact_bounds, base)
+        return AABB[.world].load6(compact_bounds, base)
     return _encoded_bounds(encoded, leaf_bounds, leaf_ids, node_bounds)
 
 
@@ -166,7 +166,7 @@ def _write_direct_cwbvh8_node[
     node_meta: ImmPointer[UInt32, _],
     compact_children: ImmPointer[UInt32, _],
     out_idx: UInt32,
-    child_bounds: Array[AABB[.WORLD], 8],
+    child_bounds: Array[AABB[.world], 8],
     child_encoded: Array[UInt32, 8],
     child_data: Array[UInt32, 8],
     child_counts: Array[UInt32, 8],
@@ -656,8 +656,8 @@ def hploc_literature_to_wide_kernel[
                     encoded, UInt32(0), leaf_payloads, leaf_ids
                 )
                 comptime if direct_cwbvh8:
-                    var direct_bounds = Array[AABB[.WORLD], 8](
-                        fill=AABB[.WORLD].invalid()
+                    var direct_bounds = Array[AABB[.world], 8](
+                        fill=AABB[.world].invalid()
                     )
                     var direct_encoded = Array[UInt32, 8](fill=UInt32(0))
                     var direct_data = Array[UInt32, 8](fill=UInt32(0))
@@ -710,7 +710,7 @@ def hploc_literature_to_wide_kernel[
                             wide_nodes,
                             UInt32(0),
                             lane,
-                            AABB[.WORLD].invalid(),
+                            AABB[.world].invalid(),
                             _pack_wide_meta(UInt32(0), EMPTY_LANE),
                         )
                 for noop_id in range(1, leaf_count_int):
@@ -855,7 +855,7 @@ def hploc_literature_to_wide_kernel[
         # One four-bit candidate index per physical CWBVH child slot. 0xf is
         # invalid; valid frontier indices are in 0..7.
         # Direct encoding reuses the boxes loaded for spatial slot selection.
-        var direct_bounds = Array[AABB[.WORLD], 8](fill=AABB[.WORLD].invalid())
+        var direct_bounds = Array[AABB[.world], 8](fill=AABB[.world].invalid())
         var slot_candidates = UInt32.max
         var wide_slot_candidates = Array[Int, node_width](fill=-1)
         comptime if spatial_slots:
@@ -996,7 +996,7 @@ def hploc_literature_to_wide_kernel[
                         wide_nodes,
                         out_idx,
                         child_slot,
-                        AABB[.WORLD].invalid(),
+                        AABB[.world].invalid(),
                         _pack_wide_meta(UInt32(0), EMPTY_LANE),
                     )
             else:
@@ -1022,7 +1022,7 @@ def hploc_literature_to_wide_kernel[
                     inner_rank += 1
                     meta = _pack_wide_meta(child_out_idx, UInt32(0))
 
-                var bounds: AABB[.WORLD]
+                var bounds: AABB[.world]
                 comptime if direct_cwbvh8 and spatial_slots:
                     bounds = direct_bounds[child_slot]
                 else:

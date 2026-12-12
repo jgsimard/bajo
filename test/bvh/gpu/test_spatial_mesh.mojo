@@ -27,22 +27,22 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
         var bp = Int(gpu.bounds.unsafe_ptr())
         var np = Int(gpu.nodes.unsafe_ptr())
         var output = ctx.enqueue_create_buffer[.float64](105 * 17)
-        var velocities: List[Vec3f32[.WORLD]] = [
-            Vec3f32[.WORLD](1.0),
-            Vec3f32[.WORLD](2.0),
-            Vec3f32[.WORLD](3.0),
-            Vec3f32[.WORLD](4.0),
+        var velocities: List[Vec3f32[.world]] = [
+            Vec3f32[.world](1.0),
+            Vec3f32[.world](2.0),
+            Vec3f32[.world](3.0),
+            Vec3f32[.world](4.0),
         ]
         cpu.set_velocities(velocities)
         gpu.set_velocities(velocities)
         for phase in range(3):
             if phase > 0:
                 var offset = Float32(phase) * 0.1
-                var points: List[Point3f32[.WORLD]] = [
-                    Point3f32[.WORLD](offset),
-                    Point3f32[.WORLD](1.0 + offset, offset, offset),
-                    Point3f32[.WORLD](offset, 1.0 + offset, offset),
-                    Point3f32[.WORLD](offset, offset, 1.0 + offset),
+                var points: List[Point3f32[.world]] = [
+                    Point3f32[.world](offset),
+                    Point3f32[.world](1.0 + offset, offset, offset),
+                    Point3f32[.world](offset, 1.0 + offset, offset),
+                    Point3f32[.world](offset, offset, 1.0 + offset),
                 ]
                 if phase == 1:
                     cpu.refit(points)
@@ -76,7 +76,7 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
                 var view = cpu.view()
                 with output.map_to_host() as actual:
                     for lane in range(105):
-                        var p = Point3f32[.WORLD](
+                        var p = Point3f32[.world](
                             Float32(lane % 7) * 0.19 - 0.1,
                             Float32(lane % 5) * 0.23 + 0.017,
                             Float32(lane % 3) * 0.37 + 0.043,
@@ -85,8 +85,8 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
                         var furthest = view.query_furthest_point_no_sign(
                             p, root=root
                         )
-                        var ray = Rayf32[.WORLD](
-                            p, Vec3f32[.WORLD](0.13, -0.27, 1.0)
+                        var ray = Rayf32[.world](
+                            p, Vec3f32[.world](0.13, -0.27, 1.0)
                         )
                         var hit = view.query_ray(ray, root)
                         var sphere = view.query_sphere(p, 0.2, root)
@@ -124,7 +124,7 @@ def test_gpu_mesh_queries_groups_and_updates_match_cpu() raises:
                         ]
                         var aabb = view.query_aabb(
                             AABB(
-                                Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)
+                                Point3f32[.world](0.0), Point3f32[.world](1.0)
                             ),
                             root,
                         )
@@ -145,7 +145,7 @@ def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
     with DeviceContext() as ctx:
         var empty = SpatialMesh(
             ctx,
-            List[Point3f32[.WORLD]](),
+            List[Point3f32[.world]](),
             List[UInt32](),
         )
         var output = ctx.enqueue_create_buffer[.float64](17)
@@ -170,11 +170,11 @@ def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
             assert_equal(actual[14], Float64(0.0))
             assert_equal(actual[16], Float64(0.0))
         var gpu = tetrahedron(ctx)
-        var bad: List[Point3f32[.WORLD]] = [
-            Point3f32[.WORLD](bitcast[.float32](UInt32(0x7FC00000))),
-            Point3f32[.WORLD](0.0),
-            Point3f32[.WORLD](0.0),
-            Point3f32[.WORLD](0.0),
+        var bad: List[Point3f32[.world]] = [
+            Point3f32[.world](bitcast[.float32](UInt32(0x7FC00000))),
+            Point3f32[.world](0.0),
+            Point3f32[.world](0.0),
+            Point3f32[.world](0.0),
         ]
         var failed = False
         try:
@@ -200,25 +200,25 @@ def _edge_kernel[
 ):
     if global_idx.x >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
     )
-    var p = Point3f32[.WORLD](scale * 0.25, scale * 0.25, scale)
+    var p = Point3f32[.world](scale * 0.25, scale * 0.25, scale)
     var projection = view.query_point_no_sign(p)
     output[0] = projection.distance / Float64(scale)
     output[1] = view.query_ray(
-        Rayf32[.WORLD](p, Vec3f32[.WORLD](0.0, 0.0, -scale))
+        Rayf32[.world](p, Vec3f32[.world](0.0, 0.0, -scale))
     ).t
     var nan = bitcast[.float32](UInt32(0x7FC00000))
-    output[2] = Float64(view.query_point_no_sign(Point3f32[.WORLD](nan)).result)
+    output[2] = Float64(view.query_point_no_sign(Point3f32[.world](nan)).result)
     output[3] = Float64(
-        view.query_furthest_point_no_sign(Point3f32[.WORLD](nan)).result
+        view.query_furthest_point_no_sign(Point3f32[.world](nan)).result
     )
     output[4] = Float64(
-        view.query_ray_anyhit(Rayf32[.WORLD](p, Vec3f32[.WORLD](nan)))
+        view.query_ray_anyhit(Rayf32[.world](p, Vec3f32[.world](nan)))
     )
     output[5] = Float64(view.query_point_sign_normal(p, epsilon=nan).result)
     output[6] = Float64(
@@ -240,10 +240,10 @@ def test_gpu_mesh_extreme_scales_invalid_queries_and_evaluation() raises:
         for scale in List[Float32](
             [Float32(1e-20), Float32(1.0), Float32(1e20)]
         ):
-            var points: List[Point3f32[.WORLD]] = [
-                Point3f32[.WORLD](0.0),
-                Point3f32[.WORLD](scale, 0.0, 0.0),
-                Point3f32[.WORLD](0.0, scale, 0.0),
+            var points: List[Point3f32[.world]] = [
+                Point3f32[.world](0.0),
+                Point3f32[.world](scale, 0.0, 0.0),
+                Point3f32[.world](0.0, scale, 0.0),
             ]
             var indices: List[UInt32] = [0, 1, 2]
             var gpu = SpatialMesh(ctx, points, indices)
@@ -278,11 +278,11 @@ def test_mesh_aabb_cooperative_original_faces_groups_and_updates() raises:
         for phase in range(3):
             if phase > 0:
                 var offset = Float32(phase) * 0.1
-                var points: List[Point3f32[.WORLD]] = [
-                    Point3f32[.WORLD](offset),
-                    Point3f32[.WORLD](1.0 + offset, offset, offset),
-                    Point3f32[.WORLD](offset, 1.0 + offset, offset),
-                    Point3f32[.WORLD](offset, offset, 1.0 + offset),
+                var points: List[Point3f32[.world]] = [
+                    Point3f32[.world](offset),
+                    Point3f32[.world](1.0 + offset, offset, offset),
+                    Point3f32[.world](offset, 1.0 + offset, offset),
+                    Point3f32[.world](offset, offset, 1.0 + offset),
                 ]
                 if phase == 1:
                     gpu.refit(points)
@@ -318,29 +318,29 @@ def _adjacent_normal_kernel[
     origin: ImmOrigin,
     _device: Bool = True,
 ](
-    view: MeshQueryView[origin, .WORLD],
+    view: MeshQueryView[origin, .world],
     output: MutSpan[Float32, MutUntrackedOrigin],
     root: UInt32,
 ):
     var i = Int(global_idx.x)
     if i >= len(output):
         return
-    var point = Point3f32[.WORLD](Float32(i * 3) - 0.1, -0.1, -0.1)
+    var point = Point3f32[.world](Float32(i * 3) - 0.1, -0.1, -0.1)
     output[i] = view.query_point_sign_normal(point, root=root).sign
 
 
 def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
     for t in range(257):
         var x = Float32(t * 3)
         points.extend(
             [
-                Point3f32[.WORLD](x, 0.0, 0.0),
-                Point3f32[.WORLD](x + 1.0, 0.0, 0.0),
-                Point3f32[.WORLD](x, 1.0, 0.0),
-                Point3f32[.WORLD](x, 0.0, 1.0),
+                Point3f32[.world](x, 0.0, 0.0),
+                Point3f32[.world](x + 1.0, 0.0, 0.0),
+                Point3f32[.world](x, 1.0, 0.0),
+                Point3f32[.world](x, 0.0, 1.0),
             ]
         )
         for offset in [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]:
@@ -391,7 +391,7 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
                 reference.adjacency = ImmSpan[UInt32, origin_of(cpu)]()
                 with output.map_to_host() as actual:
                     for i in range(17):
-                        var point = Point3f32[.WORLD](
+                        var point = Point3f32[.world](
                             Float32(i * 3) - 0.1, -0.1, -0.1
                         )
                         assert_equal(

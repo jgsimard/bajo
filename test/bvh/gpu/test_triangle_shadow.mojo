@@ -94,10 +94,10 @@ def _compare_masks[
     var reference = intersect_ray_tri_edges_scaled(
         origin, direction, v0, e1, e2, t_max, t_min
     )
-    var candidate = _intersect_cwbvh_triangle[frame, .ANY_HIT](
+    var candidate = _intersect_cwbvh_triangle[frame, .any_hit](
         triangles, UInt32(triangle), ray, hit
     )
-    var wide_candidate = _intersect_triangle_leaf[frame, 1, .ANY_HIT](
+    var wide_candidate = _intersect_triangle_leaf[frame, 1, .any_hit](
         wide_triangles, UInt32(triangle), UInt32(1), ray, hit
     )
     var vertex_base = triangle * 9
@@ -119,7 +119,7 @@ def _compare_masks[
     var indexed_reference = intersect_ray_tri_edges_scaled(
         origin, direction, indexed_v0, indexed_e1, indexed_e2, t_max, t_min
     )
-    var indexed_candidate = _intersect_cwbvh_indexed_triangle[frame, .ANY_HIT](
+    var indexed_candidate = _intersect_cwbvh_indexed_triangle[frame, .any_hit](
         primitive_ids, vertices, UInt32(triangle), ray, hit
     )
     results[unsafe_offset=index * 5] = UInt32(reference.mask)
@@ -137,15 +137,15 @@ def test_shadow_masks_match_reference() raises:
     var vertices = List[Float32](capacity=count * 9)
     var primitive_ids = List[UInt32](capacity=count)
     for index in range(count):
-        var e1 = Vec3f32[.WORLD](rng.f32(-2, 2), rng.f32(-2, 2), rng.f32(-2, 2))
-        var e2 = Vec3f32[.WORLD](rng.f32(-2, 2), rng.f32(-2, 2), rng.f32(-2, 2))
-        var v0 = Point3f32[.WORLD](
+        var e1 = Vec3f32[.world](rng.f32(-2, 2), rng.f32(-2, 2), rng.f32(-2, 2))
+        var e2 = Vec3f32[.world](rng.f32(-2, 2), rng.f32(-2, 2), rng.f32(-2, 2))
+        var v0 = Point3f32[.world](
             rng.f32(-2, 2), rng.f32(-2, 2), rng.f32(-2, 2)
         )
         if index == 0:
-            e1 = Vec3f32[.WORLD](1, 0, 0)
-            e2 = Vec3f32[.WORLD](0, 1, 0)
-            v0 = Point3f32[.WORLD](0)
+            e1 = Vec3f32[.world](1, 0, 0)
+            e2 = Vec3f32[.world](0, 1, 0)
+            v0 = Point3f32[.world](0)
         elif index % 257 == 0:
             e2 = e1
         triangles.extend(
@@ -190,7 +190,7 @@ def test_shadow_masks_match_reference() raises:
         var vertex_data = upload_list(ctx, vertices)
         var id_data = upload_list(ctx, primitive_ids)
         var results = ctx.enqueue_create_buffer[.uint32](count * 64 * 5)
-        comptime for frame in [Frame.WORLD, Frame.LOCAL]:
+        comptime for frame in [Frame.world, Frame.local]:
             ctx.enqueue_function[_compare_masks[count, frame]](
                 data,
                 wide_data,

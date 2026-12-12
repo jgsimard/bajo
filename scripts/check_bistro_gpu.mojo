@@ -26,7 +26,7 @@ from bajo.rt.gpu import (
 def main() raises:
     var raw = argv()
     var args = List[String]()
-    var color_mode = RenderColorMode.RGB
+    var color_mode = RenderColorMode.rgb
     var index = 0
     while index < len(raw):
         var value = String(raw[index])
@@ -37,7 +37,7 @@ def main() raises:
             value = String(raw[index])
             if value != "rgb" and value != "spectral":
                 raise Error("--color-mode requires rgb or spectral")
-            color_mode = .SPECTRAL if value == "spectral" else .RGB
+            color_mode = .spectral if value == "spectral" else .rgb
         else:
             args.append(value^)
         index += 1
@@ -81,7 +81,7 @@ def main() raises:
     for image in range(len(data.surfaces().image_textures)):
         raw_bytes += 4 * len(data.surfaces().image_textures[image].pixels)
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, data)
+        var scene = prepare_gpu_scene[kind=.instances](ctx, data)
         if Int(scene.materials.spectra.count) != len(
             data.surfaces().optical_spectra
         ):
@@ -125,9 +125,9 @@ def main() raises:
             paletted,
         )
         var target = scene.make_render_target(ctx, settings, camera)
-        if color_mode == .SPECTRAL:
+        if color_mode == .spectral:
             scene.enable_spectral(ctx)
-        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+        enqueue_render_gpu[.mis](ctx, target, scene, settings)
         var pixels = download_gpu_pixels(ctx, target)
         for pixel in pixels:
             if not pixel.is_finite()[0]:

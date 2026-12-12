@@ -73,7 +73,7 @@ def _run_case[
 ) raises:
     var method_name: String
     var label_prefix: String
-    comptime if method == GpuBvhBuildMethod.LBVH:
+    comptime if method == GpuBvhBuildMethod.lbvh:
         method_name = "lbvh"
         label_prefix = "LBVH"
     else:
@@ -82,7 +82,7 @@ def _run_case[
     var label = String(t"{label_prefix}-n{Int(node_width)}-l{Int(leaf_width)}")
 
     var warm = build_gpu_triangle_bvh[
-        Frame.WORLD, node_width, leaf_width, method
+        Frame.world, node_width, leaf_width, method
     ](ctx, d_vertices)
     ctx.synchronize()
 
@@ -90,7 +90,7 @@ def _run_case[
     for _ in range(BENCH_REPEATS):
         var start = perf_counter_ns()
         var bvh = build_gpu_triangle_bvh[
-            Frame.WORLD, node_width, leaf_width, method
+            Frame.world, node_width, leaf_width, method
         ](ctx, d_vertices)
         ctx.synchronize()
         build_timings.append(Int(perf_counter_ns() - start))
@@ -157,7 +157,7 @@ def _run_cwbvh8_case[
 ) raises:
     var method_name: String
     var label_prefix: String
-    comptime if method == GpuBvhBuildMethod.LBVH:
+    comptime if method == GpuBvhBuildMethod.lbvh:
         method_name = "lbvh"
         label_prefix = "LBVH"
     else:
@@ -178,7 +178,7 @@ def _run_cwbvh8_case[
     )
     var emitted_node_count = 0
     var build_timings = List[Int](capacity=BENCH_REPEATS)
-    comptime if method == GpuBvhBuildMethod.HPLOC:
+    comptime if method == GpuBvhBuildMethod.hploc:
         var arena = create_cwbvh8_bench_arena[
             max_leaf_size,
             direct_conversion,
@@ -446,7 +446,7 @@ def main() raises:
     ):
         raise "unknown benchmark configuration"
 
-    var vertices = pack_obj_triangles[Frame.WORLD](DRAGON_PATH)
+    var vertices = pack_obj_triangles[Frame.world](DRAGON_PATH)
     var triangle_count = len(vertices) / 3
     var bounds = compute_bounds(vertices)
     var camera = make_camera_rays_and_params(
@@ -471,87 +471,87 @@ def main() raises:
         ctx.synchronize()
 
         if profile_hploc_cwbvh8_m1:
-            _run_cwbvh8_case[.HPLOC, 1](
+            _run_cwbvh8_case[.hploc, 1](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
         if profile_hploc_cwbvh8_m1_indexed:
-            _run_cwbvh8_case[.HPLOC, 1, True](
+            _run_cwbvh8_case[.hploc, 1, True](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
         if profile_hploc_cwbvh8_m1_staged:
-            _run_cwbvh8_case[.HPLOC, 1, False, False](
+            _run_cwbvh8_case[.hploc, 1, False, False](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
         if profile_hploc_cwbvh8_m1_frontier_slots:
-            _run_cwbvh8_case[.HPLOC, 1, False, True, False](
+            _run_cwbvh8_case[.hploc, 1, False, True, False](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
         if profile_hploc_cwbvh8_m1_mt4:
-            _run_cwbvh8_case[.HPLOC, 1, False, True, True, 4](
+            _run_cwbvh8_case[.hploc, 1, False, True, True, 4](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
         if profile_hploc_cwbvh8_m1_mt8:
-            _run_cwbvh8_case[.HPLOC, 1, False, True, True, 8](
+            _run_cwbvh8_case[.hploc, 1, False, True, True, 8](
                 ctx, d_vertices, d_camera, triangle_count, ray_count
             )
             return
 
-        _run_case[.LBVH, 2, 1](
+        _run_case[.lbvh, 2, 1](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 2, 2](
+        _run_case[.lbvh, 2, 2](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 2, 4](
+        _run_case[.lbvh, 2, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 4, 2](
+        _run_case[.lbvh, 4, 2](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 4, 4](
+        _run_case[.lbvh, 4, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 8, 4](
+        _run_case[.lbvh, 8, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.LBVH, 8, 8](
+        _run_case[.lbvh, 8, 8](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 2, 1](
+        _run_case[.hploc, 2, 1](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 2, 2](
+        _run_case[.hploc, 2, 2](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 2, 4](
+        _run_case[.hploc, 2, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 4, 2](
+        _run_case[.hploc, 4, 2](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 4, 4](
+        _run_case[.hploc, 4, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 8, 4](
+        _run_case[.hploc, 8, 4](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 8, 8](
+        _run_case[.hploc, 8, 8](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_case[.HPLOC, 8, 1](
+        _run_case[.hploc, 8, 1](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_cwbvh8_case[.LBVH](
+        _run_cwbvh8_case[.lbvh](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_cwbvh8_case[.HPLOC](
+        _run_cwbvh8_case[.hploc](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )
-        _run_cwbvh8_case[.HPLOC, 1](
+        _run_cwbvh8_case[.hploc, 1](
             ctx, d_vertices, d_camera, triangle_count, ray_count
         )

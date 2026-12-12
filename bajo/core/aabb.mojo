@@ -146,8 +146,8 @@ struct AxisAlignedBoundingBox[
     ](
         self, transform: Affine3[Self.dtype, Self.frame, To, Self.width]
     ) -> AxisAlignedBoundingBox[Self.dtype, To, Self.width]:
-        var new_min = transform.translation[GeoKind.POINT]()
-        var new_max = transform.translation[GeoKind.POINT]()
+        var new_min = transform.translation[GeoKind.point]()
+        var new_max = transform.translation[GeoKind.point]()
 
         # X column
         comptime P3 = Point3[Self.dtype, To, self.width]

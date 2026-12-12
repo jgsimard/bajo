@@ -19,10 +19,10 @@ def scene_environment_radiance[
     width: SIMDLength
 ](
     data: SceneData,
-    direction: Vec3[.float32, .WORLD, width],
+    direction: Vec3[.float32, .world, width],
     context: TextureRayContext[width] = {},
-) -> Vec3[.float32, .WORLD, width]:
-    var result = Vec3[.float32, .WORLD, width](0)
+) -> Vec3[.float32, .world, width]:
+    var result = Vec3[.float32, .world, width](0)
     for index in range(data.environment_count()):
         result += filtered_environment_radiance(
             data.environment(index), data.surfaces(), direction, context
@@ -34,7 +34,7 @@ def scene_environment_pdf[
     width: SIMDLength
 ](
     data: SceneData,
-    direction: Vec3[.float32, .WORLD, width],
+    direction: Vec3[.float32, .world, width],
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
@@ -43,8 +43,8 @@ def scene_environment_pdf[
     for index in range(data.environment_count()):
         ref environment = data.environment(index)
         if case .some(ref spectral) = lighting:
-            var texel = Vec3[.float32, .WORLD, width](1)
-            if environment.kind == .IMAGE:
+            var texel = Vec3[.float32, .world, width](1)
+            if environment.kind == .image:
                 var uv, _ = environment_texture_coordinates(
                     environment.world_to_light,
                     direction,
@@ -72,20 +72,20 @@ def scene_spectral_environment[
 ](
     data: SceneData,
     spectra: SpectrumSourcesView[_],
-    direction: Vec3[.float32, .WORLD, width],
+    direction: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
     context: TextureRayContext[width] = {},
 ) -> SampledSpectrum[width]:
     var result = SampledSpectrum[width]()
     for index in range(data.environment_count()):
         ref environment = data.environment(index)
-        if environment.kind == .BLACK:
+        if environment.kind == .black:
             continue
         var rgb = environment.scale.broadcast[width]()
-        if environment.spectrum == NO_SPECTRUM and environment.kind != .IMAGE:
+        if environment.spectrum == NO_SPECTRUM and environment.kind != .image:
             rgb = environment_radiance(environment, data.surfaces(), direction)
-        var texel = Vec3[.float32, .WORLD, width](1)
-        if environment.kind == .IMAGE:
+        var texel = Vec3[.float32, .world, width](1)
+        if environment.kind == .image:
             var uv, footprint = environment_texture_coordinates(
                 environment.world_to_light, direction, context
             )

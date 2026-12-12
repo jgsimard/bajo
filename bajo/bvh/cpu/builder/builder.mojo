@@ -48,7 +48,7 @@ def _release_top_down_queue_lock(
 struct BinaryBoundsBvh[
     frame: Frame,
     leaf_size: Int,
-    method: CpuBvhBuildMethod = .MEDIAN,
+    method: CpuBvhBuildMethod = .median,
     hploc_microleaf_size: Int = 1,
 ](Copyable):
     """Generic binary BVH builder over AABBs/items.
@@ -78,7 +78,7 @@ struct BinaryBoundsBvh[
         self.item_count = UInt32(len(self.items))
         debug_assert["safe", _use_compiler_assume=True](self.item_count > 0)
 
-        comptime if Self.method == .HPLOC or Self.method == .LBVH:
+        comptime if Self.method == .hploc or Self.method == .lbvh:
             # Emission writes every index from the sorted Morton pairs.
             self.item_indices = List[UInt32](
                 unsafe_uninit_length=Int(self.item_count)
@@ -87,7 +87,7 @@ struct BinaryBoundsBvh[
             self.item_indices = [i for i in range(self.item_count)]
 
         # H-PLOC learns the tighter microleaf topology size before emission.
-        var max_nodes = 1 if Self.method == .HPLOC else Int(
+        var max_nodes = 1 if Self.method == .hploc else Int(
             self.item_count * 2 - 1
         )
         self.nodes = List[BoundsBvhNode[Self.frame]](capacity=max_nodes)
@@ -96,7 +96,7 @@ struct BinaryBoundsBvh[
         self.nodes_used = 1
         # Match cases do not yet provide evidence for callees' where constraints.
         comptime match Self.method:
-            case .LBVH:
+            case .lbvh:
                 _build_lbvh[
                     Self.frame,
                     Self.leaf_size,
@@ -104,7 +104,7 @@ struct BinaryBoundsBvh[
                     Self.hploc_microleaf_size,
                 ](self, centroid_bounds)
 
-            case .HPLOC:
+            case .hploc:
                 comptime assert (
                     Self.hploc_microleaf_size > 0
                     and Self.hploc_microleaf_size <= Self.leaf_size
@@ -117,8 +117,8 @@ struct BinaryBoundsBvh[
                     hploc_balance_tasks,
                 ](self, centroid_bounds)
 
-            case .SAH:
-                comptime assert Self.method == .SAH
+            case .sah:
+                comptime assert Self.method == .sah
                 self.nodes[0].set_leaf(0, self.item_count)
                 var have_precomputed_bounds = (
                     root_bounds._min.x[0] <= root_bounds._max.x[0]
@@ -137,8 +137,8 @@ struct BinaryBoundsBvh[
                 else:
                     self._subdivide(0, build_centroid_bounds)
 
-            case .MEDIAN:
-                comptime assert Self.method == .MEDIAN
+            case .median:
+                comptime assert Self.method == .median
                 self.nodes[0].set_leaf(0, self.item_count)
                 if root_bounds._min.x[0] <= root_bounds._max.x[0]:
                     self.nodes[0].aabb = root_bounds
@@ -190,7 +190,7 @@ struct BinaryBoundsBvh[
 
     def _build_parallel_top_down(
         mut self, root_centroid_bounds: AABB[Self.frame]
-    ) where Self.method == .SAH or Self.method == .MEDIAN:
+    ) where Self.method == .sah or Self.method == .median:
         # Parallel workers write disjoint item ranges and uniquely allocated
         # node pairs. Extending the node list without initialization keeps the
         # old no-worst-case-initialization property while making its storage
@@ -303,7 +303,7 @@ struct BinaryBoundsBvh[
         queue_size: MutPointer[UInt32, _],
         outstanding: MutPointer[UInt32, _],
         queue_lock: MutPointer[UInt32, _],
-    ) where Self.method == .SAH or Self.method == .MEDIAN:
+    ) where Self.method == .sah or Self.method == .median:
         var source_node = self.nodes[Int(node_idx)]
         if source_node.item_count <= UInt32(Self.leaf_size):
             return
@@ -393,7 +393,7 @@ struct BinaryBoundsBvh[
         depth: Int,
         mut frontier_nodes: List[UInt32],
         mut frontier_centroid_bounds: List[AABB[Self.frame]],
-    ) where Self.method == .SAH or Self.method == .MEDIAN:
+    ) where Self.method == .sah or Self.method == .median:
         var source_node = self.nodes[Int(node_idx)]
         if source_node.item_count <= UInt32(Self.leaf_size):
             return
@@ -462,7 +462,7 @@ struct BinaryBoundsBvh[
                     self.nodes[Int(frontier_nodes[task_idx])].item_count
                     >= PARALLEL_SAH_PARTITION_MIN_ITEMS
                 )
-                comptime if Self.method == .SAH:
+                comptime if Self.method == .sah:
                     var range_items = Int(
                         self.nodes[Int(frontier_nodes[task_idx])].item_count
                     )
@@ -472,7 +472,7 @@ struct BinaryBoundsBvh[
                         small_range_items += range_items
                 else:
                     use_parallel_ranges &= large_range
-            comptime if Self.method == .SAH:
+            comptime if Self.method == .sah:
                 # Keep similarly sized siblings concurrent; serial small splits
                 # must not dominate a level after parallelizing its large ranges.
                 use_parallel_ranges &= (
@@ -583,12 +583,12 @@ struct BinaryBoundsBvh[
         parallel_root: Bool = False,
     ) -> BoundsPartitionResult[Self.frame]:
         comptime match Self.method:
-            case .MEDIAN:
+            case .median:
                 return self._partition_node_by_median(node)
 
-            case .SAH:
+            case .sah:
                 # Provide evidence for _partition_node_sah's where constraint.
-                comptime assert Self.method == .SAH
+                comptime assert Self.method == .sah
                 var count = Int(node.item_count)
                 if count < 128:
                     return self._partition_node_sah[8](
@@ -611,7 +611,7 @@ struct BinaryBoundsBvh[
         node: BoundsBvhNode[Self.frame],
         centroid_bounds: AABB[Self.frame],
         parallel_root: Bool,
-    ) -> BoundsPartitionResult[Self.frame] where (Self.method == .SAH):
+    ) -> BoundsPartitionResult[Self.frame] where (Self.method == .sah):
         var first = Int(node.first_item())
         var count = Int(node.item_count)
         var split: BoundsSplitResult[Self.frame]

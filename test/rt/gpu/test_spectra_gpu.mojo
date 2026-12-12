@@ -32,7 +32,7 @@ def _spectra_kernel[
     if base >= 257:
         return
     ref colors = global_constant[REFERENCE_RGB]()
-    var rgb = Vec3[.float32, .WORLD, width](0)
+    var rgb = Vec3[.float32, .world, width](0)
     var u = SIMD[.float32, width](0)
     var scale = SIMD[.float32, width](0)
     var active = SIMD[.bool, width](fill=False)
@@ -271,7 +271,7 @@ def test_gpu_scene_preparation_binds_original_optical_curves_and_material_ids() 
     var parsed = optical_scene()
     ref surfaces = parsed.data.surfaces()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.SPHERES](ctx, parsed.data)
+        var scene = prepare_gpu_scene[kind=.spheres](ctx, parsed.data)
         assert_equal(scene.materials.spectra.count, UInt32(3))
         for width_index in range(3):
             var output = ctx.enqueue_create_buffer[.float32](256 * 4)

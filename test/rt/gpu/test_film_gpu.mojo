@@ -35,24 +35,24 @@ def test_gpu_clamps_complete_path_after_emission_and_environment_accumulation() 
     var world = CpuScene[16, 16](parsed^.take_data())
     var expected = settings.film.apply_sample(Color(36, 12, 12))
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         for spp in [5, 8]:
             settings.samples_per_pixel = spp
             settings.sample_sequence_length = spp
-            for integrator in [Integrator.PATH, Integrator.MIS]:
+            for integrator in [Integrator.path, Integrator.mis]:
                 var cpu: RenderResult
-                if integrator == .PATH:
-                    cpu = render_wavefront[.PATH, 4](settings, camera, world)
+                if integrator == .path:
+                    cpu = render_wavefront[.path, 4](settings, camera, world)
                 else:
-                    cpu = render_wavefront[.MIS, 4](settings, camera, world)
+                    cpu = render_wavefront[.mis, 4](settings, camera, world)
                 for capacity in [7, 48]:
                     var target = GpuRtRenderTarget(
                         ctx, settings, camera, capacity
                     )
-                    if integrator == .PATH:
-                        enqueue_render_gpu[.PATH](ctx, target, scene, settings)
+                    if integrator == .path:
+                        enqueue_render_gpu[.path](ctx, target, scene, settings)
                     else:
-                        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+                        enqueue_render_gpu[.mis](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     assert_pixels_close(gpu, cpu.pixels, atol=1e-5)
                     for pixel in gpu:
@@ -66,9 +66,9 @@ def test_gpu_clamps_varying_samples_before_scalar_or_vector_reduction() raises:
     var world = make_varying_film_world()
     var camera = film_camera()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.SPHERES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.spheres](ctx, world.scene_data())
         for spp in [5, 8]:
-            var settings = RenderSettings(3, 2, spp, 2026, 0, sampler=.HALTON)
+            var settings = RenderSettings(3, 2, spp, 2026, 0, sampler=.halton)
             settings.film = FilmResponse(1.7, max_component_value=20)
             settings.film.use_cie1931()
             var expected = List[Color](length=6, fill=Color(0))
@@ -77,21 +77,21 @@ def test_gpu_clamps_varying_samples_before_scalar_or_vector_reduction() raises:
                 one.samples_per_pixel = 1
                 one.sample_offset = sample
                 one.film = FilmResponse()
-                var raw = render_wavefront[.PATH, 1](one, camera, world)
+                var raw = render_wavefront[.path, 1](one, camera, world)
                 for pixel in range(6):
                     expected[pixel] += settings.film.apply_sample(
                         raw.pixels[pixel]
                     ) / Float32(spp)
-            for integrator in [Integrator.PATH, Integrator.NEE, Integrator.MIS]:
+            for integrator in [Integrator.path, Integrator.nee, Integrator.mis]:
                 for capacity in [7, 48]:
                     var target = GpuRtRenderTarget(
                         ctx, settings, camera, capacity
                     )
-                    if integrator == .PATH:
-                        enqueue_render_gpu[.PATH](ctx, target, scene, settings)
-                    elif integrator == .NEE:
-                        enqueue_render_gpu[.NEE](ctx, target, scene, settings)
+                    if integrator == .path:
+                        enqueue_render_gpu[.path](ctx, target, scene, settings)
+                    elif integrator == .nee:
+                        enqueue_render_gpu[.nee](ctx, target, scene, settings)
                     else:
-                        enqueue_render_gpu[.MIS](ctx, target, scene, settings)
+                        enqueue_render_gpu[.mis](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     assert_pixels_close(gpu, expected, atol=1e-5)

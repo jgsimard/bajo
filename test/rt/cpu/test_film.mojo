@@ -92,7 +92,7 @@ def test_film_sensor_clamp_preserves_channel_ratios_and_exposure_order() raises:
     assert_true(red.x > 40)
     assert_equal(red.y, Float32(0))
     comptime for width in [1, 4, 16]:
-        var color = Vec3f32[.WORLD](30, 10, 5).broadcast[width]()
+        var color = Vec3f32[.world](30, 10, 5).broadcast[width]()
         var packet = film.apply_sample(color)
         var scalar = film.apply_sample(Color(30, 10, 5))
         for lane in range(width):
@@ -126,9 +126,9 @@ def test_complete_path_is_clamped_after_all_emission_and_environment_contributio
     )
     var expected = total * (Float32(20) / max(x, max(y, z)))
     comptime for integrator in [
-        Integrator.PATH,
-        Integrator.NEE,
-        Integrator.MIS,
+        Integrator.path,
+        Integrator.nee,
+        Integrator.mis,
     ]:
         comptime for width in [1, 4, 16]:
             var result = render_wavefront[integrator, width](
@@ -145,7 +145,7 @@ def test_varying_samples_are_clamped_before_pixel_average_and_survive_batching()
     var world = make_varying_film_world()
     var camera = film_camera()
     for spp in [5, 8]:
-        var settings = RenderSettings(3, 2, spp, 2026, 0, sampler=.HALTON)
+        var settings = RenderSettings(3, 2, spp, 2026, 0, sampler=.halton)
         settings.film = FilmResponse(1.7, max_component_value=20)
         settings.film.use_cie1931()
         var expected = List[Color](length=6, fill=Color(0))
@@ -155,7 +155,7 @@ def test_varying_samples_are_clamped_before_pixel_average_and_survive_batching()
             one.samples_per_pixel = 1
             one.sample_offset = index
             one.film = FilmResponse()
-            var raw = render_wavefront[.PATH, 1](one, camera, world)
+            var raw = render_wavefront[.path, 1](one, camera, world)
             for pixel in range(6):
                 expected[pixel] += settings.film.apply_sample(
                     raw.pixels[pixel]
@@ -169,7 +169,7 @@ def test_varying_samples_are_clamped_before_pixel_average_and_survive_batching()
             )
         assert_true(difference > 0.1)
         comptime for width in [1, 4, 16]:
-            var result = render_wavefront[.PATH, width, 7](
+            var result = render_wavefront[.path, width, 7](
                 settings, camera, world
             )
             assert_pixels_close(result.pixels, expected, atol=1e-5)

@@ -162,13 +162,13 @@ def _build_cwbvh8_measured(
     var total_start = perf_counter_ns()
 
     var leaf_bounds = ctx.enqueue_create_buffer[.float32](
-        tri_count * AABB[.WORLD].STRIDE
+        tri_count * AABB[.world].STRIDE
     )
     var payloads = ctx.enqueue_create_buffer[.uint32](tri_count)
     ctx.synchronize()
 
     var bounds_start = perf_counter_ns()
-    ctx.enqueue_function[compute_triangle_bounds_kernel[.WORLD]](
+    ctx.enqueue_function[compute_triangle_bounds_kernel[.world]](
         _device_span[mut=False](d_vertices),
         _device_span[mut=True](leaf_bounds),
         _device_span[mut=True](payloads),
@@ -178,7 +178,7 @@ def _build_cwbvh8_measured(
     ctx.synchronize()
     var bounds_ns = Int(perf_counter_ns() - bounds_start)
 
-    var build = enqueue_segmented_wide_build[8, 4, 3, .HPLOC, True, True](
+    var build = enqueue_segmented_wide_build[8, 4, 3, .hploc, True, True](
         ctx,
         SegmentOffsets.single(tri_count),
         leaf_bounds^,
@@ -299,18 +299,18 @@ def _trace_cwbvh8_rays_kernel[
     var ray_idx = global_idx.x
     if ray_idx >= ray_count_int:
         return
-    var ray = _load_packed_ray[.WORLD](rays, ray_count_int, ray_idx)
-    var hit = trace_cwbvh8_triangles[.WORLD, mode](
+    var ray = _load_packed_ray[.world](rays, ray_count_int, ray_idx)
+    var hit = trace_cwbvh8_triangles[.world, mode](
         nodes, triangles, root_idx, ray
     )
-    _store_packed_hit[.WORLD](hit, hits, ray_count_int, ray_idx)
+    _store_packed_hit[.world](hit, hits, ray_count_int, ray_idx)
 
 
 def _trace_cpu_triangle_bvh[
     width: SIMDLength
 ](
-    bvh: CpuBlasSet[.TRIANGLE, width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[
     Float64, UInt32
 ]:
@@ -318,7 +318,7 @@ def _trace_cpu_triangle_bvh[
     var hit_count = UInt32(0)
 
     for ray in rays:
-        var hit = trace_blas_set[width, width, .CLOSEST_HIT, .WORLD](
+        var hit = trace_blas_set[width, width, .closest_hit, .world](
             bvh, UInt32(0), ray
         )
         if hit.t < f32_max:
@@ -331,8 +331,8 @@ def _trace_cpu_triangle_bvh[
 def _trace_cpu_sphere_bvh[
     width: SIMDLength
 ](
-    bvh: CpuBlasSet[.SPHERE, width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.sphere, width],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[
     Float64, UInt32
 ]:
@@ -340,7 +340,7 @@ def _trace_cpu_sphere_bvh[
     var hit_count = UInt32(0)
 
     for ray in rays:
-        var hit = trace_blas_set[width, width, .CLOSEST_HIT, .WORLD](
+        var hit = trace_blas_set[width, width, .closest_hit, .world](
             bvh, UInt32(0), ray
         )
         if hit.t < f32_max:
@@ -378,10 +378,10 @@ def _print_cpu_triangle_reference[
 ](
     table: TablePrinter,
     label: String,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises -> Tuple[Float64, UInt32]:
-    var bvh = build_cpu_triangle_blas_set[width, width, .LBVH, .WORLD](
+    var bvh = build_cpu_triangle_blas_set[width, width, .lbvh, .world](
         [vertices.copy()]
     )
     var t0 = perf_counter_ns()
@@ -397,10 +397,10 @@ def _print_cpu_sphere_reference[
 ](
     table: TablePrinter,
     label: String,
-    spheres: List[Sphere[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    spheres: List[Sphere[.world]],
+    rays: List[Rayf32[.world]],
 ) raises -> Tuple[Float64, UInt32]:
-    var bvh = build_cpu_sphere_blas_set[width, .LBVH, .WORLD]([spheres.copy()])
+    var bvh = build_cpu_sphere_blas_set[width, .lbvh, .world]([spheres.copy()])
     var t0 = perf_counter_ns()
     var result = _trace_cpu_sphere_bvh[width](bvh, rays)
     var t1 = perf_counter_ns()
@@ -542,13 +542,13 @@ def _bench_any_hit_triangle[
     leaf_width: SIMDLength = node_width,
 ](
     mut ctx: DeviceContext,
-    mut bvh: GpuTriangleBvh[.WORLD, node_width, leaf_width],
+    mut bvh: GpuTriangleBvh[.world, node_width, leaf_width],
     d_rays: DeviceBuffer[.float32],
     d_hits: DeviceBuffer[.float32],
     ray_count: Int,
     repeats: Int,
 ) raises -> Tuple[Int, UInt32]:
-    bvh.launch_rays[mode=.ANY_HIT](ctx, d_rays, d_hits, ray_count)
+    bvh.launch_rays[mode=.any_hit](ctx, d_rays, d_hits, ray_count)
     ctx.synchronize()
 
     var kernel_timings = List[Int](capacity=repeats)
@@ -556,7 +556,7 @@ def _bench_any_hit_triangle[
 
     for _ in range(repeats):
         var t0 = perf_counter_ns()
-        bvh.launch_rays[mode=.ANY_HIT](ctx, d_rays, d_hits, ray_count)
+        bvh.launch_rays[mode=.any_hit](ctx, d_rays, d_hits, ray_count)
         ctx.synchronize()
         var t1 = perf_counter_ns()
         kernel_timings.append(Int(t1 - t0))
@@ -570,7 +570,7 @@ def _bench_any_hit_triangle[
 def _run_any_hit_width[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .LBVH,
+    build_method: GpuBvhBuildMethod = .lbvh,
 ](
     mut ctx: DeviceContext,
     d_vertices: DeviceBuffer[.float32],
@@ -580,7 +580,7 @@ def _run_any_hit_width[
     repeats: Int,
 ) raises -> Tuple[Int, UInt32]:
     var bvh = build_gpu_triangle_bvh[
-        .WORLD, node_width, leaf_width, build_method
+        .world, node_width, leaf_width, build_method
     ](ctx, d_vertices)
     ctx.synchronize()
     return _bench_any_hit_triangle[node_width, leaf_width](
@@ -653,7 +653,7 @@ def _bench_any_hit_cwbvh8(
     var hit_count = UInt32(0)
     for iteration in range(repeats + 1):
         var t0 = perf_counter_ns()
-        ctx.enqueue_function[_trace_cwbvh8_rays_kernel[.ANY_HIT]](
+        ctx.enqueue_function[_trace_cwbvh8_rays_kernel[.any_hit]](
             bvh.nodes,
             bvh.triangles,
             bvh.root_idx,
@@ -694,7 +694,7 @@ def _run_cwbvh8[
         build_timings.append(Int(perf_counter_ns() - build0))
     var build_ns = _median_ns(build_timings)
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
     var trace = _bench_camera_primary_cwbvh8(
         ctx,
@@ -707,7 +707,7 @@ def _run_cwbvh8[
         reference_checksum,
         repeats,
     )
-    comptime if build_method == .HPLOC:
+    comptime if build_method == .hploc:
         var warm_measured = Cwbvh8BuildTimings(
             0, GpuBuildTimings(0, 0, 0, 0, 0, 0, 0), 0
         )
@@ -744,7 +744,7 @@ def _run_cwbvh8[
 def _run_width[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    build_method: GpuBvhBuildMethod = .LBVH,
+    build_method: GpuBvhBuildMethod = .lbvh,
 ](
     mut ctx: DeviceContext,
     d_vertices: DeviceBuffer[.float32],
@@ -757,7 +757,7 @@ def _run_width[
     repeats: Int,
 ) raises -> GpuBenchResult:
     var bvh = build_gpu_triangle_bvh[
-        .WORLD, node_width, leaf_width, build_method
+        .world, node_width, leaf_width, build_method
     ](ctx, d_vertices)
     ctx.synchronize()
 
@@ -767,7 +767,7 @@ def _run_width[
         var sample = GpuBuildTimings(0, 0, 0, 0, 0, 0, 0)
         var build0 = perf_counter_ns()
         _ = build_gpu_triangle_bvh_measured[
-            .WORLD, node_width, leaf_width, build_method
+            .world, node_width, leaf_width, build_method
         ](ctx, d_vertices, sample)
         ctx.synchronize()
         build_samples.append(Int(perf_counter_ns() - build0))
@@ -777,7 +777,7 @@ def _run_width[
     var timings = selected[1]
 
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
 
     def launch() raises {imm}:
@@ -804,8 +804,8 @@ def _run_width[
     )
 
 
-def _make_sphere_grid_sized(grid_x: Int, grid_y: Int) -> List[Sphere[.WORLD]]:
-    var spheres = List[Sphere[.WORLD]](capacity=grid_x * grid_y)
+def _make_sphere_grid_sized(grid_x: Int, grid_y: Int) -> List[Sphere[.world]]:
+    var spheres = List[Sphere[.world]](capacity=grid_x * grid_y)
 
     for y in range(grid_y):
         for x in range(grid_x):
@@ -813,13 +813,13 @@ def _make_sphere_grid_sized(grid_x: Int, grid_y: Int) -> List[Sphere[.WORLD]]:
             var fy = Float32(y) - Float32(grid_y) * 0.5
             var z = Float32(4 + ((x + y) % 8))
             spheres.append(
-                Sphere[.WORLD](Point3f32[.WORLD](fx * 2.5, fy * 2.5, z), 0.75)
+                Sphere[.world](Point3f32[.world](fx * 2.5, fy * 2.5, z), 0.75)
             )
 
     return spheres^
 
 
-def _make_sphere_grid() -> List[Sphere[.WORLD]]:
+def _make_sphere_grid() -> List[Sphere[.world]]:
     return _make_sphere_grid_sized(SPHERE_GRID_X, SPHERE_GRID_Y)
 
 
@@ -828,7 +828,7 @@ def _run_sphere_width[
     leaf_width: SIMDLength = node_width,
 ](
     mut ctx: DeviceContext,
-    spheres: List[Sphere[.WORLD]],
+    spheres: List[Sphere[.world]],
     ray_count: Int,
     d_camera_params: DeviceBuffer[.float32],
     image_width: Int,
@@ -837,7 +837,7 @@ def _run_sphere_width[
     reference_hit_count: UInt32,
     repeats: Int,
 ) raises -> GpuBenchResult:
-    var bvh = build_gpu_sphere_bvh[.WORLD, node_width, leaf_width](ctx, spheres)
+    var bvh = build_gpu_sphere_bvh[.world, node_width, leaf_width](ctx, spheres)
     ctx.synchronize()
 
     var build_samples = List[Int](capacity=BUILD_REPEATS)
@@ -845,7 +845,7 @@ def _run_sphere_width[
     for _ in range(BUILD_REPEATS):
         var sample = GpuBuildTimings(0, 0, 0, 0, 0, 0, 0)
         var build0 = perf_counter_ns()
-        _ = build_gpu_sphere_bvh_measured[.WORLD, node_width, leaf_width](
+        _ = build_gpu_sphere_bvh_measured[.world, node_width, leaf_width](
             ctx, spheres, sample
         )
         ctx.synchronize()
@@ -856,7 +856,7 @@ def _run_sphere_width[
     var timings = selected[1]
 
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
 
     def launch() raises {imm}:
@@ -897,7 +897,7 @@ def run_benchmark() raises:
 
     print("\nLoading + packing OBJ...")
     var load_t0 = perf_counter_ns()
-    var tri_vertices = pack_obj_triangles[.WORLD](DEFAULT_OBJ_PATH)
+    var tri_vertices = pack_obj_triangles[.world](DEFAULT_OBJ_PATH)
     var load_t1 = perf_counter_ns()
 
     var bounds = compute_bounds(tri_vertices)
@@ -909,7 +909,7 @@ def run_benchmark() raises:
 
     print("\nGenerating CPU reference camera rays...")
     var camera = make_camera_rays_and_params(
-        bounds.unsafe_convert_frame[.WORLD](),
+        bounds.unsafe_convert_frame[.world](),
         PRIMARY_WIDTH,
         PRIMARY_HEIGHT,
         PRIMARY_VIEWS,
@@ -945,7 +945,7 @@ def run_benchmark() raises:
         # Measurement order is retained; tables group matching leaf widths.
         comptime configs = ((4, 4),)
         comptime display_order = (0,)
-        comptime methods = (GpuBvhBuildMethod.LBVH, GpuBvhBuildMethod.HPLOC)
+        comptime methods = (GpuBvhBuildMethod.lbvh, GpuBvhBuildMethod.hploc)
         var triangle_rows = List[GpuBenchResult]()
         comptime for i in range(len(configs)):
             comptime for method_index in range(2):
@@ -1000,9 +1000,9 @@ def run_benchmark() raises:
 
         print("\nGPU any-hit traversal (packed rays)")
         print("---------------------------------")
-        var d_trace_rays = upload_rays[.WORLD](ctx, rays)
+        var d_trace_rays = upload_rays[.world](ctx, rays)
         var d_any_hits = ctx.enqueue_create_buffer[.float32](
-            len(rays) * Hit[.WORLD].STRIDE
+            len(rays) * Hit[.world].STRIDE
         )
         var any_rows = List[Tuple[Int, UInt32]]()
         var any_labels = List[String]()

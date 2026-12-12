@@ -80,9 +80,9 @@ struct _PacketQueueArena[length: SIMDLength]:
             fill=0,
         )
         self.texture_camera = Camera(
-            Point3f32[.WORLD](0),
-            Point3f32[.WORLD](0, 0, -1),
-            Vec3f32[.WORLD](0, 1, 0),
+            Point3f32[.world](0),
+            Point3f32[.world](0, 0, -1),
+            Vec3f32[.world](0, 1, 0),
             1,
         )
         self.spectral = {}
@@ -355,11 +355,11 @@ def _reduce_pixels[
 
 def render_wavefront_configured[
     traversal_mode: CpuTraversalMode,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
     *adaptive_packet_sizes: SIMDLength,
@@ -384,11 +384,11 @@ def render_wavefront_configured[
 
 def render_wavefront_configured[
     traversal_mode: CpuTraversalMode,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
     *adaptive_packet_sizes: SIMDLength,
@@ -476,7 +476,7 @@ def _trace_packet_batches[
     _trace_packet_batches_shared[length, world_bvh_width, instance_bvh_width](
         trace_range,
         PARALLEL,
-        scheduler_mode == .RUNTIME_DEFAULT,
+        scheduler_mode == .runtime_default,
         settings,
         sampling,
         camera,
@@ -613,11 +613,11 @@ def _trace_packet_batches_shared[
 def _render_wavefront_configured[
     _rgb_only: Bool,
     traversal_mode: CpuTraversalMode,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
     *adaptive_packet_sizes: SIMDLength,
@@ -630,12 +630,12 @@ def _render_wavefront_configured[
     """Render with compile-time packet, chunk, and CPU scheduling choices."""
     # Fixed and automatic traversal do not use adaptive packet sizes. Normalize
     # that unused parameter pack before instantiating the rendering pipeline.
-    comptime if length == 1 and traversal_mode != .AUTO_COHERENT:
+    comptime if length == 1 and traversal_mode != .auto_coherent:
         # Scalar scene traversal already uses the same implementation for every
         # mode, so avoid cloning its surrounding render and scheduling code.
         return _render_wavefront_configured[
             _rgb_only,
-            CpuTraversalMode.AUTO_COHERENT,
+            CpuTraversalMode.auto_coherent,
             integrator,
             length,
             CHUNK_PATHS,
@@ -644,7 +644,7 @@ def _render_wavefront_configured[
             world_bvh_width,
             instance_bvh_width,
         ](settings, camera, world, workspace)
-    elif traversal_mode != .ADAPTIVE and len(adaptive_packet_sizes) > 0:
+    elif traversal_mode != .adaptive and len(adaptive_packet_sizes) > 0:
         return _render_wavefront_configured[
             _rgb_only,
             traversal_mode,
@@ -660,13 +660,13 @@ def _render_wavefront_configured[
         comptime assert CHUNK_PATHS > 0, "wavefront chunk size must be positive"
         comptime assert (
             Integrator.is_path_tracing[integrator]
-            or integrator == .NORMALS
-            or integrator == .AO
+            or integrator == .normals
+            or integrator == .ao
         )
 
         settings.validate()
         comptime if _rgb_only:
-            if settings.color_mode != .RGB:
+            if settings.color_mode != .rgb:
                 raise Error("CPU RGB entry points require RGB settings")
         var sampling = SamplingConfig.from_settings(settings)
         var filter_sampler = FilterSampler(DeviceContext.cpu(), settings.filter)
@@ -681,7 +681,7 @@ def _render_wavefront_configured[
         var init_t0 = perf_counter_ns()
         var film = settings.film.copy()
         comptime if not _rgb_only and Integrator.is_path_tracing[integrator]:
-            if settings.color_mode == .SPECTRAL:
+            if settings.color_mode == .spectral:
                 var scene_identity = world.snapshot_identity()
                 var same_scene = False
                 if workspace.spectral_scene:
@@ -738,7 +738,7 @@ def _render_wavefront_configured[
         var arenas = Span(workspace.arenas)
         var use_spectral = False
         comptime if not _rgb_only and Integrator.is_path_tracing[integrator]:
-            use_spectral = settings.color_mode == .SPECTRAL
+            use_spectral = settings.color_mode == .spectral
         if use_spectral:
             ref resources = workspace.spectral.value()
             var spectra = resources.view()
@@ -823,11 +823,11 @@ def _render_wavefront_configured[
 
 
 def render_wavefront[
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     length: SIMDLength = 16,
     CHUNK_PATHS: Int = CPU_WAVEFRONT_PARALLEL_CHUNK_PATHS,
     PARALLEL: Bool = True,
-    scheduler_mode: CpuSchedulerMode = .TASK_PARTITIONS,
+    scheduler_mode: CpuSchedulerMode = .task_partitions,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
 ](
@@ -837,7 +837,7 @@ def render_wavefront[
 ) raises -> RenderResult:
     """Render with the default auto-coherent CPU scene traversal."""
     return render_wavefront_configured[
-        CpuTraversalMode.AUTO_COHERENT,
+        CpuTraversalMode.auto_coherent,
         integrator,
         length,
         CHUNK_PATHS,

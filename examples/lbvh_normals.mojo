@@ -45,19 +45,19 @@ comptime GRID_Z = 6
 comptime DEMO_BLAS_COUNT = len(OBJ_PATHS)
 comptime BLAS_WIDTH_CPU = 16
 comptime TLAS_WIDTH_CPU = 4
-comptime BLAS_BUILD_METHOD_GPU = GpuBvhBuildMethod.HPLOC
-comptime BLAS_LAYOUT_GPU = GpuBvhLayout.CWBVH8
+comptime BLAS_BUILD_METHOD_GPU = GpuBvhBuildMethod.hploc
+comptime BLAS_LAYOUT_GPU = GpuBvhLayout.cwbvh8
 comptime BLAS_WIDTH_GPU = 8
 # CWBVH8's storage leaf width is four; construction uses one triangle per leaf.
 comptime BLAS_LEAF_WIDTH_GPU = 4
 comptime BLAS_MAX_LEAF_SIZE_GPU = 1
-comptime TLAS_BUILD_METHOD_GPU = GpuBvhBuildMethod.LBVH
+comptime TLAS_BUILD_METHOD_GPU = GpuBvhBuildMethod.lbvh
 comptime TLAS_WIDTH_GPU = 2
 comptime TLAS_LEAF_WIDTH_GPU = 1
 
 
 def _make_instances(
-    bounds_list: ImmSpan[AABB[.LOCAL], _],
+    bounds_list: ImmSpan[AABB[.local], _],
 ) -> List[Instance]:
     var rng = Rng(123, 123)
     comptime TARGET_WORLD_EXTENT = Float32(1.60)
@@ -85,7 +85,7 @@ def _make_instances(
 
                 var angle = rng.f32(-1, 1)
                 var rotation = Quat.from_axis_angle(
-                    Vec3f32[.LOCAL](0, 1, 0), angle
+                    Vec3f32[.local](0, 1, 0), angle
                 )
                 var variation = Float32(1.0) + Float32(idx % 3) * Float32(0.025)
                 var scale = (
@@ -94,7 +94,7 @@ def _make_instances(
                     )
                     * 1.5
                 )
-                var bottom_center = Vec3f32[.WORLD](
+                var bottom_center = Vec3f32[.world](
                     cell_x + local_x, 0.0, cell_z
                 )
                 var transform = bottom_centered_transform(
@@ -105,7 +105,7 @@ def _make_instances(
                         transform,
                         UInt32(b),
                         bounds,
-                        .TRIANGLE,
+                        .triangle,
                     )
                 )
     return instances^
@@ -123,13 +123,13 @@ def _make_camera[width: SIMDLength](tlas: CpuTlas[width, _]) -> Camera:
     comptime CAMERA_DISTANCE_SCALE = Float32(0.3)
     comptime CAMERA_HEIGHT_SCALE = Float32(0.02)
 
-    var eye = Point3f32[.WORLD](
+    var eye = Point3f32[.world](
         center.x,
         center.y + scene_w * CAMERA_HEIGHT_SCALE + extent.y * 0.35,
         center.z - scene_w * CAMERA_DISTANCE_SCALE,
     )
 
-    var target = Point3f32[.WORLD](
+    var target = Point3f32[.world](
         center.x,
         bounds._min.y + extent.y * 0.35,
         center.z,
@@ -137,7 +137,7 @@ def _make_camera[width: SIMDLength](tlas: CpuTlas[width, _]) -> Camera:
     return Camera(
         eye,
         target,
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         Float32(0.78),
     )
 
@@ -163,8 +163,8 @@ def write_ppm_normals_from_hits(
 
 
 def _print_bounds_by_blas(instances: ImmSpan[Instance, _], blas_count: Int):
-    var bounds = List[AABB[.WORLD]](
-        length=blas_count, fill=AABB[.WORLD].invalid()
+    var bounds = List[AABB[.world]](
+        length=blas_count, fill=AABB[.world].invalid()
     )
     var counts = List[Int](length=blas_count, fill=0)
 
@@ -195,7 +195,7 @@ def print_hit_counts_by_blas(
     var pixel_count = width * height
 
     for i in range(pixel_count):
-        var hit = Hit[.WORLD].load(hits, i)
+        var hit = Hit[.world].load(hits, i)
         var inst = hit.inst
 
         if inst != MISS_PRIM:
@@ -215,7 +215,7 @@ def print_hit_counts_by_blas(
 
 
 def render_cpu(
-    tri_vertex_sets: ImmSpan[List[Point3f32[.LOCAL]], _],
+    tri_vertex_sets: ImmSpan[List[Point3f32[.local]], _],
     instances: ImmSpan[Instance, _],
     cpu_tlas: CpuTlas[TLAS_WIDTH_CPU, 1],
     camera: Camera,
@@ -224,7 +224,7 @@ def render_cpu(
 
     print("\nBuilding CPU BLAS set...")
     var blas_t0 = perf_counter_ns()
-    var cpu_blases = build_cpu_triangle_blas_set[BLAS_WIDTH_CPU, method=.HPLOC](
+    var cpu_blases = build_cpu_triangle_blas_set[BLAS_WIDTH_CPU, method=.hploc](
         tri_vertex_sets
     )
     var blas_t1 = perf_counter_ns()
@@ -272,7 +272,7 @@ def render_cpu(
 
 
 def render_gpu(
-    tri_vertex_sets: ImmSpan[List[Point3f32[.LOCAL]], _],
+    tri_vertex_sets: ImmSpan[List[Point3f32[.local]], _],
     instances: ImmSpan[Instance, _],
     camera: Camera,
 ) raises:
@@ -311,7 +311,7 @@ def render_gpu(
         print("\nBuilding GPU TLAS...")
         var tlas_t0 = perf_counter_ns()
         var gpu_tlas = build_gpu_tlas[
-            .TRIANGLE,
+            .triangle,
             TLAS_WIDTH_GPU,
             BLAS_WIDTH_GPU,
             TLAS_LEAF_WIDTH_GPU,
@@ -420,7 +420,7 @@ def main() raises:
 
     print("\nLoading and packing geometry...")
     var load_t0 = perf_counter_ns()
-    var tri_vertex_sets = List[List[Point3f32[.LOCAL]]](
+    var tri_vertex_sets = List[List[Point3f32[.local]]](
         capacity=DEMO_BLAS_COUNT
     )
     comptime for index in range(DEMO_BLAS_COUNT):
@@ -428,7 +428,7 @@ def main() raises:
     var load_t1 = perf_counter_ns()
 
     print(t"BLASes: {len(tri_vertex_sets)}")
-    var blas_bounds = List[AABB[.LOCAL]](capacity=DEMO_BLAS_COUNT)
+    var blas_bounds = List[AABB[.local]](capacity=DEMO_BLAS_COUNT)
     var total_tri_count = 0
     for index in range(len(tri_vertex_sets)):
         ref vertices = tri_vertex_sets[index]

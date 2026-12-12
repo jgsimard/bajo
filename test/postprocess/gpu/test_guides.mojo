@@ -63,15 +63,15 @@ def _compare[kind: GpuRtSceneKind](world: CpuScene[16, 16]) raises:
 
 def test_sphere_triangle_and_textured_instance_guides() raises:
     var sphere = CpuScene[16, 16](_sphere_scene_data())
-    _compare[.SPHERES](sphere)
+    _compare[.spheres](sphere)
     var cutout = cutout_world()
-    _compare[.SPHERES](cutout)
+    _compare[.spheres](cutout)
     var triangles = CpuScene[16, 16](_triangle_scene_data())
-    _compare[.TRIANGLES](triangles)
+    _compare[.triangles](triangles)
     var instance = _textured_instance_world()
-    _compare[.INSTANCES](instance)
+    _compare[.instances](instance)
     var coated = _textured_instance_world[True]()
-    _compare[.INSTANCES](coated)
+    _compare[.instances](coated)
 
 
 def test_minified_texture_guides_match_cpu_for_all_materials_and_shapes() raises:
@@ -80,30 +80,30 @@ def test_minified_texture_guides_match_cpu_for_all_materials_and_shapes() raises
     from bajo.bvh.constants import PrimitiveKind
 
     for material in [
-        MaterialKind.LAMBERTIAN,
-        MaterialKind.METAL,
-        MaterialKind.COATED_DIFFUSE,
+        MaterialKind.lambertian,
+        MaterialKind.metal,
+        MaterialKind.coated_diffuse,
     ]:
         var sphere = CpuScene[16, 16](
-            make_texture_plane(True, material=material, shape=.SPHERE)
+            make_texture_plane(True, material=material, shape=.sphere)
         )
-        _compare[.SPHERES](sphere)
+        _compare[.spheres](sphere)
         var triangle = CpuScene[16, 16](
-            make_texture_plane(True, material=material, shape=.TRIANGLE)
+            make_texture_plane(True, material=material, shape=.triangle)
         )
-        _compare[.TRIANGLES](triangle)
+        _compare[.triangles](triangle)
         var instance = CpuScene[16, 16](
             make_texture_plane(True, material=material)
         )
-        _compare[.INSTANCES](instance)
+        _compare[.instances](instance)
 
 
 def test_gpu_refresh_preserves_raw_accumulation_and_counts() raises:
     var data = _sphere_scene_data()
     var camera = _camera()
     var settings = RenderSettings(9, 7, 2, 2026, 2, sample_sequence_length=3)
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, data)
-    var first = renderer.preview[.MIS](settings, camera, 4)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, data)
+    var first = renderer.preview[.mis](settings, camera, 4)
     var raw = first.rgba.copy()
     assert_true(first.preparation_ns > 0)
     assert_true(first.batch_ns > 0)
@@ -135,10 +135,10 @@ def test_gpu_refresh_preserves_raw_accumulation_and_counts() raises:
     renderer._preview.value().guides.value().width = 9
     settings.samples_per_pixel = 1
     settings.sample_offset = 2
-    var last = renderer.preview[.MIS](settings, camera, 4, True)
+    var last = renderer.preview[.mis](settings, camera, 4, True)
     assert_equal(last.samples, 3)
     assert_equal(last.batches, 2)
-    settings.color_mode = .SPECTRAL
-    var spectral = renderer.preview[.MIS](settings, camera, 5, True)
+    settings.color_mode = .spectral
+    var spectral = renderer.preview[.mis](settings, camera, 5, True)
     assert_equal(spectral.samples, 1)
     assert_equal(spectral.batches, 1)

@@ -24,11 +24,11 @@ from bajo.core import Point3f32, Rayf32, Vec3f32
 
 def _reference_tasks[
     max_leaf_size: Int
-](active: Int, ray: Rayf32[.WORLD]) -> Cwbvh8NodeTasks:
+](active: Int, ray: Rayf32[.world]) -> Cwbvh8NodeTasks:
     # Evaluate the synthetic fixture's scalar slabs directly. This reference
     # does not decode node words or use the packed decoder's helpers.
-    var origin = Point3f32[.WORLD](-1.25, -0.125, 0.5)
-    var scale = Vec3f32[.WORLD](0.25, 0.0078125, 0.03125)
+    var origin = Point3f32[.world](-1.25, -0.125, 0.5)
+    var scale = Vec3f32[.world](0.25, 0.0078125, 0.03125)
     var rcp = ray.reciprocal_direction()
     var hitmask = UInt32(0)
     var imask = UInt32(0)
@@ -82,7 +82,7 @@ def _compare_tasks[
     if index >= Int(ray_count) * Int(node_count):
         return
     var node = UInt32(index % Int(node_count))
-    var ray = _load_packed_ray[.WORLD](
+    var ray = _load_packed_ray[.world](
         rays, Int(ray_count), index // Int(node_count)
     )
     var rcp = ray.reciprocal_direction()
@@ -91,7 +91,7 @@ def _compare_tasks[
         | (UInt32(ray.d.y < 0) << 1)
         | UInt32(ray.d.z < 0)
     )
-    var packed = _intersect_cwbvh8_node_tasks[.WORLD, max_leaf_size](
+    var packed = _intersect_cwbvh8_node_tasks[.world, max_leaf_size](
         nodes, node, ray, rcp.x, rcp.y, rcp.z, ray.t_max, UInt32(7) - octant
     )
     var expected = _reference_tasks[max_leaf_size](Int(node), ray)
@@ -153,7 +153,7 @@ def _assert_tasks_match_reference[max_leaf_size: Int]() raises:
             | (UInt32(122) << 16)
             | (imask << 24)
         )
-    var rays = List[Rayf32[.WORLD]]()
+    var rays = List[Rayf32[.world]]()
     for x in [-2.0, -1.25, 0.0, 2.0, 8.0]:
         for y in [-0.25, -0.125, 0.0, 0.25]:
             for z in [0.0, 0.5, 1.0, 4.0]:
@@ -169,11 +169,11 @@ def _assert_tasks_match_reference[max_leaf_size: Int]() raises:
                                 f32_max,
                             ]:
                                 rays.append(
-                                    Rayf32[.WORLD](
-                                        Point3f32[.WORLD](
+                                    Rayf32[.world](
+                                        Point3f32[.world](
                                             Float32(x), Float32(y), Float32(z)
                                         ),
-                                        Vec3f32[.WORLD](
+                                        Vec3f32[.world](
                                             Float32(dx),
                                             Float32(dy),
                                             Float32(dz),

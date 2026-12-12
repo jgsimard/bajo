@@ -65,7 +65,7 @@ def load_gpu_rt_path[
     return load_device_wave_path[
         False,
         Integrator.is_path_tracing[integrator],
-        integrator == .MIS,
+        integrator == .mis,
         Integrator.is_path_tracing[integrator],
         Integrator.uses_direct_lighting[integrator],
     ](path_ids, fields, capacity, idx)
@@ -88,7 +88,7 @@ def store_gpu_rt_path_values[
             packed_id |= WAVE_PATH_DELTA_BIT
     path_ids[unsafe_offset=idx] = packed_id
     tile[(WavePathFloatAbi.MEDIUM, idx)] = bitcast[.float32](path.media()[0])
-    store_path_values[False, integrator == .MIS](tile, path, idx)
+    store_path_values[False, integrator == .mis](tile, path, idx)
 
 
 def load_gpu_rt_shadow[

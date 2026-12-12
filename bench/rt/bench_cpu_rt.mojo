@@ -35,7 +35,7 @@ def benchmark[
     repeats: Int,
 ) raises:
     var timing = benchmark_cpu_render[
-        render_wavefront[.MIS, length, 1024, parallel]
+        render_wavefront[.mis, length, 1024, parallel]
     ](settings, camera, world, repeats)
     print(
         label,
@@ -81,7 +81,7 @@ def main() raises:
             else:
                 world = CpuScene[16, 16](make_coated_scene())
                 if name == "spectral":
-                    settings.color_mode = .SPECTRAL
+                    settings.color_mode = .spectral
             camera = Camera.from_vfov(
                 Point3W(0.0, 1.0, 3.2),
                 Point3W(0.0, 1.0, -1.0),

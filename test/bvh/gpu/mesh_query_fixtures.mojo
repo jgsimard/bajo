@@ -23,21 +23,21 @@ def _mesh_kernel[
     var lane = global_idx.x
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
     )
     view.adjacency = adjacency
-    var p = Point3f32[.WORLD](
+    var p = Point3f32[.world](
         Float32(lane % 7) * 0.19 - 0.1,
         Float32(lane % 5) * 0.23 + 0.017,
         Float32(lane % 3) * 0.37 + 0.043,
     )
     var closest = view.query_point_no_sign(p, root=root)
     var furthest = view.query_furthest_point_no_sign(p, root=root)
-    var ray = Rayf32[.WORLD](p, Vec3f32[.WORLD](0.13, -0.27, 1.0))
+    var ray = Rayf32[.world](p, Vec3f32[.world](0.13, -0.27, 1.0))
     var hit = view.query_ray(ray, root)
     var base = lane * 17
     output[base] = Float64(closest.result)
@@ -67,7 +67,7 @@ def _mesh_kernel[
     )
 
     var aabb = view.query_aabb(
-        AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0)), root
+        AABB(Point3f32[.world](0.0), Point3f32[.world](1.0)), root
     )
     mask = 0
     while aabb.next(face):

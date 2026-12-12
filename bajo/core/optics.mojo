@@ -9,12 +9,12 @@ from .vec import Vec3, dot, length2
 @inline(.always)
 def conductor_k_from_reflectance[
     length: SIMDLength = 1
-](reflectance: Vec3[.float32, .WORLD, length]) -> Vec3[
-    .float32, .WORLD, length
+](reflectance: Vec3[.float32, .world, length]) -> Vec3[
+    .float32, .world, length
 ]:
     """PBRT's eta=1 conductor parameterization from normal reflectance."""
     var r = reflectance.clamp(0.0, 0.9999)
-    return Vec3[.float32, .WORLD, length](
+    return Vec3[.float32, .world, length](
         2.0 * sqrt(r.x) / sqrt(1.0 - r.x),
         2.0 * sqrt(r.y) / sqrt(1.0 - r.y),
         2.0 * sqrt(r.z) / sqrt(1.0 - r.z),
@@ -86,14 +86,14 @@ def fresnel_conductor[
     length: SIMDLength = 1
 ](
     cosine: SIMD[.float32, length],
-    eta: Vec3[.float32, .WORLD, length],
-    k: Vec3[.float32, .WORLD, length],
-) -> Vec3[.float32, .WORLD, length]:
+    eta: Vec3[.float32, .world, length],
+    k: Vec3[.float32, .world, length],
+) -> Vec3[.float32, .world, length]:
     var c = cosine.join(cosine).join(cosine.join(cosine))
     var eta4 = eta.x.join(eta.y).join(eta.z.join(SIMD[.float32, length](0)))
     var k4 = k.x.join(k.y).join(k.z.join(SIMD[.float32, length](0)))
     var result = _fresnel_conductor_components(c, eta4, k4)
-    return Vec3[.float32, .WORLD, length](
+    return Vec3[.float32, .world, length](
         result.slice[length](),
         result.slice[length, offset=Int(length)](),
         result.slice[length, offset=2 * Int(length)](),
@@ -145,9 +145,9 @@ def _fresnel_conductor_components[
 def medium_transmittance[
     length: SIMDLength = 1
 ](
-    sigma_a: Vec3[.float32, .WORLD, length],
+    sigma_a: Vec3[.float32, .world, length],
     distance: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     var sigma = sigma_a.x.join(sigma_a.y).join(
         sigma_a.z.join(SIMD[.float32, length](0))
     )
@@ -156,7 +156,7 @@ def medium_transmittance[
     var result = depth.gt(max_finite[.float32]()).select(
         Float32(0), exp(-depth)
     )
-    return Vec3[.float32, .WORLD, length](
+    return Vec3[.float32, .world, length](
         result.slice[length](),
         result.slice[length, offset=Int(length)](),
         result.slice[length, offset=2 * Int(length)](),

@@ -10,44 +10,44 @@ comptime GPU_RT_LARGE_QUEUE_MIN_CAPACITY = 1 << 19
 enum GpuRtSceneKind(Intable):
     """Geometry-presence mask used as one specialization value."""
 
-    case SPHERES
-    case TRIANGLES
-    case SPHERES_TRIANGLES
-    case INSTANCES
-    case SPHERES_INSTANCES
-    case TRIANGLES_INSTANCES
-    case ALL
+    case spheres
+    case triangles
+    case spheres_triangles
+    case instances
+    case spheres_instances
+    case triangles_instances
+    case all
 
     def __init__[bits: Int](out self):
         """Construct a scene kind from a compile-time geometry mask."""
         comptime assert 1 <= bits <= 7
         self = (
-            Self.SPHERES,
-            Self.TRIANGLES,
-            Self.SPHERES_TRIANGLES,
-            Self.INSTANCES,
-            Self.SPHERES_INSTANCES,
-            Self.TRIANGLES_INSTANCES,
-            Self.ALL,
+            Self.spheres,
+            Self.triangles,
+            Self.spheres_triangles,
+            Self.instances,
+            Self.spheres_instances,
+            Self.triangles_instances,
+            Self.all,
         )[bits - 1]
 
     def __init__(out self, bits: Int) raises:
         """Construct a scene kind from a nonempty geometry mask."""
         match bits:
             case 1:
-                self = Self.SPHERES
+                self = Self.spheres
             case 2:
-                self = Self.TRIANGLES
+                self = Self.triangles
             case 3:
-                self = Self.SPHERES_TRIANGLES
+                self = Self.spheres_triangles
             case 4:
-                self = Self.INSTANCES
+                self = Self.instances
             case 5:
-                self = Self.SPHERES_INSTANCES
+                self = Self.spheres_instances
             case 6:
-                self = Self.TRIANGLES_INSTANCES
+                self = Self.triangles_instances
             case 7:
-                self = Self.ALL
+                self = Self.all
             case _:
                 raise Error(
                     "invalid GPU scene kind: expected a geometry mask from 1"
@@ -77,10 +77,10 @@ struct GpuRtBvhFormat:
     var layout: GpuBvhLayout
 
 
-comptime GPU_RT_BVH_WIDE4 = GpuRtBvhFormat(4, 4, .WIDE)
-comptime GPU_RT_BVH_WIDE2_LEAF4 = GpuRtBvhFormat(2, 4, .WIDE)
-comptime GPU_RT_BVH_CWBVH8 = GpuRtBvhFormat(8, 4, .CWBVH8)
-comptime GPU_RT_BVH_TLAS4 = GpuRtBvhFormat(4, 1, .WIDE)
+comptime GPU_RT_BVH_WIDE4 = GpuRtBvhFormat(4, 4, .wide)
+comptime GPU_RT_BVH_WIDE2_LEAF4 = GpuRtBvhFormat(2, 4, .wide)
+comptime GPU_RT_BVH_CWBVH8 = GpuRtBvhFormat(8, 4, .cwbvh8)
+comptime GPU_RT_BVH_TLAS4 = GpuRtBvhFormat(4, 1, .wide)
 
 
 trait _GpuRtKernelFormats:

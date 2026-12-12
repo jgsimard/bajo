@@ -7,7 +7,7 @@
 
 from bajo.core.vec import Vec3
 
-comptime Color = Vec3[.float32, .WORLD]
+comptime Color = Vec3[.float32, .world]
 
 # 360 through 830 nm, inclusive, at every original 1 nm sample.
 comptime CIE_XYZ: Array[Color, 471] = [

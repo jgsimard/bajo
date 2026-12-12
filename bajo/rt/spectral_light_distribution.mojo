@@ -35,7 +35,7 @@ comptime ENVIRONMENT_SPECTRAL_BINS = 32
 def _environment_importance[
     width: SIMDLength
 ](
-    rgb: Vec3[.float32, .WORLD, width],
+    rgb: Vec3[.float32, .world, width],
     table: RgbSpectrumView[_],
     factors: ImmPointer[Float32, _],
 ) -> SIMD[.float32, width]:
@@ -125,7 +125,7 @@ struct SpectralLightDistributionView[origin: ImmOrigin = ImmUntrackedOrigin](
 
     def importance[
         width: SIMDLength
-    ](self, rgb: Vec3[.float32, .WORLD, width]) -> SIMD[.float32, width]:
+    ](self, rgb: Vec3[.float32, .world, width]) -> SIMD[.float32, width]:
         return max(
             rgb.x * self.luminance.x
             + rgb.y * self.luminance.y
@@ -144,7 +144,7 @@ struct SpectralLightDistributionView[origin: ImmOrigin = ImmUntrackedOrigin](
     ](
         self,
         sources: SIMD[.uint32, width],
-        rgb: Vec3[.float32, .WORLD, width],
+        rgb: Vec3[.float32, .world, width],
         active: SIMD[.bool, width] = SIMD[.bool, width](fill=True),
     ) -> SIMD[.float32, width]:
         var authored = active & sources.ne(NO_SPECTRUM)
@@ -158,13 +158,13 @@ struct SpectralLightDistributionView[origin: ImmOrigin = ImmUntrackedOrigin](
     ](
         self,
         kind: EnvironmentKind,
-        emission: Vec3[.float32, .WORLD, width],
+        emission: Vec3[.float32, .world, width],
         component: Int = 0,
     ) -> SIMD[.float32, width]:
         var weight = self.environment_weights[unsafe_offset=component]
         if self.total_weight <= 0 or weight <= 0:
             return 0
-        if kind == .IMAGE:
+        if kind == .image:
             return 0.5 * (
                 max(
                     _environment_importance(
@@ -266,7 +266,7 @@ struct SpectralLightDistribution:
             )
             var count = 0
             var weight = Float32(0)
-            if environment.kind == .IMAGE:
+            if environment.kind == .image:
                 ref texture = data.surfaces().image_textures[
                     Int(environment.texture_index)
                 ]
@@ -275,9 +275,9 @@ struct SpectralLightDistribution:
                     self.environment_texels.append(
                         Color.load(texture.pixels, 3 * index)
                     )
-            elif environment.kind != .BLACK:
+            elif environment.kind != .black:
                 var importance = self._rgb_importance(environment.scale)
-                if environment.kind == .PROCEDURAL:
+                if environment.kind == .procedural:
                     importance = self._rgb_importance(Color(0.75, 0.85, 1))
                 weight = (4 * pi) * importance
             self.environment_counts.append(UInt32(count))
@@ -343,7 +343,7 @@ struct SpectralLightDistribution:
             var factor_offset = component * ENVIRONMENT_SPECTRAL_BINS
             var floor = Float32(0)
             var weight = self.environment_weights[component]
-            if environment.kind == .IMAGE:
+            if environment.kind == .image:
                 for nm in range(360, 831):
                     var wavelengths = SampledWavelengths[1](
                         SampledSpectrum[1](Float32(nm)), SampledSpectrum[1](1)
@@ -401,7 +401,7 @@ struct SpectralLightDistribution:
                 )
             elif (
                 environment.spectrum != NO_SPECTRUM
-                and environment.kind != .BLACK
+                and environment.kind != .black
             ):
                 weight = (4 * pi) * self.source_power[Int(environment.spectrum)]
             self.environment_weights[component] = weight

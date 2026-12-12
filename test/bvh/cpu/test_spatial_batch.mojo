@@ -11,19 +11,19 @@ from test.bvh.spatial_fixtures import tetrahedron
 
 
 def test_serial_batch_capacity_partial_exhaustion_and_zero_capacity() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     for i in range(11):
         boxes.append(
             AABB(
-                Point3f32[.WORLD](Float32(i) * 0.1),
-                Point3f32[.WORLD](Float32(i) * 0.1 + 0.1),
+                Point3f32[.world](Float32(i) * 0.1),
+                Point3f32[.world](Float32(i) * 0.1 + 0.1),
             )
         )
         groups.append(UInt32(i % 2))
     var tree = SpatialBoundsBvh(boxes, groups)
     var batch = tree.view().query_aabb(
-        AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](2.0))
+        AABB(Point3f32[.world](0.0), Point3f32[.world](2.0))
     )
     var zero = List[UInt32]()
     assert_equal(batch.next_batch(zero), 0)
@@ -48,7 +48,7 @@ def test_serial_batch_capacity_partial_exhaustion_and_zero_capacity() raises:
     for i in range(4):
         assert_equal(output[i], previous[i])
     batch = tree.view().query_sphere(
-        Point3f32[.WORLD](0.5), 1.0, tree.group_root(1)
+        Point3f32[.world](0.5), 1.0, tree.group_root(1)
     )
     var count = 0
     while True:
@@ -62,32 +62,32 @@ def test_serial_batch_capacity_partial_exhaustion_and_zero_capacity() raises:
 
 
 def test_serial_batch_ray_cutoff_and_empty_tree() raises:
-    var boxes: List[AABB[.WORLD]] = [
+    var boxes: List[AABB[.world]] = [
         AABB(
-            Point3f32[.WORLD](0.0, 0.0, 1.0), Point3f32[.WORLD](1.0, 1.0, 2.0)
+            Point3f32[.world](0.0, 0.0, 1.0), Point3f32[.world](1.0, 1.0, 2.0)
         ),
         AABB(
-            Point3f32[.WORLD](0.0, 0.0, 3.0), Point3f32[.WORLD](1.0, 1.0, 4.0)
+            Point3f32[.world](0.0, 0.0, 3.0), Point3f32[.world](1.0, 1.0, 4.0)
         ),
     ]
     var tree = SpatialBoundsBvh(boxes)
     var batch = tree.view().query_ray(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](0.5, 0.5, 0.0), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+        Rayf32[.world](
+            Point3f32[.world](0.5, 0.5, 0.0), Vec3f32[.world](0.0, 0.0, 1.0)
         )
     )
     var output = List[UInt32](length=4, fill=99)
     assert_equal(batch.next_batch(output, 2.0), 1)
     assert_equal(output[0], UInt32(0))
     assert_equal(batch.next_batch(output, 10.0), 0)
-    var empty = SpatialBoundsBvh[.WORLD](List[AABB[.WORLD]]())
-    var empty_batch = empty.view().query_sphere(Point3f32[.WORLD](0.0), 1.0)
+    var empty = SpatialBoundsBvh[.world](List[AABB[.world]]())
+    var empty_batch = empty.view().query_sphere(Point3f32[.world](0.0), 1.0)
     assert_equal(empty_batch.next_batch(output), 0)
 
 
 def test_mesh_aabb_batch_keeps_original_face_ids_and_groups() raises:
     var mesh = tetrahedron()
-    var box = AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
+    var box = AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
     var roots: List[UInt32] = [0, mesh.group_root(7), mesh.group_root(999)]
     for r in range(3):
         var batch = mesh.view().query_aabb(box, roots[r])
@@ -110,14 +110,14 @@ def test_mesh_aabb_batch_keeps_original_face_ids_and_groups() raises:
 
 
 def make_query(
-    view: BoundsQueryView[_, .WORLD], kind: Int, root: UInt32
-) -> BoundsQuery[view.origin, .WORLD]:
-    var p = Point3f32[.WORLD](0.23, 0.17, -0.25)
-    var ray = Rayf32[.WORLD](
-        p, Vec3f32[.WORLD](0.0, 0.0, 1.0), t_min=-1.0, t_max=4.0
+    view: BoundsQueryView[_, .world], kind: Int, root: UInt32
+) -> BoundsQuery[view.origin, .world]:
+    var p = Point3f32[.world](0.23, 0.17, -0.25)
+    var ray = Rayf32[.world](
+        p, Vec3f32[.world](0.0, 0.0, 1.0), t_min=-1.0, t_max=4.0
     )
     var query = view.query_aabb(
-        AABB(p - Vec3f32[.WORLD](0.4), p + Vec3f32[.WORLD](0.4)), root
+        AABB(p - Vec3f32[.world](0.4), p + Vec3f32[.world](0.4)), root
     )
     if kind == 1:
         query = view.query_ray(ray, root)
@@ -130,7 +130,7 @@ def make_query(
 
 def check_packet_batches[
     width: SIMDLength
-](tree: SpatialBoundsBvh[.WORLD]) raises:
+](tree: SpatialBoundsBvh[.world]) raises:
     var capacities: List[Int] = [0, 1, 3, 8, 17, 64]
     var roots: List[UInt32] = [
         0,
@@ -171,15 +171,15 @@ def check_packet_batches[
 
 
 def test_packet_batches_match_scalar_for_widths_groups_tails_and_updates() raises:
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var groups = List[UInt32]()
     for i in range(37):
-        var p = Point3f32[.WORLD](
+        var p = Point3f32[.world](
             Float32(i % 5) * 0.11,
             Float32((i * 7) % 5) * 0.07,
             Float32(i % 11) * 0.09 - 0.4,
         )
-        boxes.append(AABB(p, p + Vec3f32[.WORLD](0.08)))
+        boxes.append(AABB(p, p + Vec3f32[.world](0.08)))
         groups.append(UInt32(i % 3))
     var tree = SpatialBoundsBvh(boxes, groups)
     for phase in range(3):
@@ -190,8 +190,8 @@ def test_packet_batches_match_scalar_for_widths_groups_tails_and_updates() raise
         check_packet_batches[16](tree)
         for i in range(len(boxes)):
             boxes[i] = AABB(
-                boxes[i]._min + Vec3f32[.WORLD](0.03),
-                boxes[i]._max + Vec3f32[.WORLD](0.03),
+                boxes[i]._min + Vec3f32[.world](0.03),
+                boxes[i]._max + Vec3f32[.world](0.03),
             )
         if phase == 0:
             tree.refit(boxes)

@@ -33,7 +33,7 @@ Shape "trianglemesh" "point3 P" [-20 -20 1 20 -20 1 0 20 1]
 def make_varying_film_world() raises -> CpuScene[16, 16]:
     var builder = SceneBuilder()
     var black = builder.add_lambertian(Color(0))
-    builder.add_sphere(Point3f32[.WORLD](1000, 0, 0), 1, black)
+    builder.add_sphere(Point3f32[.world](1000, 0, 0), 1, black)
     # fmt: off
     var texels: List[Float32] = [
         100, 2, 1,   1, 2, 3,      50, 20, 5,       0.1, 0.2, 0.3,  # four RGB pixels, row 0
@@ -45,8 +45,8 @@ def make_varying_film_world() raises -> CpuScene[16, 16]:
         Environment.image(
             image,
             Color(1),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.world, .local].identity(),
+            Affine3f32[.local, .world].identity(),
         )
     )
     return CpuScene[16, 16](builder^.finish())
@@ -54,8 +54,8 @@ def make_varying_film_world() raises -> CpuScene[16, 16]:
 
 def film_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0),
-        Point3f32[.WORLD](0, 0, -1),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0),
+        Point3f32[.world](0, 0, -1),
+        Vec3f32[.world](0, 1, 0),
         120,
     )

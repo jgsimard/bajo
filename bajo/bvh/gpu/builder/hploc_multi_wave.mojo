@@ -56,11 +56,11 @@ def _hploc_cluster_bounds[
     leaf_bounds: ImmSpan[Float32, _],
     sorted_leaf_ids: ImmSpan[UInt32, _],
     scratch_bounds: MutSpan[Float32, _],
-) -> AABB[.WORLD]:
+) -> AABB[.world]:
     var cluster_idx = decode_ref_index(encoded)
     if is_leaf_ref(encoded):
         var leaf_id = sorted_leaf_ids.unsafe_get(Int(cluster_idx))
-        var bounds = AABB[.WORLD].load6(leaf_bounds, Int(leaf_id) * AABB.STRIDE)
+        var bounds = AABB[.world].load6(leaf_bounds, Int(leaf_id) * AABB.STRIDE)
         comptime if cache_leaf_bounds:
             # Preserve bounds already loaded for clustering for wide collapse.
             # Completed H-PLOC tasks publish these writes with their node data.
@@ -169,7 +169,7 @@ def init_hploc_multi_wave_kernel[
             # Singleton segments never participate in a clustering task.
             if end - begin == 1:
                 var leaf_id = sorted_leaf_ids.unsafe_get(Int(begin))
-                var bounds = AABB[.WORLD].load6(
+                var bounds = AABB[.world].load6(
                     leaf_bounds, Int(leaf_id) * AABB.STRIDE
                 )
                 bounds.store6(
@@ -226,10 +226,10 @@ def build_hploc_multi_wave_kernel[
         block_size, UInt32, address_space=.shared
     ]()
 
-    def load_cached_bounds(slot: Int) {imm} -> AABB[.WORLD]:
-        return AABB[.WORLD].load6(boxes_cache.ptr_at_offset((slot, 0)))
+    def load_cached_bounds(slot: Int) {imm} -> AABB[.world]:
+        return AABB[.world].load6(boxes_cache.ptr_at_offset((slot, 0)))
 
-    def store_cached_bounds(slot: Int, bounds: AABB[.WORLD]) {imm}:
+    def store_cached_bounds(slot: Int, bounds: AABB[.world]) {imm}:
         comptime for axis in range(3):
             boxes_cache[slot, axis] = bounds._min[axis]
             boxes_cache[slot, axis + 3] = bounds._max[axis]
@@ -362,12 +362,12 @@ def build_hploc_multi_wave_kernel[
                 )
             else:
                 node_indices_cache[unsafe_offset=shared_lane] = LBVH_SENTINEL
-                store_cached_bounds(shared_lane, AABB[.WORLD].invalid())
+                store_cached_bounds(shared_lane, AABB[.world].invalid())
             syncwarp()
 
             while cluster_count > threshold:
                 var active = lane < cluster_count
-                var own_bounds = AABB[.WORLD].invalid()
+                var own_bounds = AABB[.world].invalid()
                 if active:
                     cluster_idx = node_indices_cache[unsafe_offset=shared_lane]
                     own_bounds = load_cached_bounds(shared_lane)
@@ -378,8 +378,8 @@ def build_hploc_multi_wave_kernel[
                 # both endpoints through warp shuffles.
                 for neighbor_distance in range(1, search_radius + 1):
                     var right_lane = lane + neighbor_distance
-                    var right_bounds = AABB[.WORLD](
-                        Point3f32[.WORLD](
+                    var right_bounds = AABB[.world](
+                        Point3f32[.world](
                             warp.shuffle_idx(
                                 own_bounds._min.x, UInt32(right_lane)
                             ),
@@ -390,7 +390,7 @@ def build_hploc_multi_wave_kernel[
                                 own_bounds._min.z, UInt32(right_lane)
                             ),
                         ),
-                        Point3f32[.WORLD](
+                        Point3f32[.world](
                             warp.shuffle_idx(
                                 own_bounds._max.x, UInt32(right_lane)
                             ),
@@ -404,7 +404,7 @@ def build_hploc_multi_wave_kernel[
                     )
                     var area_bits = UInt32.max
                     if active and lane + neighbor_distance < cluster_count:
-                        var merged = AABB[.WORLD].merge(
+                        var merged = AABB[.world].merge(
                             own_bounds, right_bounds
                         )
                         area_bits = bitcast[.uint32](merged.surface_area()[0])

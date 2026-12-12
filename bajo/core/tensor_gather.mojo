@@ -96,7 +96,7 @@ def gather_record_vec3[
     index_dtype: DType,
     length: SIMDLength,
     //,
-    frame: Frame = .WORLD,
+    frame: Frame = .world,
     field: Int = 0,
 ](
     records: TileTensor[dtype, Layout, _, linear_idx_type=_],

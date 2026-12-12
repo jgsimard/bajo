@@ -28,16 +28,16 @@ def point_query_kernel[
     var lane = Int(global_idx.x)
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .WORLD](
+    var view = MeshQueryView[ImmUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes),
+        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
     )
-    var p = Point3f32[.WORLD](
+    var p = Point3f32[.world](
         params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]
     )
-    var hit: MeshPointResult[.WORLD]
+    var hit: MeshPointResult[.world]
     comptime if furthest:
         hit = view.query_furthest_point_no_sign(
             p, params[lane * 4 + 3], roots[lane]
@@ -57,7 +57,7 @@ def run_point_queries[
     furthest: Bool, target: CompilationTarget
 ](
     mut ctx: DeviceContext[target],
-    gpu: SpatialMesh[.WORLD, 8, target],
+    gpu: SpatialMesh[.world, 8, target],
     params: List[Float32],
     roots: List[UInt32],
     block_size: Int = 32,
@@ -97,8 +97,8 @@ def point_precision_scales() -> List[Float32]:
 
 
 def make_point_precision_mesh(
-    scale: Float32, shift: Vec3f32[.WORLD], degenerate: Bool
-) raises -> SpatialMesh[.WORLD]:
+    scale: Float32, shift: Vec3f32[.world], degenerate: Bool
+) raises -> SpatialMesh[.world]:
     return make_point_precision_mesh(
         DeviceContext.cpu(), scale, shift, degenerate
     )
@@ -109,16 +109,16 @@ def make_point_precision_mesh[
 ](
     ctx: DeviceContext[target],
     scale: Float32,
-    shift: Vec3f32[.WORLD],
+    shift: Vec3f32[.world],
     degenerate: Bool,
-) raises -> SpatialMesh[.WORLD, 8, target]:
-    var points = List[Point3f32[.WORLD]]()
+) raises -> SpatialMesh[.world, 8, target]:
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
     for face in range(258):
         # Repeated geometry exercises exact face and corner ties.
         var seed = face % 129
-        var p = Point3f32[.WORLD](
+        var p = Point3f32[.world](
             Float32(seed % 17 - 8) * scale * 0.125,
             Float32((seed * 7) % 19 - 9) * scale * 0.125,
             Float32(seed % 5 - 2) * scale * 0.125,
@@ -129,7 +129,7 @@ def make_point_precision_mesh[
                 p + shift,
                 p
                 + shift
-                + Vec3f32[.WORLD](
+                + Vec3f32[.world](
                     scale * 0.2 if not degenerate
                     or seed % 17 else Float32(0.0),
                     0.0,
@@ -137,7 +137,7 @@ def make_point_precision_mesh[
                 ),
                 p
                 + shift
-                + Vec3f32[.WORLD](
+                + Vec3f32[.world](
                     0.0,
                     scale * 0.2 if not degenerate
                     or seed % 13 else Float32(0.0),
@@ -151,7 +151,7 @@ def make_point_precision_mesh[
 
 
 def assert_point_result(
-    actual: List[Float64], lane: Int, expected: MeshPointResult[.WORLD]
+    actual: List[Float64], lane: Int, expected: MeshPointResult[.world]
 ) raises:
     assert_equal(actual[lane * 8], Float64(expected.result))
     assert_equal(actual[lane * 8 + 1], Float64(expected.face))

@@ -81,8 +81,8 @@ ObjectInstance "patch"
     var world = CpuScene[16, 16](scene^.take_data())
     for x in [Float32(3.25), 8.25]:
         var hit = world.trace_surface(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](x, 0.25, 1), Vec3f32[.WORLD](0, 0, -1)
+            Rayf32[.world](
+                Point3f32[.world](x, 0.25, 1), Vec3f32[.world](0, 0, -1)
             )
         )
         assert_true(hit.hit[0])
@@ -110,8 +110,8 @@ ObjectInstance "patch"
     assert_almost_equal(scene.data.triangle_instances()[0].bounds._max.y, 9)
     var world = CpuScene[16, 16](scene^.take_data())
     var hit = world.trace_surface(
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](7.5, 6.75, 2), Vec3f32[.WORLD](0, 0, -1)
+        Rayf32[.world](
+            Point3f32[.world](7.5, 6.75, 2), Vec3f32[.world](0, 0, -1)
         )
     )
     assert_true(hit.hit[0])
@@ -170,8 +170,8 @@ Shape "sphere"
     assert_equal(len(scene.data.emission().records), 4)
     assert_equal(len(scene.data.lights().records), 4)
     for index in range(2):
-        var sphere = PrimitiveId(.SPHERE, UInt32(index + 1))
-        var mesh = PrimitiveId(.TRIANGLE_INSTANCE, UInt32(index))
+        var sphere = PrimitiveId(.sphere, UInt32(index + 1))
+        var mesh = PrimitiveId(.triangle_instance, UInt32(index))
         assert_almost_equal(
             scene.data.opacity().records[sphere.value].scale, 0.3
         )
@@ -437,10 +437,10 @@ def test_shared_object_render_matches_explicit_mesh_placements_on_cpu() raises:
     var world = CpuScene[16, 16](parsed^.take_data())
     var expected_world = CpuScene[16, 16](explicit^.take_data())
     comptime for width in [1, 4]:
-        var actual = render_wavefront[.NORMALS, width, 64, False](
+        var actual = render_wavefront[.normals, width, 64, False](
             settings, camera, world
         )
-        var expected = render_wavefront[.NORMALS, width, 64, False](
+        var expected = render_wavefront[.normals, width, 64, False](
             settings, camera, expected_world
         )
         var energy: Float32 = 0

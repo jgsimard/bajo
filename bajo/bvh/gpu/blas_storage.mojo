@@ -14,8 +14,8 @@ from bajo.bvh.types import BlasDesc, BlasDescLayout
 enum GpuBvhLayout:
     """Enum-like compile-time selector for GPU BLAS byte layout."""
 
-    case WIDE
-    case CWBVH8
+    case wide
+    case cwbvh8
 
 
 @fieldwise_init
@@ -49,14 +49,14 @@ struct GpuBlasSet[
         host: CpuBlasSet[Self.kind, Self.node_width, Self.leaf_width],
     ) raises -> Self:
         """Adapt a borrowed CPU BLAS set into device-owned wide buffers."""
-        comptime assert Self.layout == GpuBvhLayout.WIDE
+        comptime assert Self.layout == GpuBvhLayout.wide
 
         # CPU triangle leaves omit the two padding planes used by the GPU's
         # float4-aligned edge layout.  Repack them and rewrite per-BLAS leaf
         # offsets; nodes and sphere leaves already share their GPU layouts.
         var upload_descs: List[UInt32]
         var upload_leaves: List[Float32]
-        comptime if Self.kind == .TRIANGLE:
+        comptime if Self.kind == .triangle:
             upload_descs = host.descs.copy()
             comptime assert CPU_TRI_LEAF_PACKED_STRIDE == 10
             comptime assert TRI_LEAF_PACKED_STRIDE == 12

@@ -18,11 +18,11 @@ def _remove_degenerate_triangles(mut mesh: PlyMesh) raises:
         raise Error("PLY triangles require complete index triples")
 
     @inline(.always)
-    def point(index: UInt32) raises {mesh} -> Point3f32[.LOCAL]:
+    def point(index: UInt32) raises {mesh} -> Point3f32[.local]:
         if index >= UInt32(mesh.vertex_count()):
             raise Error("PLY face index is out of range")
         var source = 3 * Int(index)
-        var result = Point3f32[.LOCAL].load(mesh.positions, source)
+        var result = Point3f32[.local].load(mesh.positions, source)
         if not result.is_finite()[0]:
             raise Error("PLY triangle vertices must be finite")
         return result
@@ -46,17 +46,17 @@ def _remove_degenerate_triangles(mut mesh: PlyMesh) raises:
 
 @fieldwise_init
 struct _PackedPlyMesh:
-    var vertices: List[Point3f32[.LOCAL]]
+    var vertices: List[Point3f32[.local]]
     var normals: List[Float32]
     var texcoords: List[Float32]
-    var bounds: AABB[.LOCAL]
+    var bounds: AABB[.local]
 
     def transfer_to(
         deinit self,
-        mut vertices: List[Point3f32[.LOCAL]],
+        mut vertices: List[Point3f32[.local]],
         mut normals: List[Float32],
         mut texcoords: List[Float32],
-    ) -> AABB[.LOCAL]:
+    ) -> AABB[.local]:
         vertices = self.vertices^
         normals = self.normals^
         texcoords = self.texcoords^
@@ -65,13 +65,13 @@ struct _PackedPlyMesh:
 
 def _pack_range(
     mesh: PlyMesh,
-    vertices: MutSpan[Point3f32[.LOCAL], _],
+    vertices: MutSpan[Point3f32[.local], _],
     normals: MutSpan[Float32, _],
     texcoords: MutSpan[Float32, _],
     begin: Int,
     reverse_orientation: Bool,
-) raises -> AABB[.LOCAL]:
-    var bounds = AABB[.LOCAL].invalid()
+) raises -> AABB[.local]:
+    var bounds = AABB[.local].invalid()
     for base in range(0, len(vertices), 3):
         for lane in range(3):
             var source_lane = (
@@ -81,7 +81,7 @@ def _pack_range(
             if index >= mesh.vertex_count():
                 raise Error("PLY face index is out of range")
             var source = 3 * index
-            var point = Point3f32[.LOCAL].load(mesh.positions, source)
+            var point = Point3f32[.local].load(mesh.positions, source)
             var target = base + lane
             vertices[target] = point
             bounds.grow(point)
@@ -105,7 +105,7 @@ def _pack_ply_mesh(
         raise Error("PBRT plymesh must contain at least one triangle")
     if len(mesh.indices) % 3:
         raise Error("PBRT plymesh requires complete index triples")
-    var vertices = List[Point3f32[.LOCAL]](
+    var vertices = List[Point3f32[.local]](
         unsafe_uninit_length=len(mesh.indices)
     )
     var normals = List[Float32](
@@ -121,7 +121,7 @@ def _pack_ply_mesh(
     )
     if mesh.triangle_count() < 64 * 1024:
         tasks = 1
-    var bounds = List[AABB[.LOCAL]](length=tasks, fill=AABB[.LOCAL].invalid())
+    var bounds = List[AABB[.local]](length=tasks, fill=AABB[.local].invalid())
     var errors = List[String](length=tasks, fill="")
 
     def pack(
@@ -152,7 +152,7 @@ def _pack_ply_mesh(
     else:
         for task in range(tasks):
             pack(task)
-    var combined = AABB[.LOCAL].invalid()
+    var combined = AABB[.local].invalid()
     for task in range(tasks):
         if errors[task].byte_length():
             raise Error(errors[task])

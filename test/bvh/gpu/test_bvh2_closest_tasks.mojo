@@ -26,8 +26,8 @@ def _record_leaf_order(
     visits: Pointer[UInt32, MutUntrackedOrigin],
     data: UInt32,
     count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     var next = Int(visits[unsafe_offset=0])
     visits[unsafe_offset=next + 1] = data
@@ -45,12 +45,12 @@ def _record_order_kernel[
         return
     visits[unsafe_offset=0] = 0
     _ = trace_ordered_bounds_bvh_state[
-        .WORLD, width, Pointer[UInt32, MutUntrackedOrigin], _record_leaf_order
+        .world, width, Pointer[UInt32, MutUntrackedOrigin], _record_leaf_order
     ](
         nodes,
         visits.unsafe_origin_cast[MutUntrackedOrigin](),
         UInt32(0),
-        Rayf32[.WORLD](Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1)),
+        Rayf32[.world](Point3f32[.world](0), Vec3f32[.world](0, 0, 1)),
     )
 
 
@@ -102,29 +102,29 @@ def _trace_kernel[
         return
     comptime if any_hit:
         var hit = trace_bounds_bvh[
-            .WORLD,
+            .world,
             2,
-            .ANY_HIT,
-            _intersect_triangle_leaf[.WORLD, 1, .ANY_HIT],
+            .any_hit,
+            _intersect_triangle_leaf[.world, 1, .any_hit],
             compact_bvh2=True,
         ](
             nodes,
             leaves,
             UInt32(0),
-            _load_packed_ray[.WORLD](rays, Int(count), idx),
+            _load_packed_ray[.world](rays, Int(count), idx),
         )
         output[unsafe_offset=idx * 4] = bitcast[.float32](
             UInt32(hit.is_occluded())
         )
     else:
         var hit = trace_ordered_bounds_bvh_state[
-            .WORLD,
+            .world,
             2,
             GpuPrimitiveLeafState,
             _dispatch_primitive_leaf[
-                .WORLD,
-                .CLOSEST_HIT,
-                _intersect_triangle_leaf[.WORLD, 1, .CLOSEST_HIT],
+                .world,
+                .closest_hit,
+                _intersect_triangle_leaf[.world, 1, .closest_hit],
             ],
         ](
             nodes,
@@ -132,7 +132,7 @@ def _trace_kernel[
                 leaves.unsafe_origin_cast[ImmUntrackedOrigin]()
             ),
             UInt32(0),
-            _load_packed_ray[.WORLD](rays, Int(count), idx),
+            _load_packed_ray[.world](rays, Int(count), idx),
         )
         output[unsafe_offset=idx * 4] = bitcast[.float32](hit.prim)
         output[unsafe_offset=idx * 4 + 1] = hit.t
@@ -143,7 +143,7 @@ def _trace_kernel[
 def _assert_deep_tree[near_hit: Bool, far_hit: Bool = False]() raises:
     comptime depth = 32
     var nodes = List[Float32](length=(depth + 1) * 14, fill=0.0)
-    var vertices = List[Point3f32[.WORLD]]()
+    var vertices = List[Point3f32[.world]]()
     var leaves = List[Float32](
         length=(depth + 1) * TRI_LEAF_PACKED_STRIDE, fill=0.0
     )
@@ -169,9 +169,9 @@ def _assert_deep_tree[near_hit: Bool, far_hit: Bool = False]() raises:
             far_hit and node == depth // 2
         ) else Float32(2.0)
         var z = Float32(2.0) if node == depth else Float32(40.0)
-        vertices.append(Point3f32[.WORLD](x, -0.5, z))
-        vertices.append(Point3f32[.WORLD](x + 1.0, -0.5, z))
-        vertices.append(Point3f32[.WORLD](x, 0.5, z))
+        vertices.append(Point3f32[.world](x, -0.5, z))
+        vertices.append(Point3f32[.world](x + 1.0, -0.5, z))
+        vertices.append(Point3f32[.world](x, 0.5, z))
         var base = node * TRI_LEAF_PACKED_STRIDE
         leaves[base + 0] = x
         leaves[base + 1] = -0.5
@@ -179,16 +179,16 @@ def _assert_deep_tree[near_hit: Bool, far_hit: Bool = False]() raises:
         leaves[base + 3] = bitcast[.float32](UInt32(node))
         leaves[base + 4] = 1.0
         leaves[base + 9] = 1.0
-    var rays = List[Rayf32[.WORLD]]()
+    var rays = List[Rayf32[.world]]()
     var expected_prims = List[UInt32]()
     var expected_t = List[Float32]()
     var expected_u = List[Float32]()
     var expected_v = List[Float32]()
     for sign in [Float32(0.0), Float32(-0.0)]:
         for t_max in [Float32(1.9), Float32(5.0), Float32(100.0)]:
-            var ray = Rayf32[.WORLD](
-                Point3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](sign, 0.0, 1.0),
+            var ray = Rayf32[.world](
+                Point3f32[.world](0.0),
+                Vec3f32[.world](sign, 0.0, 1.0),
                 0.001,
                 t_max,
             )

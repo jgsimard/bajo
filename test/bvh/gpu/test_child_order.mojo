@@ -23,8 +23,8 @@ def _record_leaf(
     state: _Visits,
     data: UInt32,
     count: UInt32,
-    ray: Rayf32[.WORLD],
-    mut hit: Hit[.WORLD],
+    ray: Rayf32[.world],
+    mut hit: Hit[.world],
 ) -> Bool:
     var slot = Int(state.output[unsafe_offset=0]) + 1
     state.output[unsafe_offset=slot] = data
@@ -44,11 +44,11 @@ def _walk[
         return
     var result = output.unsafe_offset(index * (Int(width) + 1))
     result[unsafe_offset=0] = 0
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), 0, 32
+    var ray = Rayf32[.world](
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), 0, 32
     )
     _ = trace_bounds_bvh_state[
-        .WORLD, width, .CLOSEST_HIT, _Visits, _record_leaf
+        .world, width, .closest_hit, _Visits, _record_leaf
     ](nodes, _Visits(result), UInt32(index * (Int(width) + 1)), ray)
 
 

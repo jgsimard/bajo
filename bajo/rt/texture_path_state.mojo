@@ -125,8 +125,8 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         width: SIMDLength
     ](
         self, field: Int, ids: SIMD[.uint32, width], active: SIMD[.bool, width]
-    ) -> Vec3[.float32, .WORLD, width]:
-        return Vec3[.float32, .WORLD, width](
+    ) -> Vec3[.float32, .world, width]:
+        return Vec3[.float32, .world, width](
             self._load(field, ids, active),
             self._load(field + 1, ids, active),
             self._load(field + 2, ids, active),
@@ -138,7 +138,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         self,
         field: Int,
         ids: SIMD[.uint32, width],
-        value: Vec3[.float32, .WORLD, width],
+        value: Vec3[.float32, .world, width],
         active: SIMD[.bool, width],
     ):
         self._store(field, ids, value.x, active)
@@ -196,7 +196,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         self,
         ids: SIMD[.uint32, width],
         value: SurfaceDifferentials[width],
-        normal: Vec3[.float32, .WORLD, width],
+        normal: Vec3[.float32, .world, width],
         active: SIMD[.bool, width],
     ):
         if not self.data:
@@ -219,7 +219,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             value.valid.select(SIMD[.float32, width](1), 0),
             active,
         )
-        var zero = Vec3[.float32, .WORLD, width](0)
+        var zero = Vec3[.float32, .world, width](0)
         self.store_vector(TexturePathLayout.normal_dx, ids, zero, active)
         self.store_vector(TexturePathLayout.normal_dy, ids, zero, active)
 
@@ -228,7 +228,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     ](
         self,
         ids: SIMD[.uint32, width],
-        normal: Vec3[.float32, .WORLD, width],
+        normal: Vec3[.float32, .world, width],
         derivatives: ShadingDifferentials[width],
         active: SIMD[.bool, width],
     ):
@@ -247,8 +247,8 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     ](
         self,
         ids: SIMD[.uint32, width],
-        incident: Vec3[.float32, .WORLD, width],
-        outgoing: Vec3[.float32, .WORLD, width],
+        incident: Vec3[.float32, .world, width],
+        outgoing: Vec3[.float32, .world, width],
         relative_eta: SIMD[.float32, width],
         delta: SIMD[.bool, width],
         active: SIMD[.bool, width],
@@ -290,7 +290,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     ](
         self,
         ids: SIMD[.uint32, width],
-        direction: Vec3[.float32, .WORLD, width],
+        direction: Vec3[.float32, .world, width],
         distance: SIMD[.float32, width],
         active: SIMD[.bool, width],
     ) -> TextureRayContext[width]:
@@ -302,7 +302,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         var inverse = 1 / finite_light.select(distance, 1)
         var ddx = normalize(direction - dx * inverse) - direction
         var ddy = normalize(direction - dy * inverse) - direction
-        var zero = Vec3[.float32, .WORLD, width](0)
+        var zero = Vec3[.float32, .world, width](0)
         ddx = Vec3.select(finite_light, ddx, zero)
         ddy = Vec3.select(finite_light, ddy, zero)
         var valid = (

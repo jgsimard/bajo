@@ -18,48 +18,48 @@ def _grid_y(i: Int) -> Float32:
     return (Float32(i / GRID_SIDE) - Float32(GRID_SIDE) * 0.5) * 3.0
 
 
-def make_grid_triangles() -> List[Point3f32[.WORLD]]:
-    var vertices = List[Point3f32[.WORLD]](capacity=PRIM_COUNT * 3)
+def make_grid_triangles() -> List[Point3f32[.world]]:
+    var vertices = List[Point3f32[.world]](capacity=PRIM_COUNT * 3)
     for i in range(PRIM_COUNT):
         var cx = _grid_x(i)
         var cy = _grid_y(i)
-        vertices.append(Point3f32[.WORLD](cx - 0.75, cy - 0.75, 2.0))
-        vertices.append(Point3f32[.WORLD](cx + 0.75, cy - 0.75, 2.0))
-        vertices.append(Point3f32[.WORLD](cx, cy + 0.75, 2.0))
+        vertices.append(Point3f32[.world](cx - 0.75, cy - 0.75, 2.0))
+        vertices.append(Point3f32[.world](cx + 0.75, cy - 0.75, 2.0))
+        vertices.append(Point3f32[.world](cx, cy + 0.75, 2.0))
     return vertices^
 
 
-def make_hit_and_miss_rays() -> List[Rayf32[.WORLD]]:
-    var rays = List[Rayf32[.WORLD]](capacity=RAY_COUNT)
+def make_hit_and_miss_rays() -> List[Rayf32[.world]]:
+    var rays = List[Rayf32[.world]](capacity=RAY_COUNT)
     for i in range(RAY_COUNT):
         var prim_idx = i % PRIM_COUNT
         if i % RAY_REPEATS_PER_PRIM == 0:
             rays.append(
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](10000.0 + Float32(i), 10000.0, 0.0),
-                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                Rayf32[.world](
+                    Point3f32[.world](10000.0 + Float32(i), 10000.0, 0.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
                 )
             )
         else:
             rays.append(
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](
+                Rayf32[.world](
+                    Point3f32[.world](
                         _grid_x(prim_idx), _grid_y(prim_idx), 0.0
                     ),
-                    Vec3f32[.WORLD](0.0, 0.0, 1.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
                 )
             )
     return rays^
 
 
 def make_camera_rays_and_params(
-    bounds: AABB[.WORLD],
+    bounds: AABB[.world],
     width: Int,
     height: Int,
     views: Int,
     fov_scale: Float32 = 0.75,
     raster_rays: Bool = False,
-) -> Tuple[List[Rayf32[.WORLD]], List[Float32]]:
+) -> Tuple[List[Rayf32[.world]], List[Float32]]:
     var center = bounds.centroid()
     var extent = bounds.extent()
 
@@ -67,12 +67,12 @@ def make_camera_rays_and_params(
     if scene_w < 1.0:
         scene_w = 1.0
 
-    var rays = List[Rayf32[.WORLD]](capacity=width * height * views)
+    var rays = List[Rayf32[.world]](capacity=width * height * views)
     var params = List[Float32](capacity=views * Camera.STRIDE)
 
     for view in range(views):
         var view_offset = Float32(view) - Float32(views - 1) * 0.5
-        var eye = center + Vec3f32[.WORLD](
+        var eye = center + Vec3f32[.world](
             view_offset * scene_w * 0.30,
             extent.y * 0.20,
             -scene_w * 2.50,
@@ -80,7 +80,7 @@ def make_camera_rays_and_params(
         var camera = Camera(
             eye,
             center,
-            Vec3f32[.WORLD](0.0, 1.0, 0.0),
+            Vec3f32[.world](0.0, 1.0, 0.0),
             fov_scale,
         )
         params.extend(camera.flatten())

@@ -8,7 +8,7 @@ from bajo.rt.texture_footprint import ShadingDifferentials
 
 @fieldwise_init
 struct RefractionGeometry[length: SIMDLength](TrivialRegisterPassable):
-    var unit_direction: Vec3[.float32, .WORLD, Self.length]
+    var unit_direction: Vec3[.float32, .world, Self.length]
     var incident_cosine: SIMD[.float32, Self.length]
     var transmitted_sine: SIMD[.float32, Self.length]
 
@@ -16,8 +16,8 @@ struct RefractionGeometry[length: SIMDLength](TrivialRegisterPassable):
 @fieldwise_init
 struct HitRecord(Copyable, Writable):
     var primitive: PrimitiveId
-    var p: Point3f32[.WORLD]
-    var normal: Vec3f32[.WORLD]
+    var p: Point3f32[.world]
+    var normal: Vec3f32[.world]
     var surface: SurfaceId[1]
     var t: Float32
     var front_face: Bool
@@ -26,7 +26,7 @@ struct HitRecord(Copyable, Writable):
 struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
     """Renderer hit without primitive identity or position."""
 
-    var normal: Vec3[.float32, .WORLD, Self.length]
+    var normal: Vec3[.float32, .world, Self.length]
     var surface: SurfaceId[Self.length]
     var uv_u: SIMD[.float32, Self.length]
     var uv_v: SIMD[.float32, Self.length]
@@ -34,19 +34,19 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
     var front_face: SIMD[.bool, Self.length]
     var hit: SIMD[.bool, Self.length]
     var medium_boundary: SIMD[.uint32, Self.length]
-    var geometric_normal: Vec3[.float32, .WORLD, Self.length]
-    var dpdu: Vec3[.float32, .WORLD, Self.length]
-    var dpdv: Vec3[.float32, .WORLD, Self.length]
+    var geometric_normal: Vec3[.float32, .world, Self.length]
+    var dpdu: Vec3[.float32, .world, Self.length]
+    var dpdv: Vec3[.float32, .world, Self.length]
     var footprint: TextureFootprint[Self.length]
     var shading_differentials: ShadingDifferentials[Self.length]
     var emission_visible: SIMD[.bool, Self.length]
-    var emission: Vec3[.float32, .WORLD, Self.length]
+    var emission: Vec3[.float32, .world, Self.length]
     var emission_two_sided: SIMD[.bool, Self.length]
     var emission_spectrum: SIMD[.uint32, Self.length]
 
     def __init__(out self, t_max: SIMD[.float32, Self.length]):
         self = Self(
-            Vec3[.float32, .WORLD, Self.length](0.0),
+            Vec3[.float32, .world, Self.length](0.0),
             SurfaceId[Self.length](SIMD[.uint32, Self.length](0)),
             t_max,
             SIMD[.bool, Self.length](fill=True),
@@ -55,7 +55,7 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
 
     def __init__(
         out self,
-        normal: Vec3[.float32, .WORLD, Self.length],
+        normal: Vec3[.float32, .world, Self.length],
         surface: SurfaceId[Self.length],
         t: SIMD[.float32, Self.length],
         front_face: SIMD[.bool, Self.length],
@@ -74,7 +74,7 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
 
     def __init__(
         out self,
-        normal: Vec3[.float32, .WORLD, Self.length],
+        normal: Vec3[.float32, .world, Self.length],
         surface: SurfaceId[Self.length],
         uv_u: SIMD[.float32, Self.length],
         uv_v: SIMD[.float32, Self.length],
@@ -82,24 +82,24 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
         front_face: SIMD[.bool, Self.length],
         hit: SIMD[.bool, Self.length],
         medium_boundary: SIMD[.uint32, Self.length] = 0,
-        geometric_normal: Vec3[.float32, .WORLD, Self.length] = Vec3[
-            .float32, .WORLD, Self.length
+        geometric_normal: Vec3[.float32, .world, Self.length] = Vec3[
+            .float32, .world, Self.length
         ](0.0),
-        dpdu: Vec3[.float32, .WORLD, Self.length] = Vec3[
-            .float32, .WORLD, Self.length
+        dpdu: Vec3[.float32, .world, Self.length] = Vec3[
+            .float32, .world, Self.length
         ](0.0),
         emission_visible: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
             fill=True
         ),
-        emission: Vec3[.float32, .WORLD, Self.length] = Vec3[
-            .float32, .WORLD, Self.length
+        emission: Vec3[.float32, .world, Self.length] = Vec3[
+            .float32, .world, Self.length
         ](0.0),
         emission_two_sided: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
             fill=False
         ),
         emission_spectrum: SIMD[.uint32, Self.length] = UInt32.max,
-        dpdv: Vec3[.float32, .WORLD, Self.length] = Vec3[
-            .float32, .WORLD, Self.length
+        dpdv: Vec3[.float32, .world, Self.length] = Vec3[
+            .float32, .world, Self.length
         ](0),
         footprint: TextureFootprint[Self.length] = TextureFootprint[
             Self.length
@@ -126,7 +126,7 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
 
     def get(self, lane: Int) -> SurfaceHit[1]:
         return SurfaceHit[1](
-            Vec3f32[.WORLD](
+            Vec3f32[.world](
                 self.normal.x[lane],
                 self.normal.y[lane],
                 self.normal.z[lane],
@@ -138,23 +138,23 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
             self.front_face[lane],
             self.hit[lane],
             self.medium_boundary[lane],
-            Vec3f32[.WORLD](
+            Vec3f32[.world](
                 self.geometric_normal.x[lane],
                 self.geometric_normal.y[lane],
                 self.geometric_normal.z[lane],
             ),
-            Vec3f32[.WORLD](
+            Vec3f32[.world](
                 self.dpdu.x[lane], self.dpdu.y[lane], self.dpdu.z[lane]
             ),
             self.emission_visible[lane],
-            Vec3f32[.WORLD](
+            Vec3f32[.world](
                 self.emission.x[lane],
                 self.emission.y[lane],
                 self.emission.z[lane],
             ),
             self.emission_two_sided[lane],
             self.emission_spectrum[lane],
-            dpdv=Vec3f32[.WORLD](
+            dpdv=Vec3f32[.world](
                 self.dpdv.x[lane], self.dpdv.y[lane], self.dpdv.z[lane]
             ),
             footprint=self.footprint.get(lane),
@@ -192,8 +192,8 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
 
 
 struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
-    var p: Point3[.float32, .WORLD, Self.length]
-    var normal: Vec3[.float32, .WORLD, Self.length]
+    var p: Point3[.float32, .world, Self.length]
+    var normal: Vec3[.float32, .world, Self.length]
     var front_face: SIMD[.bool, Self.length]
     var uv_u: SIMD[.float32, Self.length]
     var uv_v: SIMD[.float32, Self.length]
@@ -201,8 +201,8 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
 
     def __init__(
         out self,
-        p: Point3[.float32, .WORLD, Self.length],
-        normal: Vec3[.float32, .WORLD, Self.length],
+        p: Point3[.float32, .world, Self.length],
+        normal: Vec3[.float32, .world, Self.length],
         front_face: SIMD[.bool, Self.length],
         uv_u: SIMD[.float32, Self.length] = 0.0,
         uv_v: SIMD[.float32, Self.length] = 0.0,
@@ -219,7 +219,7 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
 
     @staticmethod
     def from_hit(
-        ray: Ray[.float32, .WORLD, Self.length], hit: SurfaceHit[Self.length]
+        ray: Ray[.float32, .world, Self.length], hit: SurfaceHit[Self.length]
     ) -> Self:
         return Self(
             ray.at(hit.t),
@@ -234,8 +234,8 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
 struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
     """Sampled direction and throughput/PDF metadata."""
 
-    var direction: Vec3[.float32, .WORLD, Self.length]
-    var weight: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
+    var weight: Vec3[.float32, .world, Self.length]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
     var ok: SIMD[.bool, Self.length]
@@ -243,8 +243,8 @@ struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
 
     def __init__(
         out self,
-        direction: Vec3[.float32, .WORLD, Self.length],
-        weight: Vec3[.float32, .WORLD, Self.length],
+        direction: Vec3[.float32, .world, Self.length],
+        weight: Vec3[.float32, .world, Self.length],
         pdf: SIMD[.float32, Self.length],
         delta: SIMD[.bool, Self.length],
         ok: SIMD[.bool, Self.length],
@@ -262,6 +262,6 @@ struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
 struct BsdfEvaluation[length: SIMDLength = 1](Copyable, Writable):
     """BSDF value and solid-angle PDF."""
 
-    var value: Vec3[.float32, .WORLD, Self.length]
+    var value: Vec3[.float32, .world, Self.length]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]

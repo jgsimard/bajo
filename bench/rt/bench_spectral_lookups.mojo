@@ -28,11 +28,11 @@ def benchmark[
     width: SIMDLength
 ](rgb: RgbSpectrumView[_], curves: PiecewiseSpectrumView[_]) raises:
     comptime count = 4096
-    var colors = List[Vec3[.float32, .WORLD, width]]()
+    var colors = List[Vec3[.float32, .world, width]]()
     var wavelengths = List[SampledWavelengths[width]]()
     var ids = List[SIMD[.uint32, width]]()
     for first in range(0, count, Int(width)):
-        var color = Vec3[.float32, .WORLD, width](0)
+        var color = Vec3[.float32, .world, width](0)
         var nm = SIMD[.float32, width](0)
         var indices = SIMD[.uint32, width](0)
         for lane in range(Int(width)):

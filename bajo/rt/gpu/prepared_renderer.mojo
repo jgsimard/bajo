@@ -162,9 +162,9 @@ struct GpuRtPreparedRenderer[
     var _graph_arguments: Optional[_RenderGraphArguments]
 
     def __init__[
-        triangle_build_method: GpuBvhBuildMethod = .HPLOC,
-        tlas_build_method: GpuBvhBuildMethod = .HPLOC,
-        blas_build_method: GpuBvhBuildMethod = .HPLOC,
+        triangle_build_method: GpuBvhBuildMethod = .hploc,
+        tlas_build_method: GpuBvhBuildMethod = .hploc,
+        blas_build_method: GpuBvhBuildMethod = .hploc,
     ](
         out self,
         settings: RenderSettings,
@@ -177,7 +177,7 @@ struct GpuRtPreparedRenderer[
         self._preview = {}
         self._preview_sequence_length = 1
         self._guide_sequence_length = 0
-        self._preview_color_mode = .RGB
+        self._preview_color_mode = .rgb
         self._render_graph = {}
         self._graph_arguments = {}
         self.ctx = {}
@@ -218,7 +218,7 @@ struct GpuRtPreparedRenderer[
         comptime if not Self._rgb_only and Integrator.is_path_tracing[
             integrator
         ]:
-            if settings.color_mode == .SPECTRAL:
+            if settings.color_mode == .spectral:
                 self.scene.enable_spectral(self.ctx)
                 self.target.ensure_spectral(self.ctx)
         if not self._sample_pending or self._last_offset != UInt32(
@@ -399,7 +399,7 @@ struct GpuRtPreparedRenderer[
         comptime if not Self._rgb_only and Integrator.is_path_tracing[
             integrator
         ]:
-            if settings.color_mode == .SPECTRAL:
+            if settings.color_mode == .spectral:
                 self.scene.enable_spectral(self.ctx)
                 self.target.ensure_spectral(self.ctx)
         # Collect samples even when presentation filtering is off.

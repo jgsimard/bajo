@@ -61,7 +61,7 @@ def _enqueue_primary_trace[
     blocks: Int,
 ) raises:
     # MIS supplies the shared NEE/MIS path layout; use_mis selects weighting.
-    comptime trace_integrator = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime trace_integrator = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
     enqueue_rt_function[
@@ -80,7 +80,7 @@ def _enqueue_primary_trace[
         Int32(samples_per_pixel),
         sampling,
         uniform_sampling_kind.value(),
-        UInt32(integrator == .MIS),
+        UInt32(integrator == .mis),
         grid_dim=blocks,
         block_dim=GPU_RT_BLOCK_SIZE,
     )
@@ -226,7 +226,7 @@ def enqueue_gpu_rt_bounce[
         enqueue_gpu_rt_spatial_order[scene_kind, Formats](
             ctx, scene, queues, bounce
         )
-    comptime trace_integrator = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime trace_integrator = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
     enqueue_rt_function[
@@ -239,7 +239,7 @@ def enqueue_gpu_rt_bounce[
         bounce,
         UInt32(allow_scattering),
         uniform_sampling_kind.value(),
-        UInt32(integrator == .MIS),
+        UInt32(integrator == .mis),
         grid_dim=blocks,
         block_dim=trace_block_size,
     )

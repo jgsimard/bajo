@@ -47,9 +47,9 @@ def _emissive_hit_weight[
     length: SIMDLength = 1,
 ](
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    ray: Ray[.float32, .WORLD, length],
+    ray: Ray[.float32, .world, length],
     hit: SurfaceHit[length],
-    emission: Vec3[.float32, .WORLD, length],
+    emission: Vec3[.float32, .world, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
@@ -75,16 +75,16 @@ def _emissive_hit_weight[
 ](
     integrator: Integrator,
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    ray: Ray[.float32, .WORLD, length],
+    ray: Ray[.float32, .world, length],
     hit: SurfaceHit[length],
-    emission: Vec3[.float32, .WORLD, length],
+    emission: Vec3[.float32, .world, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> SIMD[.float32, length]:
     var light_pdf = SIMD[.float32, length](0.0)
-    if integrator == .MIS:
+    if integrator == .mis:
         if bounce > 0 and (active & ~previous_delta).reduce_or():
             light_pdf = _emissive_hit_light_pdf(
                 ray.d,
@@ -105,14 +105,14 @@ def light_pdf_for_emissive_hit[
     length: SIMDLength = 1,
 ](
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    ray: Ray[.float32, .WORLD, length],
+    ray: Ray[.float32, .world, length],
     hit: SurfaceHit[length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> SIMD[.float32, length]:
     ref data = world.scene_data()
     var radiance = hit.emission
     var legacy = (hit.surface.value >> SURFACE_INDEX_BITS).eq(
-        MaterialKind.EMISSIVE.value()
+        MaterialKind.emissive.value()
     )
     if (legacy & active).reduce_or():
         radiance = Vec3.select(
@@ -148,7 +148,7 @@ def environment_pdf_for_miss[
     instance_bvh_width: SIMDLength,
 ](
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    direction: Vec3[.float32, .WORLD, 1],
+    direction: Vec3[.float32, .world, 1],
 ) -> Float32:
     ref data = world.scene_data()
     return scene_environment_pdf(data, direction)[0]
@@ -161,7 +161,7 @@ def _environment_miss_weight[
     length: SIMDLength = 1,
 ](
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    direction: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .world, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
@@ -178,13 +178,13 @@ def _environment_miss_weight[
 ](
     integrator: Integrator,
     world: CpuScene[world_bvh_width, instance_bvh_width],
-    direction: Vec3[.float32, .WORLD, length],
+    direction: Vec3[.float32, .world, length],
     bounce: Int,
     previous_bsdf_pdf: SIMD[.float32, length],
     previous_delta: SIMD[.bool, length],
 ) -> SIMD[.float32, length]:
     var light_pdf = SIMD[.float32, length](0.0)
-    if integrator == .MIS:
+    if integrator == .mis:
         if bounce > 0 and (~previous_delta).reduce_or():
             ref data = world.scene_data()
             light_pdf = scene_environment_pdf(data, direction)
@@ -202,7 +202,7 @@ def _environment_component_direction[
     random_v: SIMD[.float32, length],
     jitter_v: SIMD[.float32, length],
     lighting: Optional[SpectralLightDistributionView[_]],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     var alias_count = len(data.environment_alias_probabilities(component))
     if case .some(ref spectral) = lighting:
         alias_count = Int(spectral.environment_counts[unsafe_offset=component])
@@ -211,7 +211,7 @@ def _environment_component_direction[
         alias_offset = Int(
             spectral.environment_offsets[unsafe_offset=component]
         )
-    var local_direction: Vec3[.float32, .LOCAL, length]
+    var local_direction: Vec3[.float32, .local, length]
     if alias_count > 0:
         var draw = draw_alias_column(min(2 * random_u, 0.99999994), alias_count)
         var probability: SIMD[.float32, length]
@@ -251,12 +251,12 @@ def _environment_component_direction[
             jitter_v,
         )
     else:
-        local_direction = unit_vector_from_samples[.LOCAL, length](
+        local_direction = unit_vector_from_samples[.local, length](
             random_u, random_v
         )
     ref transform = data.environment(component).light_to_world
     var direction = normalize(
-        Vec3[.float32, .WORLD, length](
+        Vec3[.float32, .world, length](
             transform.m00 * local_direction.x
             + transform.m01 * local_direction.y
             + transform.m02 * local_direction.z,
@@ -302,7 +302,7 @@ def _sample_environment_candidate[
         if weight > 0:
             selected = selector.ge(cumulative).select(index, selected)
             cumulative += weight
-    var direction = Vec3[.float32, .WORLD, length](0, 1, 0)
+    var direction = Vec3[.float32, .world, length](0, 1, 0)
     for index in range(data.environment_count()):
         var lanes = selected.eq(index)
         if lanes.reduce_or():
@@ -410,17 +410,17 @@ def _sample_direct_light_candidate[
     var p0_fields = Pointer(to=lights.records[0].p0.x)
     var p1_fields = Pointer(to=lights.records[0].p1.x)
     var p2_fields = Pointer(to=lights.records[0].p2.x)
-    var p0 = Point3[.float32, .WORLD, length](
+    var p0 = Point3[.float32, .world, length](
         p0_fields.unsafe_gather(offsets),
         p0_fields.unsafe_gather(offsets + 1),
         p0_fields.unsafe_gather(offsets + 2),
     )
-    var p1 = Point3[.float32, .WORLD, length](
+    var p1 = Point3[.float32, .world, length](
         p1_fields.unsafe_gather(offsets),
         p1_fields.unsafe_gather(offsets + 1),
         p1_fields.unsafe_gather(offsets + 2),
     )
-    var p2 = Point3[.float32, .WORLD, length](
+    var p2 = Point3[.float32, .world, length](
         p2_fields.unsafe_gather(offsets),
         p2_fields.unsafe_gather(offsets + 1),
         p2_fields.unsafe_gather(offsets + 2),
@@ -430,10 +430,10 @@ def _sample_direct_light_candidate[
         to=lights.records[0].primitive.value
     ).unsafe_gather(offsets)
     var spheres = (primitives >> PRIMITIVE_INDEX_BITS).eq(
-        PrimitiveKind.SPHERE.value()
+        PrimitiveKind.sphere.value()
     ) & finite_lanes
     var radiance = Pointer(to=lights.records[0].radiance.x)
-    var emission = Vec3[.float32, .WORLD, length](
+    var emission = Vec3[.float32, .world, length](
         radiance.unsafe_gather(offsets),
         radiance.unsafe_gather(offsets + 1),
         radiance.unsafe_gather(offsets + 2),
@@ -445,7 +445,7 @@ def _sample_direct_light_candidate[
     # environments use u for alias selection, v and jitter_v for pixel jitter.
     var surface_sample = _sample_triangle_light_surface(p0, p1, p2, u, v)
     if spheres.reduce_or():
-        var normal = unit_vector_from_samples[.WORLD, length](u, v)
+        var normal = unit_vector_from_samples[.world, length](u, v)
         var sphere = _sample_sphere_light_surface(p0, radius, normal)
         surface_sample.point = Point3.select(
             spheres, sphere.point, surface_sample.point
@@ -481,7 +481,7 @@ def _sample_direct_light_candidate[
     var sampling_emission = emission
     if case .some(ref spectral) = lighting:
         var importance = spectral.weights.unsafe_gather(selected)
-        sampling_emission = Vec3[.float32, .WORLD, length](
+        sampling_emission = Vec3[.float32, .world, length](
             importance, importance, importance
         )
     var geometry = _finish_direct_light_geometry(
@@ -522,20 +522,20 @@ def _sample_direct_light_candidate[
             _DeltaLightParameters[length](
                 flags >> UInt32(1),
                 p0,
-                Vec3[.float32, .WORLD, length](p1.x, p1.y, p1.z),
+                Vec3[.float32, .world, length](p1.x, p1.y, p1.z),
                 p2.x,
                 p2.y,
-                Vec3[.float32, .WORLD, length](
+                Vec3[.float32, .world, length](
                     matrix.unsafe_gather(offsets),
                     matrix.unsafe_gather(offsets + 1),
                     matrix.unsafe_gather(offsets + 2),
                 ),
-                Vec3[.float32, .WORLD, length](
+                Vec3[.float32, .world, length](
                     matrix.unsafe_gather(offsets + 4),
                     matrix.unsafe_gather(offsets + 5),
                     matrix.unsafe_gather(offsets + 6),
                 ),
-                Vec3[.float32, .WORLD, length](
+                Vec3[.float32, .world, length](
                     matrix.unsafe_gather(offsets + 8),
                     matrix.unsafe_gather(offsets + 9),
                     matrix.unsafe_gather(offsets + 10),

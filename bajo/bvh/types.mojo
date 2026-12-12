@@ -12,7 +12,7 @@ from bajo.core.vec import Vec3, Point3, Normal3
 
 
 @fieldwise_init
-struct Hit[frame: Frame = .WORLD, length: SIMDLength = 1](
+struct Hit[frame: Frame = .world, length: SIMDLength = 1](
     TrivialRegisterPassable, Writable
 ):
     comptime U = 0
@@ -183,24 +183,24 @@ struct Instance(Copyable):
     - `blas_idx` indexes the BLAS array passed to traversal.
     """
 
-    var transform: Affine3f32[.LOCAL, .WORLD]
-    var inv_transform: Affine3f32[.WORLD, .LOCAL]
-    var bounds: AABB[.WORLD]
+    var transform: Affine3f32[.local, .world]
+    var inv_transform: Affine3f32[.world, .local]
+    var bounds: AABB[.world]
     var blas_idx: UInt32
     var kind: PrimitiveKind
 
     def __init__(out self):
-        self.transform = Affine3f32[.LOCAL, .WORLD].identity()
-        self.inv_transform = Affine3f32[.WORLD, .LOCAL].identity()
-        self.bounds = AABB[.WORLD].invalid()
+        self.transform = Affine3f32[.local, .world].identity()
+        self.inv_transform = Affine3f32[.world, .local].identity()
+        self.bounds = AABB[.world].invalid()
         self.blas_idx = 0
-        self.kind = .UNKNOWN
+        self.kind = .unknown
 
     def __init__(
         out self,
-        transform: Affine3f32[.LOCAL, .WORLD],
+        transform: Affine3f32[.local, .world],
         blas_idx: UInt32,
-        blas_bounds: AABB[.LOCAL],
+        blas_bounds: AABB[.local],
         kind: PrimitiveKind,
     ):
         var inverse = transform.inverse()

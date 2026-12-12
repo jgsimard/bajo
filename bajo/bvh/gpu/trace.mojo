@@ -54,7 +54,7 @@ def _dispatch_primitive_leaf[
     mut hit: Hit[frame],
 ) -> Bool:
     var found = leaf_fn(state.leaves, data, count, ray, hit)
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         if found:
             hit = Hit[frame].shadow_hit()
     return found
@@ -143,7 +143,7 @@ def _trace_bounds_bvh_with_counters[
         comptime if collect_stats:
             stats.node_visits += 1
         var node_t_max = hit.t
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             node_t_max = ray.t_max
 
         var node_hit = _intersect_wide_node_precomputed[frame, width](
@@ -171,7 +171,7 @@ def _trace_bounds_bvh_with_counters[
                         stats.leaf_blocks += 1
                         stats.primitive_tests += count
                     var leaf_hit = leaf_fn(leaves, data, count, ray, hit)
-                    comptime if mode == .ANY_HIT:
+                    comptime if mode == .any_hit:
                         if leaf_hit:
                             return GpuTraceResult[frame](
                                 Hit[frame].shadow_hit(), stats
@@ -186,7 +186,7 @@ def _trace_bounds_bvh_with_counters[
 
         comptime for lane in range(width):
             if child_valid[lane] and lane != nearest_lane:
-                comptime if mode == .CLOSEST_HIT:
+                comptime if mode == .closest_hit:
                     if child_t[lane] > hit.t:
                         continue
 
@@ -208,7 +208,7 @@ def _trace_bounds_bvh_with_counters[
                         stats.max_stack_depth = UInt32(stack_ptr)
 
         if nearest_lane != -1:
-            comptime if mode == .CLOSEST_HIT:
+            comptime if mode == .closest_hit:
                 if nearest_t > hit.t:
                     nearest_lane = -1
 
@@ -216,7 +216,7 @@ def _trace_bounds_bvh_with_counters[
                 current = child_data[nearest_lane]
                 continue
 
-        comptime if distance_aware and mode == .CLOSEST_HIT:
+        comptime if distance_aware and mode == .closest_hit:
             var found_pending = False
             while stack_ptr > 0:
                 stack_ptr -= 1
@@ -272,7 +272,7 @@ def _trace_bounds_bvh_state_bvh2_ordered[
         var data = _wide_meta_data(current)
         if count != 0:
             var found = leaf_fn(leaf_state, data, count, ray, hit)
-            comptime if mode == .ANY_HIT:
+            comptime if mode == .any_hit:
                 if found:
                     return hit
         else:
@@ -316,7 +316,7 @@ def _trace_bounds_bvh_state_bvh2[
     frame: Frame,
     LeafState: AnyType,
     leaf_fn: GpuLeafStateFn[frame, LeafState],
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
     near_first_leaves: Bool = True,
 ](
     wide_nodes: ImmPointer[Float32, _],
@@ -329,9 +329,9 @@ def _trace_bounds_bvh_state_bvh2[
     Closest-hit keeps the nearest internal child as the direct continuation.
     Any-hit also orders leaf children, using one shared leaf callback path.
     """
-    comptime if mode == .ANY_HIT and near_first_leaves:
+    comptime if mode == .any_hit and near_first_leaves:
         return _trace_bounds_bvh_state_bvh2_ordered[
-            frame, LeafState, leaf_fn, .ANY_HIT
+            frame, LeafState, leaf_fn, .any_hit
         ](wide_nodes, leaf_state, root_idx, ray)
     var hit = Hit[frame].miss(ray.t_max)
     var stack = Array[UInt32, GPU_STACK_SIZE](uninitialized=True)
@@ -372,7 +372,7 @@ def _trace_bounds_bvh_state_bvh2[
                         child1_t = node_hit.bounds_hit.t[lane]
                 else:
                     var found = leaf_fn(leaf_state, data, count, ray, hit)
-                    comptime if mode == .ANY_HIT:
+                    comptime if mode == .any_hit:
                         if found:
                             return hit
 
@@ -430,7 +430,7 @@ def trace_ordered_bounds_bvh_state[
     comptime assert width >= 2
     comptime if width == 2:
         return _trace_bounds_bvh_state_bvh2_ordered[
-            frame, LeafState, leaf_fn, .CLOSEST_HIT
+            frame, LeafState, leaf_fn, .closest_hit
         ](wide_nodes, leaf_state, root_idx, ray)
 
     # Allow siblings along the same 64-level depth as the binary traversal.
@@ -517,7 +517,7 @@ def trace_bounds_bvh_state[
 
     while True:
         var node_t_max = hit.t
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             node_t_max = ray.t_max
         var node_hit = _intersect_wide_node_precomputed[frame, width](
             wide_nodes,
@@ -532,7 +532,7 @@ def trace_bounds_bvh_state[
         # child-distance arrays are unnecessary work here.  The comptime
         # split preserves the generic leaf callback and the shared stack
         # while specializing the generated kernel for the query mode.
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             comptime for node_lane in range(width):
                 var meta = node_hit.meta[node_lane]
                 var count = _wide_meta_count(meta)
@@ -596,7 +596,7 @@ def trace_bounds_bvh_state[
         # Preserve ascending sibling pushes and the original stack pop order.
         comptime for lane in range(width):
             if child_valid[lane] and lane != nearest_lane:
-                comptime if mode == .CLOSEST_HIT:
+                comptime if mode == .closest_hit:
                     if child_t[lane] > hit.t:
                         continue
                 debug_assert["safe", _use_compiler_assume=True](
@@ -607,7 +607,7 @@ def trace_bounds_bvh_state[
                 stack_ptr += 1
 
         if nearest_lane != -1:
-            comptime if mode == .CLOSEST_HIT:
+            comptime if mode == .closest_hit:
                 if nearest_t > hit.t:
                     nearest_lane = -1
             if nearest_lane != -1:

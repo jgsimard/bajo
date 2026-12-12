@@ -24,26 +24,26 @@ from bajo.core.utils import degrees_to_radians
 
 
 def test_identity() raises:
-    var p_w = Point3f32[.WORLD](1, 2, 3)
-    var v_w = Vec3f32[.WORLD](4, 5, 6)
-    var p_c = Point3f32[.CAMERA](1, 2, 3)
-    var v_c = Vec3f32[.CAMERA](4, 5, 6)
-    var m = Affine3f32[.WORLD, .CAMERA].identity()
+    var p_w = Point3f32[.world](1, 2, 3)
+    var v_w = Vec3f32[.world](4, 5, 6)
+    var p_c = Point3f32[.camera](1, 2, 3)
+    var v_c = Vec3f32[.camera](4, 5, 6)
+    var m = Affine3f32[.world, .camera].identity()
 
     assert_vec_equal(m.point(p_w), p_c)
     assert_vec_equal(m.vector(v_w), v_c)
-    assert_vec_equal(m.translation(), Vec3f32[.CAMERA](0, 0, 0))
+    assert_vec_equal(m.translation(), Vec3f32[.camera](0, 0, 0))
 
 
 def test_translation() raises:
     var p = Point3W(1, 2, 3)
     var v = Vec3W(4, 5, 6)
     var t = Vec3W(10, -2, 3.5)
-    var tc = Vec3f32[.CAMERA](10, -2, 3.5)
-    var m = Affine3f32[.WORLD, .CAMERA].from_translation(t)
+    var tc = Vec3f32[.camera](10, -2, 3.5)
+    var m = Affine3f32[.world, .camera].from_translation(t)
 
-    assert_vec_equal(m.point(p), Point3f32[.CAMERA](11, 0, 6.5))
-    assert_vec_equal(m.vector(v), Vec3f32[.CAMERA](4, 5, 6))
+    assert_vec_equal(m.point(p), Point3f32[.camera](11, 0, 6.5))
+    assert_vec_equal(m.vector(v), Vec3f32[.camera](4, 5, 6))
     assert_vec_equal(m.translation(), tc)
 
 
@@ -51,11 +51,11 @@ def test_scale() raises:
     var p = Point3W(1, 2, 3)
     var v = Vec3W(4, 5, 6)
     var s = Vec3W(2, 3, 4)
-    var m = Affine3f32[.WORLD, .CAMERA].from_scale(s)
+    var m = Affine3f32[.world, .camera].from_scale(s)
 
-    assert_vec_equal(m.point(p), Point3f32[.CAMERA](2, 6, 12))
-    assert_vec_equal(m.vector(v), Vec3f32[.CAMERA](8, 15, 24))
-    assert_vec_equal(m.translation(), Vec3f32[.CAMERA](0, 0, 0))
+    assert_vec_equal(m.point(p), Point3f32[.camera](2, 6, 12))
+    assert_vec_equal(m.vector(v), Vec3f32[.camera](8, 15, 24))
+    assert_vec_equal(m.translation(), Vec3f32[.camera](0, 0, 0))
 
 
 def test_rotation_scale_from_quat() raises:
@@ -65,15 +65,15 @@ def test_rotation_scale_from_quat() raises:
     var s = Vec3W(2, 3, 4)
     var v = Vec3W(1, 2, 3)
     var p = Point3W(1, 2, 3)
-    var m = Affine3f32[.WORLD, .CAMERA].from_rotation_scale(q, s)
+    var m = Affine3f32[.world, .camera].from_rotation_scale(q, s)
 
     var expected = q.rotate(
         Vec3W(v.x * s.x, v.y * s.y, v.z * s.z)
-    ).unsafe_convert[new_frame=.CAMERA]()
+    ).unsafe_convert[new_frame=.camera]()
 
     assert_vec_equal(m.vector(v), expected)
     assert_vec_equal(
-        m.point(p), expected.unsafe_convert[new_kind=GeoKind.POINT]()
+        m.point(p), expected.unsafe_convert[new_kind=GeoKind.point]()
     )
 
 
@@ -87,25 +87,25 @@ def test_rotation_scale_translation_from_quat() raises:
     var v = Vec3W(1, 2, 3)
     var p = Point3W(1, 2, 3)
 
-    var m = Affine3f32[.WORLD, .CAMERA].from_rotation_scale_translation(q, s, t)
+    var m = Affine3f32[.world, .camera].from_rotation_scale_translation(q, s, t)
 
     var expected_v = q.rotate(Vec3W(p.x * s.x, p.y * s.y, p.z * s.z))
     var expected_p = (expected_v + t).unsafe_convert[
-        new_frame=.CAMERA, new_kind=GeoKind.POINT
+        new_frame=.camera, new_kind=GeoKind.point
     ]()
 
     assert_vec_equal(
-        m.vector(v), expected_v.unsafe_convert[new_frame=.CAMERA]()
+        m.vector(v), expected_v.unsafe_convert[new_frame=.camera]()
     )
     assert_vec_equal(m.point(p), expected_p)
-    assert_vec_equal(m.translation(), t.unsafe_convert[new_frame=.CAMERA]())
+    assert_vec_equal(m.translation(), t.unsafe_convert[new_frame=.camera]())
 
 
 def test_width4_translation_and_scale() raises:
     comptime T = DType.float32
     comptime W = 4
-    comptime From = Frame.WORLD
-    comptime To = Frame.CAMERA
+    comptime From = Frame.world
+    comptime To = Frame.camera
 
     var p = Point3[T, From, W](1.0, 2.0, 3.0)
     var v = Vec3[T, From, W](1.0, 2.0, 3.0)
@@ -134,16 +134,16 @@ def test_width4_translation_and_scale() raises:
 
 
 def test_normal_uses_inverse_transpose_for_nonuniform_scale() raises:
-    var inverse = Affine3f32[.CAMERA, .WORLD].from_scale(
-        Vec3f32[.CAMERA](0.5, 1.0 / 3.0, 0.25)
+    var inverse = Affine3f32[.camera, .world].from_scale(
+        Vec3f32[.camera](0.5, 1.0 / 3.0, 0.25)
     )
-    var normal = Normal3f32[.WORLD](1.0, 1.0, 0.0)
+    var normal = Normal3f32[.world](1.0, 1.0, 0.0)
     var expected = normalize(
-        Vec3f32[.CAMERA](0.5, 1.0 / 3.0, 0.0)
-    ).unsafe_convert[new_kind=GeoKind.NORMAL]()
+        Vec3f32[.camera](0.5, 1.0 / 3.0, 0.0)
+    ).unsafe_convert[new_kind=GeoKind.normal]()
 
     assert_vec_equal(
-        Affine3f32[.WORLD, .CAMERA].normal_from_inverse(normal, inverse),
+        Affine3f32[.world, .camera].normal_from_inverse(normal, inverse),
         expected,
     )
 
@@ -151,7 +151,7 @@ def test_normal_uses_inverse_transpose_for_nonuniform_scale() raises:
 def test_load_store() raises:
     var data = List[Float32](length=12, fill=0.0)
     # fmt: off
-    var m = Affine3f32[.WORLD, .CAMERA](
+    var m = Affine3f32[.world, .camera](
         1, 2, 3, 4,
         5, 6, 7, 8,
         9, 10, 11, 12,
@@ -162,7 +162,7 @@ def test_load_store() raises:
     var p = Point3W(2, 3, 4)
 
     m.store(data, 0)
-    var loaded = Affine3f32[.WORLD, .CAMERA].load(data, 0)
+    var loaded = Affine3f32[.world, .camera].load(data, 0)
 
     assert_vec_equal(loaded.point(p), m.point(p))
     assert_vec_equal(loaded.vector(v), m.vector(v))
@@ -193,12 +193,12 @@ def test_load_transform_helpers() raises:
     # fmt: on
     var p = Point3W(2, 3, 4)
 
-    var loaded = Affine3f32[.WORLD, .CAMERA].load(arr, 0)
+    var loaded = Affine3f32[.world, .camera].load(arr, 0)
 
     # p = M * p_in + t
     assert_vec_equal(
         loaded.point(p),
-        Point3f32[.CAMERA](
+        Point3f32[.camera](
             1 * 2 + 2 * 3 + 3 * 4 + 4,
             5 * 2 + 6 * 3 + 7 * 4 + 8,
             9 * 2 + 10 * 3 + 11 * 4 + 12,
@@ -209,7 +209,7 @@ def test_load_transform_helpers() raises:
     var v = Vec3W(2, 3, 4)
     assert_vec_equal(
         loaded.vector(v),
-        Vec3f32[.CAMERA](
+        Vec3f32[.camera](
             1 * 2 + 2 * 3 + 3 * 4,
             5 * 2 + 6 * 3 + 7 * 4,
             9 * 2 + 10 * 3 + 11 * 4,
@@ -226,7 +226,7 @@ def test_inverse_rotation_scale_translation() raises:
     var t = Vec3W(10, 20, 30)
     var p = Point3W(1, 2, 3)
 
-    var m = Affine3f32[.WORLD, .CAMERA].from_rotation_scale_translation(q, s, t)
+    var m = Affine3f32[.world, .camera].from_rotation_scale_translation(q, s, t)
     var res = m.inverse()
 
     assert_true(res.mask[0])
@@ -236,20 +236,20 @@ def test_inverse_rotation_scale_translation() raises:
 
 
 def test_inverse_singular_scale() raises:
-    var m = Affine3f32[.WORLD, .CAMERA].from_scale(Vec3W(1, 0, 1))
+    var m = Affine3f32[.world, .camera].from_scale(Vec3W(1, 0, 1))
     var res = m.inverse()
     assert_true(not res.mask[0])
 
 
 def test_ray_transform() raises:
-    var ray = Ray[.float64, .WORLD](
-        Point3[.float64, .WORLD](1, 2, 3),
-        Vec3[.float64, .WORLD](4, 5, 6),
+    var ray = Ray[.float64, .world](
+        Point3[.float64, .world](1, 2, 3),
+        Vec3[.float64, .world](4, 5, 6),
         0.25,
         10,
     )
     # fmt: off
-    var transform = Affine3[.float64, .WORLD, .CAMERA](
+    var transform = Affine3[.float64, .world, .camera](
         2, 0, 0, 10,
         0, 3, 0, -2,
         0, 0, 4, 3,
@@ -257,14 +257,14 @@ def test_ray_transform() raises:
     # fmt: on
     var transformed = transform.ray(ray, 7)
 
-    assert_vec_equal(transformed.o, Point3[.float64, .CAMERA](12, 4, 15))
-    assert_vec_equal(transformed.d, Vec3[.float64, .CAMERA](8, 15, 24))
+    assert_vec_equal(transformed.o, Point3[.float64, .camera](12, 4, 15))
+    assert_vec_equal(transformed.d, Vec3[.float64, .camera](8, 15, 24))
     assert_almost_equal(transformed.t_min, 0.25)
     assert_almost_equal(transformed.t_max, 7)
 
 
 def test_axis_aligned_transform_skip_includes_reflections_and_permutations() raises:
-    var transform = Affine3f32[.LOCAL, .WORLD].identity()
+    var transform = Affine3f32[.local, .world].identity()
     assert_true(not transform.mixes_axes())
     transform.m00 = -2.0
     transform.m11 = 0.5

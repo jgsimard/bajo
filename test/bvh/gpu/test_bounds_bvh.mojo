@@ -67,20 +67,20 @@ def _assert_packed_triangle_hit_attributes[
 ]() raises:
     # Overlapping faces have different areas and normals. The selected face
     # changes with the interval; the odd batch also exercises partial blocks.
-    var vertices: List[Point3f32[.WORLD]] = [
-        Point3f32[.WORLD](-2, -2, 4),
-        Point3f32[.WORLD](2, -2, 4),
-        Point3f32[.WORLD](-2, 2, 4),
-        Point3f32[.WORLD](-2, -2, 2),
-        Point3f32[.WORLD](2, -2, 3),
-        Point3f32[.WORLD](-2, 2, 2),
+    var vertices: List[Point3f32[.world]] = [
+        Point3f32[.world](-2, -2, 4),
+        Point3f32[.world](2, -2, 4),
+        Point3f32[.world](-2, 2, 4),
+        Point3f32[.world](-2, -2, 2),
+        Point3f32[.world](2, -2, 3),
+        Point3f32[.world](-2, 2, 2),
     ]
-    var rays = List[Rayf32[.WORLD]]()
+    var rays = List[Rayf32[.world]]()
     for i in range(131):
         rays.append(
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](0, -0.5, 0),
-                Vec3f32[.WORLD](0, 0, 1),
+            Rayf32[.world](
+                Point3f32[.world](0, -0.5, 0),
+                Vec3f32[.world](0, 0, 1),
                 Float32(3) if i % 3 == 1 else Float32(0),
                 Float32(2) if i % 3 == 2 else Float32(100),
             )
@@ -88,7 +88,7 @@ def _assert_packed_triangle_hit_attributes[
     with DeviceContext() as ctx:
         var d_vertices = upload_vertices(ctx, vertices)
         var bvh = build_gpu_triangle_bvh[
-            .WORLD, node_width, leaf_width, .HPLOC
+            .world, node_width, leaf_width, .hploc
         ](ctx, d_vertices)
         var d_rays = upload_rays(ctx, rays)
         var d_hits = ctx.enqueue_create_buffer[.float32](len(rays) * Hit.STRIDE)
@@ -96,7 +96,7 @@ def _assert_packed_triangle_hit_attributes[
         ctx.synchronize()
         with d_hits.map_to_host() as output:
             for i in range(len(rays)):
-                var expected = Hit[.WORLD].miss(rays[i].t_max)
+                var expected = Hit[.world].miss(rays[i].t_max)
                 for face in range(2):
                     var a = vertices[face * 3]
                     var b = vertices[face * 3 + 1]
@@ -117,8 +117,8 @@ def _assert_packed_triangle_hit_attributes[
                         expected.v = candidate.v
                         expected.normal = normalize(
                             cross(b - a, c - a)
-                        ).unsafe_convert[new_kind=.NORMAL]()
-                var hit = Hit[.WORLD].load(
+                        ).unsafe_convert[new_kind=.normal]()
+                var hit = Hit[.world].load(
                     Span(unsafe_ptr=output.unsafe_ptr(), length=len(output)), i
                 )
                 assert_equal(hit.prim, expected.prim)
@@ -136,8 +136,8 @@ def test_gpu_packed_triangle_hit_attributes() raises:
     _assert_packed_triangle_hit_attributes[4, 1]()
 
 
-def _triangle_bounds(verts: List[Point3f32[.WORLD]]) -> AABB[.WORLD]:
-    var bounds = AABB[.WORLD].invalid()
+def _triangle_bounds(verts: List[Point3f32[.world]]) -> AABB[.world]:
+    var bounds = AABB[.world].invalid()
     for vertex in verts:
         bounds.grow(vertex)
     return bounds
@@ -145,7 +145,7 @@ def _triangle_bounds(verts: List[Point3f32[.WORLD]]) -> AABB[.WORLD]:
 
 def _make_sphere_leaf_bounds(
     mut ctx: DeviceContext,
-    spheres: List[Sphere[.WORLD]],
+    spheres: List[Sphere[.world]],
 ) raises -> Tuple[DeviceBuffer[.float32], DeviceBuffer[.uint32]]:
     var leaf_bounds = List[Float32](capacity=max(len(spheres), 1) * 6)
     var payloads = List[UInt32](capacity=max(len(spheres), 1))
@@ -176,8 +176,8 @@ def _make_sphere_leaf_bounds(
     return (d_leaf_bounds^, d_payloads^)
 
 
-def _make_degenerate_axis_scene() -> List[Point3f32[.WORLD]]:
-    var verts = List[Point3f32[.WORLD]](capacity=16 * 3)
+def _make_degenerate_axis_scene() -> List[Point3f32[.world]]:
+    var verts = List[Point3f32[.world]](capacity=16 * 3)
     for i in range(16):
         var cx = Float32(i * 2 - 15)
         _append_tri(verts, cx, 0.0, 2.0)
@@ -186,7 +186,7 @@ def _make_degenerate_axis_scene() -> List[Point3f32[.WORLD]]:
 
 def _make_triangle_leaf_bounds(
     mut ctx: DeviceContext,
-    verts: List[Point3f32[.WORLD]],
+    verts: List[Point3f32[.world]],
 ) raises -> Tuple[DeviceBuffer[.float32], DeviceBuffer[.uint32]]:
     var tri_count = len(verts) / 3
     var leaf_bounds = List[Float32](capacity=max(tri_count, 1) * 6)
@@ -225,7 +225,7 @@ def _make_triangle_leaf_bounds(
 def _assert_gpu_bounds_width[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-](verts: List[Point3f32[.WORLD]]) raises:
+](verts: List[Point3f32[.world]]) raises:
     with DeviceContext() as ctx:
         var build = _make_triangle_leaf_bounds(ctx, verts)
         var leaf_bounds = build[0].copy()
@@ -264,7 +264,7 @@ def _assert_gpu_bounds_width[
 def _assert_wide_lane_invariants[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-](verts: List[Point3f32[.WORLD]]) raises:
+](verts: List[Point3f32[.world]]) raises:
     with DeviceContext() as ctx:
         var build = _make_triangle_leaf_bounds(ctx, verts)
         var leaf_bounds = build[0].copy()
@@ -275,7 +275,7 @@ def _assert_wide_lane_invariants[
             node_width,
             leaf_width,
             Int(leaf_width),
-            .LBVH,
+            .lbvh,
         ](ctx, len(payloads), leaf_bounds^, payloads^, timings)
 
         var seen_live_lane = False
@@ -306,9 +306,9 @@ def _assert_wide_lane_invariants[
 def _assert_gpu_triangle_matches_cpu_camera[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-](verts: List[Point3f32[.WORLD]]) raises:
+](verts: List[Point3f32[.world]]) raises:
     var cpu_blases = build_cpu_triangle_blas_set[
-        node_width, leaf_width, .LBVH, .WORLD
+        node_width, leaf_width, .lbvh, .world
     ]([verts.copy()])
     var camera_data = _make_camera_rays_and_params(
         _triangle_bounds(verts),
@@ -318,13 +318,13 @@ def _assert_gpu_triangle_matches_cpu_camera[
     )
     var rays = camera_data[0].copy()
     var camera_params = camera_data[1].copy()
-    var cpu_checksum = _trace_cpu_triangle_blas[.WORLD, node_width, leaf_width](
+    var cpu_checksum = _trace_cpu_triangle_blas[.world, node_width, leaf_width](
         cpu_blases, rays
     )
 
     with DeviceContext() as ctx:
         var d_verts = upload_vertices(ctx, verts)
-        var gpu_bvh = build_gpu_triangle_bvh[.WORLD, node_width, leaf_width](
+        var gpu_bvh = build_gpu_triangle_bvh[.world, node_width, leaf_width](
             ctx, d_verts
         )
         assert_true(
@@ -392,9 +392,9 @@ def _assert_gpu_triangle_matches_cpu_camera[
         with d_hits.map_to_host() as hf:
             var gpu_hits = Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf))
             for i, ray in enumerate(rays):
-                var gpu_hit = Hit[.WORLD].load(gpu_hits, i)
+                var gpu_hit = Hit[.world].load(gpu_hits, i)
                 var cpu_hit = trace_blas_set[
-                    node_width, leaf_width, .CLOSEST_HIT, .WORLD
+                    node_width, leaf_width, .closest_hit, .world
                 ](cpu_blases, UInt32(0), ray)
                 var gpu_t = gpu_hit.t
                 var gpu_prim = gpu_hit.prim
@@ -434,16 +434,16 @@ def _assert_gpu_triangle_matches_cpu_camera[
         )
 
         comptime if node_width == 2 and leaf_width == 2:
-            gpu_bvh.launch_rays[mode=.ANY_HIT](ctx, d_rays, d_hits, len(rays))
+            gpu_bvh.launch_rays[mode=.any_hit](ctx, d_rays, d_hits, len(rays))
             ctx.synchronize()
             with d_hits.map_to_host() as hf:
                 var packed_hits = Span(
                     unsafe_ptr=hf.unsafe_ptr(), length=len(hf)
                 )
                 for i, ray in enumerate(rays):
-                    var gpu_hit = Hit[.WORLD].load(packed_hits, i)
+                    var gpu_hit = Hit[.world].load(packed_hits, i)
                     var cpu_hit = trace_blas_set[
-                        node_width, leaf_width, .ANY_HIT, .WORLD
+                        node_width, leaf_width, .any_hit, .world
                     ](cpu_blases, UInt32(0), ray)
                     assert_true(
                         gpu_hit.is_occluded() == cpu_hit.is_occluded(),
@@ -452,9 +452,9 @@ def _assert_gpu_triangle_matches_cpu_camera[
 
 
 def _assert_segmented_gpu_triangle_matches_cpu_camera(
-    verts: List[Point3f32[.WORLD]],
+    verts: List[Point3f32[.world]],
 ) raises:
-    var cpu_blases = build_cpu_triangle_blas_set[2, 2, .LBVH, .WORLD](
+    var cpu_blases = build_cpu_triangle_blas_set[2, 2, .lbvh, .world](
         [verts.copy()]
     )
     var camera_data = _make_camera_rays_and_params(
@@ -465,7 +465,7 @@ def _assert_segmented_gpu_triangle_matches_cpu_camera(
     )
     var rays = camera_data[0].copy()
     var camera_params = camera_data[1].copy()
-    var cpu_checksum = _trace_cpu_triangle_blas[.WORLD, 2, 2](cpu_blases, rays)
+    var cpu_checksum = _trace_cpu_triangle_blas[.world, 2, 2](cpu_blases, rays)
 
     with DeviceContext() as ctx:
         var d_verts = upload_vertices(ctx, verts)
@@ -473,10 +473,10 @@ def _assert_segmented_gpu_triangle_matches_cpu_camera(
         # rather than repeating a separate node-count-only smoke test.
         comptime for method_index in range(2):
             comptime build_method = (
-                GpuBvhBuildMethod.LBVH if method_index
-                == 0 else GpuBvhBuildMethod.HPLOC
+                GpuBvhBuildMethod.lbvh if method_index
+                == 0 else GpuBvhBuildMethod.hploc
             )
-            var gpu_bvh = build_gpu_triangle_bvh[.WORLD, 2, 2, build_method](
+            var gpu_bvh = build_gpu_triangle_bvh[.world, 2, 2, build_method](
                 ctx, d_verts
             )
             var d_camera = upload_list(ctx, camera_params)
@@ -505,7 +505,7 @@ def _assert_segmented_gpu_triangle_matches_cpu_camera(
 def _assert_sphere_matches_bruteforce_camera[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-](spheres: List[Sphere[.WORLD]]) raises:
+](spheres: List[Sphere[.world]]) raises:
     var bounds = sphere_bounds(spheres)
     var camera_data = _make_camera_rays_and_params(
         bounds,
@@ -518,7 +518,7 @@ def _assert_sphere_matches_bruteforce_camera[
     var cpu_checksum = _trace_cpu_spheres_bruteforce(spheres, rays)
 
     with DeviceContext() as ctx:
-        var gpu_bvh = build_gpu_sphere_bvh[.WORLD, node_width, leaf_width](
+        var gpu_bvh = build_gpu_sphere_bvh[.world, node_width, leaf_width](
             ctx, spheres
         )
         assert_true(
@@ -565,7 +565,7 @@ def _assert_sphere_matches_bruteforce_camera[
 def _assert_gpu_sphere_bounds[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-](spheres: List[Sphere[.WORLD]]) raises:
+](spheres: List[Sphere[.world]]) raises:
     with DeviceContext() as ctx:
         var build = _make_sphere_leaf_bounds(ctx, spheres)
         var leaf_bounds = build[0].copy()
@@ -593,14 +593,14 @@ def _assert_gpu_sphere_bounds[
 
 
 def test_gpu_bounds_bvh_single_triangle() raises:
-    var scene = _make_single_triangle_scene[.WORLD]()
+    var scene = _make_single_triangle_scene[.world]()
     comptime for N in [2, 8]:
         _assert_gpu_bounds_width[N](scene)
         _assert_gpu_triangle_matches_cpu_camera[N](scene)
 
 
 def test_gpu_bounds_bvh_duplicate_morton_codes() raises:
-    var scene = _make_duplicate_centroid_scene[.WORLD]()
+    var scene = _make_duplicate_centroid_scene[.world]()
     comptime for N in [2, 8]:
         _assert_gpu_bounds_width[N](scene)
         _assert_wide_lane_invariants[N](scene)
@@ -614,34 +614,34 @@ def test_gpu_bounds_bvh_degenerate_axis() raises:
 
 
 def test_gpu_triangle_bvh_camera_primary_matches_cpu() raises:
-    var scene = _make_small_scene[.WORLD]()
+    var scene = _make_small_scene[.world]()
     comptime for N in [2, 8]:
         _assert_gpu_triangle_matches_cpu_camera[N](scene)
 
 
 def test_gpu_sphere_bvh_camera_primary_matches_bruteforce() raises:
-    var scene = _make_small_sphere_scene[.WORLD]()
+    var scene = _make_small_sphere_scene[.world]()
     comptime for N in [2, 8]:
         _assert_sphere_matches_bruteforce_camera[N](scene)
 
 
 def test_gpu_sphere_bvh_single_sphere() raises:
-    var scene = _make_single_sphere_scene[.WORLD]()
+    var scene = _make_single_sphere_scene[.world]()
     comptime for N in [2, 8]:
         _assert_gpu_sphere_bounds[N](scene)
         _assert_sphere_matches_bruteforce_camera[N](scene)
 
 
 def test_gpu_sphere_bvh_duplicate_morton_codes() raises:
-    var scene = _make_duplicate_sphere_centroid_scene[.WORLD]()
+    var scene = _make_duplicate_sphere_centroid_scene[.world]()
     comptime for N in [2, 8]:
         _assert_gpu_sphere_bounds[N](scene)
         _assert_sphere_matches_bruteforce_camera[N](scene)
 
 
 def test_gpu_bvh_independent_node_and_leaf_widths() raises:
-    var triangles = _make_small_scene[.WORLD]()
-    var spheres = _make_small_sphere_scene[.WORLD]()
+    var triangles = _make_small_scene[.world]()
+    var spheres = _make_small_sphere_scene[.world]()
 
     _assert_gpu_bounds_width[2, 4](triangles)
     _assert_wide_lane_invariants[2, 4](triangles)
@@ -656,5 +656,5 @@ def test_gpu_bvh_independent_node_and_leaf_widths() raises:
 
 def test_gpu_triangle_bvh_segmented_build_methods() raises:
     # One public-API case crosses a GPU block boundary for both builders.
-    var scene = _make_strip[.WORLD](1025)
+    var scene = _make_strip[.world](1025)
     _assert_segmented_gpu_triangle_matches_cpu_camera(scene)

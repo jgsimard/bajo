@@ -57,7 +57,7 @@ struct GpuDenoiseSampleBatch:
         self.colors = ctx.enqueue_create_buffer[.float32](count * 3)
         self.weights = ctx.enqueue_create_buffer[.float32](count)
         self.components = ctx.enqueue_create_buffer[.uint32](count)
-        self.components.enqueue_fill(DenoiseComponent.PASSTHROUGH.value())
+        self.components.enqueue_fill(DenoiseComponent.passthrough.value())
 
 
 # enqueue_function requires concrete pointer origins at kernel entry points.
@@ -81,7 +81,7 @@ def _maximum_kernel(
             or not isfinite(y)
             or not isfinite(weights[unsafe_offset=i])
             or weights[unsafe_offset=i] < 0
-            or components[unsafe_offset=i] > DenoiseComponent.GLOSSY.value()
+            or components[unsafe_offset=i] > DenoiseComponent.glossy.value()
         ):
             largest = bitcast[.float32](UInt32(0x7F800000))
         largest = max(largest, y)

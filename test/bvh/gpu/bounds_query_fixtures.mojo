@@ -17,20 +17,20 @@ def _query_kernel[
     var lane = global_idx.x
     if lane >= query_count:
         return
-    var view = BoundsQueryView[ImmUntrackedOrigin, .WORLD](bounds, nodes)
-    var box = AABB(Point3f32[.WORLD](0.0), Point3f32[.WORLD](1.0))
-    var ray = Rayf32[.WORLD](
-        Point3f32[.WORLD](0.5, 0.5, -1.0), Vec3f32[.WORLD](0.0, 0.0, 1.0)
+    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var box = AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
+    var ray = Rayf32[.world](
+        Point3f32[.world](0.5, 0.5, -1.0), Vec3f32[.world](0.0, 0.0, 1.0)
     )
     var query = view.query_aabb(box, root)
     if lane == 1:
         query = view.query_ray(ray, root)
     elif lane == 2:
-        query = view.query_sphere(Point3f32[.WORLD](1.0), 0.25, root)
+        query = view.query_sphere(Point3f32[.world](1.0), 0.25, root)
     elif lane == 3:
         query = view.query_capsule(
-            Point3f32[.WORLD](0.5, 0.5, -1.0),
-            Vec3f32[.WORLD](0.0, 0.0, 4.0),
+            Point3f32[.world](0.5, 0.5, -1.0),
+            Vec3f32[.world](0.0, 0.0, 4.0),
             0.25,
             root,
         )

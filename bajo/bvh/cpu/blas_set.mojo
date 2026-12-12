@@ -67,12 +67,12 @@ trait AdaptiveStreamHitSink:
 @inline(.always)
 def _blas_kernel_ray[
     frame: Frame, length: SIMDLength
-](ray: Ray[.float32, frame, length],) -> Ray[.float32, .LOCAL, length]:
+](ray: Ray[.float32, frame, length],) -> Ray[.float32, .local, length]:
     # Packed BLAS records have no frame tag. Relabel coordinates for the shared
     # numeric kernel; TLAS callers still apply their actual transforms outside.
-    return Ray[.float32, .LOCAL, length](
-        ray.o.unsafe_convert[new_frame=.LOCAL](),
-        ray.d.unsafe_convert[new_frame=.LOCAL](),
+    return Ray[.float32, .local, length](
+        ray.o.unsafe_convert[new_frame=.local](),
+        ray.d.unsafe_convert[new_frame=.local](),
         ray.t_min,
         ray.t_max,
     )
@@ -81,7 +81,7 @@ def _blas_kernel_ray[
 @inline(.always)
 def _blas_caller_hit[
     frame: Frame, length: SIMDLength
-](hit: Hit[.LOCAL, length],) -> Hit[frame, length]:
+](hit: Hit[.local, length],) -> Hit[frame, length]:
     return Hit[frame, length](
         hit.u,
         hit.v,
@@ -144,7 +144,7 @@ def _trace_packed_triangle_leaf[
         Int(leaf_block_idx) * CPU_TRI_LEAF_PACKED_STRIDE * leaf_width
     )
     var block = _load_packed_triangle_leaf[
-        frame, leaf_width, mode != .ANY_HIT or leaf_width != 16
+        frame, leaf_width, mode != .any_hit or leaf_width != 16
     ](leaves, leaf_block_idx)
     return _trace_triangle_leaf_block[
         frame, leaf_width, mode, packed_layout=True
@@ -173,7 +173,7 @@ def _trace_packed_triangle_from_ref[
         leaf_block_idx: UInt32,
         mut hit: Hit[frame],
     ) {imm} -> Bool:
-        return _trace_packed_triangle_leaf[frame, leaf_width, .CLOSEST_HIT](
+        return _trace_packed_triangle_leaf[frame, leaf_width, .closest_hit](
             leaves, ray, O, D, leaf_block_idx, hit
         )
 
@@ -219,7 +219,7 @@ def _trace_packed_triangle_any_from_ref[
         leaf_block_idx: UInt32,
         mut hit: Hit[frame],
     ) {imm} -> Bool:
-        return _trace_packed_triangle_leaf[frame, leaf_width, .ANY_HIT](
+        return _trace_packed_triangle_leaf[frame, leaf_width, .any_hit](
             leaves, ray, O, D, leaf_block_idx, hit
         )
 
@@ -228,7 +228,7 @@ def _trace_packed_triangle_any_from_ref[
         bounds_width=node_width,
         leaf_width=leaf_width,
         packed_meta=True,
-        mode=.ANY_HIT,
+        mode=.any_hit,
         reverse_any_order=True,
     ](
         nodes,
@@ -243,10 +243,10 @@ def _trace_packed_triangle_any_from_ref[
 def trace_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    mode: TraceMode = .CLOSEST_HIT,
-    frame: Frame = .LOCAL,
+    mode: TraceMode = .closest_hit,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     ray: Rayf32[frame],
 ) -> Hit[frame]:
@@ -260,13 +260,13 @@ def trace_blas_set[
 def _trace_triangle_blas_set_local[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
-    ray: Rayf32[.LOCAL],
-) -> Hit[.LOCAL]:
-    comptime frame = Frame.LOCAL
+    ray: Rayf32[.local],
+) -> Hit[.local]:
+    comptime frame = Frame.local
     _debug_check_blas_index(blas_idx, blases.blas_count)
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), blas_idx)
     if desc.prim_count == 0:
@@ -274,7 +274,7 @@ def _trace_triangle_blas_set_local[
     var view = blases._view[frame](desc)
     var nodes = view.nodes
     var leaves = view.leaves
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         return _trace_packed_triangle_from_ref[frame, node_width, leaf_width](
             nodes,
             leaves,
@@ -311,7 +311,7 @@ def _trace_blas_desc_precomputed_rcp[
     mode: TraceMode,
     frame: Frame,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     desc: BlasDesc,
     ray: Rayf32[frame],
     reciprocal_direction: Vec3[.float32, frame, node_width],
@@ -321,7 +321,7 @@ def _trace_blas_desc_precomputed_rcp[
             blases,
             desc,
             _blas_kernel_ray(ray),
-            reciprocal_direction.unsafe_convert[new_frame=.LOCAL](),
+            reciprocal_direction.unsafe_convert[new_frame=.local](),
         )
     )
 
@@ -331,13 +331,13 @@ def _trace_blas_desc_precomputed_rcp_local[
     leaf_width: SIMDLength,
     mode: TraceMode,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     desc: BlasDesc,
-    ray: Rayf32[.LOCAL],
-    reciprocal_direction: Vec3[.float32, .LOCAL, node_width],
-) -> Hit[.LOCAL]:
+    ray: Rayf32[.local],
+    reciprocal_direction: Vec3[.float32, .local, node_width],
+) -> Hit[.local]:
     """Trace a resolved nonempty BLAS without recomputing reciprocals."""
-    comptime frame = Frame.LOCAL
+    comptime frame = Frame.local
 
     var view = blases._view[frame](desc)
     var nodes = view.nodes
@@ -361,15 +361,15 @@ def _trace_blas_desc_precomputed_rcp_local[
         bounds_width=node_width,
         leaf_width=leaf_width,
         mode=mode,
-        single_child_fast_path=mode == .CLOSEST_HIT,
-        terminal_mask_fast_path=mode == .CLOSEST_HIT,
+        single_child_fast_path=mode == .closest_hit,
+        terminal_mask_fast_path=mode == .closest_hit,
     ](
         nodes,
         ray,
         reciprocal_direction,
         leaf_fn,
     )
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             var geometric_normal = Vec3f32[frame](
                 hit.normal.x, hit.normal.y, hit.normal.z
@@ -387,7 +387,7 @@ def _trace_blas_set_precomputed_rcp[
     mode: TraceMode,
     frame: Frame,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     ray: Rayf32[frame],
     reciprocal_direction: Vec3[.float32, frame, node_width],
@@ -410,11 +410,11 @@ def _trace_blas_set_packet_policy[
     leaf_width: SIMDLength,
     length: SIMDLength,
     common_octant_fma: Bool = False,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
     config: TrianglePacketConfig = .PRODUCTION,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -432,15 +432,15 @@ def _trace_blas_set_packet_policy_local[
     length: SIMDLength,
     common_octant_fma: Bool = False,
     config: TrianglePacketConfig = .PRODUCTION,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
-    rays: Ray[.float32, .LOCAL, length],
+    rays: Ray[.float32, .local, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-) -> Hit[.LOCAL, length]:
+) -> Hit[.local, length]:
     """Trace packed storage through the production CPU packet algorithm."""
-    comptime frame = Frame.LOCAL
+    comptime frame = Frame.local
     comptime assert length > 1
     _debug_check_blas_index(blas_idx, blases.blas_count)
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), blas_idx)
@@ -465,7 +465,7 @@ def _trace_blas_set_packet_policy_local[
             ),
         )
         var ids = fields.bitcast[.uint32]()
-        comptime if mode == .ANY_HIT and leaf_width == 16:
+        comptime if mode == .any_hit and leaf_width == 16:
             # Preserve ordinary load hints in this measured early-exit path.
             var prim_lane = 0
             while prim_lane < Int(leaf_width):
@@ -490,7 +490,7 @@ def _trace_blas_set_packet_policy_local[
                     fields.load[invariant=False]((8, prim_lane)),
                     fields.load[invariant=False]((9, prim_lane)),
                 )
-                _trace_triangle_packet_primitive[frame, length, .ANY_HIT](
+                _trace_triangle_packet_primitive[frame, length, .any_hit](
                     rays, live, prim_idx, v0, e1, e2, packet_hit
                 )
                 prim_lane += 1
@@ -513,11 +513,11 @@ def _trace_blas_set_packet_policy_local[
                         fields[8, prim_lane],
                         fields[9, prim_lane],
                     )
-                    comptime if mode == .ANY_HIT:
+                    comptime if mode == .any_hit:
                         var live = active & packet_hit.t.ne(0.0)
                         if live.reduce_or():
                             _trace_triangle_packet_primitive[
-                                frame, length, .ANY_HIT
+                                frame, length, .any_hit
                             ](rays, live, prim_idx, v0, e1, e2, packet_hit)
                     else:
                         _trace_triangle_packet_primitive[frame, length](
@@ -543,7 +543,7 @@ def _trace_blas_set_packet_policy_local[
             _extract_f32_lane(rays.t_min, lane),
             _extract_f32_lane(rays.t_max, lane),
         )
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             if _trace_packed_triangle_any_from_ref[
                 frame, node_width, leaf_width
             ](nodes, leaves, ray, child_ref):
@@ -625,9 +625,9 @@ def trace_blas_set_packet[
     leaf_width: SIMDLength,
     length: SIMDLength,
     common_octant_fma: Bool = False,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -647,9 +647,9 @@ def trace_blas_set_packet_any_hit[
     leaf_width: SIMDLength,
     length: SIMDLength,
     common_octant_fma: Bool = False,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -668,7 +668,7 @@ def trace_blas_set_packet_any_hit[
             common_octant_fma,
             frame,
             TrianglePacketConfig.ANY_HIT_COHERENT,
-            .ANY_HIT,
+            .any_hit,
         ](blases, blas_idx, rays, valid)
     else:
         hit = _trace_blas_set_packet_policy[
@@ -678,7 +678,7 @@ def trace_blas_set_packet_any_hit[
             common_octant_fma,
             frame,
             TrianglePacketConfig.PRODUCTION,
-            .ANY_HIT,
+            .any_hit,
         ](blases, blas_idx, rays, valid)
     return valid & hit.t.eq(0.0)
 
@@ -687,10 +687,10 @@ def trace_blas_set_packet_any_hit[
 def trace_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    mode: TraceMode = .CLOSEST_HIT,
-    frame: Frame = .LOCAL,
+    mode: TraceMode = .closest_hit,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
     ray: Rayf32[frame],
 ) -> Hit[frame]:
@@ -704,13 +704,13 @@ def trace_blas_set[
 def _trace_sphere_blas_set_local[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
-    ray: Rayf32[.LOCAL],
-) -> Hit[.LOCAL]:
-    comptime frame = Frame.LOCAL
+    ray: Rayf32[.local],
+) -> Hit[.local]:
+    comptime frame = Frame.local
     _debug_check_blas_index(blas_idx, blases.blas_count)
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), blas_idx)
     if desc.prim_count == 0:
@@ -749,9 +749,9 @@ def _trace_sphere_blas_set_packet_policy[
     leaf_width: SIMDLength,
     length: SIMDLength,
     mode: TraceMode,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -769,13 +769,13 @@ def _trace_sphere_blas_set_packet_policy_local[
     length: SIMDLength,
     mode: TraceMode,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
-    rays: Ray[.float32, .LOCAL, length],
+    rays: Ray[.float32, .local, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-) -> Hit[.LOCAL, length]:
+) -> Hit[.local, length]:
     """Trace packed spheres with a compile-time closest/any-hit policy."""
-    comptime frame = Frame.LOCAL
+    comptime frame = Frame.local
     comptime assert length > 1
     _debug_check_blas_index(blas_idx, blases.blas_count)
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), blas_idx)
@@ -813,10 +813,10 @@ def _trace_sphere_blas_set_packet_policy_local[
                     fields[2, prim_lane],
                 )
                 var radius = fields[3, prim_lane]
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     var live = active & packet_hit.t.ne(0.0)
                     if live.reduce_or():
-                        _trace_sphere_packet_primitive[frame, length, .ANY_HIT](
+                        _trace_sphere_packet_primitive[frame, length, .any_hit](
                             rays,
                             live,
                             ray_a,
@@ -843,7 +843,7 @@ def _trace_sphere_blas_set_packet_policy_local[
         bounds_width=node_width,
         length=length,
         packed_meta=True,
-        any_hit=mode == .ANY_HIT,
+        any_hit=mode == .any_hit,
     ](
         nodes,
         rays,
@@ -865,15 +865,15 @@ def trace_blas_set_packet[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     length: SIMDLength,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> Hit[frame, length]:
     return _trace_sphere_blas_set_packet_policy[
-        node_width, leaf_width, length, .CLOSEST_HIT, frame
+        node_width, leaf_width, length, .closest_hit, frame
     ](blases, blas_idx, rays, valid)
 
 
@@ -881,15 +881,15 @@ def trace_blas_set_packet_any_hit[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     length: SIMDLength,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
 ) -> SIMD[.bool, length]:
     var hit = _trace_sphere_blas_set_packet_policy[
-        node_width, leaf_width, length, .ANY_HIT, frame
+        node_width, leaf_width, length, .any_hit, frame
     ](blases, blas_idx, rays, valid)
     return valid & hit.t.eq(0.0)
 
@@ -1019,9 +1019,9 @@ def _trace_first_coherent_packet_range[
     length: SIMDLength,
     index: Int,
     *packet_sizes: SIMDLength,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length],
@@ -1080,9 +1080,9 @@ def trace_blas_set_packet_adaptive[
     leaf_width: SIMDLength,
     length: SIMDLength,
     *packet_sizes: SIMDLength,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -1133,7 +1133,7 @@ def trace_blas_set_packet_adaptive[
                 rays.t_max[base],
             )
             var hit = trace_blas_set[
-                node_width, leaf_width, .CLOSEST_HIT, frame
+                node_width, leaf_width, .closest_hit, frame
             ](blases, blas_idx, ray)
             _store_hit_range[frame, length, 1](result, hit, base)
         base += 1
@@ -1144,10 +1144,10 @@ def trace_blas_set_packet_selected[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     length: SIMDLength,
-    mode: CpuTraversalMode = .AUTO_COHERENT,
-    frame: Frame = .LOCAL,
+    mode: CpuTraversalMode = .auto_coherent,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: Ray[.float32, frame, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
@@ -1155,11 +1155,11 @@ def trace_blas_set_packet_selected[
     """Trace triangles with fixed or automatically coherent packet dispatch."""
     comptime assert length > 1
     comptime match mode:
-        case .FIXED_PACKET:
+        case .fixed_packet:
             return trace_blas_set_packet[
                 node_width, leaf_width, length, False, frame
             ](blases, blas_idx, rays, valid)
-        case .AUTO_COHERENT:
+        case .auto_coherent:
             if _packet_range_has_common_octant[frame, length, length](
                 rays, valid, 0
             ):
@@ -1169,7 +1169,7 @@ def trace_blas_set_packet_selected[
             return trace_blas_set_packet[
                 node_width, leaf_width, length, False, frame
             ](blases, blas_idx, rays, valid)
-        case .ADAPTIVE:
+        case .adaptive:
             comptime assert (
                 False
             ), "adaptive traversal uses the adaptive entry point"
@@ -1198,9 +1198,9 @@ def trace_blas_set_adaptive_stream[
     leaf_width: SIMDLength,
     *packet_sizes: SIMDLength,
     sink_type: AdaptiveStreamHitSink,
-    frame: Frame = .LOCAL,
+    frame: Frame = .local,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     blas_idx: UInt32,
     rays: List[Rayf32[frame]],
     mut sink: sink_type,
@@ -1261,7 +1261,7 @@ def trace_blas_set_adaptive_stream[
         var hit = trace_blas_set[
             node_width,
             leaf_width,
-            .CLOSEST_HIT,
+            .closest_hit,
             frame,
         ](blases, blas_idx, rays.unsafe_get(base))
         sink.write[1, frame](base, hit)

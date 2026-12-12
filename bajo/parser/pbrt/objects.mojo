@@ -13,11 +13,11 @@ from .errors import PbrtError, PbrtSource
 
 
 def _sphere_scale(
-    transform: Affine3f32[.LOCAL, .WORLD], *, source: PbrtSource
+    transform: Affine3f32[.local, .world], *, source: PbrtSource
 ) raises PbrtError -> Float32:
-    var x = transform.vector(Vec3f32[.LOCAL](1, 0, 0))
-    var y = transform.vector(Vec3f32[.LOCAL](0, 1, 0))
-    var z = transform.vector(Vec3f32[.LOCAL](0, 0, 1))
+    var x = transform.vector(Vec3f32[.local](1, 0, 0))
+    var y = transform.vector(Vec3f32[.local](0, 1, 0))
+    var z = transform.vector(Vec3f32[.local](0, 0, 1))
     var sx = length(x)
     var sy = length(y)
     var sz = length(z)
@@ -68,13 +68,13 @@ struct _ObjectBindings(Copyable):
             scene.opacity.records[primitive.value] = self.opacity.copy()
         if self.has_emission:
             scene.emission.records[primitive.value] = self.emitter.copy()
-        if primitive.kind() == .SPHERE:
+        if primitive.kind() == .sphere:
             SceneMedia.set_boundary(
                 scene.media.spheres,
                 Int(primitive.index()),
                 self.medium_boundary,
             )
-        elif primitive.kind() == .TRIANGLE:
+        elif primitive.kind() == .triangle:
             SceneMedia.set_boundary(
                 scene.media.triangles,
                 Int(primitive.index()),
@@ -90,14 +90,14 @@ struct _ObjectBindings(Copyable):
 
 @fieldwise_init
 struct _ObjectSphere(Copyable):
-    var sphere: Sphere[.WORLD]
+    var sphere: Sphere[.world]
     var bindings: _ObjectBindings
 
 
 @fieldwise_init
 struct _ObjectMesh(Copyable):
     var mesh_index: UInt32
-    var transform: Affine3f32[.LOCAL, .WORLD]
+    var transform: Affine3f32[.local, .world]
     var bindings: _ObjectBindings
 
 
@@ -108,7 +108,7 @@ struct _ObjectDefinition(Copyable, Defaultable):
     def append_to(
         self,
         mut scene: SceneBuilder,
-        transform: Affine3f32[.LOCAL, .WORLD],
+        transform: Affine3f32[.local, .world],
         *,
         source: PbrtSource,
     ) raises PbrtError:
@@ -124,11 +124,11 @@ struct _ObjectDefinition(Copyable, Defaultable):
         if len(self.spheres):
             var scale = _sphere_scale(transform, source=source)
             for prototype in self.spheres:
-                var primitive = PrimitiveId(.SPHERE, UInt32(len(scene.spheres)))
+                var primitive = PrimitiveId(.sphere, UInt32(len(scene.spheres)))
                 var center = prototype.sphere.center
                 scene.add_sphere(
                     transform.point(
-                        Point3f32[.LOCAL](center.x, center.y, center.z)
+                        Point3f32[.local](center.x, center.y, center.z)
                     ),
                     prototype.sphere.radius * scale,
                     prototype.bindings.surface,
@@ -136,16 +136,16 @@ struct _ObjectDefinition(Copyable, Defaultable):
                 prototype.bindings.apply(scene, primitive)
         for prototype in self.meshes:
             var primitive = PrimitiveId(
-                .TRIANGLE_INSTANCE, UInt32(len(scene.triangle_instances))
+                .triangle_instance, UInt32(len(scene.triangle_instances))
             )
             scene.add_triangle_instance(
                 prototype.mesh_index,
                 transform.compose(
-                    prototype.transform.unsafe_convert_frames[.LOCAL, .LOCAL]()
+                    prototype.transform.unsafe_convert_frames[.local, .local]()
                 ),
                 # SceneData finalization recomputes bounds from the shared mesh,
                 # including PLY geometry loaded after its object definition.
-                AABB[.LOCAL].point(Point3f32[.LOCAL](0)),
+                AABB[.local].point(Point3f32[.local](0)),
                 prototype.bindings.surface,
             )
             prototype.bindings.apply(scene, primitive)
@@ -154,5 +154,5 @@ struct _ObjectDefinition(Copyable, Defaultable):
 @fieldwise_init
 struct _ObjectUse(Copyable):
     var name: String
-    var transform: Affine3f32[.LOCAL, .WORLD]
+    var transform: Affine3f32[.local, .world]
     var source: PbrtSource

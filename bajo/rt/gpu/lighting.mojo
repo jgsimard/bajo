@@ -76,14 +76,14 @@ struct GpuRtLights:
                 Coord(len(world.lights().records), Idx[GPU_RT_LIGHT.STRIDE])
             ),
         )
-        var uniform_kind = PrimitiveKind.UNKNOWN
+        var uniform_kind = PrimitiveKind.unknown
         var homogeneous = True
         for light_idx, light in enumerate(world.lights().records):
             var kind = light.primitive.kind()
             var sampling_kind = (
-                PrimitiveKind.UNKNOWN if light.kind()
-                != .area else PrimitiveKind.SPHERE if kind
-                == PrimitiveKind.SPHERE else PrimitiveKind.TRIANGLE
+                PrimitiveKind.unknown if light.kind()
+                != .area else PrimitiveKind.sphere if kind
+                == PrimitiveKind.sphere else PrimitiveKind.triangle
             )
             if light_idx == 0:
                 uniform_kind = sampling_kind
@@ -186,33 +186,33 @@ struct GpuRtLights:
         self.image_environment = world.has_image_environment()
         self.uniform_sampling_kind = (
             uniform_kind if homogeneous
-            and self.environment_weight <= 0.0 else PrimitiveKind.UNKNOWN
+            and self.environment_weight <= 0.0 else PrimitiveKind.unknown
         )
 
 
 @fieldwise_init
 struct GpuDirectLightSample(TrivialRegisterPassable):
     var valid: Bool
-    var direction: Vec3f32[.WORLD]
+    var direction: Vec3f32[.world]
     var contribution: Color
     var shadow_t_max: Float32
     var light_id: UInt32
 
     @staticmethod
     def make_empty() -> Self:
-        return Self(False, Vec3f32[.WORLD](0.0), Color(0.0), 0.0, UInt32(0))
+        return Self(False, Vec3f32[.world](0.0), Color(0.0), 0.0, UInt32(0))
 
 
 @inline(.always)
 def _sample_direct_light_candidate[
     integrator: Integrator,
-    light_kind: PrimitiveKind = .UNKNOWN,
+    light_kind: PrimitiveKind = .unknown,
     coated_pass: Bool = False,
 ](
     path: DeviceWavePath,
-    incoming_ray: Rayf32[.WORLD],
+    incoming_ray: Rayf32[.world],
     hit_t: Float32,
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     uv_u: Float32,
     uv_v: Float32,
     surface_value: UInt32,
@@ -220,27 +220,27 @@ def _sample_direct_light_candidate[
     sampling: SamplingConfig,
     bounce: UInt32,
     front_face: Bool = True,
-    use_mis: Bool = integrator == .MIS,
+    use_mis: Bool = integrator == .mis,
 ) -> GpuDirectLightSample:
     comptime assert Integrator.uses_direct_lighting[integrator]
     comptime assert light_kind in (
-        PrimitiveKind.UNKNOWN,
-        PrimitiveKind.SPHERE,
-        PrimitiveKind.TRIANGLE,
+        PrimitiveKind.unknown,
+        PrimitiveKind.sphere,
+        PrimitiveKind.triangle,
     )
     if scene.total_light_weight <= 0.0:
         return GpuDirectLightSample.make_empty()
 
     var surface_kind = SurfaceId.kind_from_raw(surface_value)
     comptime if coated_pass:
-        if surface_kind != .COATED_DIFFUSE:
+        if surface_kind != .coated_diffuse:
             return GpuDirectLightSample.make_empty()
     else:
-        if surface_kind == .COATED_DIFFUSE:
+        if surface_kind == .coated_diffuse:
             return GpuDirectLightSample.make_empty()
-    if surface_kind == .EMISSIVE:
+    if surface_kind == .emissive:
         return GpuDirectLightSample.make_empty()
-    if surface_kind == .DIELECTRIC:
+    if surface_kind == .dielectric:
         var index = Int(SurfaceId.index_from_raw(surface_value))
         var material = TileTensor(
             ptr=scene.dielectrics,
@@ -257,7 +257,7 @@ def _sample_direct_light_candidate[
             return GpuDirectLightSample.make_empty()
 
     comptime if not coated_pass:
-        if surface_kind == .METAL:
+        if surface_kind == .metal:
             # Delta mirrors cannot contribute to a sampled direct-light ray.
             var index = Int(SurfaceId.index_from_raw(surface_value))
             var material = TileTensor(
@@ -295,14 +295,14 @@ def _sample_direct_light_candidate[
     var value: Color
     var bsdf_pdf: Float32
     match surface_kind:
-        case .DIELECTRIC:
+        case .dielectric:
             var material = TileTensor(
                 ptr=scene.dielectrics,
                 layout=row_major(
                     Coord(material_idx + 1, Idx[GpuDielectricLayout.STRIDE])
                 ),
             )
-            var evaluation = _evaluate_material[.DIELECTRIC, 1](
+            var evaluation = _evaluate_material[.dielectric, 1](
                 incoming_ray.d,
                 normal,
                 Color(0.0),
@@ -317,9 +317,9 @@ def _sample_direct_light_candidate[
             )
             value = evaluation.value
             bsdf_pdf = evaluation.pdf
-        case .LAMBERTIAN:
+        case .lambertian:
             comptime if not coated_pass:
-                var evaluation = _evaluate_material[.LAMBERTIAN, 1](
+                var evaluation = _evaluate_material[.lambertian, 1](
                     incoming_ray.d,
                     normal,
                     _sample_gpu_lambertian(
@@ -341,7 +341,7 @@ def _sample_direct_light_candidate[
                 bsdf_pdf = evaluation.pdf
             else:
                 return GpuDirectLightSample.make_empty()
-        case .METAL:
+        case .metal:
             comptime if not coated_pass:
                 var material = TileTensor(
                     ptr=scene.metals,
@@ -349,7 +349,7 @@ def _sample_direct_light_candidate[
                         Coord(material_idx + 1, Idx[GpuMetalLayout.STRIDE])
                     ),
                 )
-                var evaluation = _evaluate_material[.METAL, 1](
+                var evaluation = _evaluate_material[.metal, 1](
                     incoming_ray.d,
                     normal,
                     _sample_gpu_metal(
@@ -372,7 +372,7 @@ def _sample_direct_light_candidate[
                 bsdf_pdf = evaluation.pdf
             else:
                 return GpuDirectLightSample.make_empty()
-        case .COATED_DIFFUSE:
+        case .coated_diffuse:
             comptime if coated_pass:
                 var coated = _sample_gpu_coated_parameters(
                     scene.coated_diffuses,
@@ -414,7 +414,7 @@ def _sample_direct_light_candidate[
         case _:
             return GpuDirectLightSample.make_empty()
     var scale = _direct_light_scale[1](
-        Integrator.MIS if use_mis else Integrator.NEE,
+        Integrator.mis if use_mis else Integrator.nee,
         geometry.surface_cosine,
         geometry.light_pdf,
         bsdf_pdf,
@@ -435,9 +435,9 @@ def _sample_direct_light_by_kind[
     integrator: Integrator,
 ](
     path: DeviceWavePath,
-    incoming_ray: Rayf32[.WORLD],
+    incoming_ray: Rayf32[.world],
     hit_t: Float32,
-    normal: Vec3f32[.WORLD],
+    normal: Vec3f32[.world],
     uv_u: Float32,
     uv_v: Float32,
     surface_value: UInt32,
@@ -446,12 +446,12 @@ def _sample_direct_light_by_kind[
     bounce: UInt32,
     uniform_sampling_kind: UInt32,
     front_face: Bool = True,
-    use_mis: Bool = integrator == .MIS,
+    use_mis: Bool = integrator == .mis,
 ) -> GpuDirectLightSample:
     """Keep MIS light specialization inside lighting, not traversal kernels."""
     if use_mis:
-        if uniform_sampling_kind == PrimitiveKind.SPHERE.value():
-            return _sample_direct_light_candidate[integrator, .SPHERE](
+        if uniform_sampling_kind == PrimitiveKind.sphere.value():
+            return _sample_direct_light_candidate[integrator, .sphere](
                 path,
                 incoming_ray,
                 hit_t,
@@ -465,8 +465,8 @@ def _sample_direct_light_by_kind[
                 front_face,
                 True,
             )
-        if uniform_sampling_kind == PrimitiveKind.TRIANGLE.value():
-            return _sample_direct_light_candidate[integrator, .TRIANGLE](
+        if uniform_sampling_kind == PrimitiveKind.triangle.value():
+            return _sample_direct_light_candidate[integrator, .triangle](
                 path,
                 incoming_ray,
                 hit_t,
@@ -509,7 +509,7 @@ def _gpu_emissive_hit_weight[
     """Choose the direct estimator without specializing traversal."""
     var estimator = integrator
     comptime if Integrator.uses_direct_lighting[integrator]:
-        estimator = Integrator.MIS if use_mis else Integrator.NEE
+        estimator = Integrator.mis if use_mis else Integrator.nee
     return _emissive_hit_weight_from_pdf[1](
         estimator, bounce, previous_delta, previous_bsdf_pdf, light_pdf
     )

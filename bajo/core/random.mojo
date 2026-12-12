@@ -17,44 +17,44 @@ from bajo.core.zsobol import (
 enum Sampler(DevicePassable, Intable, Writable):
     """Runtime-selectable sample sequence, validated at construction."""
 
-    case INDEPENDENT
-    case HALTON
-    case R2
-    case OWEN_SOBOL
-    case SZ
-    case STBN
-    case Z_SOBOL
+    case independent
+    case halton
+    case r2
+    case owen_sobol
+    case sz
+    case stbn
+    case z_sobol
 
     def __init__[value: Int](out self):
         """Construct a sampler from a compile-time sequence ID."""
         comptime assert 0 <= value <= 6
         self = (
-            Self.INDEPENDENT,
-            Self.HALTON,
-            Self.R2,
-            Self.OWEN_SOBOL,
-            Self.SZ,
-            Self.STBN,
-            Self.Z_SOBOL,
+            Self.independent,
+            Self.halton,
+            Self.r2,
+            Self.owen_sobol,
+            Self.sz,
+            Self.stbn,
+            Self.z_sobol,
         )[value]
 
     def __init__(out self, value: Int) raises:
         """Construct a sampler from an external sequence ID."""
         match value:
             case 0:
-                self = Self.INDEPENDENT
+                self = Self.independent
             case 1:
-                self = Self.HALTON
+                self = Self.halton
             case 2:
-                self = Self.R2
+                self = Self.r2
             case 3:
-                self = Self.OWEN_SOBOL
+                self = Self.owen_sobol
             case 4:
-                self = Self.SZ
+                self = Self.sz
             case 5:
-                self = Self.STBN
+                self = Self.stbn
             case 6:
-                self = Self.Z_SOBOL
+                self = Self.z_sobol
             case _:
                 raise Error(
                     "unknown sampler: expected a sequence ID from 0 to 6"
@@ -537,7 +537,7 @@ struct Rng[length: SIMDLength = 1]:
         out self,
         seed: UInt64,
         id: SIMD[.uint64, Self.length],
-        sampler: Sampler = .INDEPENDENT,
+        sampler: Sampler = .independent,
         sample_index: SIMD[.uint64, Self.length] = 0,
         pixel_id: SIMD[.uint32, Self.length] = 0,
         image_width: UInt32 = 1,
@@ -570,7 +570,7 @@ struct Rng[length: SIMDLength = 1]:
         self._z_morton_index = 0
         self._z_log2_samples = 0
         self._z_base4_digits = 0
-        if sampler == .Z_SOBOL:
+        if sampler == .z_sobol:
             self._z_log2_samples = zsobol_log2_samples(sequence_length)
             var resolution_bits = zsobol_log2_samples(
                 max(image_width, image_height)
@@ -642,9 +642,9 @@ struct Rng[length: SIMDLength = 1]:
         self._consumed += 1
         var val = shift
         match self._sampler:
-            case .INDEPENDENT:
+            case .independent:
                 pass
-            case .HALTON:
+            case .halton:
                 # Eight dimensions per bounce, with disjoint stage domains.
                 var domain = self._stage >> UInt32(30)
                 var offset = Int(0)
@@ -664,10 +664,10 @@ struct Rng[length: SIMDLength = 1]:
                 )
                 val = _halton(self._sample_index, dimension) + shift
                 val -= floor(val)
-            case .R2:
+            case .r2:
                 val = _r2(self._sample_index, self._dimension) + shift
                 val -= floor(val)
-            case .OWEN_SOBOL | .SZ:
+            case .owen_sobol | .sz:
                 var scramble = _mix32(
                     self._scramble_seed
                     ^ UInt32(self._dimension) * UInt32(0x9E3779B9)
@@ -675,12 +675,12 @@ struct Rng[length: SIMDLength = 1]:
                 var bits = _sobol_bits(
                     self._sample_index.cast[.uint32](), self._dimension
                 )
-                if self._sampler == .SZ:
+                if self._sampler == .sz:
                     bits = _sz_bits(
                         self._sample_index.cast[.uint32](), self._dimension
                     )
                 val = _u32_to_unit_float(_owen_scramble(bits, scramble))
-            case .STBN:
+            case .stbn:
                 val = _stbn(
                     self._sample_index,
                     self._dimension,
@@ -689,7 +689,7 @@ struct Rng[length: SIMDLength = 1]:
                     self._stage,
                     self._global_seed,
                 )
-            case .Z_SOBOL:
+            case .z_sobol:
                 # Dimension pairs share a permuted index, preserving the
                 # two-dimensional Sobol net. Stage salts stay independent of
                 # pixel IDs and sample batches, retaining spatial ordering.

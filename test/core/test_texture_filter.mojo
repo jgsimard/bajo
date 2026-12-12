@@ -33,12 +33,12 @@ struct _PatternPyramid[constant: Bool](TexturePyramid, TrivialRegisterPassable):
         level: SIMD[.int32, width],
         x: SIMD[.int32, width],
         y: SIMD[.int32, width],
-    ) -> Vec3[.float32, .WORLD, width]:
+    ) -> Vec3[.float32, .world, width]:
         comptime if Self.constant:
-            return Vec3[.float32, .WORLD, width](3, -2, 100)
+            return Vec3[.float32, .world, width](3, -2, 100)
         else:
             var value = level.eq(0).select((x & 1).cast[.float32](), 0.5)
-            return Vec3[.float32, .WORLD, width](value, value, value)
+            return Vec3[.float32, .world, width](value, value, value)
 
 
 def test_filters_preserve_constant_signed_hdr_color_at_every_footprint() raises:

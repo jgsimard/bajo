@@ -35,13 +35,13 @@ struct SceneEmission(Defaultable):
             var primitive = PrimitiveId(entry.key)
             var count = 0
             match primitive.kind():
-                case .SPHERE:
+                case .sphere:
                     count = spheres
-                case .TRIANGLE:
+                case .triangle:
                     count = triangles
-                case .TRIANGLE_INSTANCE:
+                case .triangle_instance:
                     count = instances
-                case .UNKNOWN:
+                case .unknown:
                     pass
             if primitive.index() >= UInt32(count):
                 raise Error("emission primitive index is out of range")

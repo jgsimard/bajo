@@ -14,31 +14,31 @@ from bajo.bvh.spatial.winding import WindingLayout
 
 
 def check_closed_components[width: SIMDLength]() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 4.0)
-    append_tetra(points, indices, Point3f32[.WORLD](0.5), 1.0, reverse=True)
-    append_tetra(points, indices, Point3f32[.WORLD](8.0, 0.0, 0.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](0.0), 4.0)
+    append_tetra(points, indices, Point3f32[.world](0.5), 1.0, reverse=True)
+    append_tetra(points, indices, Point3f32[.world](8.0, 0.0, 0.0), 1.0)
     append_tetra(
         points,
         indices,
-        Point3f32[.WORLD](30.0, 0.0, 0.0),
+        Point3f32[.world](30.0, 0.0, 0.0),
         1.0,
         bad_orientation=True,
     )
     append_tetra(
         points,
         indices,
-        Point3f32[.WORLD](40.0, 0.0, 0.0),
+        Point3f32[.world](40.0, 0.0, 0.0),
         1.0,
         duplicate_face=True,
     )
     var base = UInt32(len(points))
     points.extend(
         [
-            Point3f32[.WORLD](20.0, 0.0, 2.0),
-            Point3f32[.WORLD](21.0, 0.0, 2.0),
-            Point3f32[.WORLD](20.0, 1.0, 2.0),
+            Point3f32[.world](20.0, 0.0, 2.0),
+            Point3f32[.world](21.0, 0.0, 2.0),
+            Point3f32[.world](20.0, 1.0, 2.0),
         ]
     )
     indices.extend([base, base + 1, base + 2])
@@ -46,7 +46,7 @@ def check_closed_components[width: SIMDLength]() raises:
     var groups = List[UInt32]()
     for face in range(len(indices) // 3):
         groups.append(UInt32(face % 3))
-    var mesh = SpatialMesh[.WORLD, width](
+    var mesh = SpatialMesh[.world, width](
         DeviceContext.cpu(), points, indices, groups
     )
     assert_equal(len(mesh.winding.bvh.item_bounds), 3)
@@ -57,7 +57,7 @@ def check_closed_components[width: SIMDLength]() raises:
     for phase in range(3):
         if phase > 0:
             for vertex in range(len(points)):
-                points[vertex] = points[vertex] + Vec3f32[.WORLD](
+                points[vertex] = points[vertex] + Vec3f32[.world](
                     0.07,
                     Float32(vertex % 4) * 0.013,
                     -Float32(vertex % 3) * 0.031,
@@ -73,10 +73,10 @@ def check_closed_components[width: SIMDLength]() raises:
         assert_equal(Int(mesh.winding.bvh.nodes.unsafe_ptr()), nodes_address)
         assert_equal(Int(mesh.winding.offsets.unsafe_ptr()), offsets_address)
         for component in range(3):
-            var box = AABB[.WORLD].invalid()
+            var box = AABB[.world].invalid()
             for face in range(len(indices) // 3):
                 if mesh.winding.face_components[face] == UInt32(component):
-                    box = AABB[.WORLD].merge(box, mesh.bvh.item_bounds[face])
+                    box = AABB[.world].merge(box, mesh.bvh.item_bounds[face])
             assert_true(
                 box._min == mesh.winding.bvh.item_bounds[component]._min
             )
@@ -92,14 +92,14 @@ def check_closed_components[width: SIMDLength]() raises:
         ]
         for root in roots:
             var view = mesh.view()
-            var reference = MeshQueryView[origin_of(mesh), .WORLD, width](
+            var reference = MeshQueryView[origin_of(mesh), .world, width](
                 view.points,
                 view.indices,
                 view.velocities,
                 view.bvh.copy(),
             )
             for q in range(128):
-                var p = Point3f32[.WORLD](
+                var p = Point3f32[.world](
                     Float32(q % 23) * 2.1 - 2.0,
                     Float32(q % 7) * 0.17 - 0.1,
                     Float32(q % 5) * 0.19 + 0.037,
@@ -110,7 +110,7 @@ def check_closed_components[width: SIMDLength]() raises:
                     atol=1e-12,
                     rtol=1e-12,
                 )
-            var inside = Point3f32[.WORLD](0.6 + Float32(phase) * 0.07)
+            var inside = Point3f32[.world](0.6 + Float32(phase) * 0.07)
             assert_almost_equal(
                 view.winding_number(inside, root),
                 reference.winding_number[1](inside, root),
@@ -138,23 +138,23 @@ def test_closed_components_open_orientation_nonmanifold_groups_updates_and_width
 
 
 def test_opposite_closed_components_cancel_and_outside_bounds_contribute_zero() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 4.0)
-    append_tetra(points, indices, Point3f32[.WORLD](0.5), 1.0, reverse=True)
+    append_tetra(points, indices, Point3f32[.world](0.0), 4.0)
+    append_tetra(points, indices, Point3f32[.world](0.5), 1.0, reverse=True)
     var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_almost_equal(
-        mesh.view().winding_number(Point3f32[.WORLD](0.6)),
+        mesh.view().winding_number(Point3f32[.world](0.6)),
         Float64(0.0),
         atol=1e-12,
     )
     assert_almost_equal(
-        mesh.view().winding_number(Point3f32[.WORLD](0.1)),
+        mesh.view().winding_number(Point3f32[.world](0.1)),
         Float64(1.0),
         atol=1e-12,
     )
     assert_equal(
-        mesh.view().winding_number(Point3f32[.WORLD](5.0)), Float64(0.0)
+        mesh.view().winding_number(Point3f32[.world](5.0)), Float64(0.0)
     )
     # Winding preserves signed multiplicity, unlike crossing parity.
     for face in range(4, 8):
@@ -163,41 +163,41 @@ def test_opposite_closed_components_cancel_and_outside_bounds_contribute_zero() 
         indices[face * 3 + 2] = tmp
     var overlapping = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_almost_equal(
-        overlapping.view().winding_number(Point3f32[.WORLD](0.6)),
+        overlapping.view().winding_number(Point3f32[.world](0.6)),
         Float64(2.0),
         atol=1e-12,
     )
 
 
 def test_components_touching_only_at_one_vertex_remain_independent() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), -1.0)
+    append_tetra(points, indices, Point3f32[.world](0.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](0.0), -1.0)
     for i in range(12, len(indices)):
         if indices[i] == 4:
             indices[i] = 0
     var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(len(mesh.winding.bvh.item_bounds), 2)
     assert_almost_equal(
-        mesh.view().winding_number(Point3f32[.WORLD](0.1)),
+        mesh.view().winding_number(Point3f32[.world](0.1)),
         Float64(1.0),
         atol=1e-12,
     )
     assert_almost_equal(
-        mesh.view().winding_number(Point3f32[.WORLD](-0.1)),
+        mesh.view().winding_number(Point3f32[.world](-0.1)),
         Float64(-1.0),
         atol=1e-12,
     )
 
 
 def test_uncached_winding_queries_and_position_updates() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
-    append_tetra(points, indices, Point3f32[.WORLD](0.0), 1.0)
-    append_tetra(points, indices, Point3f32[.WORLD](2.0), 1.0, reverse=True)
+    append_tetra(points, indices, Point3f32[.world](0.0), 1.0)
+    append_tetra(points, indices, Point3f32[.world](2.0), 1.0, reverse=True)
     append_tetra(
-        points, indices, Point3f32[.WORLD](4.0), 1.0, bad_orientation=True
+        points, indices, Point3f32[.world](4.0), 1.0, bad_orientation=True
     )
     var groups = List[UInt32]()
     for face in range(len(indices) // 3):
@@ -211,7 +211,7 @@ def test_uncached_winding_queries_and_position_updates() raises:
     for phase in range(3):
         if phase > 0:
             for i in range(len(points)):
-                points[i] = points[i] + Vec3f32[.WORLD](
+                points[i] = points[i] + Vec3f32[.world](
                     0.11, Float32(i % 3) * 0.02, -0.07
                 )
             if phase == 1:
@@ -230,7 +230,7 @@ def test_uncached_winding_queries_and_position_updates() raises:
                 UInt32(scope - 1)
             )
             for q in range(64):
-                var point = Point3f32[.WORLD](
+                var point = Point3f32[.world](
                     Float32(q % 13) * 0.51 - 0.17,
                     Float32(q % 7) * 0.12 + 0.03,
                     Float32(q % 5) * 0.19 - 0.02,
@@ -270,11 +270,11 @@ def test_winding_extreme_edge_ids_degenerate_and_nonmanifold_certificates() rais
             # The all-ones edge key remains a valid table key, but a self-edge
             # cannot certify the disconnected degenerate face as closed.
             indices.extend([labels[1], labels[1], labels[1]])
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         for face in range(len(indices) // 3):
-            var point = Point3f32[.WORLD](Float32(face))
-            boxes.append(AABB[.WORLD](point, point))
-        var layout = WindingLayout[.WORLD, 8](indices, boxes)
+            var point = Point3f32[.world](Float32(face))
+            boxes.append(AABB[.world](point, point))
+        var layout = WindingLayout[.world, 8](indices, boxes)
         assert_equal(len(layout.bvh.item_bounds), 0 if mode == 1 else 1)
         for face in range(len(indices) // 3):
             var expected = EMPTY_LANE if mode == 1 or face == 4 else UInt32(0)
@@ -290,7 +290,7 @@ def check_connected_periodic_chain[width: SIMDLength]() raises:
     # A missing or individually reversed face must disable its certificate.
     for mode in range(4):
         var indices = List[UInt32]()
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         for cell in range(128):
             var x = cell % 16
             var y = cell // 16
@@ -309,9 +309,9 @@ def check_connected_periodic_chain[width: SIMDLength]() raises:
                     second = third
                     third = temporary
                 indices.extend([first, second, third])
-                var point = Point3f32[.WORLD](Float32(cell * 2 + triangle))
-                boxes.append(AABB[.WORLD](point, point))
-        var layout = WindingLayout[.WORLD, width](indices, boxes)
+                var point = Point3f32[.world](Float32(cell * 2 + triangle))
+                boxes.append(AABB[.world](point, point))
+        var layout = WindingLayout[.world, width](indices, boxes)
         var closed = mode == 0 or mode == 3
         assert_equal(len(layout.bvh.item_bounds), 1 if closed else 0)
         assert_equal(len(layout.offsets), 3 if closed else 2)
@@ -348,10 +348,10 @@ def test_high_edge_incidence_does_not_wrap_into_a_closed_certificate() raises:
                 UInt32(1 if face % 2 else 2),
             ]
         )
-    var boxes = List[AABB[.WORLD]](
-        length=258, fill=AABB[.WORLD].point(Point3f32[.WORLD](0))
+    var boxes = List[AABB[.world]](
+        length=258, fill=AABB[.world].point(Point3f32[.world](0))
     )
-    var layout = WindingLayout[.WORLD, 16](indices, boxes)
+    var layout = WindingLayout[.world, 16](indices, boxes)
     assert_equal(len(layout.bvh.item_bounds), 0)
     for component in layout.face_components:
         assert_equal(component, EMPTY_LANE)
@@ -370,19 +370,19 @@ def _assert_float_bits_equal(
 
 def test_large_closed_refit_matches_serial_bounds_and_packing_bits() raises:
     comptime side = 384
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     for y in range(side):
         for x in range(side):
             points.append(
-                Point3f32[.WORLD](Float32(x), Float32(y), Float32((x * y) % 17))
+                Point3f32[.world](Float32(x), Float32(y), Float32((x * y) % 17))
             )
             var a = UInt32(y * side + x)
             var b = UInt32(y * side + (x + 1) % side)
             var c = UInt32(((y + 1) % side) * side + x)
             var d = UInt32(((y + 1) % side) * side + (x + 1) % side)
             indices.extend([a, b, c, b, d, c])
-    append_tetra(points, indices, Point3f32[.WORLD](500, 0, 0), 1)
+    append_tetra(points, indices, Point3f32[.world](500, 0, 0), 1)
     var mesh = SpatialMesh(DeviceContext.cpu(), points, indices)
     assert_equal(len(mesh.winding.bvh.item_bounds), 2)
     var serial = SpatialMesh(DeviceContext.cpu(), points, indices)

@@ -46,11 +46,11 @@ comptime TLAS_CONFIGS = ((2, 1), (8, 8))
 
 
 def _make_single_instance(
-    bounds: AABB[.LOCAL], primitive: PrimitiveKind
+    bounds: AABB[.local], primitive: PrimitiveKind
 ) -> List[Instance]:
     return [
         Instance(
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.local, .world].identity(),
             0,
             bounds,
             primitive,
@@ -59,7 +59,7 @@ def _make_single_instance(
 
 
 def _make_translated_grid_instances(
-    bounds: AABB[.LOCAL],
+    bounds: AABB[.local],
     count_x: Int,
     count_y: Int,
     primitive: PrimitiveKind,
@@ -72,7 +72,7 @@ def _make_translated_grid_instances(
 
     for y in range(count_y):
         for x in range(count_x):
-            var t = Vec3f32[.WORLD](
+            var t = Vec3f32[.world](
                 (Float32(x) - Float32(count_x - 1) * 0.5) * spacing_x,
                 (Float32(y) - Float32(count_y - 1) * 0.5) * spacing_y,
                 Float32(0.0),
@@ -80,7 +80,7 @@ def _make_translated_grid_instances(
 
             out.append(
                 Instance(
-                    Affine3f32[.LOCAL, .WORLD].from_translation(t),
+                    Affine3f32[.local, .world].from_translation(t),
                     0,
                     bounds,
                     primitive,
@@ -91,7 +91,7 @@ def _make_translated_grid_instances(
 
 
 def _make_multi_blas_grid_instances(
-    bounds_list: List[AABB[.LOCAL]],
+    bounds_list: List[AABB[.local]],
     count_x: Int,
     count_y: Int,
 ) -> List[Instance]:
@@ -110,7 +110,7 @@ def _make_multi_blas_grid_instances(
         for x in range(count_x):
             var idx = y * count_x + x
             var blas_idx = UInt32(idx % len(bounds_list))
-            var t = Vec3f32[.WORLD](
+            var t = Vec3f32[.world](
                 (Float32(x) - Float32(count_x - 1) * 0.5) * spacing,
                 (Float32(y) - Float32(count_y - 1) * 0.5) * spacing,
                 Float32((idx * 17) % 13) * max_extent * 0.025,
@@ -119,18 +119,18 @@ def _make_multi_blas_grid_instances(
             ref bounds = bounds_list[Int(blas_idx)]
             out.append(
                 Instance(
-                    Affine3f32[.LOCAL, .WORLD].from_translation(t),
+                    Affine3f32[.local, .world].from_translation(t),
                     blas_idx,
                     bounds,
-                    .TRIANGLE,
+                    .triangle,
                 )
             )
 
     return out^
 
 
-def _instances_bounds(instances: List[Instance]) -> AABB[.WORLD]:
-    var out = AABB[.WORLD].invalid()
+def _instances_bounds(instances: List[Instance]) -> AABB[.world]:
+    var out = AABB[.world].invalid()
     for instance in instances:
         out.grow(instance.bounds)
     return out
@@ -140,9 +140,9 @@ def _cpu_tlas_triangle_reference[
     tlas_width: SIMDLength,
     blas_width: SIMDLength,
 ](
-    cpu_blas: CpuBlasSet[.TRIANGLE, blas_width],
+    cpu_blas: CpuBlasSet[.triangle, blas_width],
     instances: List[Instance],
-    rays: List[Rayf32[.WORLD]],
+    rays: List[Rayf32[.world]],
 ) -> Tuple[Float64, UInt32, UInt64]:
     var tlas = CpuTlas[tlas_width](instances)
 
@@ -151,7 +151,7 @@ def _cpu_tlas_triangle_reference[
     var inst_checksum = UInt64(0)
 
     for ray in rays:
-        var hit = tlas.trace_blases[blas_width, blas_width, .CLOSEST_HIT](
+        var hit = tlas.trace_blases[blas_width, blas_width, .closest_hit](
             ray, cpu_blas
         )
         if hit.t < f32_max:
@@ -166,16 +166,16 @@ def _cpu_tlas_triangle_shadow_reference[
     tlas_width: SIMDLength,
     blas_width: SIMDLength,
 ](
-    cpu_blas: CpuBlasSet[.TRIANGLE, blas_width],
+    cpu_blas: CpuBlasSet[.triangle, blas_width],
     instances: List[Instance],
-    rays: List[Rayf32[.WORLD]],
+    rays: List[Rayf32[.world]],
 ) -> UInt32:
     var tlas = CpuTlas[tlas_width](instances)
 
     var occluded = UInt32(0)
 
     for ray in rays:
-        var hit = tlas.trace_blases[blas_width, blas_width, .ANY_HIT](
+        var hit = tlas.trace_blases[blas_width, blas_width, .any_hit](
             ray, cpu_blas
         )
         if hit.is_occluded():
@@ -194,7 +194,7 @@ def _download_tlas_hit_checksum(
     with hits.map_to_host() as hf:
         var hit_span = Span(unsafe_ptr=hf.unsafe_ptr(), length=len(hf))
         for i in range(ray_count):
-            var gpu_hit = Hit[.WORLD].load(hit_span, i)
+            var gpu_hit = Hit[.world].load(hit_span, i)
             var t = gpu_hit.t
             if t < f32_max:
                 checksum += Float64(t)
@@ -215,8 +215,8 @@ def _download_direct_hit_checksum(
 
     with hits_f32.map_to_host() as hf:
         for i in range(ray_count):
-            var base = i * Hit[.WORLD].STRIDE
-            var t = hf[base + Hit[.WORLD].T]
+            var base = i * Hit[.world].STRIDE
+            var t = hf[base + Hit[.world].T]
             if t < f32_max:
                 checksum += Float64(t)
                 hit_count += 1
@@ -228,7 +228,7 @@ def _bench_direct_triangle_camera[
     width: SIMDLength,
 ](
     mut ctx: DeviceContext,
-    blas: GpuTriangleBvh[.WORLD, width],
+    blas: GpuTriangleBvh[.world, width],
     camera_params: List[Float32],
     ray_count: Int,
     width_px: Int,
@@ -237,7 +237,7 @@ def _bench_direct_triangle_camera[
 ) raises -> Tuple[Int, Float64, UInt32]:
     var d_camera = upload_list(ctx, camera_params)
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
 
     blas.launch_camera(
@@ -283,7 +283,7 @@ def _bench_tlas_camera[
 ](
     mut ctx: DeviceContext,
     tlas: GpuTlas[kind, tlas_width, blas_width, tlas_leaf_width],
-    blases: GpuBlasSet[kind, GpuBvhLayout.WIDE, blas_width],
+    blases: GpuBlasSet[kind, GpuBvhLayout.wide, blas_width],
     camera_params: List[Float32],
     ray_count: Int,
     width: Int,
@@ -292,7 +292,7 @@ def _bench_tlas_camera[
 ) raises -> Tuple[Int, Float64, UInt32, UInt64]:
     var d_camera = upload_list(ctx, camera_params)
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
 
     tlas.launch_camera(
@@ -343,7 +343,7 @@ def _bench_direct_sphere_camera[
     width: SIMDLength,
 ](
     mut ctx: DeviceContext,
-    blas: GpuSphereBvh[.WORLD, width],
+    blas: GpuSphereBvh[.world, width],
     camera_params: List[Float32],
     ray_count: Int,
     width_px: Int,
@@ -352,7 +352,7 @@ def _bench_direct_sphere_camera[
 ) raises -> Tuple[Int, Float64, UInt32]:
     var d_camera = upload_list(ctx, camera_params)
     var d_hits = ctx.enqueue_create_buffer[.float32](
-        ray_count * Hit[.WORLD].STRIDE
+        ray_count * Hit[.world].STRIDE
     )
 
     blas.launch_camera(
@@ -633,7 +633,7 @@ def _run_tlas_width[
     tlas_leaf_width: SIMDLength = tlas_width,
 ](
     mut ctx: DeviceContext,
-    blases: GpuBlasSet[kind, GpuBvhLayout.WIDE, blas_width],
+    blases: GpuBlasSet[kind, GpuBvhLayout.wide, blas_width],
     instances: List[Instance],
     camera_params: List[Float32],
     ray_count: Int,
@@ -691,7 +691,7 @@ def _bench_tlas_configurations[
     kind: PrimitiveKind
 ](
     mut ctx: DeviceContext,
-    blases: GpuBlasSet[kind, GpuBvhLayout.WIDE, 4],
+    blases: GpuBlasSet[kind, GpuBvhLayout.wide, 4],
     instances: List[Instance],
     camera_params: List[Float32],
     ray_count: Int,
@@ -709,7 +709,7 @@ def _bench_tlas_configurations[
         comptime if width == 2:
             label += String(t"/l{leaf_width}")
         label += String(t"/b4 {suffix}")
-        comptime if kind == .SPHERE:
+        comptime if kind == .sphere:
             label = "sph " + label
         rows.append(
             _run_tlas_width[kind, width, 4, leaf_width](
@@ -731,8 +731,8 @@ def _bench_tlas_configurations[
 
 def _bench_triangle_multi_blas_instance_set(
     mut ctx: DeviceContext,
-    blases: GpuBlasSet[.TRIANGLE, GpuBvhLayout.WIDE, 4],
-    blas_bounds: List[AABB[.LOCAL]],
+    blases: GpuBlasSet[.triangle, GpuBvhLayout.wide, 4],
+    blas_bounds: List[AABB[.local]],
 ) raises:
     var instances = _make_multi_blas_grid_instances(blas_bounds, 32, 16)
     var bounds = _instances_bounds(instances)
@@ -753,7 +753,7 @@ def _bench_triangle_multi_blas_instance_set(
     print("TLAS bounds min:", round(bounds._min, 3))
     print("TLAS bounds max:", round(bounds._max, 3))
 
-    _bench_tlas_configurations[.TRIANGLE](
+    _bench_tlas_configurations[.triangle](
         ctx, blases, instances, camera_params, ray_count, "32x16"
     )
 
@@ -781,15 +781,15 @@ def _bench_triangle_instance_set[
     side: Int
 ](
     mut ctx: DeviceContext,
-    blases: GpuBlasSet[.TRIANGLE, GpuBvhLayout.WIDE, 4],
-    cpu_blas: CpuBlasSet[.TRIANGLE, 8],
-    blas_bounds: AABB[.LOCAL],
+    blases: GpuBlasSet[.triangle, GpuBvhLayout.wide, 4],
+    cpu_blas: CpuBlasSet[.triangle, 8],
+    blas_bounds: AABB[.local],
 ) raises:
     var instances = _make_translated_grid_instances(
         blas_bounds,
         side,
         side,
-        .TRIANGLE,
+        .triangle,
     )
     var bounds = _instances_bounds(instances)
     var camera_data = make_camera_rays_and_params(
@@ -835,7 +835,7 @@ def _bench_triangle_instance_set[
     print("TLAS bounds max:", bounds._max)
 
     print("\nTLAS camera results")
-    _bench_tlas_configurations[.TRIANGLE](
+    _bench_tlas_configurations[.triangle](
         ctx,
         blases,
         instances,
@@ -869,8 +869,8 @@ def run_benchmark() raises:
     print("BLAS bounds max:", round(blas_bounds._max, 3))
 
     print("\nLoading multi-BLAS OBJ set...")
-    var multi_vertices = List[List[Point3f32[.LOCAL]]](capacity=3)
-    var multi_bounds = List[AABB[.LOCAL]](capacity=3)
+    var multi_vertices = List[List[Point3f32[.local]]](capacity=3)
+    var multi_bounds = List[AABB[.local]](capacity=3)
     multi_vertices.append(tri_vertices.copy())
     multi_bounds.append(blas_bounds)
 
@@ -898,12 +898,12 @@ def run_benchmark() raises:
         ctx.synchronize()
 
         print("\nBuilding GpuTriangleBvh[4]...")
-        _ = build_gpu_triangle_bvh[.WORLD, 4](ctx, d_vertices)
+        _ = build_gpu_triangle_bvh[.world, 4](ctx, d_vertices)
         ctx.synchronize()
 
         var blas_b0 = perf_counter_ns()
         var blas_timings = GpuBuildTimings(0, 0, 0, 0, 0, 0, 0)
-        var blas = build_gpu_triangle_bvh_measured[.WORLD, 4](
+        var blas = build_gpu_triangle_bvh_measured[.world, 4](
             ctx, d_vertices, blas_timings
         )
         ctx.synchronize()
@@ -930,7 +930,7 @@ def run_benchmark() raises:
         ctx.synchronize()
 
         print("Building CPU CpuBlasSet[8] LBVH reference for 4x4 grid...")
-        var cpu_blas = build_cpu_triangle_blas_set[8, 8, .LBVH, .LOCAL](
+        var cpu_blas = build_cpu_triangle_blas_set[8, 8, .lbvh, .local](
             [tri_vertices.copy()]
         )
 
@@ -938,7 +938,7 @@ def run_benchmark() raises:
         print("-----------------------------")
         var single_instances = _make_single_instance(
             blas_bounds,
-            .TRIANGLE,
+            .triangle,
         )
         var single_bounds = _instances_bounds(single_instances)
         var single_camera_data = make_camera_rays_and_params(
@@ -974,7 +974,7 @@ def run_benchmark() raises:
         )
 
         print("\nTLAS camera results")
-        _bench_tlas_configurations[.TRIANGLE](
+        _bench_tlas_configurations[.triangle](
             ctx,
             triangle_blas_set,
             single_instances,
@@ -997,21 +997,21 @@ def run_benchmark() raises:
 
         print("\nSphere TLAS")
         print("-----------")
-        var sphere_scene = _make_sphere_scene[.WORLD](32, 32)
+        var sphere_scene = _make_sphere_scene[.world](32, 32)
         var spheres = sphere_scene[0].copy()
-        var spheres_local = _make_sphere_scene[.LOCAL](32, 32)
+        var spheres_local = _make_sphere_scene[.local](32, 32)
         var sphere_bounds = sphere_scene[1].copy()
         print(t"Spheres: {len(spheres)}")
         print("Sphere BLAS bounds min:", round(sphere_bounds._min, 3))
         print("Sphere BLAS bounds max:", round(sphere_bounds._max, 3))
 
         print("Building GpuSphereBvh[4]...")
-        _ = build_gpu_sphere_bvh[.WORLD, 4](ctx, spheres)
+        _ = build_gpu_sphere_bvh[.world, 4](ctx, spheres)
         ctx.synchronize()
 
         var sph_b0 = perf_counter_ns()
         var sphere_blas_timings = GpuBuildTimings(0, 0, 0, 0, 0, 0, 0)
-        var sphere_blas = build_gpu_sphere_bvh_measured[.WORLD, 4](
+        var sphere_blas = build_gpu_sphere_bvh_measured[.world, 4](
             ctx, spheres, sphere_blas_timings
         )
         ctx.synchronize()
@@ -1033,7 +1033,7 @@ def run_benchmark() raises:
 
         var sphere_single = _make_single_instance(
             spheres_local[1].copy(),
-            .SPHERE,
+            .sphere,
         )
         var sphere_single_bounds = _instances_bounds(sphere_single)
         var sphere_camera_data = make_camera_rays_and_params(
@@ -1067,7 +1067,7 @@ def run_benchmark() raises:
         )
 
         print("\nSphere single-instance TLAS")
-        _bench_tlas_configurations[.SPHERE](
+        _bench_tlas_configurations[.sphere](
             ctx,
             sphere_blas_set,
             sphere_single,
@@ -1080,10 +1080,10 @@ def run_benchmark() raises:
         )
 
         var sphere_grid = _make_translated_grid_instances(
-            sphere_bounds.unsafe_convert_frame[.LOCAL](),
+            sphere_bounds.unsafe_convert_frame[.local](),
             4,
             4,
-            .SPHERE,
+            .sphere,
         )
         var sphere_grid_bounds = _instances_bounds(sphere_grid)
         var sphere_grid_camera_data = make_camera_rays_and_params(
@@ -1101,7 +1101,7 @@ def run_benchmark() raises:
         print("TLAS bounds min:", round(sphere_grid_bounds._min, 3))
         print("TLAS bounds max:", round(sphere_grid_bounds._max, 3))
 
-        _bench_tlas_configurations[.SPHERE](
+        _bench_tlas_configurations[.sphere](
             ctx,
             sphere_blas_set,
             sphere_grid,

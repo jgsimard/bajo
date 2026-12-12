@@ -51,7 +51,7 @@ def _trace_sphere_leaf_block[
     if not hit_mask.reduce_or():
         return False
 
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         var candidate_t = hit_mask.select(sphere_hit.t, f32_max)
         var min_t, lane = min_argmin(candidate_t)
 
@@ -67,7 +67,7 @@ def _trace_sphere_leaf_block[
         )
         var p = ray.o + min_t * ray.d
         hit.normal = normalize(p - center).unsafe_convert[
-            new_kind=GeoKind.NORMAL
+            new_kind=GeoKind.normal
         ]()
 
     return True
@@ -76,7 +76,7 @@ def _trace_sphere_leaf_block[
 def _trace_sphere_packet_primitive[
     frame: Frame,
     length: SIMDLength,
-    mode: TraceMode = .CLOSEST_HIT,
+    mode: TraceMode = .closest_hit,
 ](
     rays: Ray[.float32, frame, length],
     active: SIMD[.bool, length],
@@ -102,7 +102,7 @@ def _trace_sphere_packet_primitive[
         rays.t_min,
     )
     var closer = active & candidate.mask
-    comptime if mode == .ANY_HIT:
+    comptime if mode == .any_hit:
         packet_hit.t = closer.select(Float32(0.0), packet_hit.t)
         return
     if closer.reduce_or():
@@ -134,7 +134,7 @@ struct _SphereBuild[frame: Frame, width: SIMDLength](Copyable):
     var sphere_count: Int
 
     def __init__[
-        method: CpuBvhBuildMethod = .MEDIAN
+        method: CpuBvhBuildMethod = .median
     ](out self, spheres: ImmSpan[Sphere[Self.frame], _]):
         self.sphere_count = len(spheres)
         self.leaf_blocks = []

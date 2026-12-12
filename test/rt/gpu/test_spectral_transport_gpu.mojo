@@ -41,7 +41,7 @@ def _reflectance_material_kernel[
         return
     var u = Float32(index) / 16
     var wavelengths = SampledWavelengths[1].uniform(u)
-    var value = load_spectral_material[.COATED_DIFFUSE](
+    var value = load_spectral_material[.coated_diffuse](
         scene, 0, u, 0.37, wavelengths
     )
     for channel in range(4):
@@ -64,7 +64,7 @@ def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raise
         var resources = CpuSpectralResources(surfaces)
         var fields = pack_coated_materials[True](surfaces)
         with DeviceContext() as ctx:
-            var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, parsed.data)
+            var scene = prepare_gpu_scene[kind=.instances](ctx, parsed.data)
             scene.enable_spectral(ctx)
             var output = ctx.enqueue_create_buffer[.float32](16 * 16)
             ctx.enqueue_function[_reflectance_material_kernel[True]](
@@ -75,7 +75,7 @@ def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raise
                     var u = Float32(index) / 16
                     var wavelengths = SampledWavelengths[1].uniform(u)
                     var expected = load_cpu_spectral_material[
-                        .COATED_DIFFUSE, 1
+                        .coated_diffuse, 1
                     ](
                         surfaces,
                         resources.view(),
@@ -166,27 +166,27 @@ def test_gpu_spectral_primary_tail_chunking_graph_and_mode_changes() raises:
         ' "sphere"'
     )
     var settings = scene.settings.copy()
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     settings.max_depth = 0
     settings.sample_sequence_length = 34
     var camera = scene.camera
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, scene.data)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, scene.data)
     assert_true(not renderer.target.spectral)
     assert_true(not renderer.scene.materials.spectral.device)
     renderer.target = renderer.scene.make_render_target(
         renderer.ctx, settings, camera, path_capacity=34
     )
-    var first = renderer.render[.MIS](settings, camera)
-    var replay = renderer.render[.MIS](settings, camera)
+    var first = renderer.render[.mis](settings, camera)
+    var replay = renderer.render[.mis](settings, camera)
     var world = CpuScene[16, 16](scene^.take_data())
-    var workspace = CpuWavefrontWorkspace[4, .MIS]()
+    var workspace = CpuWavefrontWorkspace[4, .mis]()
     var expected = render_wavefront_configured[
-        .AUTO_COHERENT, .MIS, 4, 17, False, .TASK_PARTITIONS, 16, 16, 16, 8, 4
+        .auto_coherent, .mis, 4, 17, False, .task_partitions, 16, 16, 16, 8, 4
     ](settings, camera, world, workspace)
     settings.sample_offset = 17
-    var later = renderer.render[.MIS](settings, camera)
+    var later = renderer.render[.mis](settings, camera)
     var expected_later = render_wavefront_configured[
-        .AUTO_COHERENT, .MIS, 4, 17, False, .TASK_PARTITIONS, 16, 16, 16, 8, 4
+        .auto_coherent, .mis, 4, 17, False, .task_partitions, 16, 16, 16, 8, 4
     ](settings, camera, world, workspace)
     settings.sample_offset = 0
     for pixel in range(len(first.pixels)):
@@ -204,16 +204,16 @@ def test_gpu_spectral_primary_tail_chunking_graph_and_mode_changes() raises:
                 expected_later.pixels[pixel][channel],
                 atol=2e-5,
             )
-    settings.color_mode = .RGB
-    var rgb = renderer.render[.MIS](settings, camera)
-    settings.color_mode = .SPECTRAL
-    var returned = renderer.render[.MIS](settings, camera)
+    settings.color_mode = .rgb
+    var rgb = renderer.render[.mis](settings, camera)
+    settings.color_mode = .spectral
+    var returned = renderer.render[.mis](settings, camera)
     assert_true(rgb.pixels[0].is_finite()[0])
     for channel in range(3):
         assert_equal(first.pixels[0][channel], returned.pixels[0][channel])
-    var preview = renderer.preview[.MIS](settings, camera, 1)
-    settings.color_mode = .RGB
-    var reset = renderer.preview[.MIS](settings, camera, 1)
+    var preview = renderer.preview[.mis](settings, camera, 1)
+    settings.color_mode = .rgb
+    var reset = renderer.preview[.mis](settings, camera, 1)
     assert_equal(preview.batches, 1)
     assert_equal(reset.batches, 1)
 
@@ -221,7 +221,7 @@ def test_gpu_spectral_primary_tail_chunking_graph_and_mode_changes() raises:
 def test_gpu_programmatic_environment_product_matches_cpu() raises:
     var builder = SceneBuilder()
     var material = builder.add_lambertian(Color(1))
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, material)
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, material)
     var texture = builder.surfaces.add_image_texture(
         ImageTexture(1, 1, [Float32(0), Float32(1), Float32(0)])
     )
@@ -229,26 +229,26 @@ def test_gpu_programmatic_environment_product_matches_cpu() raises:
         Environment.image(
             texture,
             Color(1, 0, 0),
-            Affine3f32[.WORLD, .LOCAL].identity(),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.world, .local].identity(),
+            Affine3f32[.local, .world].identity(),
         )
     )
     var data = builder^.finish()
     var settings = RenderSettings(
-        2, 2, 256, 0, max_depth=0, color_mode=.SPECTRAL
+        2, 2, 256, 0, max_depth=0, color_mode=.spectral
     )
     var camera = Camera(
-        Point3f32[.WORLD](0),
-        Point3f32[.WORLD](0, 0, 1),
-        Vec3[.float32, .WORLD](0, 1, 0),
+        Point3f32[.world](0),
+        Point3f32[.world](0, 0, 1),
+        Vec3[.float32, .world](0, 1, 0),
         1,
     )
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, data)
-    var actual = renderer.render[.MIS](settings, camera)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, data)
+    var actual = renderer.render[.mis](settings, camera)
     var world = CpuScene[16, 16](data^)
-    var workspace = CpuWavefrontWorkspace[4, .MIS]()
+    var workspace = CpuWavefrontWorkspace[4, .mis]()
     var expected = render_wavefront_configured[
-        .AUTO_COHERENT, .MIS, 4, 1024, False, .TASK_PARTITIONS, 16, 16, 16, 8, 4
+        .auto_coherent, .mis, 4, 1024, False, .task_partitions, 16, 16, 16, 8, 4
     ](settings, camera, world, workspace)
     for pixel in range(len(actual.pixels)):
         assert_true(actual.pixels[pixel].y > 0)
@@ -283,12 +283,12 @@ def test_gpu_spectral_all_current_bsdfs_absorption_and_cpu_region_agreement() ra
         ' [.2] Translate 0 -2 0 Shape "sphere" AttributeEnd'
     )
     var settings = scene.settings.copy()
-    settings.color_mode = .SPECTRAL
+    settings.color_mode = .spectral
     settings.max_depth = 3
     var camera = scene.camera
-    var renderer = GpuRtPreparedRenderer[.SPHERES](settings, camera, scene.data)
+    var renderer = GpuRtPreparedRenderer[.spheres](settings, camera, scene.data)
     var world = CpuScene[16, 16](scene^.take_data())
-    var workspace = CpuWavefrontWorkspace[4, .MIS]()
+    var workspace = CpuWavefrontWorkspace[4, .mis]()
     var cpu_means = List[Color]()
     var gpu_means = List[Color]()
     var cpu_total = Color(0)
@@ -296,19 +296,19 @@ def test_gpu_spectral_all_current_bsdfs_absorption_and_cpu_region_agreement() ra
     for seed in range(8):
         settings.rng_seed = UInt64(seed)
         var cpu = render_wavefront_configured[
-            .AUTO_COHERENT,
-            .MIS,
+            .auto_coherent,
+            .mis,
             4,
             1024,
             False,
-            .TASK_PARTITIONS,
+            .task_partitions,
             16,
             16,
             16,
             8,
             4,
         ](settings, camera, world, workspace)
-        var gpu = renderer.render[.MIS](settings, camera)
+        var gpu = renderer.render[.mis](settings, camera)
         var a = Color(0)
         var b = Color(0)
         for pixel in range(len(cpu.pixels)):

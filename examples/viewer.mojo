@@ -33,15 +33,15 @@ comptime VIEWER_INTEGRATOR = get_defined_int["VIEWER_INTEGRATOR", 0]()
 comptime VIEWER_BUILD = get_defined_int["VIEWER_BUILD", 0]()
 comptime VIEWER_TRAVERSAL = get_defined_int["VIEWER_TRAVERSAL", 0]()
 comptime CPU_VIEWER_BUILD_METHOD = (
-    CpuBvhBuildMethod.SAH if VIEWER_BUILD
-    == 0 else CpuBvhBuildMethod.LBVH if VIEWER_BUILD
-    == 1 else CpuBvhBuildMethod.HPLOC if VIEWER_BUILD
-    == 2 else CpuBvhBuildMethod.MEDIAN
+    CpuBvhBuildMethod.sah if VIEWER_BUILD
+    == 0 else CpuBvhBuildMethod.lbvh if VIEWER_BUILD
+    == 1 else CpuBvhBuildMethod.hploc if VIEWER_BUILD
+    == 2 else CpuBvhBuildMethod.median
 )
 comptime CPU_VIEWER_TRAVERSAL_MODE = (
-    CpuTraversalMode.AUTO_COHERENT if VIEWER_TRAVERSAL
-    == 0 else CpuTraversalMode.FIXED_PACKET if VIEWER_TRAVERSAL
-    == 1 else CpuTraversalMode.ADAPTIVE
+    CpuTraversalMode.auto_coherent if VIEWER_TRAVERSAL
+    == 0 else CpuTraversalMode.fixed_packet if VIEWER_TRAVERSAL
+    == 1 else CpuTraversalMode.adaptive
 )
 
 
@@ -93,7 +93,7 @@ def _render_gpu_frame[
     pitch_degrees: Float32,
     vfov: Float32,
     data: SceneData,
-    sampler: Sampler = .INDEPENDENT,
+    sampler: Sampler = .independent,
     sample_offset: Int = 0,
     sample_sequence_length: Int = 0,
     linear_output: Bool = False,
@@ -151,7 +151,7 @@ def _render_cpu_frame[
         16,
         1024,
         True,
-        CpuSchedulerMode.TASK_PARTITIONS,
+        CpuSchedulerMode.task_partitions,
         world_bvh_width,
         instance_bvh_width,
         *adaptive_packet_sizes,
@@ -264,7 +264,7 @@ def render_frame(
     vfov: Float32,
     scene: Int,
     scene_path: String,
-    sampler: Sampler = .INDEPENDENT,
+    sampler: Sampler = .independent,
     sample_offset: Int = 0,
     sample_sequence_length: Int = 0,
     linear_output: Bool = False,
@@ -291,11 +291,11 @@ def render_frame(
         linear_output,
     )
     comptime integrators = {
-        0: Integrator.PATH,
-        1: Integrator.NEE,
-        2: Integrator.MIS,
-        3: Integrator.NORMALS,
-        4: Integrator.AO,
+        0: Integrator.path,
+        1: Integrator.nee,
+        2: Integrator.mis,
+        3: Integrator.normals,
+        4: Integrator.ao,
     }
     comptime assert VIEWER_INTEGRATOR in [0, 1, 2, 3, 4]
     comptime integrator = integrators.get(VIEWER_INTEGRATOR).value()

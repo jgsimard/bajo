@@ -96,7 +96,7 @@ def sample_image_texture[
     height: Int,
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     return gather_record_vec3(pixels, image_pixel_index(width, height, u, v))
 
 
@@ -107,10 +107,10 @@ def load_environment_texel[
     pixels: TileTensor[.float32, _, _],
     index: SIMD[.int64, length],
 ) -> Vec3[
-    .float32, .WORLD, length
+    .float32, .world, length
 ]:
     var value = gather_record_vec3(pixels, index)
-    return Vec3[.float32, .WORLD, length](
+    return Vec3[.float32, .world, length](
         max(value.x, 0.0), max(value.y, 0.0), max(value.z, 0.0)
     )
 
@@ -124,7 +124,7 @@ def sample_environment_texture[
     height: Int,
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     """Clamp equal-area UVs to the environment's top-to-bottom RGB rows."""
     var x = (
         (u * Float32(width))
@@ -149,7 +149,7 @@ def sample_image_texture_bilinear[
     height: Int,
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     var x = (u - floor(u)) * Float32(width) - 0.5
     var y = (1.0 - (v - floor(v))) * Float32(height) - 0.5
     var fx = floor(x)
@@ -167,10 +167,10 @@ def sample_image_texture_bilinear[
 
     def load(
         index: SIMD[.int64, length]
-    ) {pixels} -> Vec3[.float32, .WORLD, length]:
+    ) {pixels} -> Vec3[.float32, .world, length]:
         comptime if scalar:
             var value = gather_record_field[0](pixels, index)
-            return Vec3[.float32, .WORLD, length](value, value, value)
+            return Vec3[.float32, .world, length](value, value, value)
         else:
             return gather_record_vec3(pixels, index)
 
@@ -250,7 +250,7 @@ struct ImageTexture:
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         footprint: TextureFootprint[length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         return self.sample_filtered(
             u, v, footprint, self.sampling.filter, self.sampling.max_anisotropy
         )
@@ -264,7 +264,7 @@ struct ImageTexture:
         footprint: TextureFootprint[length],
         filter: TextureFilter,
         max_anisotropy: Float32 = 8,
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var view = _ImagePyramidView(Pointer(to=self), False, False)
         var s, t = self.sampling.coordinates(u, v)
         return sample_texture(
@@ -306,7 +306,7 @@ struct ImageTexture:
         u: SIMD[.float32, length],
         v: SIMD[.float32, length],
         footprint: TextureFootprint[length],
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         return self.sample_environment_filtered(
             u, v, footprint, self.sampling.filter, self.sampling.max_anisotropy
         )
@@ -320,7 +320,7 @@ struct ImageTexture:
         footprint: TextureFootprint[length],
         filter: TextureFilter,
         max_anisotropy: Float32 = 8,
-    ) -> Vec3[.float32, .WORLD, length]:
+    ) -> Vec3[.float32, .world, length]:
         var view = _ImagePyramidView(Pointer(to=self), False, True)
         return sample_texture(view, u, v, footprint, filter, max_anisotropy)
 
@@ -328,7 +328,7 @@ struct ImageTexture:
     def sample[
         length: SIMDLength = 1
     ](self, u: SIMD[.float32, length], v: SIMD[.float32, length]) -> Vec3[
-        .float32, .WORLD, length
+        .float32, .world, length
     ]:
         return sample_image_texture(
             TileTensor(
@@ -353,7 +353,7 @@ struct ImageTexture:
     def sample_bilinear[
         length: SIMDLength = 1
     ](self, u: SIMD[.float32, length], v: SIMD[.float32, length]) -> Vec3[
-        .float32, .WORLD, length
+        .float32, .world, length
     ]:
         return sample_image_texture_bilinear(
             TileTensor(
@@ -391,7 +391,7 @@ struct ImageTexture:
     def sample_environment[
         length: SIMDLength = 1
     ](self, u: SIMD[.float32, length], v: SIMD[.float32, length]) -> Vec3[
-        .float32, .WORLD, length
+        .float32, .world, length
     ]:
         """Nearest lookup in PBRT's top-to-bottom equal-area image domain."""
         return sample_environment_texture(
@@ -441,7 +441,7 @@ struct _ImagePyramidView[origin: ImmOrigin](
         level: SIMD[.int32, width],
         x: SIMD[.int32, width],
         y: SIMD[.int32, width],
-    ) -> Vec3[.float32, .WORLD, width]:
+    ) -> Vec3[.float32, .world, width]:
         ref image = self.image[]
         var dimensions = self.dimensions(level)
         var w = dimensions.width
@@ -451,13 +451,13 @@ struct _ImagePyramidView[origin: ImmOrigin](
         )
         var index = sy.cast[.int64]() * w.cast[.int64]() + sx.cast[.int64]()
         var base = level.eq(0)
-        var color = Vec3[.float32, .WORLD, width](0)
+        var color = Vec3[.float32, .world, width](0)
         if base.reduce_or():
             if self.scalar and image.has_scalar_alpha:
                 var value = image.alpha.unsafe_ptr().unsafe_gather(
                     index, base, SIMD[.float32, width](0)
                 )
-                color = Vec3[.float32, .WORLD, width](value, value, value)
+                color = Vec3[.float32, .world, width](value, value, value)
             else:
                 comptime for channel in range(3):
                     color[channel] = image.pixels.unsafe_ptr().unsafe_gather(
@@ -478,7 +478,7 @@ struct _ImagePyramidView[origin: ImmOrigin](
                 color = Vec3.select(
                     base,
                     color,
-                    Vec3[.float32, .WORLD, width](value, value, value),
+                    Vec3[.float32, .world, width](value, value, value),
                 )
             else:
                 comptime for channel in range(3):
@@ -489,8 +489,8 @@ struct _ImagePyramidView[origin: ImmOrigin](
                     )
         if not self.environment and image.sampling.wrap == .black:
             var inside = x.ge(0) & x.lt(w) & y.ge(0) & y.lt(h)
-            color = Vec3.select(inside, color, Vec3[.float32, .WORLD, width](0))
+            color = Vec3.select(inside, color, Vec3[.float32, .world, width](0))
         if self.scalar and not image.has_scalar_alpha:
             var average = (color.x + color.y + color.z) / 3
-            return Vec3[.float32, .WORLD, width](average, average, average)
+            return Vec3[.float32, .world, width](average, average, average)
         return color

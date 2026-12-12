@@ -22,16 +22,16 @@ from bajo.bvh.gpu.utils import _device_span, upload_list
 def _case(
     data: ImmSpan[Float32, _], lane: Int
 ) -> Tuple[
-    Point3f32[.WORLD], Point3f32[.WORLD], Point3f32[.WORLD], Rayf32[.WORLD]
+    Point3f32[.world], Point3f32[.world], Point3f32[.world], Rayf32[.world]
 ]:
     var base = lane * 17
     return (
-        Point3f32[.WORLD](data[base], data[base + 1], data[base + 2]),
-        Point3f32[.WORLD](data[base + 3], data[base + 4], data[base + 5]),
-        Point3f32[.WORLD](data[base + 6], data[base + 7], data[base + 8]),
-        Rayf32[.WORLD](
-            Point3f32[.WORLD](data[base + 9], data[base + 10], data[base + 11]),
-            Vec3f32[.WORLD](data[base + 12], data[base + 13], data[base + 14]),
+        Point3f32[.world](data[base], data[base + 1], data[base + 2]),
+        Point3f32[.world](data[base + 3], data[base + 4], data[base + 5]),
+        Point3f32[.world](data[base + 6], data[base + 7], data[base + 8]),
+        Rayf32[.world](
+            Point3f32[.world](data[base + 9], data[base + 10], data[base + 11]),
+            Vec3f32[.world](data[base + 12], data[base + 13], data[base + 14]),
             data[base + 15],
             data[base + 16],
         ),
@@ -65,46 +65,46 @@ def test_gpu_geometry_filters_regions_skinny_faces_and_scales() raises:
     var scales: List[Float32] = [1e-20, 1e-5, 1.0, 1e5, 1e20]
     for scale in scales:
         for i in range(256):
-            var origin = Point3f32[.WORLD](Float32(i % 7 - 3) * scale)
-            var e1 = Vec3f32[.WORLD](scale, 0.2 * scale, 0.0)
-            var e2 = Vec3f32[.WORLD](0.1 * scale, scale, 0.1 * scale)
+            var origin = Point3f32[.world](Float32(i % 7 - 3) * scale)
+            var e1 = Vec3f32[.world](scale, 0.2 * scale, 0.0)
+            var e2 = Vec3f32[.world](0.1 * scale, scale, 0.1 * scale)
             if i % 5 == 0:
-                e2 = Vec3f32[.WORLD](scale, scale * 1e-6, 0.0)
+                e2 = Vec3f32[.world](scale, scale * 1e-6, 0.0)
             if i % 13 == 0:
                 e2 = e1
             var sx = Float32(1.0 if i % 2 else -1.0)
             var sy = Float32(1.0 if (i // 2) % 2 else -1.0)
             var sz = Float32(1.0 if (i // 3) % 2 else -1.0)
             if i % 17 == 0:
-                origin = Point3f32[.WORLD](0.0)
-                e1 = Vec3f32[.WORLD](sx * scale, 0.0, 0.0)
-                e2 = Vec3f32[.WORLD](0.0, sy * scale, 0.0)
+                origin = Point3f32[.world](0.0)
+                e1 = Vec3f32[.world](sx * scale, 0.0, 0.0)
+                e2 = Vec3f32[.world](0.0, sy * scale, 0.0)
             if i % 19 == 0:
-                origin = Point3f32[.WORLD](0.0)
-                e1 = Vec3f32[.WORLD](sx * scale, -sy * scale, 0.0)
-                e2 = Vec3f32[.WORLD](sx * scale, 0.0, -sz * scale)
+                origin = Point3f32[.world](0.0)
+                e1 = Vec3f32[.world](sx * scale, -sy * scale, 0.0)
+                e2 = Vec3f32[.world](sx * scale, 0.0, -sz * scale)
                 if (i // 7) % 2:
                     e2 = e2 * -1.0
             if i % 23 == 0:
-                origin = Point3f32[.WORLD](0.0)
-                e1 = Vec3f32[.WORLD](sx * scale, -sy * scale, 0.0)
-                e2 = Vec3f32[.WORLD](0.0, 0.0, sz * scale)
+                origin = Point3f32[.world](0.0)
+                e1 = Vec3f32[.world](sx * scale, -sy * scale, 0.0)
+                e2 = Vec3f32[.world](0.0, 0.0, sz * scale)
             if i % 29 == 0:
-                origin = Point3f32[.WORLD](0.0)
-                e1 = Vec3f32[.WORLD](scale, -scale, 0.0)
-                e2 = Vec3f32[.WORLD](scale, 0.0, -scale * 1.0000001)
+                origin = Point3f32[.world](0.0)
+                e1 = Vec3f32[.world](scale, -scale, 0.0)
+                e2 = Vec3f32[.world](scale, 0.0, -scale * 1.0000001)
             var p = (
                 origin
                 + e1 * Float32(i % 4 - 1) * 0.23
                 + e2 * Float32(i % 3 - 1) * 0.31
-                + Vec3f32[.WORLD](0.0, 0.0, scale)
+                + Vec3f32[.world](0.0, 0.0, scale)
             )
             var b = origin + e1
             var c = origin + e2
-            var direction = Vec3f32[.WORLD](0.0, 0.0, -scale)
+            var direction = Vec3f32[.world](0.0, 0.0, -scale)
             if i % 17 == 0:
                 direction = e1
-            for vertex in List[Point3f32[.WORLD]]([origin, b, c, p]):
+            for vertex in List[Point3f32[.world]]([origin, b, c, p]):
                 for axis in range(3):
                     data.append(vertex[(axis + i % 3) % 3])
             for axis in range(3):

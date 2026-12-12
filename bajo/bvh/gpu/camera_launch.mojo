@@ -42,7 +42,7 @@ def _camera_ray[
     width: Int,
     height: Int,
     inv_height: Float32,
-) -> Rayf32[.WORLD]:
+) -> Rayf32[.world]:
     comptime if single_view:
         return _camera_ray_single_view(
             camera_params, Int32(ray_idx), Int32(width), inv_height
@@ -69,7 +69,7 @@ def _camera_ray_single_view(
     ray_idx: Int32,
     width: Int32,
     inv_height: Float32,
-) -> Rayf32[.WORLD]:
+) -> Rayf32[.world]:
     """Generate one raster ray without the generic multi-view index math."""
     var camera = Camera(ImmSpan(unsafe_ptr=camera_params, length=Camera.STRIDE))
     return camera.make_ray_raster(

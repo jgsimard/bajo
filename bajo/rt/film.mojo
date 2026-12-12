@@ -22,7 +22,7 @@ from bajo.core.sampled_spectrum import (
     sampled_sensor_xyz,
 )
 
-comptime Color = Vec3f32[.WORLD]
+comptime Color = Vec3f32[.world]
 
 
 def _channel_mask[length: Int, channel: Int]() -> Array[SIMDLength, 2 * length]:
@@ -200,7 +200,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         self,
         radiance: SampledSpectrum[width],
         wavelengths: SampledWavelengths[width],
-    ) -> Vec3[.float32, .WORLD, width]:
+    ) -> Vec3[.float32, .world, width]:
         """Integrate four actual wavelengths, clamp sensor channels, then output RGB.
 
         CIE and measured Canon responses integrate actual sampled radiance.
@@ -222,12 +222,12 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         sensor = sensor * maximum.gt(limit).select(
             limit / maximum.gt(0).select(maximum, 1), 1
         )
-        var rgb = Vec3[.float32, .WORLD, width](
+        var rgb = Vec3[.float32, .world, width](
             dot(self.xyz_red.broadcast[width](), sensor),
             dot(self.xyz_green.broadcast[width](), sensor),
             dot(self.xyz_blue.broadcast[width](), sensor),
         )
-        return Vec3[.float32, .WORLD, width](
+        return Vec3[.float32, .world, width](
             dot(self.output_red.broadcast[width](), rgb),
             dot(self.output_green.broadcast[width](), rgb),
             dot(self.output_blue.broadcast[width](), rgb),
@@ -235,8 +235,8 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
 
     def apply_sample[
         length: SIMDLength = 1
-    ](self, color: Vec3[.float32, .WORLD, length]) -> Vec3[
-        .float32, .WORLD, length
+    ](self, color: Vec3[.float32, .world, length]) -> Vec3[
+        .float32, .world, length
     ]:
         """Clamp the complete exposed sensor sample, then convert to output.
 
@@ -247,7 +247,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         coordinates rather than reconstructing them from an RGB projection.
         """
         var exposed = color * self.exposure
-        var sensor = Vec3[.float32, .WORLD, length](
+        var sensor = Vec3[.float32, .world, length](
             dot(self.sensor_red.broadcast[length](), exposed),
             dot(self.sensor_green.broadcast[length](), exposed),
             dot(self.sensor_blue.broadcast[length](), exposed),
@@ -257,7 +257,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         var clamped = exposed * maximum.gt(limit).select(
             limit / maximum.gt(0.0).select(maximum, 1.0), 1.0
         )
-        return Vec3[.float32, .WORLD, length](
+        return Vec3[.float32, .world, length](
             dot(self.red.broadcast[length](), clamped),
             dot(self.green.broadcast[length](), clamped),
             dot(self.blue.broadcast[length](), clamped),
@@ -276,11 +276,11 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
 
     def apply[
         length: SIMDLength = 1
-    ](self, color: Vec3[.float32, .WORLD, length]) -> Vec3[
-        .float32, .WORLD, length
+    ](self, color: Vec3[.float32, .world, length]) -> Vec3[
+        .float32, .world, length
     ]:
         return (
-            Vec3[.float32, .WORLD, length](
+            Vec3[.float32, .world, length](
                 dot(self.red.broadcast[length](), color),
                 dot(self.green.broadcast[length](), color),
                 dot(self.blue.broadcast[length](), color),
@@ -298,9 +298,9 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
     ):
         """Transform `length` pixels; callers provide a complete block."""
         comptime assert pixels.flat_rank == 2
-        var color: Vec3[.float32, .WORLD, length]
+        var color: Vec3[.float32, .world, length]
         comptime if length == 1:
-            color = Vec3[.float32, .WORLD, length](
+            color = Vec3[.float32, .world, length](
                 pixels[first, 0], pixels[first, 1], pixels[first, 2]
             )
         else:
@@ -310,7 +310,7 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
             var b = pixels.load[width=2 * length](
                 (first + length // 3, length % 3)
             )
-            color = Vec3[.float32, .WORLD, length](
+            color = Vec3[.float32, .world, length](
                 a.shuffle[_channel_mask[Int(length), 0]()](b).slice[length](),
                 a.shuffle[_channel_mask[Int(length), 1]()](b).slice[length](),
                 a.shuffle[_channel_mask[Int(length), 2]()](b).slice[length](),

@@ -57,7 +57,7 @@ def _test_continuation[
     )
     var weight = Color(0.0) if zero_weight else Color(0.5, 0.25, 1.0)
     var sampled = BsdfSample[1](
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         weight,
         0.125,
         delta,
@@ -126,33 +126,33 @@ def _test_continuation[
         result.delta,
         delta if Integrator.uses_direct_lighting[integrator] else True,
     )
-    assert_equal(result.bsdf_pdf, Float32(0.125 if integrator == .MIS else 0.0))
+    assert_equal(result.bsdf_pdf, Float32(0.125 if integrator == .mis else 0.0))
     assert_equal(ids[1], UNWRITTEN_ID)
     for plane in range(WavePathFloatAbi.PLANES):
         assert_equal(fields[plane * CAPACITY + 1], UNWRITTEN_FIELD)
 
 
 def test_continuation_preserves_path_and_integrator_metadata() raises:
-    _test_continuation[.PATH]()
-    _test_continuation[.NEE]()
-    _test_continuation[.MIS]()
-    _test_continuation[.MIS](delta=False)
-    _test_continuation[.NEE](delta=False)
-    _test_continuation[.PATH](delta=False)
+    _test_continuation[.path]()
+    _test_continuation[.nee]()
+    _test_continuation[.mis]()
+    _test_continuation[.mis](delta=False)
+    _test_continuation[.nee](delta=False)
+    _test_continuation[.path](delta=False)
 
 
 def test_rejected_bsdf_does_not_reserve_or_write() raises:
-    _test_continuation[.MIS](ok=False)
+    _test_continuation[.mis](ok=False)
 
 
 def test_roulette_termination_does_not_reserve_or_write() raises:
-    _test_continuation[.MIS](zero_weight=True, bounce=4)
+    _test_continuation[.mis](zero_weight=True, bounce=4)
 
 
 def test_queue_overflow_reports_status_without_writing() raises:
-    _test_continuation[.MIS](full=True)
+    _test_continuation[.mis](full=True)
 
 
 def test_continuation_uses_roulette_throughput_at_late_bounces() raises:
     for bounce in range(4, 16):
-        _test_continuation[.MIS](bounce=UInt32(bounce))
+        _test_continuation[.mis](bounce=UInt32(bounce))

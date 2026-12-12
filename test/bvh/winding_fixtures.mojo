@@ -4,9 +4,9 @@ from bajo.core import Point3f32, Vec3f32
 
 
 def append_tetra(
-    mut points: List[Point3f32[.WORLD]],
+    mut points: List[Point3f32[.world]],
     mut indices: List[UInt32],
-    origin: Point3f32[.WORLD],
+    origin: Point3f32[.world],
     scale: Float32,
     reverse: Bool = False,
     bad_orientation: Bool = False,
@@ -16,9 +16,9 @@ def append_tetra(
     points.extend(
         [
             origin,
-            origin + Vec3f32[.WORLD](scale, 0.0, 0.0),
-            origin + Vec3f32[.WORLD](0.0, scale, 0.0),
-            origin + Vec3f32[.WORLD](0.0, 0.0, scale),
+            origin + Vec3f32[.world](scale, 0.0, 0.0),
+            origin + Vec3f32[.world](0.0, scale, 0.0),
+            origin + Vec3f32[.world](0.0, 0.0, scale),
         ]
     )
     var faces: List[UInt32] = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]

@@ -52,9 +52,9 @@ comptime CpuBlasTraceFn[
 ] = def(
     CpuBlasSet[kind, node_width, leaf_width],
     UInt32,
-    Rayf32[.LOCAL],
+    Rayf32[.local],
 ) thin -> Hit[
-    .LOCAL
+    .local
 ]
 
 
@@ -77,12 +77,12 @@ def _packet_lane_array[
 struct TlasLeafBlock[width: SIMDLength](Copyable):
     """SIMD instance bounds and indices consumed together during traversal."""
 
-    var bounds: AxisAlignedBoundingBox[.float32, .WORLD, Self.width]
+    var bounds: AxisAlignedBoundingBox[.float32, .world, Self.width]
     var inst_indices: SIMD[.uint32, Self.width]
 
     def __init__(out self):
         self.bounds = AxisAlignedBoundingBox[
-            .float32, .WORLD, Self.width
+            .float32, .world, Self.width
         ].invalid()
         self.inst_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
 
@@ -91,7 +91,7 @@ struct TlasLeafBlock[width: SIMDLength](Copyable):
 struct TlasHotInstance(Copyable):
     """Instance data touched for every surviving TLAS leaf candidate."""
 
-    var inv_transform: Affine3f32[.WORLD, .LOCAL]
+    var inv_transform: Affine3f32[.world, .local]
     var blas_idx: UInt32
     var translation_only: Bool
 
@@ -100,11 +100,11 @@ struct TlasHotInstance(Copyable):
 struct TlasColdInstance(Copyable):
     """Instance bounds used only while building packed TLAS leaves."""
 
-    var bounds: AABB[.WORLD]
+    var bounds: AABB[.world]
 
 
 def _is_translation_only(
-    inverse: Affine3f32[.WORLD, .LOCAL],
+    inverse: Affine3f32[.world, .local],
 ) -> Bool:
     return (
         inverse.m00 == 1.0
@@ -123,10 +123,10 @@ def _is_translation_only(
 def _transform_world_ray_packet[
     length: SIMDLength,
 ](
-    inverse: Affine3f32[.WORLD, .LOCAL],
-    rays: Ray[.float32, .WORLD, length],
+    inverse: Affine3f32[.world, .local],
+    rays: Ray[.float32, .world, length],
     t_max: SIMD[.float32, length],
-) -> Ray[.float32, .LOCAL, length]:
+) -> Ray[.float32, .local, length]:
     var m00 = SIMD[.float32, length](inverse.m00)
     var m01 = SIMD[.float32, length](inverse.m01)
     var m02 = SIMD[.float32, length](inverse.m02)
@@ -136,8 +136,8 @@ def _transform_world_ray_packet[
     var m20 = SIMD[.float32, length](inverse.m20)
     var m21 = SIMD[.float32, length](inverse.m21)
     var m22 = SIMD[.float32, length](inverse.m22)
-    return Ray[.float32, .LOCAL, length](
-        Point3[.float32, .LOCAL, length](
+    return Ray[.float32, .local, length](
+        Point3[.float32, .local, length](
             fma(
                 m00,
                 rays.o.x,
@@ -166,7 +166,7 @@ def _transform_world_ray_packet[
                 ),
             ),
         ),
-        Vec3[.float32, .LOCAL, length](
+        Vec3[.float32, .local, length](
             fma(m00, rays.d.x, fma(m01, rays.d.y, m02 * rays.d.z)),
             fma(m10, rays.d.x, fma(m11, rays.d.y, m12 * rays.d.z)),
             fma(m20, rays.d.x, fma(m21, rays.d.y, m22 * rays.d.z)),
@@ -180,17 +180,17 @@ def _transform_world_ray_packet[
 def _translate_world_ray_packet[
     length: SIMDLength,
 ](
-    inverse: Affine3f32[.WORLD, .LOCAL],
-    rays: Ray[.float32, .WORLD, length],
+    inverse: Affine3f32[.world, .local],
+    rays: Ray[.float32, .world, length],
     t_max: SIMD[.float32, length],
-) -> Ray[.float32, .LOCAL, length]:
-    return Ray[.float32, .LOCAL, length](
-        Point3[.float32, .LOCAL, length](
+) -> Ray[.float32, .local, length]:
+    return Ray[.float32, .local, length](
+        Point3[.float32, .local, length](
             rays.o.x + SIMD[.float32, length](inverse.tx),
             rays.o.y + SIMD[.float32, length](inverse.ty),
             rays.o.z + SIMD[.float32, length](inverse.tz),
         ),
-        Vec3[.float32, .LOCAL, length](rays.d.x, rays.d.y, rays.d.z),
+        Vec3[.float32, .local, length](rays.d.x, rays.d.y, rays.d.z),
         rays.t_min,
         t_max,
     )
@@ -221,11 +221,11 @@ def _tree[
 ](
     instances: ImmSpan[TlasColdInstance, _],
     mut leaf_blocks: List[TlasLeafBlock[leaf_width]],
-) -> BoundsBvh[.WORLD, bounds_width]:
+) -> BoundsBvh[.world, bounds_width]:
     var items = [
         BoundsItem(inst.bounds, UInt32(i)) for i, inst in enumerate(instances)
     ]
-    var builder = BinaryBoundsBvh[.WORLD, leaf_width, method](items^)
+    var builder = BinaryBoundsBvh[.world, leaf_width, method](items^)
     leaf_blocks = List[TlasLeafBlock[leaf_width]](
         capacity=(Int(builder.nodes_used) + 1) // 2
     )
@@ -255,7 +255,7 @@ def _tree[
         leaf_blocks.append(block^)
         return block_idx
 
-    var tree = BoundsBvh[.WORLD, bounds_width](builder, pack_leaf)
+    var tree = BoundsBvh[.world, bounds_width](builder, pack_leaf)
     return tree^
 
 
@@ -265,29 +265,29 @@ def _trace_tlas_tree[
     leaf_width: SIMDLength,
     mode: TraceMode,
     LeafFn: def(
-        Rayf32[.WORLD],
-        Point3[.float32, .WORLD, leaf_width],
-        Vec3[.float32, .WORLD, leaf_width],
+        Rayf32[.world],
+        Point3[.float32, .world, leaf_width],
+        Vec3[.float32, .world, leaf_width],
         SIMD[.float32, leaf_width],
         SIMD[.float32, leaf_width],
         UInt32,
-        mut Hit[.WORLD],
+        mut Hit[.world],
     ) -> Bool,
 ](
-    tree: BoundsBvh[.WORLD, bounds_width],
-    ray: Rayf32[.WORLD],
+    tree: BoundsBvh[.world, bounds_width],
+    ray: Rayf32[.world],
     ref leaf_fn: LeafFn,
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     """Select the leaf-direction ABI while retaining one traversal call."""
     comptime if leaf_width == 1:
         return trace_bounds_bvh[
-            frame=.WORLD,
+            frame=.world,
             bounds_width=bounds_width,
             leaf_width=leaf_width,
             mode=mode,
         ](tree, ray, leaf_fn)
     return trace_bounds_bvh_leaf_rcp[
-        frame=.WORLD,
+        frame=.world,
         bounds_width=bounds_width,
         leaf_width=leaf_width,
         mode=mode,
@@ -298,8 +298,8 @@ def _trace_tlas_tree[
 def _packet_scalar_rays[
     length: SIMDLength
 ](
-    rays: Ray[.float32, .WORLD, length],
-    reciprocal_direction: Vec3[.float32, .WORLD, length],
+    rays: Ray[.float32, .world, length],
+    reciprocal_direction: Vec3[.float32, .world, length],
 ) -> Array[Float32, 10 * length]:
     var scalar_rays = Array[Float32, 10 * length](uninitialized=True)
     var fields = TileTensor(scalar_rays, row_major[10, Int(length)]())
@@ -331,14 +331,14 @@ struct CpuTlas[
 
     comptime width = Self.bounds_width
 
-    var tree: BoundsBvh[.WORLD, Self.bounds_width]
+    var tree: BoundsBvh[.world, Self.bounds_width]
     # Hot records are compact and touched after an instance AABB survives.
     var hot_instances: List[TlasHotInstance]
     var leaf_blocks: List[TlasLeafBlock[Self.leaf_width]]
     var all_translation_only: Bool
 
     def __init__[
-        method: CpuBvhBuildMethod = .LBVH
+        method: CpuBvhBuildMethod = .lbvh
     ](out self, instances: ImmSpan[Instance, _]):
         self.hot_instances = []
         var cold_instances = List[TlasColdInstance]()
@@ -351,7 +351,7 @@ struct CpuTlas[
             cold_instances, self.leaf_blocks
         )
 
-    def bounds(self) -> AABB[.WORLD]:
+    def bounds(self) -> AABB[.world]:
         return self.tree.root_bounds()
 
     def trace_camera[
@@ -361,7 +361,7 @@ struct CpuTlas[
         parallel: Bool = True,
     ](
         self,
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
         camera: Camera,
         width: Int,
         height: Int,
@@ -376,7 +376,7 @@ struct CpuTlas[
             for px in range(width):
                 var ray = camera.make_ray(px, py, width, height)
                 var hit = self.trace_blases[
-                    blas_node_width, blas_leaf_width, .CLOSEST_HIT
+                    blas_node_width, blas_leaf_width, .closest_hit
                 ](ray, blases)
                 hit.store(hits, py * width + px)
 
@@ -384,15 +384,15 @@ struct CpuTlas[
 
     def _refit_node[
         recurse: Bool = True
-    ](mut self, node_idx: UInt32) -> AABB[.WORLD]:
+    ](mut self, node_idx: UInt32) -> AABB[.world]:
         """Recompute one wide subtree bottom-up without changing topology."""
-        var subtree_bounds = AABB[.WORLD].invalid()
+        var subtree_bounds = AABB[.world].invalid()
         comptime for lane in range(Self.bounds_width):
             var child_ref = self.tree.nodes[Int(node_idx)].data[lane]
             if child_ref == EMPTY_LANE:
                 continue
 
-            var child_bounds = AABB[.WORLD].invalid()
+            var child_bounds = AABB[.world].invalid()
             if is_leaf_ref(child_ref):
                 ref block = self.leaf_blocks.unsafe_get(
                     Int(decode_ref_index(child_ref))
@@ -400,12 +400,12 @@ struct CpuTlas[
                 comptime for inst_lane in range(Self.leaf_width):
                     if block.inst_indices[inst_lane] != EMPTY_LANE:
                         child_bounds.grow(
-                            Point3[.float32, .WORLD](
+                            Point3[.float32, .world](
                                 block.bounds._min.x[inst_lane],
                                 block.bounds._min.y[inst_lane],
                                 block.bounds._min.z[inst_lane],
                             ),
-                            Point3[.float32, .WORLD](
+                            Point3[.float32, .world](
                                 block.bounds._max.x[inst_lane],
                                 block.bounds._max.y[inst_lane],
                                 block.bounds._max.z[inst_lane],
@@ -418,13 +418,13 @@ struct CpuTlas[
                     ref bounds = self.tree.nodes[
                         Int(decode_ref_index(child_ref))
                     ].aabb
-                    child_bounds = AABB[.WORLD](
-                        Point3[.float32, .WORLD](
+                    child_bounds = AABB[.world](
+                        Point3[.float32, .world](
                             bounds._min.x.reduce_min(),
                             bounds._min.y.reduce_min(),
                             bounds._min.z.reduce_min(),
                         ),
-                        Point3[.float32, .WORLD](
+                        Point3[.float32, .world](
                             bounds._max.x.reduce_max(),
                             bounds._max.y.reduce_max(),
                             bounds._max.z.reduce_max(),
@@ -596,19 +596,19 @@ struct CpuTlas[
         trace_fn: CpuBlasTraceFn[kind, blas_node_width, blas_leaf_width],
     ](
         self,
-        ray: Rayf32[.WORLD],
+        ray: Rayf32[.world],
         blases: CpuBlasSet[kind, blas_node_width, blas_leaf_width],
-    ) -> Hit[.WORLD]:
+    ) -> Hit[.world]:
         """Shared TLAS traversal for descriptor-backed CPU BLAS sets."""
 
         def leaf_fn(
-            ray: Rayf32[.WORLD],
-            O: Point3[.float32, .WORLD, Self.leaf_width],
-            D: Vec3[.float32, .WORLD, Self.leaf_width],
+            ray: Rayf32[.world],
+            O: Point3[.float32, .world, Self.leaf_width],
+            D: Vec3[.float32, .world, Self.leaf_width],
             _ray_a: SIMD[.float32, Self.leaf_width],
             _ray_inv_a: SIMD[.float32, Self.leaf_width],
             leaf_block_idx: UInt32,
-            mut hit: Hit[.WORLD],
+            mut hit: Hit[.world],
         ) {imm} -> Bool:
             ref block = self.leaf_blocks.unsafe_get(Int(leaf_block_idx))
             var candidate_mask = block.inst_indices.ne(EMPTY_LANE)
@@ -629,10 +629,10 @@ struct CpuTlas[
                 if visit_candidate:
                     ref hot_inst = self.hot_instances.unsafe_get(Int(inst_idx))
                     var local_ray = hot_inst.inv_transform.ray(ray, hit.t)
-                    var local_hit: Hit[.LOCAL]
+                    var local_hit: Hit[.local]
                     local_hit = trace_fn(blases, hot_inst.blas_idx, local_ray)
 
-                    comptime if mode == .ANY_HIT:
+                    comptime if mode == .any_hit:
                         if local_hit.is_occluded():
                             return True
                     else:
@@ -644,7 +644,7 @@ struct CpuTlas[
             self.tree, ray, leaf_fn
         )
 
-        comptime if mode == .CLOSEST_HIT:
+        comptime if mode == .closest_hit:
             if hit.is_hit():
                 ref hot_inst = self.hot_instances.unsafe_get(Int(hit.inst))
                 finalize_tlas_hit_normal(hit, hot_inst.inv_transform)
@@ -653,18 +653,18 @@ struct CpuTlas[
     def trace_blases[
         blas_node_width: SIMDLength,
         blas_leaf_width: SIMDLength = blas_node_width,
-        mode: TraceMode = .CLOSEST_HIT,
+        mode: TraceMode = .closest_hit,
     ](
         self,
-        ray: Rayf32[.WORLD],
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
-    ) -> Hit[.WORLD]:
+        ray: Rayf32[.world],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
+    ) -> Hit[.world]:
         return self._trace_packed_blases[
-            .TRIANGLE,
+            .triangle,
             blas_node_width,
             blas_leaf_width,
             mode,
-            trace_blas_set[blas_node_width, blas_leaf_width, mode, .LOCAL],
+            trace_blas_set[blas_node_width, blas_leaf_width, mode, .local],
         ](ray, blases)
 
     @inline(.always)
@@ -675,10 +675,10 @@ struct CpuTlas[
         mode: TraceMode,
     ](
         self,
-        rays: Ray[.float32, .WORLD, length],
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
+        rays: Ray[.float32, .world, length],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
         valid: SIMD[.bool, length],
-    ) -> Hit[.WORLD, length]:
+    ) -> Hit[.world, length]:
         """Trace a translation-only, one-triangle BLAS without BLAS setup."""
         var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
         var block_ptr = blases.leaves.unsafe_ptr().unsafe_offset(
@@ -690,29 +690,29 @@ struct CpuTlas[
         )
         var ids = fields.bitcast[.uint32]()
         var prim_idx = ids[3, 0]
-        var v0 = Point3[.float32, .LOCAL](
+        var v0 = Point3[.float32, .local](
             fields[0, 0],
             fields[1, 0],
             fields[2, 0],
         )
-        var e1 = Vec3[.float32, .LOCAL](
+        var e1 = Vec3[.float32, .local](
             fields[4, 0],
             fields[5, 0],
             fields[6, 0],
         )
-        var e2 = Vec3[.float32, .LOCAL](
+        var e2 = Vec3[.float32, .local](
             fields[7, 0],
             fields[8, 0],
             fields[9, 0],
         )
-        var hit = Hit[.WORLD, length].miss(rays.t_max)
+        var hit = Hit[.world, length].miss(rays.t_max)
         var reciprocal_direction = rays.reciprocal_direction()
 
         @inline(.always)
         def leaf_fn(
             active: SIMD[.bool, length],
             leaf_block_idx: UInt32,
-            mut packet_hit: Hit[.WORLD, length],
+            mut packet_hit: Hit[.world, length],
         ) {imm}:
             ref block = self.leaf_blocks.unsafe_get(Int(leaf_block_idx))
             comptime for inst_lane in range(Self.leaf_width):
@@ -723,17 +723,17 @@ struct CpuTlas[
                 var local_rays = _translate_world_ray_packet[length](
                     hot_inst.inv_transform, rays, packet_hit.t
                 )
-                var local_hit = Hit[.LOCAL, length].miss(packet_hit.t)
-                _trace_triangle_packet_primitive[.LOCAL, length, mode](
+                var local_hit = Hit[.local, length].miss(packet_hit.t)
+                _trace_triangle_packet_primitive[.local, length, mode](
                     local_rays, active, prim_idx, v0, e1, e2, local_hit
                 )
                 comptime match mode:
-                    case .ANY_HIT:
+                    case .any_hit:
                         var occluded = active & local_hit.t.eq(0.0)
                         packet_hit.t = occluded.select(
                             Float32(0.0), packet_hit.t
                         )
-                    case .CLOSEST_HIT:
+                    case .closest_hit:
                         var closer = active & local_hit.is_hit()
                         packet_hit.t = closer.select(local_hit.t, packet_hit.t)
                         packet_hit.u = closer.select(local_hit.u, packet_hit.u)
@@ -755,10 +755,10 @@ struct CpuTlas[
                         )
 
         trace_packet_stack_bounds_bvh[
-            frame=.WORLD,
+            frame=.world,
             bounds_width=Self.bounds_width,
             length=length,
-            any_hit=mode == .ANY_HIT,
+            any_hit=mode == .any_hit,
         ](
             self.tree.nodes,
             rays,
@@ -769,7 +769,7 @@ struct CpuTlas[
             lambda (
                 _active: SIMD[.bool, length],
                 _child_ref: UInt32,
-                mut _packet_hit: Hit[.WORLD, length],
+                mut _packet_hit: Hit[.world, length],
             ) -> None: None,
             lambda (_child_ref: UInt32) -> None: None,
         )
@@ -780,10 +780,10 @@ struct CpuTlas[
         length: SIMDLength, any_hit: Bool
     ](
         self,
-        rays: Ray[.float32, .WORLD, length],
-        reciprocal_direction: Vec3[.float32, .WORLD, length],
+        rays: Ray[.float32, .world, length],
+        reciprocal_direction: Vec3[.float32, .world, length],
         valid: SIMD[.bool, length],
-        mut hit: Hit[.WORLD, length],
+        mut hit: Hit[.world, length],
         mut candidate_tasks: Array[UInt64, 16],
         mut candidate_count: Int,
         mut candidate_overflow: List[UInt64],
@@ -794,7 +794,7 @@ struct CpuTlas[
         def leaf_fn(
             active: SIMD[.bool, length],
             leaf_block_idx: UInt32,
-            mut packet_hit: Hit[.WORLD, length],
+            mut packet_hit: Hit[.world, length],
         ) {
             imm,
             mut candidate_tasks,
@@ -810,12 +810,12 @@ struct CpuTlas[
                 comptime if any_hit:
                     candidate &= packet_hit.t.ne(0.0)
                 comptime if Self.leaf_width > 1:
-                    var bmin = Point3[.float32, .WORLD, length](
+                    var bmin = Point3[.float32, .world, length](
                         block.bounds._min.x[inst_lane],
                         block.bounds._min.y[inst_lane],
                         block.bounds._min.z[inst_lane],
                     )
-                    var bmax = Point3[.float32, .WORLD, length](
+                    var bmax = Point3[.float32, .world, length](
                         block.bounds._max.x[inst_lane],
                         block.bounds._max.y[inst_lane],
                         block.bounds._max.z[inst_lane],
@@ -837,7 +837,7 @@ struct CpuTlas[
                         candidate_overflow.append(task)
 
         trace_packet_stack_bounds_bvh[
-            frame=.WORLD,
+            frame=.world,
             bounds_width=Self.bounds_width,
             length=length,
             any_hit=any_hit,
@@ -852,7 +852,7 @@ struct CpuTlas[
             lambda (
                 _active: SIMD[.bool, length],
                 _child_ref: UInt32,
-                mut _packet_hit: Hit[.WORLD, length],
+                mut _packet_hit: Hit[.world, length],
             ) -> None: None,
             lambda (_child_ref: UInt32) -> None: None,
         )
@@ -865,13 +865,13 @@ struct CpuTlas[
         translations_only: Bool = False,
     ](
         self,
-        rays: Ray[.float32, .WORLD, length],
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
+        rays: Ray[.float32, .world, length],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    ) -> Hit[.WORLD, length]:
+    ) -> Hit[.world, length]:
         """Traverse the TLAS and each surviving BLAS as masked packets."""
         comptime assert length > 1
-        var hit = Hit[.WORLD, length].miss(rays.t_max)
+        var hit = Hit[.world, length].miss(rays.t_max)
         var reciprocal_direction = rays.reciprocal_direction()
         comptime candidate_capacity = 16
         var candidate_tasks = Array[UInt64, candidate_capacity](
@@ -936,13 +936,13 @@ struct CpuTlas[
                 while bits != 0:
                     var lane = Int(count_trailing_zeros(bits))
                     bits &= bits - 1
-                    var ray = Rayf32[.WORLD](
-                        Point3[.float32, .WORLD](
+                    var ray = Rayf32[.world](
+                        Point3[.float32, .world](
                             scalar_ray_fields[0, lane],
                             scalar_ray_fields[1, lane],
                             scalar_ray_fields[2, lane],
                         ),
-                        Vec3[.float32, .WORLD](
+                        Vec3[.float32, .world](
                             scalar_ray_fields[3, lane],
                             scalar_ray_fields[4, lane],
                             scalar_ray_fields[5, lane],
@@ -950,20 +950,20 @@ struct CpuTlas[
                         scalar_ray_fields[6, lane],
                         closest_t.unsafe_get(lane),
                     )
-                    var local_ray: Rayf32[.LOCAL]
-                    var local_hit: Hit[.LOCAL]
+                    var local_ray: Rayf32[.local]
+                    var local_hit: Hit[.local]
                     comptime if translations_only:
-                        local_ray = Rayf32[.LOCAL](
-                            Point3[.float32, .LOCAL](
+                        local_ray = Rayf32[.local](
+                            Point3[.float32, .local](
                                 ray.o.x + hot_inst.inv_transform.tx,
                                 ray.o.y + hot_inst.inv_transform.ty,
                                 ray.o.z + hot_inst.inv_transform.tz,
                             ),
-                            Vec3[.float32, .LOCAL](ray.d.x, ray.d.y, ray.d.z),
+                            Vec3[.float32, .local](ray.d.x, ray.d.y, ray.d.z),
                             ray.t_min,
                             closest_t.unsafe_get(lane),
                         )
-                        var local_rcp = Vec3[.float32, .LOCAL, blas_node_width](
+                        var local_rcp = Vec3[.float32, .local, blas_node_width](
                             scalar_ray_fields[7, lane],
                             scalar_ray_fields[8, lane],
                             scalar_ray_fields[9, lane],
@@ -971,8 +971,8 @@ struct CpuTlas[
                         local_hit = _trace_blas_desc_precomputed_rcp[
                             blas_node_width,
                             blas_leaf_width,
-                            .CLOSEST_HIT,
-                            .LOCAL,
+                            .closest_hit,
+                            .local,
                         ](
                             blases,
                             desc,
@@ -981,20 +981,20 @@ struct CpuTlas[
                         )
                     else:
                         if hot_inst.translation_only:
-                            local_ray = Rayf32[.LOCAL](
-                                Point3[.float32, .LOCAL](
+                            local_ray = Rayf32[.local](
+                                Point3[.float32, .local](
                                     ray.o.x + hot_inst.inv_transform.tx,
                                     ray.o.y + hot_inst.inv_transform.ty,
                                     ray.o.z + hot_inst.inv_transform.tz,
                                 ),
-                                Vec3[.float32, .LOCAL](
+                                Vec3[.float32, .local](
                                     ray.d.x, ray.d.y, ray.d.z
                                 ),
                                 ray.t_min,
                                 closest_t.unsafe_get(lane),
                             )
                             var local_rcp = Vec3[
-                                .float32, .LOCAL, blas_node_width
+                                .float32, .local, blas_node_width
                             ](
                                 scalar_ray_fields[7, lane],
                                 scalar_ray_fields[8, lane],
@@ -1003,8 +1003,8 @@ struct CpuTlas[
                             local_hit = _trace_blas_desc_precomputed_rcp[
                                 blas_node_width,
                                 blas_leaf_width,
-                                .CLOSEST_HIT,
-                                .LOCAL,
+                                .closest_hit,
+                                .local,
                             ](
                                 blases,
                                 desc,
@@ -1018,8 +1018,8 @@ struct CpuTlas[
                             local_hit = trace_blas_set[
                                 blas_node_width,
                                 blas_leaf_width,
-                                .CLOSEST_HIT,
-                                .LOCAL,
+                                .closest_hit,
+                                .local,
                             ](blases, hot_inst.blas_idx, local_ray)
                     if (
                         local_hit.is_hit()
@@ -1104,7 +1104,7 @@ struct CpuTlas[
                     offsets, hit_mask, one
                 )
                 var world_normal = normalize(
-                    Vec3[.float32, .WORLD, length](
+                    Vec3[.float32, .world, length](
                         fma(m00, local_x, fma(m10, local_y, m20 * local_z)),
                         fma(m01, local_x, fma(m11, local_y, m21 * local_z)),
                         fma(m02, local_x, fma(m12, local_y, m22 * local_z)),
@@ -1117,12 +1117,12 @@ struct CpuTlas[
             comptime for lane in range(length):
                 if hit.is_hit()[lane]:
                     var inst_idx = hit.inst[lane]
-                    var scalar_hit = Hit[.WORLD](
+                    var scalar_hit = Hit[.world](
                         hit.u[lane],
                         hit.v[lane],
                         hit.prim[lane],
                         inst_idx,
-                        Normal3f32[.WORLD](
+                        Normal3f32[.world](
                             hit.normal.x[lane],
                             hit.normal.y[lane],
                             hit.normal.z[lane],
@@ -1143,10 +1143,10 @@ struct CpuTlas[
         simd_normal_transforms: Bool = True,
     ](
         self,
-        rays: Ray[.float32, .WORLD, length],
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
+        rays: Ray[.float32, .world, length],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    ) -> Hit[.WORLD, length]:
+    ) -> Hit[.world, length]:
         """Dispatch a specialized translation-only instancing fast path."""
         if self.all_translation_only:
             if blases.blas_count == 1:
@@ -1156,7 +1156,7 @@ struct CpuTlas[
                         blas_node_width,
                         blas_leaf_width,
                         length,
-                        .CLOSEST_HIT,
+                        .closest_hit,
                     ](rays, blases, valid)
             return self._trace_blases_packet_impl[
                 blas_node_width,
@@ -1179,8 +1179,8 @@ struct CpuTlas[
         length: SIMDLength,
     ](
         self,
-        rays: Ray[.float32, .WORLD, length],
-        blases: CpuBlasSet[.TRIANGLE, blas_node_width, blas_leaf_width],
+        rays: Ray[.float32, .world, length],
+        blases: CpuBlasSet[.triangle, blas_node_width, blas_leaf_width],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     ) -> SIMD[.bool, length]:
         """Traverse packet visibility rays through the TLAS once.
@@ -1194,10 +1194,10 @@ struct CpuTlas[
             var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
             if desc.prim_count == 1:
                 var single_hit = self._trace_single_triangle_blas_packet[
-                    blas_node_width, blas_leaf_width, length, .ANY_HIT
+                    blas_node_width, blas_leaf_width, length, .any_hit
                 ](rays, blases, valid)
                 return valid & single_hit.t.eq(0.0)
-        var hit = Hit[.WORLD, length].miss(rays.t_max)
+        var hit = Hit[.world, length].miss(rays.t_max)
         var reciprocal_direction = rays.reciprocal_direction()
         comptime any_candidate_capacity = 16
         var any_candidate_tasks = Array[UInt64, any_candidate_capacity](
@@ -1251,8 +1251,8 @@ struct CpuTlas[
                     while bits != 0:
                         var lane = Int(count_trailing_zeros(bits))
                         bits &= bits - 1
-                        var local_ray = Rayf32[.LOCAL](
-                            Point3[.float32, .LOCAL](
+                        var local_ray = Rayf32[.local](
+                            Point3[.float32, .local](
                                 any_scalar_ray_fields[0, lane]
                                 + hot_inst.inv_transform.tx,
                                 any_scalar_ray_fields[1, lane]
@@ -1260,7 +1260,7 @@ struct CpuTlas[
                                 any_scalar_ray_fields[2, lane]
                                 + hot_inst.inv_transform.tz,
                             ),
-                            Vec3[.float32, .LOCAL](
+                            Vec3[.float32, .local](
                                 any_scalar_ray_fields[3, lane],
                                 any_scalar_ray_fields[4, lane],
                                 any_scalar_ray_fields[5, lane],
@@ -1268,7 +1268,7 @@ struct CpuTlas[
                             any_scalar_ray_fields[6, lane],
                             hit.t[lane],
                         )
-                        var local_rcp = Vec3[.float32, .LOCAL, blas_node_width](
+                        var local_rcp = Vec3[.float32, .local, blas_node_width](
                             any_scalar_ray_fields[7, lane],
                             any_scalar_ray_fields[8, lane],
                             any_scalar_ray_fields[9, lane],
@@ -1276,8 +1276,8 @@ struct CpuTlas[
                         var local_hit = _trace_blas_set_precomputed_rcp[
                             blas_node_width,
                             blas_leaf_width,
-                            .ANY_HIT,
-                            .LOCAL,
+                            .any_hit,
+                            .local,
                         ](
                             blases,
                             hot_inst.blas_idx,
@@ -1294,13 +1294,13 @@ struct CpuTlas[
                 while bits != 0:
                     var lane = Int(count_trailing_zeros(bits))
                     bits &= bits - 1
-                    var local_ray = Rayf32[.LOCAL](
-                        Point3[.float32, .LOCAL](
+                    var local_ray = Rayf32[.local](
+                        Point3[.float32, .local](
                             local_rays.o.x[lane],
                             local_rays.o.y[lane],
                             local_rays.o.z[lane],
                         ),
-                        Vec3[.float32, .LOCAL](
+                        Vec3[.float32, .local](
                             local_rays.d.x[lane],
                             local_rays.d.y[lane],
                             local_rays.d.z[lane],
@@ -1311,8 +1311,8 @@ struct CpuTlas[
                     var local_hit = trace_blas_set[
                         blas_node_width,
                         blas_leaf_width,
-                        .ANY_HIT,
-                        .LOCAL,
+                        .any_hit,
+                        .local,
                     ](blases, hot_inst.blas_idx, local_ray)
                     if local_hit.is_occluded():
                         hit.t[lane] = 0.0
@@ -1335,16 +1335,16 @@ struct CpuTlas[
     def trace_blases[
         blas_node_width: SIMDLength,
         blas_leaf_width: SIMDLength = blas_node_width,
-        mode: TraceMode = .CLOSEST_HIT,
+        mode: TraceMode = .closest_hit,
     ](
         self,
-        ray: Rayf32[.WORLD],
-        blases: CpuBlasSet[.SPHERE, blas_node_width, blas_leaf_width],
-    ) -> Hit[.WORLD]:
+        ray: Rayf32[.world],
+        blases: CpuBlasSet[.sphere, blas_node_width, blas_leaf_width],
+    ) -> Hit[.world]:
         return self._trace_packed_blases[
-            .SPHERE,
+            .sphere,
             blas_node_width,
             blas_leaf_width,
             mode,
-            trace_blas_set[blas_node_width, blas_leaf_width, mode, .LOCAL],
+            trace_blas_set[blas_node_width, blas_leaf_width, mode, .local],
         ](ray, blases)

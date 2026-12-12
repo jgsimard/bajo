@@ -38,11 +38,11 @@ struct WAVE_STATUS(Equatable, TrivialRegisterPassable, Writable):
     comptime SHADOW_OVERFLOW = UInt32(3)
 
 
-enum WAVE_RNG_DOMAIN(Writable):
-    case BSDF
-    case ROULETTE
-    case LIGHT
-    case MATERIAL
+enum WaveRngDomain(Writable):
+    case bsdf
+    case roulette
+    case light
+    case material
 
     comptime SHIFT = UInt32(30)
 
@@ -108,22 +108,22 @@ def wavefront_rng_subsequence[
 
 def wavefront_rng_stage(bounce: UInt32) -> UInt32:
     """Map zero-based bounce to the existing shade RNG stage."""
-    return WAVE_RNG_DOMAIN.BSDF.stage(bounce)
+    return WaveRngDomain.bsdf.stage(bounce)
 
 
 def wavefront_rng_roulette_stage(bounce: UInt32) -> UInt32:
     """Independent Philox domain for zero-based-bounce roulette decisions."""
-    return WAVE_RNG_DOMAIN.ROULETTE.stage(bounce)
+    return WaveRngDomain.roulette.stage(bounce)
 
 
 def wavefront_rng_light_stage(bounce: UInt32) -> UInt32:
     """Independent Philox domain for zero-based-bounce light sampling."""
-    return WAVE_RNG_DOMAIN.LIGHT.stage(bounce)
+    return WaveRngDomain.light.stage(bounce)
 
 
 def wavefront_rng_material_stage(bounce: UInt32) -> UInt32:
     """Independent material selection shared by CPU and GPU schedulers."""
-    return WAVE_RNG_DOMAIN.MATERIAL.stage(bounce)
+    return WaveRngDomain.material.stage(bounce)
 
 
 struct DeviceWavePath(
@@ -233,9 +233,9 @@ struct DeviceWavePath(
     def to_path(self) -> WavePath:
         return WavePath(
             self.path_id,
-            Rayf32[.WORLD](
-                Point3f32[.WORLD](self.ox, self.oy, self.oz),
-                Vec3f32[.WORLD](self.dx, self.dy, self.dz),
+            Rayf32[.world](
+                Point3f32[.world](self.ox, self.oy, self.oz),
+                Vec3f32[.world](self.dx, self.dy, self.dz),
                 self.t_min,
                 self.t_max,
             ),
@@ -283,7 +283,7 @@ struct DeviceWaveShade(DevicePassable, TrivialRegisterPassable, Writable):
         return WaveShade(
             self.path_idx,
             SurfaceHit(
-                Vec3f32[.WORLD](self.nx, self.ny, self.nz),
+                Vec3f32[.world](self.nx, self.ny, self.nz),
                 SurfaceId.from_raw(self.surface_value),
                 self.t,
                 self.front_face,

@@ -33,13 +33,13 @@ def finish_spectral_continuation[
     var eta_scale: SIMD[.float32, width],
     eta: SIMD[.float32, width],
     front_face: SIMD[.bool, width],
-    geometric_normal: Vec3[.float32, .WORLD, width],
-    incident: Vec3[.float32, .WORLD, width],
+    geometric_normal: Vec3[.float32, .world, width],
+    incident: Vec3[.float32, .world, width],
     active: SIMD[.bool, width],
 ) -> SpectralContinuation[width]:
     var continued = throughput * sampled.weight
     var survived = active & sampled.ok
-    comptime if kind == .DIELECTRIC:
+    comptime if kind == .dielectric:
         var transmitted = active & dot(sampled.direction, geometric_normal).lt(
             0
         )

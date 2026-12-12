@@ -50,8 +50,8 @@ comptime GpuRtPreparedRenderer[
 
 
 def enqueue_render_gpu[
-    integrator: Integrator = .PATH,
-    kind: GpuRtSceneKind = .ALL,
+    integrator: Integrator = .path,
+    kind: GpuRtSceneKind = .all,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
@@ -83,14 +83,14 @@ def enqueue_render_gpu[
 
 def render_gpu_configured[
     kind: GpuRtSceneKind,
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
     sphere_format: GpuRtBvhFormat = GPU_RT_BVH_WIDE4,
     triangle_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
     tlas_format: GpuRtBvhFormat = GPU_RT_BVH_TLAS4,
     blas_format: GpuRtBvhFormat = GPU_RT_BVH_CWBVH8,
-    triangle_build_method: GpuBvhBuildMethod = .HPLOC,
-    tlas_build_method: GpuBvhBuildMethod = .HPLOC,
-    blas_build_method: GpuBvhBuildMethod = .HPLOC,
+    triangle_build_method: GpuBvhBuildMethod = .hploc,
+    tlas_build_method: GpuBvhBuildMethod = .hploc,
+    blas_build_method: GpuBvhBuildMethod = .hploc,
 ](
     settings: RenderSettings,
     camera: Camera,
@@ -112,7 +112,7 @@ def render_gpu_configured[
 
 
 def render_gpu[
-    integrator: Integrator = .PATH,
+    integrator: Integrator = .path,
 ](
     settings: RenderSettings,
     camera: Camera,

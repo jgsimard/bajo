@@ -194,13 +194,13 @@ def _build_single_triangle_blas[
 ](
     vertices: ImmSpan[Point3f32[frame], _],
 ) -> CpuBlasSet[
-    .TRIANGLE, node_width, leaf_width
+    .triangle, node_width, leaf_width
 ]:
     """Build one BLAS into exact private packed storage."""
     var descs = List[UInt32](length=BlasDescLayout.STRIDE, fill=0)
     if len(vertices) == 0:
         _store_empty_blas_desc(descs.unsafe_ptr(), 0, 0, 0)
-        return CpuBlasSet[.TRIANGLE, node_width, leaf_width](
+        return CpuBlasSet[.triangle, node_width, leaf_width](
             descs^, List[Float32](), List[Float32](), 1
         )
 
@@ -233,7 +233,7 @@ def _build_single_triangle_blas[
         0,
     )
     var leaves = bvh.take_packed_leaf_blocks()
-    return CpuBlasSet[.TRIANGLE, node_width, leaf_width](
+    return CpuBlasSet[.triangle, node_width, leaf_width](
         descs^, nodes^, leaves^, 1
     )
 
@@ -248,10 +248,10 @@ def _build_exact_triangle_blas_batch[
 ](
     vertex_sets: ImmSpan[List[Point3f32[frame]], _],
 ) -> CpuBlasSet[
-    .TRIANGLE, node_width, leaf_width
+    .triangle, node_width, leaf_width
 ]:
     """Build private exact BLASes, prefix their sizes, then concatenate once."""
-    comptime Blas = CpuBlasSet[.TRIANGLE, node_width, leaf_width]
+    comptime Blas = CpuBlasSet[.triangle, node_width, leaf_width]
     var built = List[Blas](
         length=len(vertex_sets),
         fill_with=lambda (i: Int) -> Blas: Blas(
@@ -302,31 +302,31 @@ def _build_exact_triangle_blas_batch[
         elif len(small_blases) == 1:
             build_one(small_blases[0])
 
-    return _assemble_exact_blases[.TRIANGLE, node_width, leaf_width](built)
+    return _assemble_exact_blases[.triangle, node_width, leaf_width](built)
 
 
 def build_cpu_triangle_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    method: CpuBvhBuildMethod = .SAH,
-    frame: Frame = .LOCAL,
+    method: CpuBvhBuildMethod = .sah,
+    frame: Frame = .local,
     hploc_microleaf_size: Int = 0,
-    use_dp_collapse: Bool = method != .LBVH,
+    use_dp_collapse: Bool = method != .lbvh,
 ](
     vertices: ImmSpan[Point3f32[frame], _],
 ) -> CpuBlasSet[
-    .TRIANGLE, node_width, leaf_width
+    .triangle, node_width, leaf_width
 ]:
     """Build one borrowed triangle mesh without an owning batch wrapper."""
     var local_vertices = ImmSpan(
-        unsafe_ptr=vertices.unsafe_ptr().unsafe_bitcast[Point3f32[.LOCAL]](),
+        unsafe_ptr=vertices.unsafe_ptr().unsafe_bitcast[Point3f32[.local]](),
         length=len(vertices),
     )
     return _build_single_triangle_blas[
         node_width,
         leaf_width,
         method,
-        Frame.LOCAL,
+        Frame.local,
         hploc_microleaf_size,
         use_dp_collapse,
     ](local_vertices)
@@ -335,31 +335,31 @@ def build_cpu_triangle_blas_set[
 def build_cpu_triangle_blas_set[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    method: CpuBvhBuildMethod = .SAH,
-    frame: Frame = .LOCAL,
+    method: CpuBvhBuildMethod = .sah,
+    frame: Frame = .local,
     hploc_microleaf_size: Int = 0,
-    use_dp_collapse: Bool = method != .LBVH,
+    use_dp_collapse: Bool = method != .lbvh,
 ](
     vertex_sets: ImmSpan[List[Point3f32[frame]], _],
 ) -> CpuBlasSet[
-    .TRIANGLE, node_width, leaf_width
+    .triangle, node_width, leaf_width
 ]:
     # Lists are only borrowed here: their headers and trivial geometry values
     # have the same layout for every frame label. No owner is copied or moved.
-    comptime assert size_of[Point3f32[frame]]() == size_of[Point3f32[.LOCAL]]()
+    comptime assert size_of[Point3f32[frame]]() == size_of[Point3f32[.local]]()
     comptime assert (
-        align_of[Point3f32[frame]]() == align_of[Point3f32[.LOCAL]]()
+        align_of[Point3f32[frame]]() == align_of[Point3f32[.local]]()
     )
     comptime assert (
-        size_of[List[Point3f32[frame]]]() == size_of[List[Point3f32[.LOCAL]]]()
+        size_of[List[Point3f32[frame]]]() == size_of[List[Point3f32[.local]]]()
     )
     comptime assert (
         align_of[List[Point3f32[frame]]]()
-        == align_of[List[Point3f32[.LOCAL]]]()
+        == align_of[List[Point3f32[.local]]]()
     )
     var local_sets = ImmSpan(
         unsafe_ptr=vertex_sets.unsafe_ptr().unsafe_bitcast[
-            List[Point3f32[.LOCAL]]
+            List[Point3f32[.local]]
         ](),
         length=len(vertex_sets),
     )
@@ -371,15 +371,15 @@ def build_cpu_triangle_blas_set[
 def _build_triangle_blas_set_local[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
-    method: CpuBvhBuildMethod = .SAH,
+    method: CpuBvhBuildMethod = .sah,
     hploc_microleaf_size: Int = 0,
-    use_dp_collapse: Bool = method != .LBVH,
+    use_dp_collapse: Bool = method != .lbvh,
 ](
-    vertex_sets: ImmSpan[List[Point3f32[.LOCAL]], _],
+    vertex_sets: ImmSpan[List[Point3f32[.local]], _],
 ) -> CpuBlasSet[
-    .TRIANGLE, node_width, leaf_width
+    .triangle, node_width, leaf_width
 ]:
-    comptime frame = Frame.LOCAL
+    comptime frame = Frame.local
     debug_assert["safe", _use_compiler_assume=True](
         len(vertex_sets) > 0, "CPU BLAS batch must be nonempty"
     )
@@ -453,7 +453,7 @@ def _build_triangle_blas_set_local[
         build_one(blas_idx)
 
     return _finish_blas_workspace[
-        .TRIANGLE,
+        .triangle,
         node_width,
         leaf_width,
         node_width * WideNode.CHILD_STRIDE,
@@ -537,12 +537,12 @@ def _build_single_sphere_blas[
     width: SIMDLength,
     method: CpuBvhBuildMethod,
     frame: Frame,
-](spheres: ImmSpan[Sphere[frame], _]) -> CpuBlasSet[.SPHERE, width]:
+](spheres: ImmSpan[Sphere[frame], _]) -> CpuBlasSet[.sphere, width]:
     """Build one sphere BLAS into exact private packed storage."""
     var descs = List[UInt32](length=BlasDescLayout.STRIDE, fill=0)
     if len(spheres) == 0:
         _store_empty_blas_desc(descs.unsafe_ptr(), 0, 0, 0)
-        return CpuBlasSet[.SPHERE, width](
+        return CpuBlasSet[.sphere, width](
             descs^, List[Float32](), List[Float32](), 1
         )
 
@@ -562,15 +562,15 @@ def _build_single_sphere_blas[
         0,
         0,
     )
-    return CpuBlasSet[.SPHERE, width](descs^, nodes^, leaves^, 1)
+    return CpuBlasSet[.sphere, width](descs^, nodes^, leaves^, 1)
 
 
 def _build_exact_sphere_blas_batch[
     width: SIMDLength,
     method: CpuBvhBuildMethod,
     frame: Frame,
-](sphere_sets: ImmSpan[List[Sphere[frame]], _]) -> CpuBlasSet[.SPHERE, width]:
-    comptime Blas = CpuBlasSet[.SPHERE, width]
+](sphere_sets: ImmSpan[List[Sphere[frame]], _]) -> CpuBlasSet[.sphere, width]:
+    comptime Blas = CpuBlasSet[.sphere, width]
     var built = List[Blas](
         length=len(sphere_sets),
         fill_with=lambda (i: Int) -> Blas: Blas(
@@ -585,27 +585,27 @@ def _build_exact_sphere_blas_batch[
 
     parallelize(build_one, len(sphere_sets))
 
-    return _assemble_exact_blases[.SPHERE, width, width](built)
+    return _assemble_exact_blases[.sphere, width, width](built)
 
 
 def build_cpu_sphere_blas_set[
     width: SIMDLength,
-    method: CpuBvhBuildMethod = .SAH,
-    frame: Frame = .LOCAL,
-](sphere_sets: ImmSpan[List[Sphere[frame]], _],) -> CpuBlasSet[.SPHERE, width]:
+    method: CpuBvhBuildMethod = .sah,
+    frame: Frame = .local,
+](sphere_sets: ImmSpan[List[Sphere[frame]], _],) -> CpuBlasSet[.sphere, width]:
     # Lists are only borrowed here: their headers and trivial geometry values
     # have the same layout for every frame label. No owner is copied or moved.
-    comptime assert size_of[Sphere[frame]]() == size_of[Sphere[.LOCAL]]()
-    comptime assert align_of[Sphere[frame]]() == align_of[Sphere[.LOCAL]]()
+    comptime assert size_of[Sphere[frame]]() == size_of[Sphere[.local]]()
+    comptime assert align_of[Sphere[frame]]() == align_of[Sphere[.local]]()
     comptime assert (
-        size_of[List[Sphere[frame]]]() == size_of[List[Sphere[.LOCAL]]]()
+        size_of[List[Sphere[frame]]]() == size_of[List[Sphere[.local]]]()
     )
     comptime assert (
-        align_of[List[Sphere[frame]]]() == align_of[List[Sphere[.LOCAL]]]()
+        align_of[List[Sphere[frame]]]() == align_of[List[Sphere[.local]]]()
     )
     var local_sets = ImmSpan(
         unsafe_ptr=sphere_sets.unsafe_ptr().unsafe_bitcast[
-            List[Sphere[.LOCAL]]
+            List[Sphere[.local]]
         ](),
         length=len(sphere_sets),
     )
@@ -614,9 +614,9 @@ def build_cpu_sphere_blas_set[
 
 def _build_sphere_blas_set_local[
     width: SIMDLength,
-    method: CpuBvhBuildMethod = .SAH,
-](sphere_sets: ImmSpan[List[Sphere[.LOCAL]], _],) -> CpuBlasSet[.SPHERE, width]:
-    comptime frame = Frame.LOCAL
+    method: CpuBvhBuildMethod = .sah,
+](sphere_sets: ImmSpan[List[Sphere[.local]], _],) -> CpuBlasSet[.sphere, width]:
+    comptime frame = Frame.local
     debug_assert["safe", _use_compiler_assume=True](
         len(sphere_sets) > 0, "CPU BLAS batch must be nonempty"
     )
@@ -666,7 +666,7 @@ def _build_sphere_blas_set_local[
         build_one(blas_idx)
 
     return _finish_blas_workspace[
-        .SPHERE,
+        .sphere,
         width,
         width,
         width * WideNode.CHILD_STRIDE,

@@ -122,7 +122,7 @@ def load_viewer_scene[
         data^,
         default_viewer_camera(scene),
         RenderSettings(320, 214, 32, UInt64(1234), 8),
-        Integrator.PATH,
+        Integrator.path,
     )
 
 
@@ -139,8 +139,8 @@ def viewer_bvh_stats[
     BACKEND: Int,
     world_bvh_width: SIMDLength = 16,
     instance_bvh_width: SIMDLength = 16,
-    build_method: CpuBvhBuildMethod = .SAH,
-    traversal_mode: CpuTraversalMode = .AUTO_COHERENT,
+    build_method: CpuBvhBuildMethod = .sah,
+    traversal_mode: CpuTraversalMode = .auto_coherent,
 ](data: SceneData, include_traversal: Bool = True) -> String:
     var result: String
     if BACKEND == 0:
@@ -172,7 +172,7 @@ def viewer_bvh_stats[
                 + "/1 LBVH"
             )
         if include_traversal:
-            comptime if traversal_mode == .ADAPTIVE:
+            comptime if traversal_mode == .adaptive:
                 result += " | traversal adaptive-16-8-4-scalar"
             else:
                 result += " | traversal " + traversal_mode.name()

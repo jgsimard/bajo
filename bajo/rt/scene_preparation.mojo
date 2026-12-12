@@ -24,10 +24,10 @@ from bajo.core.color import Color
 
 
 def _validate_mesh_bounds(
-    vertices: ImmSpan[Point3f32[.LOCAL], _]
-) raises -> AABB[.LOCAL]:
-    comptime assert size_of[Point3f32[.LOCAL]]() == 3 * size_of[Float32]()
-    var result = AABB[.LOCAL].invalid()
+    vertices: ImmSpan[Point3f32[.local], _]
+) raises -> AABB[.local]:
+    comptime assert size_of[Point3f32[.local]]() == 3 * size_of[Float32]()
+    var result = AABB[.local].invalid()
     var invalid = False
     var source = TileTensor(
         ptr=vertices.unsafe_ptr().unsafe_bitcast[Float32](),
@@ -36,12 +36,12 @@ def _validate_mesh_bounds(
 
     def block[lanes: Int](first: Int) {imm, mut result, mut invalid}:
         var ids = iota[.int, lanes]() + first
-        var points = Array[Point3[.float32, .LOCAL, lanes], 3](
+        var points = Array[Point3[.float32, .local, lanes], 3](
             uninitialized=True
         )
         comptime for corner in range(3):
             var coordinates = source[:, corner, :]
-            points[corner] = Point3[.float32, .LOCAL, lanes](
+            points[corner] = Point3[.float32, .local, lanes](
                 gather_record_field[0](coordinates, ids),
                 gather_record_field[1](coordinates, ids),
                 gather_record_field[2](coordinates, ids),
@@ -83,24 +83,24 @@ def _validate_mesh_bounds(
 def _transformed_triangles[
     lanes: Int
 ](
-    vertices: ImmSpan[Point3f32[.LOCAL], _],
+    vertices: ImmSpan[Point3f32[.local], _],
     first: Int,
-    transform: Affine3f32[.LOCAL, .WORLD],
+    transform: Affine3f32[.local, .world],
     reverse: Bool,
     radiance: Color,
 ) -> Tuple[
-    Point3[.float32, .WORLD, lanes],
-    Point3[.float32, .WORLD, lanes],
-    Point3[.float32, .WORLD, lanes],
+    Point3[.float32, .world, lanes],
+    Point3[.float32, .world, lanes],
+    Point3[.float32, .world, lanes],
     SIMD[.float32, lanes],
 ]:
-    comptime assert size_of[Point3f32[.LOCAL]]() == 3 * size_of[Float32]()
+    comptime assert size_of[Point3f32[.local]]() == 3 * size_of[Float32]()
     var source = TileTensor(
         ptr=vertices.unsafe_ptr().unsafe_bitcast[Float32](),
         layout=row_major(Coord(len(vertices) // 3, Idx[3], Idx[3])),
     )
     var ids = iota[.int, lanes]() + first
-    var wide = Affine3[.float32, .LOCAL, .WORLD, lanes](
+    var wide = Affine3[.float32, .local, .world, lanes](
         transform.m00,
         transform.m01,
         transform.m02,
@@ -114,11 +114,11 @@ def _transformed_triangles[
         transform.m22,
         transform.tz,
     )
-    var points = Array[Point3[.float32, .WORLD, lanes], 3](uninitialized=True)
+    var points = Array[Point3[.float32, .world, lanes], 3](uninitialized=True)
     comptime for corner in range(3):
         var coordinates = source[:, corner, :]
         points[corner] = wide.point(
-            Point3[.float32, .LOCAL, lanes](
+            Point3[.float32, .local, lanes](
                 gather_record_field[0](coordinates, ids),
                 gather_record_field[1](coordinates, ids),
                 gather_record_field[2](coordinates, ids),
@@ -137,9 +137,9 @@ def _instance_light_record[
     lanes: Int
 ](
     values: Tuple[
-        Point3[.float32, .WORLD, lanes],
-        Point3[.float32, .WORLD, lanes],
-        Point3[.float32, .WORLD, lanes],
+        Point3[.float32, .world, lanes],
+        Point3[.float32, .world, lanes],
+        Point3[.float32, .world, lanes],
         SIMD[.float32, lanes],
     ],
     lane: Int,
@@ -171,16 +171,16 @@ def _instance_light_record[
         swap(u1, u2)
         swap(v1, v2)
     return LightRecord.triangle(
-        PrimitiveId(PrimitiveKind.TRIANGLE_INSTANCE, UInt32(instance_idx)),
+        PrimitiveId(PrimitiveKind.triangle_instance, UInt32(instance_idx)),
         surface,
         values[3][lane] * Float32(2 if two_sided else 1),
-        Point3f32[.WORLD](
+        Point3f32[.world](
             values[0].x[lane], values[0].y[lane], values[0].z[lane]
         ),
-        Point3f32[.WORLD](
+        Point3f32[.world](
             values[1].x[lane], values[1].y[lane], values[1].z[lane]
         ),
-        Point3f32[.WORLD](
+        Point3f32[.world](
             values[2].x[lane], values[2].y[lane], values[2].z[lane]
         ),
         u0,
@@ -195,8 +195,8 @@ def _instance_light_record[
 
 
 def _append_instance_lights(
-    vertices: ImmSpan[Point3f32[.LOCAL], _],
-    transform: Affine3f32[.LOCAL, .WORLD],
+    vertices: ImmSpan[Point3f32[.local], _],
+    transform: Affine3f32[.local, .world],
     surface: SurfaceId[1],
     instance_idx: Int,
     radiance: Color,

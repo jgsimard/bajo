@@ -17,7 +17,7 @@ def cutout_world() raises -> CpuScene[16, 16]:
     builder.surfaces.normal_maps[back.value[0]] = normal
     builder.add_sphere(Point3W(0), 1, front)
     builder.add_sphere(Point3W(0, 0, -3), 1, back)
-    builder.opacity.records[PrimitiveId(.SPHERE, 0).value] = Opacity(
+    builder.opacity.records[PrimitiveId(.sphere, 0).value] = Opacity(
         0, NO_TEXTURE, 1, 1
     )
     return CpuScene[16, 16](builder^.finish())

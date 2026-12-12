@@ -42,7 +42,7 @@ def _reference_kernel[
     var rng = Rng[1](
         UInt64(reference.seed),
         0,
-        sampler=.Z_SOBOL,
+        sampler=.z_sobol,
         sample_index=SIMD[.uint64, 1](reference.sample),
         pixel_id=pixel,
         image_width=reference.width,
@@ -95,7 +95,7 @@ def test_gpu_zsobol_matches_independent_pbrt_references() raises:
 
 
 def test_gpu_zsobol_packet_streams_match_cpu_across_stages() raises:
-    var settings = RenderSettings(9, 73, 7, UInt64(2026), 8, .Z_SOBOL, 101, 256)
+    var settings = RenderSettings(9, 73, 7, UInt64(2026), 8, .z_sobol, 101, 256)
     var config = SamplingConfig.from_settings(settings)
     with DeviceContext() as ctx:
         var output = ctx.enqueue_create_buffer[.float32](257 * 12)

@@ -59,7 +59,7 @@ def gpu_rt_coated_shade_kernel[
 ):
     _gpu_rt_coated_shade_shared_kernel[
         integrator, ordered, lighting, continuation
-    ](scene, queues, sampling_arg, bounce, UInt32(integrator == .MIS))
+    ](scene, queues, sampling_arg, bounce, UInt32(integrator == .mis))
 
 
 @inline(.always)
@@ -92,7 +92,7 @@ def _gpu_rt_coated_shade_shared_kernel[
                 ]
             )
         var surface_value = queues.shade_surfaces[unsafe_offset=idx]
-        if SurfaceId.kind_from_raw(surface_value) == .COATED_DIFFUSE:
+        if SurfaceId.kind_from_raw(surface_value) == .coated_diffuse:
             var work = load_device_wave_shade(
                 queues.shade_path_refs.unsafe_mut_cast[False](),
                 queues.shade_surfaces.unsafe_mut_cast[False](),
@@ -109,10 +109,10 @@ def _gpu_rt_coated_shade_shared_kernel[
             path.tx = shade_tile[(GPU_SHADE_TX, idx)]
             path.ty = shade_tile[(GPU_SHADE_TY, idx)]
             path.tz = shade_tile[(GPU_SHADE_TZ, idx)]
-            var normal = Vec3f32[.WORLD](work.nx, work.ny, work.nz)
-            var ray = Rayf32[.WORLD](
-                Point3f32[.WORLD](path.ox, path.oy, path.oz),
-                Vec3f32[.WORLD](path.dx, path.dy, path.dz),
+            var normal = Vec3f32[.world](work.nx, work.ny, work.nz)
+            var ray = Rayf32[.world](
+                Point3f32[.world](path.ox, path.oy, path.oz),
+                Vec3f32[.world](path.dx, path.dy, path.dz),
                 path.t_min,
                 path.t_max,
             )
@@ -122,7 +122,7 @@ def _gpu_rt_coated_shade_shared_kernel[
                 integrator
             ]:
                 var direct = _sample_direct_light_candidate[
-                    integrator, PrimitiveKind.UNKNOWN, True
+                    integrator, PrimitiveKind.unknown, True
                 ](
                     path,
                     ray,
@@ -140,7 +140,7 @@ def _gpu_rt_coated_shade_shared_kernel[
                     direct, path, ray.at(work.t), scene, queues
                 )
             comptime if continuation:
-                _shade_diffuse_inline[.COATED_DIFFUSE, integrator](
+                _shade_diffuse_inline[.coated_diffuse, integrator](
                     path,
                     ray.d,
                     normal,
@@ -184,7 +184,7 @@ def enqueue_coated_shading[
 
     # Share NEE/MIS material sampling and queue layout; the direct-light
     # sampler selects their estimator weights with its existing runtime flag.
-    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime transport = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
 
@@ -201,7 +201,7 @@ def enqueue_coated_shading[
                     queues,
                     sampling,
                     bounce,
-                    UInt32(integrator == .MIS),
+                    UInt32(integrator == .mis),
                     grid_dim=blocks,
                     block_dim=GPU_RT_SHADE_BLOCK_SIZE,
                 )
@@ -215,7 +215,7 @@ def enqueue_coated_shading[
                     queues,
                     sampling,
                     bounce,
-                    UInt32(integrator == .MIS),
+                    UInt32(integrator == .mis),
                     grid_dim=blocks,
                     block_dim=GPU_RT_SHADE_BLOCK_SIZE,
                 )
@@ -228,7 +228,7 @@ def enqueue_coated_shading[
             queues,
             sampling,
             bounce,
-            UInt32(integrator == .MIS),
+            UInt32(integrator == .mis),
             grid_dim=blocks,
             block_dim=GPU_RT_SHADE_BLOCK_SIZE,
         )

@@ -66,10 +66,10 @@ struct _Cursor[origin: ImmOrigin]:
 
 
 enum _OutputChannel(Intable):
-    case RED
-    case GREEN
-    case BLUE
-    case IGNORE
+    case red
+    case green
+    case blue
+    case ignore
 
     def __int__(self) -> Int:
         return self._get_enum_discriminant()
@@ -137,14 +137,14 @@ def _parse_channels(mut header: _Header, payload: ImmSpan[UInt8, _]) raises:
         var output_channel: _OutputChannel
         match name:
             case "R":
-                output_channel = .RED
+                output_channel = .red
             case "G":
-                output_channel = .GREEN
+                output_channel = .green
             case "B":
-                output_channel = .BLUE
+                output_channel = .blue
             case _:
                 # EXR permits arbitrary auxiliary channel names.
-                output_channel = .IGNORE
+                output_channel = .ignore
         header.channels.append(_Channel(output_channel, pixel_type, byte_width))
     raise Error("OpenEXR channel list is missing its terminator")
 
@@ -314,9 +314,9 @@ def _parse_exr_serial(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
     var green = False
     var blue = False
     for channel in header.channels:
-        red |= channel.output_channel == _OutputChannel.RED
-        green |= channel.output_channel == _OutputChannel.GREEN
-        blue |= channel.output_channel == _OutputChannel.BLUE
+        red |= channel.output_channel == _OutputChannel.red
+        green |= channel.output_channel == _OutputChannel.green
+        blue |= channel.output_channel == _OutputChannel.blue
     if not red or not green or not blue:
         raise Error("OpenEXR environment requires R, G, and B channels")
 
@@ -470,7 +470,7 @@ def _decode_scanlines(
         var pixels = output[3 * width * line : 3 * width * (line + 1)]
         for channel in header.channels:
             var size = width * channel.byte_width
-            if channel.output_channel != _OutputChannel.IGNORE:
+            if channel.output_channel != _OutputChannel.ignore:
                 var lane = Int(channel.output_channel)
                 var values = chunk[offset : offset + size]
                 match channel.pixel_type:
@@ -503,13 +503,13 @@ def _parse_exr_bulk(
     var rgb = UInt8(0)
     for channel in header.channels:
         match channel.output_channel:
-            case .RED:
+            case .red:
                 rgb |= 1
-            case .GREEN:
+            case .green:
                 rgb |= 2
-            case .BLUE:
+            case .blue:
                 rgb |= 4
-            case .IGNORE:
+            case .ignore:
                 pass
     if rgb != 7:
         raise Error("OpenEXR environment requires R, G, and B channels")

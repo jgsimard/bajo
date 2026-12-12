@@ -19,8 +19,8 @@ comptime GpuCameraTraceFn = def(
     Pointer[Float32, ImmUntrackedOrigin],
     Pointer[Float32, ImmUntrackedOrigin],
     UInt32,
-    Rayf32[.WORLD],
-) thin -> Hit[.WORLD]
+    Rayf32[.world],
+) thin -> Hit[.world]
 
 
 def trace_bvh_camera_kernel[
@@ -51,7 +51,7 @@ def trace_bvh_camera_kernel[
         inv_height,
     )
     var hit = trace_ray(nodes, leaves, root_idx, ray)
-    _store_packed_hit[.WORLD](hit, hits, ray_count_int, ray_idx)
+    _store_packed_hit[.world](hit, hits, ray_count_int, ray_idx)
 
 
 def enqueue_bvh_camera_trace[

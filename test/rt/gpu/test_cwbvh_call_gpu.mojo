@@ -15,7 +15,7 @@ from test.bvh.fixtures import _make_small_scene
 
 
 def _check(coated: Bool) raises:
-    var vertices = _make_small_scene[.WORLD]()
+    var vertices = _make_small_scene[.world]()
     var bounds = compute_bounds(vertices)
     var extent = bounds.extent()
     var center = bounds.centroid()
@@ -27,24 +27,24 @@ def _check(coated: Bool) raises:
     var data = builder^.finish()
     var camera = Camera.from_vfov(
         center
-        + Vec3f32[.WORLD](
+        + Vec3f32[.world](
             0.0, 0.0, 3.0 * max(max(extent.x, extent.y), extent.z)
         ),
         center,
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         40.0,
     )
     var settings = RenderSettings(512, 128, 9, UInt64(673), 5)
     with DeviceContext() as ctx:
-        var world = prepare_gpu_scene[.TRIANGLES](ctx, data)
+        var world = prepare_gpu_scene[.triangles](ctx, data)
         var small = world.make_render_target(ctx, settings, camera, 262144)
         var large = world.make_render_target(ctx, settings, camera, 589824)
         assert_true(small.arena.capacity < 524288)
         assert_true(large.arena.capacity >= 524288)
-        enqueue_render_gpu[.MIS](ctx, small, world, settings)
+        enqueue_render_gpu[.mis](ctx, small, world, settings)
         ctx.synchronize()
         var a = download_gpu_pixels(ctx, small)
-        enqueue_render_gpu[.MIS](ctx, large, world, settings)
+        enqueue_render_gpu[.mis](ctx, large, world, settings)
         ctx.synchronize()
         var b = download_gpu_pixels(ctx, large)
         assert_equal(a, b)

@@ -16,13 +16,13 @@ from test.bvh.bounds_fixtures import check_bits
 def _check[
     block_size: Int, rebuild: Bool = False
 ](count: Int, grouped: Bool) raises:
-    var boxes = List[AABB[.WORLD]](capacity=count)
+    var boxes = List[AABB[.world]](capacity=count)
     var groups = List[UInt32](capacity=count if grouped else 0)
     var flat = List[Float32](length=count * 6, fill=0.0)
     var invalid_bits: List[UInt32] = [0x7FC00000, 0x7F800000, 0xFF800000]
     for i in range(count):
         var x = Float32(i % 31)
-        boxes.append(AABB(Point3f32[.WORLD](x), Point3f32[.WORLD](x + 0.5)))
+        boxes.append(AABB(Point3f32[.world](x), Point3f32[.world](x + 0.5)))
         if grouped:
             # Uneven sparse groups, including a singleton and UInt32.max.
             groups.append(
@@ -49,8 +49,8 @@ def _check[
                     | (UInt32((i + phase) % 2) << 31)
                 )
                 boxes[i] = AABB(
-                    Point3f32[.WORLD](x, -1.0, z),
-                    Point3f32[.WORLD](x + 0.5, 1.0, z),
+                    Point3f32[.world](x, -1.0, z),
+                    Point3f32[.world](x + 0.5, 1.0, z),
                 )
                 if i % 23 == 0:
                     var tiny = bitcast[.float32](

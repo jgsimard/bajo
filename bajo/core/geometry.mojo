@@ -87,19 +87,19 @@ def triangle_uv_gradients[
 def sphere_uv_derivatives[
     width: SIMDLength
 ](
-    normal: Vec3[.float32, .WORLD, width], radius: SIMD[.float32, width]
-) -> Tuple[Vec3[.float32, .WORLD, width], Vec3[.float32, .WORLD, width]]:
+    normal: Vec3[.float32, .world, width], radius: SIMD[.float32, width]
+) -> Tuple[Vec3[.float32, .world, width], Vec3[.float32, .world, width]]:
     """Derivatives for u=atan2(y,x)/(2pi), v=acos(z)/pi, including signed radii.
     """
     var sin_theta = sqrt(max(1 - normal.z * normal.z, 0))
     var denominator = sin_theta.gt(0).select(sin_theta, 1)
     var dpdu = (
-        Vec3[.float32, .WORLD, width](-normal.y, normal.x, 0)
+        Vec3[.float32, .world, width](-normal.y, normal.x, 0)
         * (2 * pi)
         * radius
     )
     var dpdv = (
-        Vec3[.float32, .WORLD, width](
+        Vec3[.float32, .world, width](
             normal.z * normal.x / denominator,
             normal.z * normal.y / denominator,
             -sin_theta,
@@ -111,7 +111,7 @@ def sphere_uv_derivatives[
 
 
 @fieldwise_init
-struct Sphere[frame: Frame = .WORLD](TrivialRegisterPassable):
+struct Sphere[frame: Frame = .world](TrivialRegisterPassable):
     comptime STRIDE = 4
     var center: Point3[.float32, Self.frame]
     var radius: Float32

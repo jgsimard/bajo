@@ -51,35 +51,35 @@ def test_beer_lambert_and_boundary_selection() raises:
     assert_equal(transmitted_medium(boundary, False), UInt32(2))
     # Total internal reflection must stay on the incident side.
     var sampled = _sample_dielectric(
-        Vec3f32[.WORLD](0.95, 0, -0.3),
-        Vec3f32[.WORLD](0, 0, 1),
+        Vec3f32[.world](0.95, 0, -0.3),
+        Vec3f32[.world](0, 0, 1),
         Float32(1.5),
         False,
         Float32(0.9),
     )
-    assert_true(dot(sampled.direction, Vec3f32[.WORLD](0, 0, 1)) > 0)
+    assert_true(dot(sampled.direction, Vec3f32[.world](0, 0, 1)) > 0)
 
 
 def test_absorbing_sphere_packet_compaction_and_scalar() raises:
     var builder = SceneBuilder()
     builder.set_environment(.uniform(Color(1)))
     var surface = builder.add_dielectric(1)
-    builder.add_sphere(Point3f32[.WORLD](0), 1, surface)
+    builder.add_sphere(Point3f32[.world](0), 1, surface)
     builder.media.absorption.append(Color(0.01, 0.2, 0.5))
     var medium = UInt32(1)
     SceneMedia.set_boundary(builder.media.spheres, 0, medium)
     var world = CpuScene[16, 16](builder^.finish())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 3),
-        Point3f32[.WORLD](0),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 3),
+        Point3f32[.world](0),
+        Vec3f32[.world](0, 1, 0),
         0.01,
     )
-    var settings = RenderSettings(3, 2, 17, 2026, 8, .HALTON)
-    var scalar = render_wavefront[.PATH, 1, PARALLEL=False](
+    var settings = RenderSettings(3, 2, 17, 2026, 8, .halton)
+    var scalar = render_wavefront[.path, 1, PARALLEL=False](
         settings, camera, world
     )
-    var packet = render_wavefront[.PATH, 4](settings, camera, world)
+    var packet = render_wavefront[.path, 4](settings, camera, world)
     var expected = medium_transmittance(Color(0.01, 0.2, 0.5), 2)
     for i in range(len(scalar.pixels)):
         assert_almost_equal(packet.pixels[i].x[0], expected.x[0], atol=2e-4)
@@ -100,19 +100,19 @@ def test_reflective_absorbing_sphere_energy() raises:
     var builder = SceneBuilder()
     builder.set_environment(.uniform(Color(1)))
     var surface = builder.add_dielectric(3)
-    builder.add_sphere(Point3f32[.WORLD](0), 1, surface)
+    builder.add_sphere(Point3f32[.world](0), 1, surface)
     builder.media.absorption.append(Color(0.5))
     var medium = UInt32(1)
     SceneMedia.set_boundary(builder.media.spheres, 0, medium)
     var world = CpuScene[16, 16](builder^.finish())
     var camera = Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 3),
-        Point3f32[.WORLD](0),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 3),
+        Point3f32[.world](0),
+        Vec3f32[.world](0, 1, 0),
         0.01,
     )
-    var settings = RenderSettings(1, 1, 8192, 2026, 100, .HALTON)
-    var image = render_wavefront[.PATH, 4](settings, camera, world)
+    var settings = RenderSettings(1, 1, 8192, 2026, 100, .halton)
+    var image = render_wavefront[.path, 4](settings, camera, world)
     var t = exp(Float32(-1))
     var expected = Float32(0.25) + Float32(0.75 * 0.75) * t / (
         1 - Float32(0.25) * t
@@ -133,7 +133,7 @@ def test_gpu_texture_and_bump_adapters_match_cpu() raises:
     ref dielectric = builder.surfaces.dielectrics[0]
     dielectric.displacement_texture_index = texture
     dielectric.displacement_scale = 0.25
-    builder.add_sphere(Point3f32[.WORLD](0), 1, glass)
+    builder.add_sphere(Point3f32[.world](0), 1, glass)
     var world = builder^.finish()
     var records = pack_coated_materials[False](world.surfaces())
     var indices = _flatten_coated_diffuse_texture_indices(world)
@@ -155,7 +155,7 @@ def test_gpu_texture_and_bump_adapters_match_cpu() raises:
             conductor, Float32(u), 0.5
         )
         assert_almost_equal(gpu.conductor_roughness, cpu)
-    var normal = Vec3f32[.WORLD](0, 0, 1)
+    var normal = Vec3f32[.world](0, 0, 1)
     var cpu = world.surfaces().shading_normal(glass, normal, 0.25, 0.5)
     var gpu = _gpu_dielectric_shading_normal(
         glass.value[0],
@@ -195,14 +195,14 @@ def test_gpu_medium_queue_roundtrip() raises:
         0,
     )
     assert_equal(loaded.medium_id, UInt32(2))
-    store_gpu_rt_path_values[.MIS](
+    store_gpu_rt_path_values[.mis](
         path,
         ids.unsafe_ptr(),
         fields.unsafe_ptr(),
         2,
         1,
     )
-    loaded = load_gpu_rt_path[.MIS](
+    loaded = load_gpu_rt_path[.mis](
         ids.unsafe_ptr().unsafe_mut_cast[False](),
         fields.unsafe_ptr().unsafe_mut_cast[False](),
         2,

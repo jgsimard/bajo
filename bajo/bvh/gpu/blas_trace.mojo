@@ -29,7 +29,7 @@ def trace_gpu_blas[
     node_width: SIMDLength,
     mode: TraceMode,
     leaf_fn: GpuLeafFn[frame],
-    layout: GpuBvhLayout = .WIDE,
+    layout: GpuBvhLayout = .wide,
     distance_aware: Bool = False,
     compact_bvh2: Bool = False,
 ](
@@ -40,7 +40,7 @@ def trace_gpu_blas[
     separate_traversal: Bool = False,
 ) -> Hit[frame]:
     """Select storage and an optional GPU call boundary for compressed trees."""
-    comptime if layout == .CWBVH8:
+    comptime if layout == .cwbvh8:
         if separate_traversal:
             return _trace_compressed_blas_separate[frame, mode](
                 nodes, leaves, root_idx, ray
@@ -61,7 +61,7 @@ def trace_gpu_blas_descriptor[
     node_width: SIMDLength,
     mode: TraceMode,
     leaf_fn: GpuLeafFn[frame],
-    layout: GpuBvhLayout = .WIDE,
+    layout: GpuBvhLayout = .wide,
     distance_aware: Bool = False,
     compact_bvh2: Bool = False,
 ](
@@ -77,7 +77,7 @@ def trace_gpu_blas_descriptor[
     before intersecting primitives, including its reciprocal-direction
     policy. Compressed layouts use their existing traversal.
     """
-    comptime if layout == .WIDE:
+    comptime if layout == .wide:
         if descriptor.leaf_block_count == UInt32(1):
             var hit = Hit[frame].miss(ray.t_max)
             var root = Int(descriptor.root_idx)
@@ -106,7 +106,7 @@ def trace_gpu_blas_descriptor[
             ).mask:
                 return hit
             if leaf_fn(leaves, UInt32(0), descriptor.prim_count, ray, hit):
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     return Hit[frame].shadow_hit()
             return hit
     return trace_gpu_blas[

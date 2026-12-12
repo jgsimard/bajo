@@ -46,7 +46,7 @@ def point_opacity_visibility[
     primitives: SIMD[.uint32, length],
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
-    points: Point3[.float32, .WORLD, length],
+    points: Point3[.float32, .world, length],
     active: SIMD[.bool, length],
     footprint: TextureFootprint[length] = TextureFootprint[length].point(),
 ) -> SIMD[.bool, length]:
@@ -66,7 +66,7 @@ def point_opacity_visibility[
                             footprint.get(lane),
                         ),
                         opacity_point_sample(
-                            Point3[.float32, .WORLD](
+                            Point3[.float32, .world](
                                 points.x[lane], points.y[lane], points.z[lane]
                             )
                         ),
@@ -90,7 +90,7 @@ def point_opacity_visibility[
                             footprint.get(lane),
                         ),
                         opacity_point_sample(
-                            Point3[.float32, .WORLD](
+                            Point3[.float32, .world](
                                 points.x[lane], points.y[lane], points.z[lane]
                             )
                         ),
@@ -119,18 +119,18 @@ def _triangle_footprint[
     shape_key: UInt32,
     mesh: UInt32,
     primitive: UInt32,
-    ray: Ray[.float32, .WORLD, width],
+    ray: Ray[.float32, .world, width],
     context: TextureRayContext[width],
 ) -> TextureFootprint[width]:
     if not context.rays.valid.reduce_or() and not context.camera:
         return TextureFootprint[width].point()
     var vertex = 3 * Int(primitive)
-    var anchor: Point3[.float32, .WORLD]
-    var du: Vec3[.float32, .WORLD]
-    var dv: Vec3[.float32, .WORLD]
-    var normal: Vec3[.float32, .WORLD]
-    var gu: Vec3[.float32, .WORLD]
-    var gv: Vec3[.float32, .WORLD]
+    var anchor: Point3[.float32, .world]
+    var du: Vec3[.float32, .world]
+    var dv: Vec3[.float32, .world]
+    var normal: Vec3[.float32, .world]
+    var gu: Vec3[.float32, .world]
+    var gv: Vec3[.float32, .world]
     if mesh == NO_TEXTURE:
         ref positions = data.triangle_vertices()
         anchor = positions[vertex]
@@ -194,14 +194,14 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
     var shape_key: UInt32
     var mesh: UInt32
     var sample: SIMD[.float32, Self.length]
-    var ray: Ray[.float32, .WORLD, Self.length]
+    var ray: Ray[.float32, .world, Self.length]
     var context: TextureRayContext[Self.length]
 
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
         ref data = self.data[unsafe_offset=0]
         var key = self.shape_key
         if key == UInt32.max:
-            key = PrimitiveId(.TRIANGLE, primitive).value
+            key = PrimitiveId(.triangle, primitive).value
         if case .some(opacity) = data.opacity().records.get(key):
             var tu = u + v
             var tv = v
@@ -254,7 +254,7 @@ struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
         ref data = self.data[unsafe_offset=0]
         var key = self.shape_key
         if key == UInt32.max:
-            key = PrimitiveId(.TRIANGLE, primitive).value
+            key = PrimitiveId(.triangle, primitive).value
         if case .some(opacity) = data.opacity().records.get(key):
             var tu = u + v
             var tv = v
@@ -301,10 +301,10 @@ def trace_opacity_triangles[
     node_width: SIMDLength, leaf_width: SIMDLength, mode: TraceMode
 ](
     data: SceneData,
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
-    ray: Rayf32[.WORLD],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
+    ray: Rayf32[.world],
     texture_context: TextureRayContext[1] = {},
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     var filter = _CpuOpacityFilter(
         Pointer(to=data),
         UInt32.max,
@@ -313,7 +313,7 @@ def trace_opacity_triangles[
         ray,
         texture_context,
     )
-    return trace_filtered_triangle_blas[.WORLD, node_width, leaf_width, mode](
+    return trace_filtered_triangle_blas[.world, node_width, leaf_width, mode](
         blases, 0, ray, filter
     )
 
@@ -323,20 +323,20 @@ def trace_opacity_instances[
 ](
     data: SceneData,
     tlas: CpuTlas[node_width, 1],
-    blases: CpuBlasSet[.TRIANGLE, blas_width, blas_width],
-    ray: Rayf32[.WORLD],
+    blases: CpuBlasSet[.triangle, blas_width, blas_width],
+    ray: Rayf32[.world],
     texture_context: TextureRayContext[1] = {},
-) -> Hit[.WORLD]:
+) -> Hit[.world]:
     var sample = opacity_ray_sample(ray)
 
     def leaf_fn(
-        world_ray: Rayf32[.WORLD],
-        O: Point3[.float32, .WORLD, 1],
-        D: Vec3[.float32, .WORLD, 1],
+        world_ray: Rayf32[.world],
+        O: Point3[.float32, .world, 1],
+        D: Vec3[.float32, .world, 1],
         a: Float32,
         inv_a: Float32,
         block_idx: UInt32,
-        mut hit: Hit[.WORLD],
+        mut hit: Hit[.world],
     ) {imm} -> Bool:
         var instance_idx = tlas.leaf_blocks[Int(block_idx)].inst_indices[0]
         if instance_idx == EMPTY_LANE:
@@ -345,24 +345,24 @@ def trace_opacity_instances[
         var local_ray = instance.inv_transform.ray(world_ray, hit.t)
         var filter = _CpuOpacityFilter(
             Pointer(to=data),
-            PrimitiveId(.TRIANGLE_INSTANCE, instance_idx).value,
+            PrimitiveId(.triangle_instance, instance_idx).value,
             instance.blas_idx,
             sample,
             ray,
             texture_context,
         )
         var local = trace_filtered_triangle_blas[
-            .LOCAL, blas_width, blas_width, mode
+            .local, blas_width, blas_width, mode
         ](blases, instance.blas_idx, local_ray, filter)
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             return local.is_occluded()
         else:
             return promote_tlas_local_hit(local, instance_idx, hit)
 
-    var hit = trace_bounds_bvh[.WORLD, node_width, 1, mode](
+    var hit = trace_bounds_bvh[.world, node_width, 1, mode](
         tlas.tree, ray, leaf_fn
     )
-    comptime if mode == .CLOSEST_HIT:
+    comptime if mode == .closest_hit:
         if hit.is_hit():
             finalize_tlas_hit_normal(
                 hit, data.triangle_instances()[Int(hit.inst)].inv_transform
@@ -377,33 +377,33 @@ def trace_opacity_spheres[
     length: SIMDLength = 1,
 ](
     data: SceneData,
-    blases: CpuBlasSet[.SPHERE, node_width, leaf_width],
-    rays: Ray[.float32, .WORLD, length],
+    blases: CpuBlasSet[.sphere, node_width, leaf_width],
+    rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     texture_context: TextureRayContext[length] = {},
-) -> Hit[.WORLD, length]:
+) -> Hit[.world, length]:
     """Accelerated alpha spheres, testing both roots before hit reduction."""
-    var hit = Hit[.WORLD, length].miss(rays.t_max)
+    var hit = Hit[.world, length].miss(rays.t_max)
     if not valid.reduce_or():
         return hit
     var desc = BlasDesc.load(blases.descs.unsafe_ptr(), UInt32(0))
-    var view = blases._view[.WORLD](desc)
+    var view = blases._view[.world](desc)
     var sample = opacity_ray_sample(rays)
     var a = dot(rays.d, rays.d)
 
     def leaf_fn(
         active: SIMD[.bool, length],
         block_idx: UInt32,
-        mut result: Hit[.WORLD, length],
+        mut result: Hit[.world, length],
     ) {imm}:
-        var block = SphereLeafBlock[.WORLD, leaf_width].load(
+        var block = SphereLeafBlock[.world, leaf_width].load(
             view.leaves, block_idx
         )
         for lane in range(Int(leaf_width)):
             var primitive = block.prim_indices[lane]
             if primitive == EMPTY_LANE:
                 continue
-            var center = Point3[.float32, .WORLD, length](
+            var center = Point3[.float32, .world, length](
                 block.center.x[lane], block.center.y[lane], block.center.z[lane]
             )
             var radius = block.radius[lane]
@@ -420,12 +420,12 @@ def trace_opacity_spheres[
                     & t.gt(rays.t_min)
                     & t.lt(result.t)
                 )
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     accepted &= result.t.ne(0)
                 if not accepted.reduce_or():
                     continue
                 var normal = (rays.at(t) - center) / radius
-                var key = PrimitiveId(.SPHERE, primitive).value
+                var key = PrimitiveId(.sphere, primitive).value
                 if case .some(opacity) = data.opacity().records.get(key):
                     var signed_radius = SIMD[.float32, length](
                         data.spheres()[Int(primitive)].radius
@@ -458,23 +458,23 @@ def trace_opacity_spheres[
                         ),
                         sample,
                     )
-                comptime if mode == .ANY_HIT:
+                comptime if mode == .any_hit:
                     result.t = accepted.select(Float32(0), result.t)
                 else:
                     result.t = accepted.select(t, result.t)
                     result.prim = accepted.select(primitive, result.prim)
                     result.normal = Normal3.select(
                         accepted,
-                        normal.unsafe_convert[new_kind=.NORMAL](),
+                        normal.unsafe_convert[new_kind=.normal](),
                         result.normal,
                     )
 
     trace_packet_stack_bounds_bvh[
-        frame=.WORLD,
+        frame=.world,
         bounds_width=node_width,
         length=length,
         packed_meta=True,
-        any_hit=mode == .ANY_HIT,
+        any_hit=mode == .any_hit,
     ](
         view.nodes,
         rays,
@@ -485,7 +485,7 @@ def trace_opacity_spheres[
         lambda (
             _active: SIMD[.bool, length],
             _child: UInt32,
-            mut _hit: Hit[.WORLD, length],
+            mut _hit: Hit[.world, length],
         ) -> None: None,
         lambda (_child: UInt32) -> None: None,
     )
@@ -499,11 +499,11 @@ def trace_opacity_triangles_packet[
     length: SIMDLength,
 ](
     data: SceneData,
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
-    rays: Ray[.float32, .WORLD, length],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
+    rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length],
     texture_context: TextureRayContext[length] = {},
-) -> Hit[.WORLD, length]:
+) -> Hit[.world, length]:
     var filter = _CpuOpacityFilter(
         Pointer(to=data),
         UInt32.max,
@@ -513,7 +513,7 @@ def trace_opacity_triangles_packet[
         texture_context,
     )
     return trace_filtered_triangle_blas_packet[
-        .WORLD, node_width, leaf_width, mode, length
+        .world, node_width, leaf_width, mode, length
     ](blases, 0, rays, filter, valid)
 
 
@@ -525,18 +525,18 @@ def trace_opacity_instances_packet[
 ](
     data: SceneData,
     tlas: CpuTlas[node_width, 1],
-    blases: CpuBlasSet[.TRIANGLE, blas_width, blas_width],
-    rays: Ray[.float32, .WORLD, length],
+    blases: CpuBlasSet[.triangle, blas_width, blas_width],
+    rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length],
     texture_context: TextureRayContext[length] = {},
-) -> Hit[.WORLD, length]:
-    var hit = Hit[.WORLD, length].miss(rays.t_max)
+) -> Hit[.world, length]:
+    var hit = Hit[.world, length].miss(rays.t_max)
     var sample = opacity_ray_sample(rays)
 
     def leaf_fn(
         active: SIMD[.bool, length],
         block_idx: UInt32,
-        mut result: Hit[.WORLD, length],
+        mut result: Hit[.world, length],
     ) {imm}:
         var index = tlas.leaf_blocks[Int(block_idx)].inst_indices[0]
         if index == EMPTY_LANE:
@@ -547,23 +547,23 @@ def trace_opacity_instances_packet[
         )
         var filter = _CpuOpacityFilter(
             Pointer(to=data),
-            PrimitiveId(.TRIANGLE_INSTANCE, index).value,
+            PrimitiveId(.triangle_instance, index).value,
             instance.blas_idx,
             sample,
             rays,
             texture_context,
         )
         var local = trace_filtered_triangle_blas_packet[
-            .LOCAL, blas_width, blas_width, mode, length
+            .local, blas_width, blas_width, mode, length
         ](blases, instance.blas_idx, local_rays, filter, active)
-        comptime if mode == .ANY_HIT:
+        comptime if mode == .any_hit:
             result.t = (active & local.t.eq(0)).select(Float32(0), result.t)
         else:
             var accepted = active & local.is_hit() & local.t.lt(result.t)
             if not accepted.reduce_or():
                 return
             ref m = instance.inv_transform
-            var inverse = Affine3[.float32, .WORLD, .LOCAL, length](
+            var inverse = Affine3[.float32, .world, .local, length](
                 m.m00,
                 m.m01,
                 m.m02,
@@ -578,7 +578,7 @@ def trace_opacity_instances_packet[
                 0,
             )
             var normal = Affine3[
-                .float32, .LOCAL, .WORLD, length
+                .float32, .local, .world, length
             ].normal_from_inverse(local.normal, inverse)
             result.t = accepted.select(local.t, result.t)
             result.u = accepted.select(local.u, result.u)
@@ -588,10 +588,10 @@ def trace_opacity_instances_packet[
             result.normal = Normal3.select(accepted, normal, result.normal)
 
     trace_packet_stack_bounds_bvh[
-        frame=.WORLD,
+        frame=.world,
         bounds_width=node_width,
         length=length,
-        any_hit=mode == .ANY_HIT,
+        any_hit=mode == .any_hit,
     ](
         tlas.tree.nodes,
         rays,
@@ -602,7 +602,7 @@ def trace_opacity_instances_packet[
         lambda (
             _active: SIMD[.bool, length],
             _child: UInt32,
-            mut _hit: Hit[.WORLD, length],
+            mut _hit: Hit[.world, length],
         ) -> None: None,
         lambda (_child: UInt32) -> None: None,
     )

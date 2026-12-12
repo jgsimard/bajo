@@ -42,7 +42,7 @@ def build_bounds_bvh_for_diagnostics[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     max_leaf_size: Int,
-    method: GpuBvhBuildMethod = .LBVH,
+    method: GpuBvhBuildMethod = .lbvh,
     pack_subtrees: Bool = False,
 ](
     mut ctx: DeviceContext,

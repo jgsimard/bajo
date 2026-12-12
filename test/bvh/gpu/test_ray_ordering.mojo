@@ -31,8 +31,8 @@ def test_ordering_preserves_source_bits_and_reuses_capacity() raises:
         # Cross multiple OneSweep tiles, then reuse the workspace for smaller
         # non-power-of-two batches and a single ray.
         var ordering = GpuRayOrderWorkspace(ctx, 65537)
-        var bounds = AABB[.WORLD](
-            Point3f32[.WORLD](0, -1, 0), Point3f32[.WORLD](0, 1, 0)
+        var bounds = AABB[.world](
+            Point3f32[.world](0, -1, 0), Point3f32[.world](0, 1, 0)
         )
         var patterns = [
             UInt32(0),
@@ -48,16 +48,16 @@ def test_ordering_preserves_source_bits_and_reuses_capacity() raises:
             UInt32(0xFFFFFFFF),
         ]
         for count in [65537, 8193, 31, 257, 1]:
-            var rays = List[Rayf32[.WORLD]]()
+            var rays = List[Rayf32[.world]]()
             for index in range(count):
                 rays.append(
-                    Rayf32[.WORLD](
-                        Point3f32[.WORLD](
+                    Rayf32[.world](
+                        Point3f32[.world](
                             Float32(index % 9 - 4),
                             Float32(index % 7 - 3),
                             Float32(index % 5 - 2),
                         ),
-                        Vec3f32[.WORLD](
+                        Vec3f32[.world](
                             Float32(-0.0) if index % 2 else Float32(0.0),
                             Float32(-1) if index % 3 else Float32(1),
                             Float32(-1) if index % 5 else Float32(1),
@@ -91,7 +91,7 @@ def test_ordering_preserves_source_bits_and_reuses_capacity() raises:
                                     bitcast[.uint32](expected[field]),
                                 )
             # All keys collide here, exercising stable sorting on reuse.
-            var tied = List[Rayf32[.WORLD]](length=count, fill=rays[0])
+            var tied = List[Rayf32[.world]](length=count, fill=rays[0])
             var tied_source = upload_rays(ctx, tied)
             ordering._enqueue_order(ctx, tied_source, count, bounds)
             ctx.synchronize()
@@ -108,18 +108,18 @@ def _check_ordered_hits[
 ](
     mut ctx: DeviceContext,
     blases: GpuBlasSet[kind, layout, node_width, leaf_width],
-    bounds_list: List[AABB[.LOCAL]],
+    bounds_list: List[AABB[.local]],
 ) raises:
     var instances = List[Instance]()
-    var scene_bounds = AABB[.WORLD].invalid()
+    var scene_bounds = AABB[.world].invalid()
     for index in range(4):
         var blas_idx = UInt32(index % 2)
         var transform = Affine3f32[
-            .LOCAL, .WORLD
+            .local, .world
         ].from_rotation_scale_translation(
-            Quat.from_axis_angle(Vec3f32[.LOCAL](0, 1, 0), 0.3),
-            Vec3f32[.LOCAL](0.75, 1.1, 1.25),
-            Vec3f32[.WORLD](Float32(index % 2) * 2 - 1, 0, Float32(index + 2)),
+            Quat.from_axis_angle(Vec3f32[.local](0, 1, 0), 0.3),
+            Vec3f32[.local](0.75, 1.1, 1.25),
+            Vec3f32[.world](Float32(index % 2) * 2 - 1, 0, Float32(index + 2)),
         )
         var instance = Instance(
             transform, blas_idx, bounds_list[Int(blas_idx)], kind
@@ -127,22 +127,22 @@ def _check_ordered_hits[
         scene_bounds.grow(instance.bounds)
         instances.append(instance^)
     var tlas = build_gpu_tlas[
-        kind, 2, node_width, 1, leaf_width, .LBVH, layout
+        kind, 2, node_width, 1, leaf_width, .lbvh, layout
     ](ctx, instances)
     var ordering = GpuRayOrderWorkspace(ctx, 65537)
     var alias_base = Int(0)
     for count in [65537, 8193, 31, 257, 1]:
-        var rays = List[Rayf32[.WORLD]]()
+        var rays = List[Rayf32[.world]]()
         for index in range(count):
             var x = Float32(index % 7 - 3)
             var y = Float32(index % 5 - 2) * 0.2
             var backwards = index % 3 == 0
             rays.append(
-                Rayf32[.WORLD](
-                    Point3f32[.WORLD](
+                Rayf32[.world](
+                    Point3f32[.world](
                         x, y, Float32(8) if backwards else Float32(0)
                     ),
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         0, 0, Float32(-1) if backwards else Float32(1)
                     ),
                     Float32(index % 4) * 0.5,
@@ -154,7 +154,7 @@ def _check_ordered_hits[
         var direct = upload_list(ctx, seed)
         var ordered = upload_list(ctx, seed)
         comptime for any_hit in [False, True]:
-            comptime mode = TraceMode.ANY_HIT if any_hit else TraceMode.CLOSEST_HIT
+            comptime mode = TraceMode.any_hit if any_hit else TraceMode.closest_hit
             tlas.launch_rays[mode](ctx, blases, source, direct, count)
             tlas.launch_ordered_rays[mode](
                 ctx, blases, ordering, source, ordered, count, scene_bounds
@@ -190,7 +190,7 @@ def _check_ordered_hits[
                             assert_equal(b[index], Float32(-42))
                     var span = Span(unsafe_ptr=a.unsafe_ptr(), length=len(a))
                     for index in range(count):
-                        var hit = Hit[.WORLD].load(span, index)
+                        var hit = Hit[.world].load(span, index)
                         if hit.is_hit() or hit.is_occluded():
                             hit_count += 1
                         else:
@@ -203,46 +203,46 @@ def _check_triangle[
     layout: GpuBvhLayout, node_width: SIMDLength, leaf_width: SIMDLength
 ]() raises:
     with DeviceContext() as ctx:
-        var vertex_sets = List[List[Point3f32[.LOCAL]]]()
-        var bounds_list = List[AABB[.LOCAL]]()
+        var vertex_sets = List[List[Point3f32[.local]]]()
+        var bounds_list = List[AABB[.local]]()
         for z in [Float32(0), Float32(0.3)]:
-            var vertices = List[Point3f32[.LOCAL]](
+            var vertices = List[Point3f32[.local]](
                 [
-                    Point3f32[.LOCAL](-0.5, -0.5, z),
-                    Point3f32[.LOCAL](0.5, -0.5, z),
-                    Point3f32[.LOCAL](0, 0.5, z),
+                    Point3f32[.local](-0.5, -0.5, z),
+                    Point3f32[.local](0.5, -0.5, z),
+                    Point3f32[.local](0, 0.5, z),
                 ]
             )
             bounds_list.append(compute_bounds(vertices))
             vertex_sets.append(vertices^)
         var blases = build_gpu_triangle_blas_set[
-            node_width, leaf_width, .HPLOC, layout
+            node_width, leaf_width, .hploc, layout
         ](ctx, vertex_sets)
-        _check_ordered_hits[.TRIANGLE, layout, node_width, leaf_width](
+        _check_ordered_hits[.triangle, layout, node_width, leaf_width](
             ctx, blases, bounds_list
         )
 
 
 def test_compressed_triangle_ordered_hits() raises:
-    _check_triangle[.CWBVH8, 8, 4]()
+    _check_triangle[.cwbvh8, 8, 4]()
 
 
 def test_wide_triangle_ordered_hits() raises:
-    _check_triangle[.WIDE, 4, 2]()
+    _check_triangle[.wide, 4, 2]()
 
 
 def test_sphere_ordered_hits() raises:
     with DeviceContext() as ctx:
-        var sphere_sets = List[List[Sphere[.LOCAL]]]()
-        var bounds_list = List[AABB[.LOCAL]]()
+        var sphere_sets = List[List[Sphere[.local]]]()
+        var bounds_list = List[AABB[.local]]()
         for z in [Float32(0), Float32(0.3)]:
-            var spheres = List[Sphere[.LOCAL]](
-                [Sphere[.LOCAL](Point3f32[.LOCAL](0, 0, z), 0.5)]
+            var spheres = List[Sphere[.local]](
+                [Sphere[.local](Point3f32[.local](0, 0, z), 0.5)]
             )
             bounds_list.append(sphere_bounds(spheres))
             sphere_sets.append(spheres^)
-        var blases = build_gpu_sphere_blas_set[4, 2, .LBVH](ctx, sphere_sets)
-        _check_ordered_hits[.SPHERE, .WIDE, 4, 2](ctx, blases, bounds_list)
+        var blases = build_gpu_sphere_blas_set[4, 2, .lbvh](ctx, sphere_sets)
+        _check_ordered_hits[.sphere, .wide, 4, 2](ctx, blases, bounds_list)
 
 
 def _copy_at_offset[

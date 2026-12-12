@@ -39,16 +39,16 @@ def _parameters(index: Int) -> CoatedParameters[1]:
         p.roughness = 0.0
         p.thickness = 0.0
     elif kind == 2 or kind == 6:
-        p.layer_albedo = Vec3f32[.WORLD](0.7, 0.4, 0.2)
+        p.layer_albedo = Vec3f32[.world](0.7, 0.4, 0.2)
         p.thickness = 0.4 if kind == 2 else 3.5
         p.g = 0.5 if kind == 2 else -0.99
         p.roughness = 0.35 if kind == 2 else 0.001
     elif kind == 3 or kind == 4 or kind == 5:
-        p.conductor_eta = Vec3f32[.WORLD](1.2, 0.95, 0.65)
-        p.conductor_k = Vec3f32[.WORLD](7.3, 6.7, 5.6)
+        p.conductor_eta = Vec3f32[.world](1.2, 0.95, 0.65)
+        p.conductor_k = Vec3f32[.world](7.3, 6.7, 5.6)
         p.conductor_roughness = 0.2
         if kind == 3 and index % 16 == 11:
-            p.layer_albedo = Vec3f32[.WORLD](0.15, 0.05, 0.02)
+            p.layer_albedo = Vec3f32[.world](0.15, 0.05, 0.02)
             p.thickness = 0.2
             p.g = -0.4
         if kind == 4 or kind == 5:
@@ -66,10 +66,10 @@ def _check[width: SIMDLength]() raises:
     var successes = 0
     var deltas = 0
     for batch in range(16):
-        var rays = Vec3[.float32, .WORLD, width](0.0)
-        var normals = Vec3[.float32, .WORLD, width](0.0)
-        var directions = Vec3[.float32, .WORLD, width](0.0)
-        var albedo = Vec3[.float32, .WORLD, width](0.7, 0.5, 0.25)
+        var rays = Vec3[.float32, .world, width](0.0)
+        var normals = Vec3[.float32, .world, width](0.0)
+        var directions = Vec3[.float32, .world, width](0.0)
+        var albedo = Vec3[.float32, .world, width](0.7, 0.5, 0.25)
         var p = CoatedParameters[width]()
         var active = SIMD[.bool, width](fill=True)
         var u = SIMD[.float32, width](0.0)
@@ -77,14 +77,14 @@ def _check[width: SIMDLength]() raises:
         var seeds = SIMD[.uint32, width](0)
         for lane in range(Int(width)):
             var index = batch * Int(width) + lane
-            var normal = Vec3f32[.WORLD](0.0, 0.0, 1.0)
+            var normal = Vec3f32[.world](0.0, 0.0, 1.0)
             if index % 3 == 1:
-                normal = Vec3f32[.WORLD](0.0, 1.0, 0.0)
+                normal = Vec3f32[.world](0.0, 1.0, 0.0)
             elif index % 3 == 2:
-                normal = normalize(Vec3f32[.WORLD](1.0, 2.0, 3.0))
+                normal = normalize(Vec3f32[.world](1.0, 2.0, 3.0))
             var tangent, bitangent = orthonormal_basis(normal)
             var local = normalize(
-                Vec3f32[.WORLD](
+                Vec3f32[.world](
                     Float32(index % 7) * 0.2,
                     -0.2,
                     Float32(0.1 if index % 5 == 0 else 1.0),
@@ -93,7 +93,7 @@ def _check[width: SIMDLength]() raises:
             var ray = -_from_local(local, tangent, bitangent, normal)
             var out_direction = _from_local(
                 normalize(
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         -0.3, 0.1, Float32(-1.0 if index % 11 == 0 else 1.0)
                     )
                 ),
@@ -146,17 +146,17 @@ def _check[width: SIMDLength]() raises:
                     )
                 continue
             var index = batch * Int(width) + lane
-            var ray = Vec3f32[.WORLD](rays.x[lane], rays.y[lane], rays.z[lane])
-            var normal = Vec3f32[.WORLD](
+            var ray = Vec3f32[.world](rays.x[lane], rays.y[lane], rays.z[lane])
+            var normal = Vec3f32[.world](
                 normals.x[lane], normals.y[lane], normals.z[lane]
             )
-            var out_direction = Vec3f32[.WORLD](
+            var out_direction = Vec3f32[.world](
                 directions.x[lane], directions.y[lane], directions.z[lane]
             )
             var scalar = _sample_coated_diffuse(
                 ray,
                 normal,
-                Vec3f32[.WORLD](0.7, 0.5, 0.25),
+                Vec3f32[.world](0.7, 0.5, 0.25),
                 _parameters(index),
                 u[lane],
                 v[lane],
@@ -165,7 +165,7 @@ def _check[width: SIMDLength]() raises:
             var scalar_eval = _evaluate_coated_diffuse(
                 ray,
                 normal,
-                Vec3f32[.WORLD](0.7, 0.5, 0.25),
+                Vec3f32[.world](0.7, 0.5, 0.25),
                 _parameters(index),
                 out_direction,
                 estimator_seed=seeds[lane],
@@ -277,9 +277,9 @@ def test_shared_coating_matches_original_scalar_reference() raises:
     ]
     for case_index, i in enumerate([0, 3, 5, 10]):
         var seed = UInt32(i) * 0x9E3779B9 + 73
-        var ray = Vec3f32[.WORLD](0.1, -0.2, -1.0)
-        var normal = Vec3f32[.WORLD](0.0, 0.0, 1.0)
-        var albedo = Vec3f32[.WORLD](0.7, 0.5, 0.25)
+        var ray = Vec3f32[.world](0.1, -0.2, -1.0)
+        var normal = Vec3f32[.world](0.0, 0.0, 1.0)
+        var albedo = Vec3f32[.world](0.7, 0.5, 0.25)
         var p = _parameters(i)
         var sampled = _sample_coated_diffuse(
             ray,
@@ -295,7 +295,7 @@ def test_shared_coating_matches_original_scalar_reference() raises:
             normal,
             albedo,
             p,
-            Vec3f32[.WORLD](-0.3, 0.1, 1.0),
+            Vec3f32[.world](-0.3, 0.1, 1.0),
             estimator_seed=seed,
         )
         var actual: List[Float32] = [
@@ -325,14 +325,14 @@ def test_shared_coating_matches_original_scalar_reference() raises:
 
 
 def test_constant_spectra_preserve_rgb_coating_sampling_and_evaluation() raises:
-    var ray = normalize(Vec3f32[.WORLD](0.2, -0.1, -1))
-    var normal = Vec3f32[.WORLD](0, 0, 1)
-    var outgoing = normalize(Vec3f32[.WORLD](-0.3, 0.1, 1))
+    var ray = normalize(Vec3f32[.world](0.2, -0.1, -1))
+    var normal = Vec3f32[.world](0, 0, 1)
+    var outgoing = normalize(Vec3f32[.world](-0.3, 0.1, 1))
     for kind in range(8):
         var rgb = _parameters(kind)
-        rgb.layer_albedo = Vec3f32[.WORLD](rgb.layer_albedo.x)
-        rgb.conductor_eta = Vec3f32[.WORLD](rgb.conductor_eta.x)
-        rgb.conductor_k = Vec3f32[.WORLD](rgb.conductor_k.x)
+        rgb.layer_albedo = Vec3f32[.world](rgb.layer_albedo.x)
+        rgb.conductor_eta = Vec3f32[.world](rgb.conductor_eta.x)
+        rgb.conductor_k = Vec3f32[.world](rgb.conductor_k.x)
         var spectral = SpectralCoatedParameters[1](
             rgb.roughness,
             rgb.eta,
@@ -348,7 +348,7 @@ def test_constant_spectra_preserve_rgb_coating_sampling_and_evaluation() raises:
         var evaluated = _evaluate_coated_diffuse(
             ray,
             normal,
-            Vec3f32[.WORLD](0.6),
+            Vec3f32[.world](0.6),
             rgb,
             outgoing,
             estimator_seed=173,
@@ -374,7 +374,7 @@ def test_constant_spectra_preserve_rgb_coating_sampling_and_evaluation() raises:
             var u = Float32(sample + 1) / 17
             var v = Float32((sample * 7) % 16 + 1) / 17
             var sampled = _sample_coated_diffuse(
-                ray, normal, Vec3f32[.WORLD](0.6), rgb, u, v, estimator_seed=173
+                ray, normal, Vec3f32[.world](0.6), rgb, u, v, estimator_seed=173
             )
             var spectral_sampled = _sample_spectral_coating(
                 ray,
@@ -411,8 +411,8 @@ def test_spectral_coating_keeps_four_distinct_conductor_channels() raises:
     p.conductor_eta = SampledSpectrum[1](1, 2, 3, 4)
     p.conductor_k = SampledSpectrum[1](2, 3, 4, 5)
     var sampled = _sample_spectral_coating(
-        Vec3f32[.WORLD](0, 0, -1),
-        Vec3f32[.WORLD](0, 0, 1),
+        Vec3f32[.world](0, 0, -1),
+        Vec3f32[.world](0, 0, 1),
         SampledSpectrum[1](1),
         p,
         0.2,

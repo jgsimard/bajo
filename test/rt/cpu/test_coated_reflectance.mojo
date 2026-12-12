@@ -111,11 +111,11 @@ def _check_material_packet[length: SIMDLength]() raises:
     for prepared in [False, True]:
         var parameters = _MaterialParameters[length]()
         if prepared:
-            parameters.load[.COATED_DIFFUSE](
+            parameters.load[.coated_diffuse](
                 surfaces, ids, u, SIMD[.float32, length](0.5), active, columns
             )
         else:
-            parameters.load[.COATED_DIFFUSE](
+            parameters.load[.coated_diffuse](
                 surfaces, ids, u, SIMD[.float32, length](0.5), active
             )
         for lane in range(Int(length)):
@@ -169,8 +169,8 @@ def test_matching_interface_ignores_roughness_in_layered_value_and_pdf() raises:
     p.roughness = 0.0
     var smooth = p
     p.roughness = 0.5
-    var wo = Vec3f32[.WORLD](0, 0, 1)
-    var wi = Vec3f32[.WORLD](0.6, 0, 0.8)
+    var wo = Vec3f32[.world](0, 0, 1)
+    var wi = Vec3f32[.world](0.6, 0, 0.8)
     for seed in range(64):
         var reference_pdf = _layered_pdf(wo, wi, smooth, UInt32(seed), True)
         var actual_pdf = _layered_pdf(wo, wi, p, UInt32(seed), True)
@@ -204,7 +204,7 @@ def test_spectral_reflectance_material_preserves_active_paths_and_channels() rai
             u[lane] = Float32(lane % 5) / 5
             active[lane] = lane % 3 != 2
         var wavelengths = SampledWavelengths[width].uniform(u)
-        var actual = load_spectral_material[.COATED_DIFFUSE, width](
+        var actual = load_spectral_material[.coated_diffuse, width](
             surfaces,
             resources.view(),
             SIMD[.uint32, width](0),
@@ -216,7 +216,7 @@ def test_spectral_reflectance_material_preserves_active_paths_and_channels() rai
         )
         for lane in range(width):
             var scalar_wavelengths = SampledWavelengths[1].uniform(u[lane])
-            var scalar = load_spectral_material[.COATED_DIFFUSE, 1](
+            var scalar = load_spectral_material[.coated_diffuse, 1](
                 surfaces,
                 resources.view(),
                 SIMD[.uint32, 1](0),

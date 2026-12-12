@@ -26,8 +26,8 @@ def object_boxes(data: SceneData, limit: Int = 10000) -> List[DebugBox]:
         var bounds = sphere.bounds()
         boxes.append(
             DebugBox(
-                bounds._min.unsafe_convert[new_frame=.WORLD](),
-                bounds._max.unsafe_convert[new_frame=.WORLD](),
+                bounds._min.unsafe_convert[new_frame=.world](),
+                bounds._max.unsafe_convert[new_frame=.world](),
                 0,
             )
         )
@@ -36,21 +36,21 @@ def object_boxes(data: SceneData, limit: Int = 10000) -> List[DebugBox]:
             break
         boxes.append(
             DebugBox(
-                instance.bounds._min.unsafe_convert[new_frame=.WORLD](),
-                instance.bounds._max.unsafe_convert[new_frame=.WORLD](),
+                instance.bounds._min.unsafe_convert[new_frame=.world](),
+                instance.bounds._max.unsafe_convert[new_frame=.world](),
                 0,
             )
         )
     for triangle in range(len(data.triangle_vertices()) // 3):
         if len(boxes) >= limit:
             break
-        var bounds = AABB[.WORLD].invalid()
+        var bounds = AABB[.world].invalid()
         comptime for corner in range(3):
             bounds.grow(data.triangle_vertices()[3 * triangle + corner])
         boxes.append(
             DebugBox(
-                bounds._min.unsafe_convert[new_frame=.WORLD](),
-                bounds._max.unsafe_convert[new_frame=.WORLD](),
+                bounds._min.unsafe_convert[new_frame=.world](),
+                bounds._max.unsafe_convert[new_frame=.world](),
                 0,
             )
         )
@@ -63,7 +63,7 @@ def _node_boxes[
     nodes: ImmSpan[WideBvhNode[frame, width], _],
     index: Int,
     depth: Int,
-    transform: Affine3f32[.LOCAL, .WORLD],
+    transform: Affine3f32[.local, .world],
     mut boxes: List[DebugBox],
     limit: Int,
 ):
@@ -82,22 +82,22 @@ def _node_boxes[
                     node.aabb._max.z[lane],
                 ),
             )
-            comptime if frame == .LOCAL:
+            comptime if frame == .local:
                 var world = bounds.unsafe_convert_frame[
-                    .LOCAL
+                    .local
                 ]().apply_transform(transform)
                 boxes.append(
                     DebugBox(
-                        world._min.unsafe_convert[new_frame=.WORLD](),
-                        world._max.unsafe_convert[new_frame=.WORLD](),
+                        world._min.unsafe_convert[new_frame=.world](),
+                        world._max.unsafe_convert[new_frame=.world](),
                         depth,
                     )
                 )
             else:
                 boxes.append(
                     DebugBox(
-                        bounds._min.unsafe_convert[new_frame=.WORLD](),
-                        bounds._max.unsafe_convert[new_frame=.WORLD](),
+                        bounds._min.unsafe_convert[new_frame=.world](),
+                        bounds._max.unsafe_convert[new_frame=.world](),
                         depth,
                     )
                 )
@@ -117,7 +117,7 @@ def _blas_boxes[
 ](
     blases: CpuBlasSet[kind, width],
     index: Int,
-    transform: Affine3f32[.LOCAL, .WORLD],
+    transform: Affine3f32[.local, .world],
     mut boxes: List[DebugBox],
     limit: Int,
 ):
@@ -133,11 +133,11 @@ def cpu_bvh_boxes(
     world: CpuScene[16, 16], limit: Int = 20000
 ) -> List[DebugBox]:
     var boxes = List[DebugBox]()
-    var identity = Affine3f32[.LOCAL, .WORLD].identity()
+    var identity = Affine3f32[.local, .world].identity()
     if case .some(ref sphere_bvh) = world.sphere_bvh:
-        _blas_boxes[.SPHERE, 16, .WORLD](sphere_bvh, 0, identity, boxes, limit)
+        _blas_boxes[.sphere, 16, .world](sphere_bvh, 0, identity, boxes, limit)
     if case .some(ref triangle_bvh) = world.triangle_bvh:
-        _blas_boxes[.TRIANGLE, 16, .WORLD](
+        _blas_boxes[.triangle, 16, .world](
             triangle_bvh, 0, identity, boxes, limit
         )
     if case .some(ref tlas) = world.triangle_tlas:
@@ -148,7 +148,7 @@ def cpu_bvh_boxes(
         for instance in world.scene_data().triangle_instances():
             if len(boxes) >= limit:
                 break
-            _blas_boxes[.TRIANGLE, 16, .LOCAL](
+            _blas_boxes[.triangle, 16, .local](
                 blases,
                 Int(instance.blas_idx),
                 instance.transform,

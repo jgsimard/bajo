@@ -34,11 +34,11 @@ from bajo.rt.coating import (
 def _substrate_f[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     p: CoatedParameters[length],
-) -> Vec3[.float32, .WORLD, length]:
+) -> Vec3[.float32, .world, length]:
     return _shared_substrate_f(
         wo, wi, CoatingSpectrum[length, 3](albedo), rgb_coating_parameters(p)
     ).rgb()
@@ -48,8 +48,8 @@ def _substrate_f[
 def _substrate_pdf[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     p: CoatedParameters[length],
 ) -> SIMD[.float32, length]:
     return _shared_substrate_pdf(wo, wi, rgb_coating_parameters(p))
@@ -59,8 +59,8 @@ def _substrate_pdf[
 def _sample_substrate[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     p: CoatedParameters[length],
     u: SIMD[.float32, length],
     v: SIMD[.float32, length],
@@ -74,8 +74,8 @@ def _sample_substrate[
 def _layered_pdf[
     length: SIMDLength
 ](
-    wo: Vec3[.float32, .WORLD, length],
-    wi: Vec3[.float32, .WORLD, length],
+    wo: Vec3[.float32, .world, length],
+    wi: Vec3[.float32, .world, length],
     p: CoatedParameters[length],
     seed: SIMD[.uint32, length],
     active: SIMD[.bool, length],
@@ -87,11 +87,11 @@ def _layered_pdf[
 def _evaluate_coated_diffuse[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     coated: CoatedParameters[length],
-    out_direction: Vec3[.float32, .WORLD, length],
+    out_direction: Vec3[.float32, .world, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     estimator_seed: SIMD[.uint32, length] = 0,
 ) -> BsdfEvaluation[length]:
@@ -110,9 +110,9 @@ def _evaluate_coated_diffuse[
 def _sample_coated_diffuse[
     length: SIMDLength
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
-    albedo: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
+    albedo: Vec3[.float32, .world, length],
     coated: CoatedParameters[length],
     random_u: SIMD[.float32, length],
     random_v: SIMD[.float32, length],

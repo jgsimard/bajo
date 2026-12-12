@@ -112,7 +112,7 @@ def _trace_cwbvh8_with_stats_in_frame[
 ) -> GpuTraceResult[frame]:
     var stats = GpuTraversalStats.zero()
     var hit = _trace_cwbvh8_triangles_impl[
-        frame, TraceMode.CLOSEST_HIT, collect_stats=True
+        frame, TraceMode.closest_hit, collect_stats=True
     ](
         nodes,
         triangles,
@@ -135,9 +135,9 @@ def _trace_tlas2_leaf1_cwbvh8_with_stats(
     blas_leaves: ImmPointer[Float32, _],
     instance_count: Int,
     tlas_root: UInt32,
-    ray: Rayf32[.WORLD],
-) -> Tuple[Hit[.WORLD], GpuTlasTraversalStats]:
-    var hit = Hit[.WORLD].miss(ray.t_max)
+    ray: Rayf32[.world],
+) -> Tuple[Hit[.world], GpuTlasTraversalStats]:
+    var hit = Hit[.world].miss(ray.t_max)
     var stats = GpuTlasTraversalStats.zero()
     var stack = Array[UInt32, 64](uninitialized=True)
     var stack_ptr = 0
@@ -159,11 +159,11 @@ def _trace_tlas2_leaf1_cwbvh8_with_stats(
             var blas_desc = BlasDesc.load(blas_descs, blas_idx)
             if blas_desc.prim_count != 0:
                 stats.blas_dispatches += 1
-                var inverse = Affine3f32[.WORLD, .LOCAL].load(
+                var inverse = Affine3f32[.world, .local].load(
                     inverse_span,
                     Int(inst_idx) * Affine3f32.STRIDE,
                 )
-                var local = _trace_cwbvh8_with_stats_in_frame[.LOCAL](
+                var local = _trace_cwbvh8_with_stats_in_frame[.local](
                     blas_nodes.unsafe_offset(Int(blas_desc.node_f32_base)),
                     blas_leaves.unsafe_offset(Int(blas_desc.leaf_f32_base)),
                     blas_desc.root_idx,
@@ -183,7 +183,7 @@ def _trace_tlas2_leaf1_cwbvh8_with_stats(
                     stats.winning_blas = blas_idx
         else:
             stats.tlas_node_visits += 1
-            var node = _intersect_wide_node_precomputed[.WORLD, 2](
+            var node = _intersect_wide_node_precomputed[.world, 2](
                 tlas_nodes,
                 data,
                 bounds_origin,
@@ -217,7 +217,7 @@ def _trace_tlas2_leaf1_cwbvh8_with_stats(
         current = stack[stack_ptr]
 
     if hit.is_hit():
-        var inverse = Affine3f32[.WORLD, .LOCAL].load(
+        var inverse = Affine3f32[.world, .local].load(
             inverse_span,
             Int(hit.inst) * Affine3f32.STRIDE,
         )
@@ -266,7 +266,7 @@ def trace_tlas_camera_diagnostic_kernel(
         tlas_root,
         ray,
     )
-    _store_packed_hit[.WORLD](result[0], hits, Int(ray_count), idx)
+    _store_packed_hit[.world](result[0], hits, Int(ray_count), idx)
     result[1].store(stats_out, idx)
 
 
@@ -279,7 +279,7 @@ def launch_triangle_tlas_camera_diagnostics[
 ](
     ctx: DeviceContext,
     tlas: GpuTlas[
-        .TRIANGLE,
+        .triangle,
         tlas_node_width,
         blas_node_width,
         tlas_leaf_width,
@@ -287,7 +287,7 @@ def launch_triangle_tlas_camera_diagnostics[
         layout,
     ],
     blases: GpuBlasSet[
-        .TRIANGLE,
+        .triangle,
         layout,
         blas_node_width,
         blas_leaf_width,
@@ -301,7 +301,7 @@ def launch_triangle_tlas_camera_diagnostics[
 ) raises:
     comptime assert tlas_node_width == 2
     comptime assert tlas_leaf_width == 1
-    comptime assert layout == .CWBVH8
+    comptime assert layout == .cwbvh8
     debug_assert["safe", _use_compiler_assume=True](
         len(stats) >= ray_count * GpuTlasTraversalStats.STRIDE,
         "TLAS diagnostic stats buffer is too short",

@@ -39,13 +39,13 @@ def trace_triangle[
     width: SIMDLength,
     leaf_width: SIMDLength = width,
 ](
-    bvh: CpuBlasSet[.TRIANGLE, width, leaf_width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, width, leaf_width],
+    rays: List[Rayf32[.world]],
 ) -> Float64:
     var checksum = 0.0
 
     for ray in rays:
-        var hit = trace_blas_set[width, leaf_width, .CLOSEST_HIT, .WORLD](
+        var hit = trace_blas_set[width, leaf_width, .closest_hit, .world](
             bvh, UInt32(0), ray
         )
 
@@ -66,8 +66,8 @@ def trace_triangle[
 def benchmark_triangle[
     width: SIMDLength
 ](
-    bvh: CpuBlasSet[.TRIANGLE, width],
-    rays: List[Rayf32[.WORLD]],
+    bvh: CpuBlasSet[.triangle, width],
+    rays: List[Rayf32[.world]],
 ) -> PrimaryBenchResult:
     # Warm-up.
     var checksum = trace_triangle[width](bvh, rays)
@@ -118,16 +118,16 @@ def benchmark_case[
     method: CpuBvhBuildMethod,
 ](
     table: TablePrinter,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
-    var bvh = build_cpu_triangle_blas_set[width, width, method, .WORLD](
+    var bvh = build_cpu_triangle_blas_set[width, width, method, .world](
         [vertices.copy()]
     )
     var build_times = List[Int](capacity=BUILD_REPEATS)
     for _ in range(BUILD_REPEATS):
         var t0 = perf_counter_ns()
-        var sample = build_cpu_triangle_blas_set[width, width, method, .WORLD](
+        var sample = build_cpu_triangle_blas_set[width, width, method, .world](
             [vertices.copy()]
         )
         var t1 = perf_counter_ns()
@@ -153,8 +153,8 @@ def benchmark_widths[
     method: CpuBvhBuildMethod
 ](
     table: TablePrinter,
-    vertices: List[Point3f32[.WORLD]],
-    rays: List[Rayf32[.WORLD]],
+    vertices: List[Point3f32[.world]],
+    rays: List[Rayf32[.world]],
 ) raises:
     comptime for width in [4, 16]:
         benchmark_case[width, method](
@@ -194,10 +194,10 @@ def run_benchmark() raises:
     table.header()
 
     comptime for method in [
-        CpuBvhBuildMethod.MEDIAN,
-        CpuBvhBuildMethod.SAH,
-        CpuBvhBuildMethod.LBVH,
-        CpuBvhBuildMethod.HPLOC,
+        CpuBvhBuildMethod.median,
+        CpuBvhBuildMethod.sah,
+        CpuBvhBuildMethod.lbvh,
+        CpuBvhBuildMethod.hploc,
     ]:
         benchmark_widths[method](table, vertices, rays)
 

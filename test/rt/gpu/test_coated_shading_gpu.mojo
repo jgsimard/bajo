@@ -27,15 +27,15 @@ def test_gpu_coated_instance_uvs_are_chunk_invariant() raises:
     # Keep texels distinct for the UV checks below; bilinear filtering blends
     # their colors even when the deferred queue preserves UVs correctly.
     var world = _textured_instance_world[True](TextureSampling(.point))
-    var settings = RenderSettings(8, 5, 8, UInt64(607), 6, Sampler.OWEN_SOBOL)
+    var settings = RenderSettings(8, 5, 8, UInt64(607), 6, Sampler.owen_sobol)
     var camera = _camera()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         var full = GpuRtRenderTarget(ctx, settings, camera, 40 * 8)
-        enqueue_render_gpu[.MIS](ctx, full, scene, settings)
+        enqueue_render_gpu[.mis](ctx, full, scene, settings)
         var expected = download_gpu_pixels(ctx, full)
         var chunked = GpuRtRenderTarget(ctx, settings, camera, 2 * 8)
-        enqueue_render_gpu[.MIS](ctx, chunked, scene, settings)
+        enqueue_render_gpu[.mis](ctx, chunked, scene, settings)
         var actual = download_gpu_pixels(ctx, chunked)
         assert_equal(actual, expected)
 
@@ -48,19 +48,19 @@ def test_gpu_coated_instance_uvs_are_chunk_invariant() raises:
 
 def _coated_sample() -> BsdfSample[1]:
     return _sample_coated_diffuse(
-        Vec3f32[.WORLD](0.0, 0.0, -1.0),
-        Vec3f32[.WORLD](0.0, 0.0, 1.0),
-        Vec3f32[.WORLD](0.7, 0.5, 0.25),
+        Vec3f32[.world](0.0, 0.0, -1.0),
+        Vec3f32[.world](0.0, 0.0, 1.0),
+        Vec3f32[.world](0.7, 0.5, 0.25),
         CoatedParameters[1](
             SIMD[.float32, 1](0.2),
             SIMD[.float32, 1](1.5),
             SIMD[.float32, 1](0.01),
-            Vec3f32[.WORLD](0.1, 0.05, 0.02),
+            Vec3f32[.world](0.1, 0.05, 0.02),
             SIMD[.float32, 1](0.2),
             SIMD[.float32, 1](10.0),
             SIMD[.float32, 1](2.0),
-            Vec3f32[.WORLD](0.0),
-            Vec3f32[.WORLD](0.0),
+            Vec3f32[.world](0.0),
+            Vec3f32[.world](0.0),
             0.0,
         ),
         SIMD[.float32, 1](0.7),

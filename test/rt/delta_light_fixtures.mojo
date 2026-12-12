@@ -9,9 +9,9 @@ from bajo.rt import SceneBuilder, SceneData, DeltaLight, LightKind, Environment
 
 def delta_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 3),
-        Point3f32[.WORLD](0),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 3),
+        Point3f32[.world](0),
+        Vec3f32[.world](0, 1, 0),
         0.001,
     )
 
@@ -19,19 +19,19 @@ def delta_camera() -> Camera:
 def delta_scene(kind: LightKind) raises -> SceneData:
     var light: DeltaLight
     if kind == .point:
-        light = DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(4 * pi))
+        light = DeltaLight.point(Point3f32[.world](0, 0, 2), Color(4 * pi))
     elif kind == .spot:
         light = DeltaLight.spot(
-            Point3f32[.WORLD](0, 0, 2), Vec3f32[.WORLD](0, 0, -1), Color(4 * pi)
+            Point3f32[.world](0, 0, 2), Vec3f32[.world](0, 0, -1), Color(4 * pi)
         )
     else:
-        light = DeltaLight.distant(Vec3f32[.WORLD](0, 0, 1), Color(pi))
+        light = DeltaLight.distant(Vec3f32[.world](0, 0, 1), Color(pi))
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(0.8, 0.6, 0.4))
     builder.add_triangle(
-        Point3f32[.WORLD](-20, -20, 0),
-        Point3f32[.WORLD](20, -20, 0),
-        Point3f32[.WORLD](0, 20, 0),
+        Point3f32[.world](-20, -20, 0),
+        Point3f32[.world](20, -20, 0),
+        Point3f32[.world](0, 20, 0),
         matte,
     )
     builder.delta_lights.append(light^)
@@ -49,14 +49,14 @@ def unit_spectral_scene(point_light: Bool) raises -> SceneData:
     var matte = builder.add_lambertian(Color(1))
     builder.surfaces.albedo_spectra[matte.value[0]] = 0
     builder.add_triangle(
-        Point3f32[.WORLD](-20, -20, 0),
-        Point3f32[.WORLD](20, -20, 0),
-        Point3f32[.WORLD](0, 20, 0),
+        Point3f32[.world](-20, -20, 0),
+        Point3f32[.world](20, -20, 0),
+        Point3f32[.world](0, 20, 0),
         matte,
     )
     if point_light:
         builder.delta_lights.append(
-            DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(0), 2)
+            DeltaLight.point(Point3f32[.world](0, 0, 2), Color(0), 2)
         )
         builder.environment = Environment.black()
     else:

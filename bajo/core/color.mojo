@@ -5,7 +5,7 @@ from std.math import exp, pow, sqrt
 from std.utils.numerics import isfinite
 from .vec import Vec3
 
-comptime Color = Vec3[.float32, .WORLD]
+comptime Color = Vec3[.float32, .world]
 
 
 comptime _CIE1931_XYZ: Array[Color, 48] = [
@@ -61,7 +61,7 @@ comptime _CIE1931_XYZ: Array[Color, 48] = [
 
 
 # Linear sRGB luminance coefficients in the requested precision.
-comptime LUMINANCE_WEIGHTS[dtype: DType] = Vec3[dtype, .WORLD](
+comptime LUMINANCE_WEIGHTS[dtype: DType] = Vec3[dtype, .world](
     0.2126, 0.7152, 0.0722
 )
 
@@ -69,7 +69,7 @@ comptime LUMINANCE_WEIGHTS[dtype: DType] = Vec3[dtype, .WORLD](
 @inline(.always)
 def luminance[
     length: SIMDLength = 1
-](color: Vec3[.float32, .WORLD, length]) -> SIMD[.float32, length]:
+](color: Vec3[.float32, .world, length]) -> SIMD[.float32, length]:
     comptime weights = LUMINANCE_WEIGHTS[.float32]
     return weights.x * color.x + weights.y * color.y + weights.z * color.z
 

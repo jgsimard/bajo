@@ -39,7 +39,7 @@ comptime _PARALLEL_BOUNDS_MIN_ITEMS = 1024
 
 
 @fieldwise_init
-struct GpuSpatialBoundsBvh[frame: Frame = .WORLD]:
+struct GpuSpatialBoundsBvh[frame: Frame = .world]:
     var host: SpatialBoundsBvh[Self.frame]
     var bounds: DeviceBuffer[.float32]
     var nodes: DeviceBuffer[.uint32]

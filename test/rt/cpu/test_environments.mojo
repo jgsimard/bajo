@@ -36,7 +36,7 @@ def test_environment_storage_preserves_components_and_replace_clears_them() rais
     assert_equal(data.environment(3).world_to_light.m12, Float32(1))
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(1))
-    builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
+    builder.add_sphere(Point3f32[.world](0), 1, matte)
     builder.add_environment(Environment.uniform(Color(3)))
     builder.set_environment(Environment.uniform(Color(2)))
     var replaced = builder^.finish()
@@ -53,7 +53,7 @@ def test_rotated_image_mixture_integrates_to_known_radiance_and_density() raises
     for y in range(128):
         for x in range(128):
             # Equal-area square quadrature gives every direction the same measure.
-            var direction = equal_area_square_to_sphere[.WORLD, 1](
+            var direction = equal_area_square_to_sphere[.world, 1](
                 (Float32(x) + 0.5) / 128, (Float32(y) + 0.5) / 128
             )
             radiance += scene_environment_radiance(data, direction)
@@ -68,7 +68,7 @@ def test_rotated_image_mixture_integrates_to_known_radiance_and_density() raises
 def test_sampled_environment_mixture_uses_summed_energy_and_matching_pdf() raises:
     var world = CpuScene[4, 4](image_environments())
     var point = ShadingPoint[1](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
     )
     var rng = Rng[1](seed=33, id=0)
     var integral = Color(0)
@@ -103,12 +103,12 @@ def test_split_uniform_environments_match_single_in_rgb_and_spectral_transport()
             128,
             37,
             max_depth=1,
-            color_mode=RenderColorMode.SPECTRAL if spectral else RenderColorMode.RGB,
+            color_mode=RenderColorMode.spectral if spectral else RenderColorMode.rgb,
         )
         comptime for integrator in [
-            Integrator.PATH,
-            Integrator.NEE,
-            Integrator.MIS,
+            Integrator.path,
+            Integrator.nee,
+            Integrator.mis,
         ]:
             comptime for width in [1, 4]:
                 var actual = render_wavefront[
@@ -142,7 +142,7 @@ def test_environment_mixture_competes_with_finite_lights_at_its_total_power() ra
 
     var world = CpuScene[4, 4](image_environments(finite=True))
     var point = ShadingPoint[1](
-        Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+        Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
     )
     var rng = Rng[1](seed=47, id=0)
     var environments = 0
@@ -180,7 +180,7 @@ def test_authored_environment_spectra_keep_independent_shapes_and_scales() raise
         SampledSpectrum[1](450, 550, 650, 750), SampledSpectrum[1](1)
     )
     var result = scene_spectral_environment(
-        data, resources.view(), Vec3f32[.WORLD](0, 0, 1), wavelengths
+        data, resources.view(), Vec3f32[.world](0, 0, 1), wavelengths
     )
     for index in range(4):
         var nm = Float64(450 + 100 * index)
@@ -215,8 +215,8 @@ def test_simd_lanes_choose_independent_image_components_in_rgb_and_spectral_prop
                 jitter[lane] = 0.61
                 selector[lane] = (Float32(lane) + 0.5) / Float32(width)
             var point = ShadingPoint[width](
-                Point3[.float32, .WORLD, width](0),
-                Vec3[.float32, .WORLD, width](0, 0, 1),
+                Point3[.float32, .world, width](0),
+                Vec3[.float32, .world, width](0, 0, 1),
                 SIMD[.bool, width](fill=True),
             )
             var packet = _sample_environment_candidate(
@@ -231,7 +231,7 @@ def test_simd_lanes_choose_independent_image_components_in_rgb_and_spectral_prop
             )
             for lane in range(width):
                 var scalar_point = ShadingPoint[1](
-                    Point3f32[.WORLD](0), Vec3f32[.WORLD](0, 0, 1), True
+                    Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
                 )
                 var scalar = _sample_environment_candidate(
                     world,

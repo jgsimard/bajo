@@ -12,8 +12,8 @@ comptime MORTON_REFINEMENT_MIN_RUN = 8
 
 
 enum TraceMode:
-    case CLOSEST_HIT
-    case ANY_HIT
+    case closest_hit
+    case any_hit
 
 
 comptime GPU_STACK_SIZE = 24
@@ -37,32 +37,32 @@ comptime TRIANGLE_LEAF_LAYOUT[width: SIMDLength] = row_major[
 
 
 enum PrimitiveKind(Writable):
-    case UNKNOWN
-    case TRIANGLE
-    case SPHERE
-    case TRIANGLE_INSTANCE
+    case unknown
+    case triangle
+    case sphere
+    case triangle_instance
 
     def __init__(out self, value: UInt32):
         """Decode a primitive tag; unrecognized tags map to UNKNOWN."""
         match Int(value):
             case 0:
-                self = Self.TRIANGLE
+                self = Self.triangle
             case 1:
-                self = Self.SPHERE
+                self = Self.sphere
             case 2:
-                self = Self.TRIANGLE_INSTANCE
+                self = Self.triangle_instance
             case _:
-                self = Self.UNKNOWN
+                self = Self.unknown
 
     def value(self) -> UInt32:
         match self:
-            case .UNKNOWN:
+            case .unknown:
                 return UInt32.max
-            case .TRIANGLE:
+            case .triangle:
                 return 0
-            case .SPHERE:
+            case .sphere:
                 return 1
-            case .TRIANGLE_INSTANCE:
+            case .triangle_instance:
                 return 2
 
 

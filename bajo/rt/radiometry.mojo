@@ -26,7 +26,7 @@ struct CoatingSpectrum[length: SIMDLength, channels: Int](Copyable):
         comptime for channel in range(Self.channels):
             self.values[channel] = value
 
-    def __init__(out self, value: Vec3[.float32, .WORLD, Self.length]):
+    def __init__(out self, value: Vec3[.float32, .world, Self.length]):
         comptime assert Self.channels == 3
         self = Self()
         self.values[0] = value.x
@@ -39,9 +39,9 @@ struct CoatingSpectrum[length: SIMDLength, channels: Int](Copyable):
         comptime for channel in range(4):
             self.values[channel] = value[channel]
 
-    def rgb(self) -> Vec3[.float32, .WORLD, Self.length]:
+    def rgb(self) -> Vec3[.float32, .world, Self.length]:
         comptime assert Self.channels == 3
-        return Vec3[.float32, .WORLD, Self.length](
+        return Vec3[.float32, .world, Self.length](
             self.values[0], self.values[1], self.values[2]
         )
 
@@ -176,7 +176,7 @@ def spectral_coating_parameters[
 
 @fieldwise_init
 struct CoatingSample[length: SIMDLength, channels: Int](Copyable):
-    var direction: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
     var weight: CoatingSpectrum[Self.length, Self.channels]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]

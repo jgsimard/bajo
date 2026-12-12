@@ -151,7 +151,7 @@ struct GpuWideBuildArena[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
     max_leaf_size: Int = Int(leaf_width),
-    build_method: GpuBvhBuildMethod = .HPLOC,
+    build_method: GpuBvhBuildMethod = .hploc,
     fat_leaves: Bool = False,
     spatial_slots: Bool = False,
 ]:
@@ -188,13 +188,13 @@ struct GpuWideBuildArena[
         )
         var hploc = Optional[GpuHplocBuildState[]]()
         comptime match Self.build_method:
-            case .HPLOC:
+            case .hploc:
                 enqueue_segmented_morton_codes(ctx, binary, workspace)
                 enqueue_segmented_morton_sort(ctx, binary, workspace)
                 hploc = Optional(
                     GpuHplocBuildState[].from_binary(ctx, binary, workspace)
                 )
-            case .LBVH:
+            case .lbvh:
                 _ = build_binary_bvh_with_lbvh(ctx, binary, workspace)
         var wide = GpuWideBoundsBvhBatch[
             Self.node_width, Self.leaf_width, Self.max_leaf_size
@@ -230,7 +230,7 @@ struct GpuWideBuildArena[
 
     def enqueue_rebuild(mut self, mut ctx: DeviceContext) raises:
         """Rebuild the retained inputs without any device allocation."""
-        comptime if Self.build_method == .HPLOC:
+        comptime if Self.build_method == .hploc:
             enqueue_segmented_morton_codes(ctx, self.binary, self.workspace)
             enqueue_segmented_morton_sort(ctx, self.binary, self.workspace)
             ref topology = self.workspace.topology.value()
@@ -269,7 +269,7 @@ struct GpuWideBuildArena[
         )
 
     def finish_synchronized(self) raises:
-        comptime if Self.build_method == .HPLOC:
+        comptime if Self.build_method == .hploc:
             var status = self.hploc.value().result_status()
             if status != UInt32(HPLOC_STATUS_OK):
                 raise String(t"H-PLOC build status: {status}")
@@ -301,11 +301,11 @@ def enqueue_segmented_wide_build[
     var hploc = Optional[GpuHplocBuildState[]]()
     var timings = GpuBuildTimings(0, 0, 0, 0, 0, 0, 0)
     comptime match build_method:
-        case .LBVH:
+        case .lbvh:
             timings = build_binary_bvh_with_lbvh(
                 ctx, binary, workspace, measure_stages
             )
-        case .HPLOC:
+        case .hploc:
             if measure_stages:
                 timings = build_binary_bvh_with_hploc(
                     ctx, binary, workspace, True

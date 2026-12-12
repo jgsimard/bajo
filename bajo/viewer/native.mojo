@@ -83,7 +83,7 @@ struct ViewerOptions(Copyable):
         self.integrator = 0
         self.backend = 0
         self.sampler = -1
-        self.color_mode = .RGB
+        self.color_mode = .rgb
         self.build_method = 0
         self.traversal = 0
         self.traced = False
@@ -156,8 +156,8 @@ def parse_options() raises -> ViewerOptions:
                 )
             case "--color-mode":
                 options.color_mode = (
-                    .SPECTRAL if _choice(value, ["rgb", "spectral"])
-                    == 1 else .RGB
+                    .spectral if _choice(value, ["rgb", "spectral"])
+                    == 1 else .rgb
                 )
             case "--sampler":
                 options.sampler = _choice(

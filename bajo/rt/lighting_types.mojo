@@ -21,9 +21,9 @@ struct LightRecord(Copyable, Writable):
     var primitive: PrimitiveId
     var surface: SurfaceId[1]
     var weight: Float32
-    var p0: Point3f32[.WORLD]
-    var p1: Point3f32[.WORLD]
-    var p2: Point3f32[.WORLD]
+    var p0: Point3f32[.world]
+    var p1: Point3f32[.world]
+    var p2: Point3f32[.world]
     var radius: Float32
     var uv0_u: Float32
     var uv0_v: Float32
@@ -33,7 +33,7 @@ struct LightRecord(Copyable, Writable):
     var uv2_v: Float32
     var radiance: Color
     var flags: UInt32
-    var spot_inverse: Affine3f32[.WORLD, .LOCAL]
+    var spot_inverse: Affine3f32[.world, .local]
 
     def kind(self) -> LightKind:
         return LightKind(self.flags >> UInt32(1))
@@ -48,8 +48,8 @@ struct LightRecord(Copyable, Writable):
             SurfaceId.from_raw(UInt32.max),
             measure * importance,
             light.position,
-            Point3f32[.WORLD](light.axis.x, light.axis.y, light.axis.z),
-            Point3f32[.WORLD](light.cos_outer, light.cos_inner, 0),
+            Point3f32[.world](light.axis.x, light.axis.y, light.axis.z),
+            Point3f32[.world](light.cos_outer, light.cos_inner, 0),
             measure,
             0,
             0,
@@ -67,9 +67,9 @@ struct LightRecord(Copyable, Writable):
         primitive: PrimitiveId,
         surface: SurfaceId[1],
         weight: Float32,
-        p0: Point3f32[.WORLD],
-        p1: Point3f32[.WORLD],
-        p2: Point3f32[.WORLD],
+        p0: Point3f32[.world],
+        p1: Point3f32[.world],
+        p2: Point3f32[.world],
         uv0_u: Float32 = 0.0,
         uv0_v: Float32 = 0.0,
         uv1_u: Float32 = 1.0,
@@ -95,7 +95,7 @@ struct LightRecord(Copyable, Writable):
             uv2_v,
             radiance,
             UInt32(two_sided),
-            Affine3f32[.WORLD, .LOCAL].identity(),
+            Affine3f32[.world, .local].identity(),
         )
 
     @staticmethod
@@ -103,7 +103,7 @@ struct LightRecord(Copyable, Writable):
         primitive: PrimitiveId,
         surface: SurfaceId[1],
         weight: Float32,
-        center: Point3f32[.WORLD],
+        center: Point3f32[.world],
         radius: Float32,
         radiance: Color = Color(0.0),
         two_sided: Bool = False,
@@ -113,8 +113,8 @@ struct LightRecord(Copyable, Writable):
             surface.copy(),
             weight,
             center,
-            Point3f32[.WORLD](0.0),
-            Point3f32[.WORLD](0.0),
+            Point3f32[.world](0.0),
+            Point3f32[.world](0.0),
             radius,
             0.0,
             0.0,
@@ -124,7 +124,7 @@ struct LightRecord(Copyable, Writable):
             0.0,
             radiance,
             UInt32(two_sided),
-            Affine3f32[.WORLD, .LOCAL].identity(),
+            Affine3f32[.world, .local].identity(),
         )
 
 
@@ -155,5 +155,5 @@ struct LightStore(Defaultable):
 
 def _light_importance[
     length: SIMDLength = 1
-](radiance: Vec3[.float32, .WORLD, length]) -> SIMD[.float32, length]:
+](radiance: Vec3[.float32, .world, length]) -> SIMD[.float32, length]:
     return max((radiance.x + radiance.y + radiance.z) / 3.0, 0.0)

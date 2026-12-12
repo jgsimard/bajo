@@ -21,8 +21,8 @@ def test_exact_dielectric_fresnel() raises:
 
 
 def test_ggx_dielectric_normal_incidence_value() raises:
-    var wo = Vec3f32[.WORLD](0.0, 0.0, 1.0)
-    var wi = Vec3f32[.WORLD](0.0, 0.0, 1.0)
+    var wo = Vec3f32[.world](0.0, 0.0, 1.0)
+    var wi = Vec3f32[.world](0.0, 0.0, 1.0)
     var alpha = Float32(0.2)
     var expected = Float32(0.04) / (Float32(4.0 * pi) * alpha * alpha)
     assert_almost_equal(
@@ -33,7 +33,7 @@ def test_ggx_dielectric_normal_incidence_value() raises:
 
 
 def test_ggx_dielectric_samples_reflection_and_transmission() raises:
-    var wo = Vec3f32[.WORLD](0.0, 0.0, 1.0)
+    var wo = Vec3f32[.world](0.0, 0.0, 1.0)
     var reflection = _sample_dielectric(wo, 0.2, 1.5, 0.0, 0.3, 0.7, True)
     var transmission = _sample_dielectric(wo, 0.2, 1.5, 0.99, 0.3, 0.7, True)
     assert_true(reflection.ok)
@@ -45,9 +45,9 @@ def test_ggx_dielectric_samples_reflection_and_transmission() raises:
 
 
 def test_layered_samples_are_finite_and_leave_the_coating() raises:
-    var ray = Vec3f32[.WORLD](0.0, 0.0, -1.0)
-    var normal = Vec3f32[.WORLD](0.0, 0.0, 1.0)
-    var albedo = Vec3f32[.WORLD](0.7, 0.5, 0.25)
+    var ray = Vec3f32[.world](0.0, 0.0, -1.0)
+    var normal = Vec3f32[.world](0.0, 0.0, 1.0)
+    var albedo = Vec3f32[.world](0.7, 0.5, 0.25)
     var successful = 0
     for i in range(256):
         var u = Float32(i) / Float32(256)
@@ -60,12 +60,12 @@ def test_layered_samples_are_finite_and_leave_the_coating() raises:
                 SIMD[.float32, 1](0.2),
                 SIMD[.float32, 1](1.5),
                 SIMD[.float32, 1](0.01),
-                Vec3f32[.WORLD](0.0),
+                Vec3f32[.world](0.0),
                 SIMD[.float32, 1](0.0),
                 SIMD[.float32, 1](10.0),
                 SIMD[.float32, 1](1.0),
-                Vec3f32[.WORLD](0.0),
-                Vec3f32[.WORLD](0.0),
+                Vec3f32[.world](0.0),
+                Vec3f32[.world](0.0),
                 0.0,
             ),
             SIMD[.float32, 1](u),
@@ -86,22 +86,22 @@ def test_layered_samples_are_finite_and_leave_the_coating() raises:
 
 
 def test_coated_sampling_and_evaluation_share_estimator_seed() raises:
-    var incoming = Vec3f32[.WORLD](0.1, -0.2, -1.0)
-    var normal = Vec3f32[.WORLD](0.0, 0.0, 1.0)
-    var eta = Vec3f32[.WORLD](1.2, 0.95, 0.65)
-    var k = Vec3f32[.WORLD](7.3, 6.7, 5.6)
+    var incoming = Vec3f32[.world](0.1, -0.2, -1.0)
+    var normal = Vec3f32[.world](0.0, 0.0, 1.0)
+    var eta = Vec3f32[.world](1.2, 0.95, 0.65)
+    var k = Vec3f32[.world](7.3, 6.7, 5.6)
     var successes = 0
     for i in range(32):
         var seed = UInt32(i * 73 + 19)
         var sampled = _sample_coated_diffuse(
             incoming,
             normal,
-            Vec3f32[.WORLD](0.7),
+            Vec3f32[.world](0.7),
             CoatedParameters[1](
                 0.2,
                 1.5,
                 0.01,
-                Vec3f32[.WORLD](0.0),
+                Vec3f32[.world](0.0),
                 0.0,
                 16.0,
                 4.0,
@@ -119,12 +119,12 @@ def test_coated_sampling_and_evaluation_share_estimator_seed() raises:
         var evaluated = _evaluate_coated_diffuse(
             incoming,
             normal,
-            Vec3f32[.WORLD](0.7),
+            Vec3f32[.world](0.7),
             CoatedParameters[1](
                 0.2,
                 1.5,
                 0.01,
-                Vec3f32[.WORLD](0.0),
+                Vec3f32[.world](0.0),
                 0.0,
                 16.0,
                 4.0,

@@ -12,7 +12,7 @@ from bajo.bvh.spatial import SpatialBoundsBvh
 from bajo.core import AABB, Point3f32
 
 
-def _forest_hash(tree: SpatialBoundsBvh[.WORLD]) -> UInt64:
+def _forest_hash(tree: SpatialBoundsBvh[.world]) -> UInt64:
     var digest = UInt64(14695981039346656037)
     for word in tree.nodes:
         digest = (digest ^ UInt64(word)) * UInt64(1099511628211)
@@ -30,14 +30,14 @@ def _forest_hash(tree: SpatialBoundsBvh[.WORLD]) -> UInt64:
 def main() raises:
     print("items,groups,median_ms,nodes,hash")
     for count in [4096, 32768]:
-        var boxes = List[AABB[.WORLD]](capacity=count)
+        var boxes = List[AABB[.world]](capacity=count)
         for i in range(count):
             var x = Float32(i % 256)
             var y = Float32(i // 256)
             boxes.append(
                 AABB(
-                    Point3f32[.WORLD](x, y, 0.0),
-                    Point3f32[.WORLD](x + 0.5, y + 0.5, 0.5),
+                    Point3f32[.world](x, y, 0.0),
+                    Point3f32[.world](x + 0.5, y + 0.5, 0.5),
                 )
             )
         for group_count in [0, 1, 2, 4, 8, 9, 16, 64, 256, 1024]:

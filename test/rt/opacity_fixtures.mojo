@@ -84,13 +84,13 @@ def make_filtered_opacity_scene() raises -> SceneData:
         for copy in range(2):
             var primitive = UInt32(2 * index + copy)
             builder.add_sphere(
-                Point3f32[.WORLD](Float32(3 * primitive), 0, 0), 1, matte
+                Point3f32[.world](Float32(3 * primitive), 0, 0), 1, matte
             )
             builder.opacity.records[
-                PrimitiveId(.SPHERE, primitive).value
+                PrimitiveId(.sphere, primitive).value
             ] = Opacity(0.75, texture, 2, 0.5)
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, matte)
-    builder.opacity.records[PrimitiveId(.SPHERE, 12).value] = Opacity(
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, matte)
+    builder.opacity.records[PrimitiveId(.sphere, 12).value] = Opacity(
         0.4, NO_TEXTURE, 1, 1
     )
     return builder^.finish()

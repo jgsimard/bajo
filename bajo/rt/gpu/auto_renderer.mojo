@@ -13,13 +13,13 @@ from bajo.rt.gpu.dispatch import GPU_RT_SCENE_KINDS, gpu_rt_scene_kind
 
 
 comptime _RendererVariant[rgb_only: Bool] = Variant[
-    GpuRtPreparedRenderer[.SPHERES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.TRIANGLES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.SPHERES_TRIANGLES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.INSTANCES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.SPHERES_INSTANCES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.TRIANGLES_INSTANCES, _rgb_only=rgb_only],
-    GpuRtPreparedRenderer[.ALL, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.spheres, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.triangles, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.spheres_triangles, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.instances, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.spheres_instances, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.triangles_instances, _rgb_only=rgb_only],
+    GpuRtPreparedRenderer[.all, _rgb_only=rgb_only],
 ]
 
 

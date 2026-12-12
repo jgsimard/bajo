@@ -20,14 +20,14 @@ struct Camera(TrivialRegisterPassable, Writable):
     comptime DEFOCUS_DISK_U = 14
     comptime DEFOCUS_DISK_V = 17
 
-    var origin: Point3[.float32, .WORLD]
-    var forward: Vec3[.float32, .WORLD]
-    var right: Vec3[.float32, .WORLD]
-    var up: Vec3[.float32, .WORLD]
+    var origin: Point3[.float32, .world]
+    var forward: Vec3[.float32, .world]
+    var right: Vec3[.float32, .world]
+    var up: Vec3[.float32, .world]
     var fov_scale: Float32
     var focus_dist: Float32
-    var defocus_disk_u: Vec3[.float32, .WORLD]
-    var defocus_disk_v: Vec3[.float32, .WORLD]
+    var defocus_disk_u: Vec3[.float32, .world]
+    var defocus_disk_v: Vec3[.float32, .world]
 
     def __init__(out self, data: ImmSpan[Float32, _], base: Int = 0):
         debug_assert["safe", _use_compiler_assume=True](
@@ -35,28 +35,28 @@ struct Camera(TrivialRegisterPassable, Writable):
             "Camera load is outside the input span",
         )
         var fields = data.unsafe_ptr().unsafe_offset(base)
-        self.origin = Point3[.float32, .WORLD](
+        self.origin = Point3[.float32, .world](
             fields.unsafe_offset(Self.ORIGIN)
         )
-        self.forward = Vec3[.float32, .WORLD](
+        self.forward = Vec3[.float32, .world](
             fields.unsafe_offset(Self.FORWARD)
         )
-        self.right = Vec3[.float32, .WORLD](fields.unsafe_offset(Self.RIGHT))
-        self.up = Vec3[.float32, .WORLD](fields.unsafe_offset(Self.UP))
+        self.right = Vec3[.float32, .world](fields.unsafe_offset(Self.RIGHT))
+        self.up = Vec3[.float32, .world](fields.unsafe_offset(Self.UP))
         self.fov_scale = fields[unsafe_offset=Self.FOV]
         self.focus_dist = fields[unsafe_offset=Self.FOCUS_DIST]
-        self.defocus_disk_u = Vec3[.float32, .WORLD](
+        self.defocus_disk_u = Vec3[.float32, .world](
             fields.unsafe_offset(Self.DEFOCUS_DISK_U)
         )
-        self.defocus_disk_v = Vec3[.float32, .WORLD](
+        self.defocus_disk_v = Vec3[.float32, .world](
             fields.unsafe_offset(Self.DEFOCUS_DISK_V)
         )
 
     def __init__(
         out self,
-        origin: Point3[.float32, .WORLD],
-        target: Point3[.float32, .WORLD],
-        world_up: Vec3[.float32, .WORLD],
+        origin: Point3[.float32, .world],
+        target: Point3[.float32, .world],
+        world_up: Vec3[.float32, .world],
         fov_scale: Float32,
         focus_dist: Float32 = 1.0,
         defocus_angle: Float32 = 0.0,
@@ -76,9 +76,9 @@ struct Camera(TrivialRegisterPassable, Writable):
 
     @staticmethod
     def from_vfov(
-        origin: Point3[.float32, .WORLD],
-        target: Point3[.float32, .WORLD],
-        world_up: Vec3[.float32, .WORLD],
+        origin: Point3[.float32, .world],
+        target: Point3[.float32, .world],
+        world_up: Vec3[.float32, .world],
         vfov: Float32,
         focus_dist: Float32 = 1.0,
         defocus_angle: Float32 = 0.0,
@@ -95,7 +95,7 @@ struct Camera(TrivialRegisterPassable, Writable):
 
     @staticmethod
     def from_yaw_pitch(
-        origin: Point3[.float32, .WORLD],
+        origin: Point3[.float32, .world],
         yaw_degrees: Float32,
         pitch_degrees: Float32,
         vfov: Float32,
@@ -105,13 +105,13 @@ struct Camera(TrivialRegisterPassable, Writable):
         var yaw = degrees_to_radians(yaw_degrees)
         var pitch = degrees_to_radians(pitch_degrees)
         var cos_pitch = cos(pitch)
-        var forward = Vec3[.float32, .WORLD](
+        var forward = Vec3[.float32, .world](
             sin(yaw) * cos_pitch, sin(pitch), -cos(yaw) * cos_pitch
         )
         return Self.from_vfov(
             origin,
             origin + forward,
-            Vec3[.float32, .WORLD](0, 1, 0),
+            Vec3[.float32, .world](0, 1, 0),
             vfov,
             focus_dist,
         )
@@ -128,9 +128,9 @@ struct Camera(TrivialRegisterPassable, Writable):
         self.defocus_disk_u = self.right * radius
         self.defocus_disk_v = self.up * radius
 
-    def camera_to_world(self) -> Affine3[.float32, .CAMERA, .WORLD]:
+    def camera_to_world(self) -> Affine3[.float32, .camera, .world]:
         """Return the authored basis with camera -Z facing forward."""
-        return Affine3[.float32, .CAMERA, .WORLD](
+        return Affine3[.float32, .camera, .world](
             self.right.x,
             self.up.x,
             -self.forward.x,
@@ -145,7 +145,7 @@ struct Camera(TrivialRegisterPassable, Writable):
             self.origin.z,
         )
 
-    def world_to_camera(self) raises -> Affine3[.float32, .WORLD, .CAMERA]:
+    def world_to_camera(self) raises -> Affine3[.float32, .world, .camera]:
         var inverse = self.camera_to_world().inverse()
         if not inverse.mask[0] or not inverse.inv.is_finite()[0]:
             raise Error("camera basis must be finite and invertible")
@@ -153,7 +153,7 @@ struct Camera(TrivialRegisterPassable, Writable):
 
     @staticmethod
     def from_world_to_camera(
-        view: Affine3[.float32, .WORLD, .CAMERA],
+        view: Affine3[.float32, .world, .camera],
         vfov: Float32,
         focus_dist: Float32 = 1.0,
         *,
@@ -167,11 +167,11 @@ struct Camera(TrivialRegisterPassable, Writable):
         var inverse = view.inverse()
         if not inverse.mask[0] or not inverse.inv.is_finite()[0]:
             raise Error("camera transform must be invertible and finite")
-        var origin = inverse.inv.point(Point3[.float32, .CAMERA](0))
-        var right = inverse.inv.vector(Vec3[.float32, .CAMERA](1, 0, 0))
-        var up = inverse.inv.vector(Vec3[.float32, .CAMERA](0, 1, 0))
+        var origin = inverse.inv.point(Point3[.float32, .camera](0))
+        var right = inverse.inv.vector(Vec3[.float32, .camera](1, 0, 0))
+        var up = inverse.inv.vector(Vec3[.float32, .camera](0, 1, 0))
         var forward = inverse.inv.vector(
-            Vec3[.float32, .CAMERA](
+            Vec3[.float32, .camera](
                 0, 0, Float32(1 if positive_z_forward else -1)
             )
         )
@@ -182,8 +182,8 @@ struct Camera(TrivialRegisterPassable, Writable):
             up,
             tan(degrees_to_radians(vfov) / 2),
             focus_dist,
-            Vec3[.float32, .WORLD](0),
-            Vec3[.float32, .WORLD](0),
+            Vec3[.float32, .world](0),
+            Vec3[.float32, .world](0),
         )
 
     def rotate(
@@ -197,12 +197,12 @@ struct Camera(TrivialRegisterPassable, Writable):
         var angle = yaw
         var c = cos(angle)
         var s = sin(angle)
-        var forward = Vec3[.float32, .WORLD](
+        var forward = Vec3[.float32, .world](
             c * self.forward.x + s * self.forward.z,
             self.forward.y,
             -s * self.forward.x + c * self.forward.z,
         )
-        var right = Vec3[.float32, .WORLD](
+        var right = Vec3[.float32, .world](
             c * self.right.x + s * self.right.z,
             self.right.y,
             -s * self.right.x + c * self.right.z,
@@ -227,7 +227,7 @@ struct Camera(TrivialRegisterPassable, Writable):
         py_i: Int,
         width: Int,
         height: Int,
-    ) -> Ray[.float32, .WORLD]:
+    ) -> Ray[.float32, .world]:
         return self.make_ray_sampled(
             Float32(px_i),
             Float32(py_i),
@@ -246,7 +246,7 @@ struct Camera(TrivialRegisterPassable, Writable):
         py_i: Int,
         width: Int,
         inv_height: Float32,
-    ) -> Ray[.float32, .WORLD]:
+    ) -> Ray[.float32, .world]:
         var screen_x = (
             2.0 * (Float32(px_i) + 0.5) - Float32(width)
         ) * inv_height
@@ -257,7 +257,7 @@ struct Camera(TrivialRegisterPassable, Writable):
             + self.right * (screen_x * self.fov_scale)
             + self.up * (screen_y * self.fov_scale)
         )
-        return Ray[.float32, .WORLD](
+        return Ray[.float32, .world](
             self.origin, direction, 0.0, max_finite[.float32]()
         )
 
@@ -274,7 +274,7 @@ struct Camera(TrivialRegisterPassable, Writable):
         lens_u: SIMD[.float32, length] = 0.0,
         lens_v: SIMD[.float32, length] = 0.0,
         t_min: SIMD[.float32, length] = 0.0,
-    ) -> Ray[.float32, .WORLD, length]:
+    ) -> Ray[.float32, .world, length]:
         var aspect = width / height
         var sx = ((px + pixel_u) / width) * 2.0 - 1.0
         var sy = 1.0 - ((py + pixel_v) / height) * 2.0
@@ -292,7 +292,7 @@ struct Camera(TrivialRegisterPassable, Writable):
         var ray_origin = origin + lens_u * disk_u + lens_v * disk_v
         var dir = focal_point - ray_origin
 
-        return Ray[.float32, .WORLD, length](
+        return Ray[.float32, .world, length](
             ray_origin,
             normalize(dir),
             t_min,

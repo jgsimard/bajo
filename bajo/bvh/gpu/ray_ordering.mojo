@@ -25,7 +25,7 @@ def _ray_order_keys(
     var index = global_idx.x
     if index >= Int(count):
         return
-    var ray = _load_packed_ray[.WORLD](rays, Int(count), index)
+    var ray = _load_packed_ray[.world](rays, Int(count), index)
     # Clamp before converting to unsigned Morton coordinates. Origins outside
     # the scene bounds and degenerate axes still produce valid sorting keys.
     var x = clamp((ray.o.x - min_x) * inv_x, 0, 1)
@@ -97,7 +97,7 @@ struct GpuRayOrderWorkspace:
         ctx: DeviceContext,
         source: DeviceBuffer[.float32],
         count: Int,
-        bounds: AABB[.WORLD],
+        bounds: AABB[.world],
     ) raises:
         debug_assert["safe", _use_compiler_assume=True](
             count <= self._capacity, "ray ordering workspace is too small"

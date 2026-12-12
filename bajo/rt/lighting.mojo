@@ -23,8 +23,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
     """
 
     var valid: SIMD[.bool, Self.length]
-    var direction: Vec3[.float32, .WORLD, Self.length]
-    var emission: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
+    var emission: Vec3[.float32, .world, Self.length]
     var surface_cosine: SIMD[.float32, Self.length]
     var light_pdf: SIMD[.float32, Self.length]
     var shadow_t_max: SIMD[.float32, Self.length]
@@ -39,8 +39,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
     def __init__(
         out self,
         valid: SIMD[.bool, Self.length],
-        direction: Vec3[.float32, .WORLD, Self.length],
-        emission: Vec3[.float32, .WORLD, Self.length],
+        direction: Vec3[.float32, .world, Self.length],
+        emission: Vec3[.float32, .world, Self.length],
         surface_cosine: SIMD[.float32, Self.length],
         light_pdf: SIMD[.float32, Self.length],
         shadow_t_max: SIMD[.float32, Self.length],
@@ -72,8 +72,8 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
     def make_empty() -> Self:
         return Self(
             SIMD[.bool, Self.length](fill=False),
-            Vec3[.float32, .WORLD, Self.length](0.0),
-            Vec3[.float32, .WORLD, Self.length](0.0),
+            Vec3[.float32, .world, Self.length](0.0),
+            Vec3[.float32, .world, Self.length](0.0),
             0.0,
             0.0,
             0.0,
@@ -85,14 +85,14 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
 @fieldwise_init
 struct _DeltaLightParameters[length: SIMDLength](TrivialRegisterPassable):
     var kind: SIMD[.uint32, Self.length]
-    var position: Point3[.float32, .WORLD, Self.length]
-    var axis: Vec3[.float32, .WORLD, Self.length]
+    var position: Point3[.float32, .world, Self.length]
+    var axis: Vec3[.float32, .world, Self.length]
     var cos_outer: SIMD[.float32, Self.length]
     var cos_inner: SIMD[.float32, Self.length]
-    var spot_x: Vec3[.float32, .WORLD, Self.length]
-    var spot_y: Vec3[.float32, .WORLD, Self.length]
-    var spot_z: Vec3[.float32, .WORLD, Self.length]
-    var intensity: Vec3[.float32, .WORLD, Self.length]
+    var spot_x: Vec3[.float32, .world, Self.length]
+    var spot_y: Vec3[.float32, .world, Self.length]
+    var spot_z: Vec3[.float32, .world, Self.length]
+    var intensity: Vec3[.float32, .world, Self.length]
     var selection_pdf: SIMD[.float32, Self.length]
     var spectrum: SIMD[.uint32, Self.length]
     var light_id: SIMD[.uint32, Self.length]
@@ -102,8 +102,8 @@ def sample_delta_light[
     length: SIMDLength
 ](
     light: _DeltaLightParameters[length],
-    point: Point3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    point: Point3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     allow_transmission: SIMD[.bool, length],
 ) -> DirectLightCandidate[length]:
     var distant = light.kind.eq(LightKind.distant.value())
@@ -117,7 +117,7 @@ def sample_delta_light[
     )
     var cosine = dot(normal, direction)
     var surface_cosine = allow_transmission.select(abs(cosine), max(cosine, 0))
-    var local = Vec3[.float32, .WORLD, length](
+    var local = Vec3[.float32, .world, length](
         dot(light.spot_x, -direction),
         dot(light.spot_y, -direction),
         dot(light.spot_z, -direction),
@@ -164,8 +164,8 @@ def sample_delta_light[
 @fieldwise_init
 struct _LightSurfaceSample[length: SIMDLength = 1](TrivialRegisterPassable):
     var valid: SIMD[.bool, Self.length]
-    var point: Point3[.float32, .WORLD, Self.length]
-    var normal: Vec3[.float32, .WORLD, Self.length]
+    var point: Point3[.float32, .world, Self.length]
+    var normal: Vec3[.float32, .world, Self.length]
     var u: SIMD[.float32, Self.length]
     var v: SIMD[.float32, Self.length]
 
@@ -173,9 +173,9 @@ struct _LightSurfaceSample[length: SIMDLength = 1](TrivialRegisterPassable):
 def _sample_triangle_light_surface[
     length: SIMDLength = 1
 ](
-    p0: Point3[.float32, .WORLD, length],
-    p1: Point3[.float32, .WORLD, length],
-    p2: Point3[.float32, .WORLD, length],
+    p0: Point3[.float32, .world, length],
+    p1: Point3[.float32, .world, length],
+    p2: Point3[.float32, .world, length],
     random_u: SIMD[.float32, length],
     random_v: SIMD[.float32, length],
 ) -> _LightSurfaceSample[length]:
@@ -191,9 +191,9 @@ def _sample_triangle_light_surface[
 def _sample_sphere_light_surface[
     length: SIMDLength = 1
 ](
-    center: Point3[.float32, .WORLD, length],
+    center: Point3[.float32, .world, length],
     radius: SIMD[.float32, length],
-    normal: Vec3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .world, length],
 ) -> _LightSurfaceSample[length]:
     var sample = sample_sphere_surface(center, radius, normal)
     var uv = opacity_sphere_uv(sample.normal)
@@ -227,7 +227,7 @@ struct _DirectLightGeometrySample[length: SIMDLength = 1](
     TrivialRegisterPassable
 ):
     var valid: SIMD[.bool, Self.length]
-    var direction: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
     var surface_cosine: SIMD[.float32, Self.length]
     var light_pdf: SIMD[.float32, Self.length]
     var shadow_t_max: SIMD[.float32, Self.length]
@@ -241,12 +241,12 @@ def environment_pixel_direction[
     height: Int,
     jitter_u: SIMD[.float32, length],
     jitter_v: SIMD[.float32, length],
-) -> Vec3[.float32, .LOCAL, length]:
+) -> Vec3[.float32, .local, length]:
     var x = pixel % SIMD[.int64, length](width)
     var y = pixel / SIMD[.int64, length](width)
     var u = (x.cast[.float32]() + jitter_u) / Float32(width)
     var v = (y.cast[.float32]() + jitter_v) / Float32(height)
-    return equal_area_square_to_sphere[.LOCAL, length](u, v)
+    return equal_area_square_to_sphere[.local, length](u, v)
 
 
 def finite_light_sample[
@@ -268,8 +268,8 @@ def finite_light_sample[
 def finish_environment_light_geometry[
     length: SIMDLength
 ](
-    normal: Vec3[.float32, .WORLD, length],
-    direction: Vec3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .world, length],
+    direction: Vec3[.float32, .world, length],
     pdf: SIMD[.float32, length],
     allow_transmission: SIMD[.bool, length],
 ) -> _DirectLightGeometrySample[length]:
@@ -289,7 +289,7 @@ def _empty_direct_light_geometry[
 ]() -> _DirectLightGeometrySample[length]:
     return _DirectLightGeometrySample[length](
         SIMD[.bool, length](fill=False),
-        Vec3[.float32, .WORLD, length](0.0),
+        Vec3[.float32, .world, length](0.0),
         0.0,
         0.0,
         0.0,
@@ -301,7 +301,7 @@ def _solid_angle_light_pdf[
 ](
     distance_squared: SIMD[.float32, length],
     light_cosine: SIMD[.float32, length],
-    emission: Vec3[.float32, .WORLD, length],
+    emission: Vec3[.float32, .world, length],
     total_light_weight: Float32,
 ) -> SIMD[.float32, length]:
     if total_light_weight <= 0.0:
@@ -318,10 +318,10 @@ def _solid_angle_light_pdf[
 def _finish_direct_light_geometry[
     length: SIMDLength = 1
 ](
-    point: Point3[.float32, .WORLD, length],
-    normal: Vec3[.float32, .WORLD, length],
+    point: Point3[.float32, .world, length],
+    normal: Vec3[.float32, .world, length],
     light: _LightSurfaceSample[length],
-    emission: Vec3[.float32, .WORLD, length],
+    emission: Vec3[.float32, .world, length],
     total_light_weight: Float32,
     allow_transmission: SIMD[.bool, length] = SIMD[.bool, length](fill=False),
     two_sided: SIMD[.bool, length] = SIMD[.bool, length](fill=False),
@@ -349,7 +349,7 @@ def _finish_direct_light_geometry[
     )
     return _DirectLightGeometrySample[length](
         valid,
-        Vec3.select(valid, direction, Vec3[.float32, .WORLD, length](0.0)),
+        Vec3.select(valid, direction, Vec3[.float32, .world, length](0.0)),
         valid.select(surface_cosine, 0.0),
         valid.select(
             _solid_angle_light_pdf(
@@ -365,10 +365,10 @@ def _finish_direct_light_geometry[
 def _emissive_hit_light_pdf[
     length: SIMDLength = 1
 ](
-    ray_direction: Vec3[.float32, .WORLD, length],
+    ray_direction: Vec3[.float32, .world, length],
     hit_t: SIMD[.float32, length],
-    normal: Vec3[.float32, .WORLD, length],
-    emission: Vec3[.float32, .WORLD, length],
+    normal: Vec3[.float32, .world, length],
+    emission: Vec3[.float32, .world, length],
     total_light_weight: Float32,
     two_sided: SIMD[.bool, length] = SIMD[.bool, length](fill=False),
 ) -> SIMD[.float32, length]:
@@ -409,13 +409,13 @@ def _emissive_hit_weight_from_pdf[
     """Apply one NEE/MIS policy to scalar and packet emission."""
     if bounce > 0:
         match integrator:
-            case .NEE:
+            case .nee:
                 return previous_delta.select(Float32(1.0), 0.0)
-            case .MIS:
+            case .mis:
                 return previous_delta.select(
                     Float32(1.0), power_heuristic(previous_bsdf_pdf, light_pdf)
                 )
-            case .PATH | .AO | .NORMALS:
+            case .path | .ao | .normals:
                 pass
     return 1.0
 
@@ -449,7 +449,7 @@ def _direct_light_scale[
     var ok = valid & light_pdf.gt(0.0) & bsdf_pdf.gt(0.0)
     var safe_light_pdf = ok.select(light_pdf, 1.0)
     var estimator_weight = SIMD[.float32, length](1.0)
-    if integrator == .MIS:
+    if integrator == .mis:
         estimator_weight = is_delta.select(
             SIMD[.float32, length](1), power_heuristic(light_pdf, bsdf_pdf)
         )

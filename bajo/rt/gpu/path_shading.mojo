@@ -132,7 +132,7 @@ def _append_shadow[
 def _append_direct_light_shadow(
     var direct: GpuDirectLightSample,
     path: DeviceWavePath,
-    point: Point3f32[.WORLD],
+    point: Point3f32[.world],
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
 ):
@@ -196,8 +196,8 @@ def _continue_gpu_path[
         return
     var finished = finish_continuation[1](
         path.path_id,
-        Point3f32[.WORLD](path.ox, path.oy, path.oz),
-        Vec3f32[.WORLD](path.dx, path.dy, path.dz),
+        Point3f32[.world](path.ox, path.oy, path.oz),
+        Vec3f32[.world](path.dx, path.dy, path.dz),
         hit_t,
         Color(path.tx, path.ty, path.tz),
         path.medium_id,
@@ -222,8 +222,8 @@ def _shade_diffuse_inline[
     integrator: Integrator,
 ](
     path: DeviceWavePath,
-    ray_direction: Vec3f32[.WORLD],
-    normal: Vec3f32[.WORLD],
+    ray_direction: Vec3f32[.world],
+    normal: Vec3f32[.world],
     uv_u: Float32,
     uv_v: Float32,
     hit_t: Float32,
@@ -239,10 +239,10 @@ def _shade_diffuse_inline[
     sampling: SamplingConfig,
     bounce: UInt32,
 ):
-    comptime assert kind == .LAMBERTIAN or kind == .COATED_DIFFUSE
+    comptime assert kind == .lambertian or kind == .coated_diffuse
     var albedo: Color
     var coated = _GpuCoatedDiffuseParameters()
-    comptime if kind == .LAMBERTIAN:
+    comptime if kind == .lambertian:
         albedo = _sample_gpu_lambertian(
             surface_value,
             uv_u,
@@ -287,8 +287,8 @@ def _shade_diffuse_inline[
         rng,
     )
     var sampled: BsdfSample[1]
-    comptime if kind == .LAMBERTIAN:
-        sampled = _sample_material[.LAMBERTIAN, 1](
+    comptime if kind == .lambertian:
+        sampled = _sample_material[.lambertian, 1](
             ray_direction,
             normal,
             albedo,
@@ -327,8 +327,8 @@ def _route_surface_hit[
 ](
     active_path_idx: Int,
     path: DeviceWavePath,
-    ray_direction: Vec3f32[.WORLD],
-    normal: Vec3f32[.WORLD],
+    ray_direction: Vec3f32[.world],
+    normal: Vec3f32[.world],
     front_face: Bool,
     uv_u: Float32,
     uv_v: Float32,
@@ -354,12 +354,12 @@ def _route_surface_hit[
     sample_base: UInt32,
     sampling: SamplingConfig,
     medium_boundary: UInt32 = 0,
-    geometric_normal: Vec3f32[.WORLD] = Vec3f32[.WORLD](0.0),
+    geometric_normal: Vec3f32[.world] = Vec3f32[.world](0.0),
     emission_visible: Bool = True,
 ):
     """Route a geometry-independent oriented hit to output or a BSDF queue."""
 
-    comptime if integrator == .NORMALS:
+    comptime if integrator == .normals:
         _accumulate_sample(
             sample_radiance,
             capacity,
@@ -371,12 +371,12 @@ def _route_surface_hit[
 
     var kind = SurfaceId.kind_from_raw(surface_value)
     match kind:
-        case .MIX:
+        case .mix:
             debug_assert["safe"](
                 False, "mix surfaces must be resolved before shading"
             )
             return
-        case .EMISSIVE:
+        case .emissive:
             if front_face and emission_visible:
                 var material_idx = Int(SurfaceId.index_from_raw(surface_value))
                 var records = TileTensor(
@@ -387,7 +387,7 @@ def _route_surface_hit[
                 )
                 var radiance = Color(records.ptr_at_offset((material_idx, 0)))
                 var light_pdf = Float32(0.0)
-                comptime if integrator == .MIS:
+                comptime if integrator == .mis:
                     if bounce > 0 and not path.delta:
                         light_pdf = _emissive_hit_light_pdf(
                             ray_direction,
@@ -410,8 +410,8 @@ def _route_surface_hit[
                 )
             return
 
-        case .LAMBERTIAN:
-            _shade_diffuse_inline[.LAMBERTIAN, integrator](
+        case .lambertian:
+            _shade_diffuse_inline[.lambertian, integrator](
                 path,
                 ray_direction,
                 normal,
@@ -430,7 +430,7 @@ def _route_surface_hit[
                 sampling,
                 bounce,
             )
-        case .COATED_DIFFUSE | .METAL | .DIELECTRIC:
+        case .coated_diffuse | .metal | .dielectric:
             var slot = _append_shade(
                 DeviceWaveShade(
                     UInt32(active_path_idx),
@@ -499,8 +499,8 @@ def _gpu_rt_shade_one[
     path.tx = shade_tile[(GPU_SHADE_TX, idx)]
     path.ty = shade_tile[(GPU_SHADE_TY, idx)]
     path.tz = shade_tile[(GPU_SHADE_TZ, idx)]
-    var ray_direction = Vec3f32[.WORLD](path.dx, path.dy, path.dz)
-    var normal = Vec3f32[.WORLD](work.nx, work.ny, work.nz)
+    var ray_direction = Vec3f32[.world](path.dx, path.dy, path.dz)
+    var normal = Vec3f32[.world](work.nx, work.ny, work.nz)
     var albedo = Color(0.0)
     var parameter = Float32(1.0)
     var roughness = Float32(0.0)
@@ -510,13 +510,13 @@ def _gpu_rt_shade_one[
     )
 
     comptime match MATERIAL_KIND:
-        case .LAMBERTIAN:
+        case .lambertian:
             var records = TileTensor(
                 ptr=material_data,
                 layout=row_major(material_idx + 1, GpuRgbMaterialLayout.STRIDE),
             )
             albedo = Color(records.ptr_at_offset((material_idx, 0)))
-        case .METAL:
+        case .metal:
             var records = TileTensor(
                 ptr=material_data,
                 layout=row_major(material_idx + 1, GpuMetalLayout.STRIDE),
@@ -554,7 +554,7 @@ def _gpu_rt_shade_one[
         draws.w,
     )
     var boundary = bitcast[.uint32](shade_tile[(GPU_SHADE_BOUNDARY, idx)])
-    var geometric = Vec3f32[.WORLD](
+    var geometric = Vec3f32[.world](
         shade_tile[(GPU_SHADE_GNX, idx)],
         shade_tile[(GPU_SHADE_GNY, idx)],
         shade_tile[(GPU_SHADE_GNZ, idx)],
@@ -602,8 +602,8 @@ def gpu_rt_shade_dispatch_kernel[
         var surface_value = shade_surfaces[unsafe_offset=idx]
         var kind = SurfaceId.kind_from_raw(surface_value)
         match kind:
-            case .METAL:
-                _gpu_rt_shade_one[integrator, .METAL](
+            case .metal:
+                _gpu_rt_shade_one[integrator, .metal](
                     idx,
                     src_path_ids,
                     src_path_fields,
@@ -620,8 +620,8 @@ def gpu_rt_shade_dispatch_kernel[
                     sampling,
                     bounce,
                 )
-            case .DIELECTRIC:
-                _gpu_rt_shade_one[integrator, .DIELECTRIC](
+            case .dielectric:
+                _gpu_rt_shade_one[integrator, .dielectric](
                     idx,
                     src_path_ids,
                     src_path_fields,
@@ -668,7 +668,7 @@ def _enqueue_material_shading[
     )
     # Material continuation does not use estimator weights. Reuse MIS history
     # storage for NEE, as the shared scene-trace kernels already do.
-    comptime transport = Integrator.MIS if Integrator.uses_direct_lighting[
+    comptime transport = Integrator.mis if Integrator.uses_direct_lighting[
         integrator
     ] else integrator
     enqueue_rt_function[gpu_rt_shade_dispatch_kernel[transport]](

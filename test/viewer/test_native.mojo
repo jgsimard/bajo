@@ -31,8 +31,8 @@ def test_raster_camera_and_mirrored_instance_keep_scene_coordinates() raises:
     assert_almost_equal(raster.target.y - raster.position.y, camera.forward.y)
     assert_almost_equal(raster.up.z, camera.up.z)
     assert_almost_equal(raster.fovy, Float32(60))
-    var affine = Affine3f32[.LOCAL, .WORLD].from_scale(
-        Vec3f32[.LOCAL](-2, 3, 4)
+    var affine = Affine3f32[.local, .world].from_scale(
+        Vec3f32[.local](-2, 3, 4)
     )
     affine.tx = 5
     affine.ty = 6
@@ -201,7 +201,7 @@ def test_worker_notification_and_retained_queues_across_batches() raises:
         _wait(worker)
         assert_equal(worker.state[].error, String(""))
         var result = worker.state[].result.take()
-        var expected = render_wavefront[.PATH](
+        var expected = render_wavefront[.path](
             settings, camera, worker.state[].scene.cpu_scene()
         )
         assert_equal(len(result.pixels), len(expected.pixels))

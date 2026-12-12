@@ -94,39 +94,39 @@ def _make_duplicate_sphere_centroid_scene[
     ]
 
 
-def _camera_for_bounds(bounds: AABB[.WORLD], distance: Float32 = 2.5) -> Camera:
+def _camera_for_bounds(bounds: AABB[.world], distance: Float32 = 2.5) -> Camera:
     var center = bounds.centroid()
     var extent = bounds.extent()
     var scene_w = max(max(extent.x, extent.y), extent.z)
     if scene_w < 1.0:
         scene_w = 1.0
 
-    var eye = center + Vec3f32[.WORLD](0.0, 0.0, -scene_w * distance)
+    var eye = center + Vec3f32[.world](0.0, 0.0, -scene_w * distance)
     return Camera(
         eye,
         center,
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         Float32(0.75),
     )
 
 
 def _make_camera_ray(
-    origin: Point3f32[.WORLD], direction: Vec3f32[.WORLD]
+    origin: Point3f32[.world], direction: Vec3f32[.world]
 ) -> Camera:
     return Camera(
         origin,
         origin + direction,
-        Vec3f32[.WORLD](0.0, 1.0, 0.0),
+        Vec3f32[.world](0.0, 1.0, 0.0),
         Float32(0.75),
     )
 
 
 def _make_camera_rays_and_params(
-    bounds: AABB[.WORLD],
+    bounds: AABB[.world],
     width: Int,
     height: Int,
     views: Int,
-) -> Tuple[List[Rayf32[.WORLD]], List[Float32]]:
+) -> Tuple[List[Rayf32[.world]], List[Float32]]:
     var center = bounds.centroid()
     var extent = bounds.extent()
 
@@ -134,12 +134,12 @@ def _make_camera_rays_and_params(
     if scene_w < 1.0:
         scene_w = 1.0
 
-    var rays = List[Rayf32[.WORLD]](capacity=width * height * views)
+    var rays = List[Rayf32[.world]](capacity=width * height * views)
     var params = List[Float32](capacity=views * Camera.STRIDE)
 
     for view in range(views):
         var view_offset = Float32(view) - Float32(views - 1) * 0.5
-        var eye = center + Vec3f32[.WORLD](
+        var eye = center + Vec3f32[.world](
             view_offset * scene_w * 0.30,
             extent.y * 0.20,
             -scene_w * 2.50,
@@ -147,7 +147,7 @@ def _make_camera_rays_and_params(
         var camera = Camera(
             eye,
             center,
-            Vec3f32[.WORLD](0.0, 1.0, 0.0),
+            Vec3f32[.world](0.0, 1.0, 0.0),
             Float32(0.75),
         )
         params.extend(camera.flatten())
@@ -224,12 +224,12 @@ def _trace_cpu_triangle_blas[
     node_width: SIMDLength,
     leaf_width: SIMDLength = node_width,
 ](
-    blases: CpuBlasSet[.TRIANGLE, node_width, leaf_width],
+    blases: CpuBlasSet[.triangle, node_width, leaf_width],
     rays: List[Rayf32[frame]],
 ) -> Float64:
     var checksum = Float64(0.0)
     for ray in rays:
-        var hit = trace_blas_set[node_width, leaf_width, .CLOSEST_HIT, frame](
+        var hit = trace_blas_set[node_width, leaf_width, .closest_hit, frame](
             blases, UInt32(0), ray
         )
         if hit.t < f32_max:
@@ -268,7 +268,7 @@ def _download_hit_checksum(
 
 
 def _download_tlas_checksum[
-    frame: Frame = .WORLD
+    frame: Frame = .world
 ](
     d_hits: DeviceBuffer[.float32],
     ray_count: Int,

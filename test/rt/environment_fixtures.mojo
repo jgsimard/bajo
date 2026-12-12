@@ -15,9 +15,9 @@ def uniform_environments(
     var builder = SceneBuilder()
     var matte = builder.add_lambertian(Color(1))
     builder.add_triangle(
-        Point3f32[.WORLD](-20, -20, 0),
-        Point3f32[.WORLD](20, -20, 0),
-        Point3f32[.WORLD](0, 20, 0),
+        Point3f32[.world](-20, -20, 0),
+        Point3f32[.world](20, -20, 0),
+        Point3f32[.world](0, 20, 0),
         matte,
     )
     builder.surfaces.spectrum_sources.append(SpectrumSource.constant(1))
@@ -52,17 +52,17 @@ def image_environments(
     var matte = builder.add_lambertian(Color(1))
     if floor:
         builder.add_triangle(
-            Point3f32[.WORLD](-20, -20, 0),
-            Point3f32[.WORLD](20, -20, 0),
-            Point3f32[.WORLD](0, 20, 0),
+            Point3f32[.world](-20, -20, 0),
+            Point3f32[.world](20, -20, 0),
+            Point3f32[.world](0, 20, 0),
             matte,
         )
     else:
-        builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, matte)
+        builder.add_sphere(Point3f32[.world](100, 0, 0), 1, matte)
     builder.set_environment(Environment.black())
     if finite:
         builder.delta_lights.append(
-            DeltaLight.point(Point3f32[.WORLD](0, 0, 2), Color(pi))
+            DeltaLight.point(Point3f32[.world](0, 0, 2), Color(pi))
         )
     builder.add_environment(Environment.uniform(Color(0.25, 0.5, 0.75)))
     var first = List[Float32]()
@@ -84,16 +84,16 @@ def image_environments(
     var b = builder.surfaces.add_image_texture(
         ImageTexture(2, 3, second^, sampling=sampling)
     )
-    var a_to_world = Affine3f32[.LOCAL, .WORLD](
+    var a_to_world = Affine3f32[.local, .world](
         0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0
     )
-    var a_to_light = Affine3f32[.WORLD, .LOCAL](
+    var a_to_light = Affine3f32[.world, .local](
         0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0
     )
-    var b_to_world = Affine3f32[.LOCAL, .WORLD](
+    var b_to_world = Affine3f32[.local, .world](
         1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0
     )
-    var b_to_light = Affine3f32[.WORLD, .LOCAL](
+    var b_to_light = Affine3f32[.world, .local](
         1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0
     )
     builder.add_environment(

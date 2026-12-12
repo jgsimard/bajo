@@ -17,8 +17,8 @@ struct BsdfRandomSamples[width: SIMDLength](TrivialRegisterPassable):
 def draw_bsdf_samples[
     kind: MaterialKind, width: SIMDLength
 ](
-    incident: Vec3[.float32, .WORLD, width],
-    normal: Vec3[.float32, .WORLD, width],
+    incident: Vec3[.float32, .world, width],
+    normal: Vec3[.float32, .world, width],
     parameter: SIMD[.float32, width],
     roughness: SIMD[.float32, width],
     front_face: SIMD[.bool, width],
@@ -32,7 +32,7 @@ def draw_bsdf_samples[
     var v = SIMD[.float32, width](0)
     var w = SIMD[.float32, width](0)
     var eligible = active
-    comptime if kind == .DIELECTRIC:
+    comptime if kind == .dielectric:
         debug_assert["safe", _use_compiler_assume=True](
             (~active | parameter.gt(0)).reduce_and()
         )
@@ -46,7 +46,7 @@ def draw_bsdf_samples[
             v = rough.select(rng.f32(), 0)
             w = rough.select(rng.f32(), 0)
     else:
-        comptime if kind == .METAL:
+        comptime if kind == .metal:
             debug_assert["safe", _use_compiler_assume=True](
                 (~active | (parameter.ge(0) & parameter.le(1))).reduce_and()
             )

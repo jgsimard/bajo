@@ -38,7 +38,7 @@ from bajo.rt.gpu import (
 )
 from bajo.rt.gpu.config import _gpu_rt_kernel_formats
 
-comptime _INSTANCE_ORDER_FORMATS = _gpu_rt_kernel_formats[.INSTANCES]
+comptime _INSTANCE_ORDER_FORMATS = _gpu_rt_kernel_formats[.instances]
 
 from test.rt.scene_fixtures import _camera, _textured_instance_world
 
@@ -56,7 +56,7 @@ def _assert_queue_order[
     comptime guarded_counter = counter if skip_empty else -1
     var world = _textured_instance_world[True]()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         var scene_view = scene.view()
         # A synthetic TLAS root spans [0,4]^3. Positions at bin centers avoid
         # rounding ambiguity; negative/beyond-root positions exercise clamping.
@@ -122,9 +122,9 @@ def _assert_queue_order[
         with arena.shade.surface_values.map_to_host() as data:
             for idx in range(capacity):
                 data[idx] = SurfaceId.pack_raw(
-                    .LAMBERTIAN, UInt32(999)
+                    .lambertian, UInt32(999)
                 ) if idx % 5 == 0 else SurfaceId.pack_raw(
-                    .COATED_DIFFUSE, keys[idx]
+                    .coated_diffuse, keys[idx]
                 )
         var queues = gpu_rt_trace_queue_view(
             arena,
@@ -162,7 +162,7 @@ def _assert_queue_order[
                 comptime if mode == 0:
                     ctx.enqueue_function[
                         gpu_rt_spatial_order_rays_kernel[
-                            .INSTANCES,
+                            .instances,
                             _INSTANCE_ORDER_FORMATS,
                             scatter,
                         ]
@@ -269,11 +269,11 @@ def test_gpu_order_skips_empty_queues_and_reuses_nonempty_queues() raises:
 def _assert_ordered_render[integrator: Integrator]() raises:
     var world = _textured_instance_world[True]()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.INSTANCES](ctx, world.scene_data())
+        var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
         for sampler in [
-            Sampler.HALTON,
-            Sampler.INDEPENDENT,
-            Sampler.OWEN_SOBOL,
+            Sampler.halton,
+            Sampler.independent,
+            Sampler.owen_sobol,
         ]:
             var settings = RenderSettings(17, 19, 8, UInt64(607), 6, sampler)
             var ordered = GpuRtRenderTarget(ctx, settings, _camera(), 2048)
@@ -286,7 +286,7 @@ def _assert_ordered_render[integrator: Integrator]() raises:
 
 
 def test_gpu_mis_ordered_textured_instances_match_unordered_chunks() raises:
-    _assert_ordered_render[.MIS]()
+    _assert_ordered_render[.mis]()
 
 
 def _assert_grouped_lighting_render[integrator: Integrator]() raises:
@@ -314,30 +314,30 @@ def _assert_grouped_lighting_render[integrator: Integrator]() raises:
     var coat_b = builder.add_coated_diffuse(Color(0.2, 0.4, 0.8), 0.35, 1.4)
     var floor = builder.add_lambertian(Color(0.5))
     var light = builder.add_emissive(Color(5.0, 4.0, 3.0))
-    builder.add_sphere(Point3f32[.WORLD](-0.45, 0.0, -1.2), 0.4, coat_a)
-    builder.add_sphere(Point3f32[.WORLD](0.45, 0.0, -1.2), 0.4, coat_b)
-    builder.add_sphere(Point3f32[.WORLD](-0.8, 1.0, -0.8), 0.2, light)
+    builder.add_sphere(Point3f32[.world](-0.45, 0.0, -1.2), 0.4, coat_a)
+    builder.add_sphere(Point3f32[.world](0.45, 0.0, -1.2), 0.4, coat_b)
+    builder.add_sphere(Point3f32[.world](-0.8, 1.0, -0.8), 0.2, light)
     builder.add_triangle(
-        Point3f32[.WORLD](-0.2, 1.0, -1.5),
-        Point3f32[.WORLD](0.2, 1.0, -1.5),
-        Point3f32[.WORLD](0.0, 1.0, -0.8),
+        Point3f32[.world](-0.2, 1.0, -1.5),
+        Point3f32[.world](0.2, 1.0, -1.5),
+        Point3f32[.world](0.0, 1.0, -0.8),
         light,
     )
     builder.add_quad(
-        Point3f32[.WORLD](-2.0, -0.5, -3.0),
-        Point3f32[.WORLD](-2.0, -0.5, 1.0),
-        Point3f32[.WORLD](2.0, -0.5, 1.0),
-        Point3f32[.WORLD](2.0, -0.5, -3.0),
+        Point3f32[.world](-2.0, -0.5, -3.0),
+        Point3f32[.world](-2.0, -0.5, 1.0),
+        Point3f32[.world](2.0, -0.5, 1.0),
+        Point3f32[.world](2.0, -0.5, -3.0),
         floor,
     )
     var data = builder^.finish()
     with DeviceContext() as ctx:
-        var scene = prepare_gpu_scene[kind=.SPHERES_TRIANGLES](ctx, data)
+        var scene = prepare_gpu_scene[kind=.spheres_triangles](ctx, data)
         assert_equal(scene.lights.count, 2)
         for sampler in [
-            Sampler.HALTON,
-            Sampler.INDEPENDENT,
-            Sampler.OWEN_SOBOL,
+            Sampler.halton,
+            Sampler.independent,
+            Sampler.owen_sobol,
         ]:
             var settings = RenderSettings(17, 19, 8, UInt64(607), 6, sampler)
             var ordered = GpuRtRenderTarget(ctx, settings, _camera(), 2048)
@@ -350,4 +350,4 @@ def _assert_grouped_lighting_render[integrator: Integrator]() raises:
 
 
 def test_gpu_mis_grouped_coatings_and_mixed_lights_match_unordered_chunks() raises:
-    _assert_grouped_lighting_render[.MIS]()
+    _assert_grouped_lighting_render[.mis]()

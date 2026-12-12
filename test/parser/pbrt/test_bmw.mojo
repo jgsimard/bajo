@@ -31,14 +31,14 @@ Shape "sphere"
     )
     ref surfaces = scene.data.surfaces()
     var mixed = scene.data.sphere_surfaces()[0].copy()
-    assert_true(mixed.kind() == MaterialKind.MIX)
+    assert_true(mixed.kind() == MaterialKind.mix)
     assert_equal(len(surfaces.mix_amounts), 1)
     assert_almost_equal(surfaces.mix_amounts[0], 0.2)
     assert_true(
-        surfaces.resolve_mix(mixed, 0.199).kind() == MaterialKind.COATED_DIFFUSE
+        surfaces.resolve_mix(mixed, 0.199).kind() == MaterialKind.coated_diffuse
     )
     assert_true(
-        surfaces.resolve_mix(mixed, 0.2).kind() == MaterialKind.LAMBERTIAN
+        surfaces.resolve_mix(mixed, 0.2).kind() == MaterialKind.lambertian
     )
 
 
@@ -46,7 +46,7 @@ def test_bmw_halton_sampler_is_preserved() raises:
     var scene = parse_pbrt(
         'Sampler "halton" "integer pixelsamples" 64\nWorldBegin\nShape "sphere"'
     )
-    assert_true(scene.settings.sampler == Sampler.HALTON)
+    assert_true(scene.settings.sampler == Sampler.halton)
     assert_equal(scene.settings.samples_per_pixel, 64)
 
 

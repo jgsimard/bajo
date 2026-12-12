@@ -33,7 +33,7 @@ struct SpectralCoatedParameters[length: SIMDLength = 1](
 
 
 struct SpectralBsdfSample[length: SIMDLength = 1](Copyable, Writable):
-    var direction: Vec3[.float32, .WORLD, Self.length]
+    var direction: Vec3[.float32, .world, Self.length]
     var weight: SampledSpectrum[Self.length]
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
@@ -42,7 +42,7 @@ struct SpectralBsdfSample[length: SIMDLength = 1](Copyable, Writable):
 
     def __init__(
         out self,
-        direction: Vec3[.float32, .WORLD, Self.length],
+        direction: Vec3[.float32, .world, Self.length],
         weight: SampledSpectrum[Self.length],
         pdf: SIMD[.float32, Self.length],
         delta: SIMD[.bool, Self.length],

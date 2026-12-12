@@ -149,7 +149,7 @@ trait TexturePyramid:
         level: SIMD[.int32, width],
         x: SIMD[.int32, width],
         y: SIMD[.int32, width],
-    ) -> Vec3[.float32, .WORLD, width]:
+    ) -> Vec3[.float32, .world, width]:
         ...
 
 
@@ -183,7 +183,7 @@ def _bilinear[
     level: SIMD[.int32, width],
     u: SIMD[.float32, width],
     v: SIMD[.float32, width],
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     var dimensions = texture.dimensions(level)
     var x = u * dimensions.width.cast[.float32]() - 0.5
     var y = v * dimensions.height.cast[.float32]() - 0.5
@@ -214,7 +214,7 @@ def _ewa[
     covariance_x: SIMD[.float32, width],
     covariance_xy: SIMD[.float32, width],
     covariance_y: SIMD[.float32, width],
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     var base = texture.dimensions(SIMD[.int32, width](0))
     var dimensions = texture.dimensions(level)
     var coarse = level.ge(Int32(texture.level_count() - 1))
@@ -243,7 +243,7 @@ def _ewa[
     var x1 = floor(fraction_x + sqrt(xx)).cast[.int32]()
     var y0 = ceil(fraction_y - sqrt(yy)).cast[.int32]()
     var y1 = floor(fraction_y + sqrt(yy)).cast[.int32]()
-    var sum = Vec3[.float32, .WORLD, width](0)
+    var sum = Vec3[.float32, .world, width](0)
     var total = SIMD[.float32, width](0)
     var edge_weight = exp(SIMD[.float32, width](-2))
     for y in range(Int(y0.reduce_min()), Int(y1.reduce_max()) + 1):
@@ -276,7 +276,7 @@ def sample_texture[
     footprint: TextureFootprint[width],
     filter: TextureFilter = .ewa,
     max_anisotropy: Float32 = 8,
-) -> Vec3[.float32, .WORLD, width]:
+) -> Vec3[.float32, .world, width]:
     """Filter an addressed image pyramid; derivatives are UV per image pixel.
 
     EWA clamps the ellipse's minor eigenvalue, preserving its orientation, and
@@ -288,7 +288,7 @@ def sample_texture[
     var safe_v = valid_uv.select(v, 0)
     var level0 = SIMD[.int32, width](0)
     var dimensions = texture.dimensions(level0)
-    var result: Vec3[.float32, .WORLD, width]
+    var result: Vec3[.float32, .world, width]
     if texture.level_count() == 1:
         if filter == .point:
             result = texture.texel(
@@ -367,4 +367,4 @@ def sample_texture[
                     _bilinear(texture, level0, safe_u, safe_v),
                     result,
                 )
-    return Vec3.select(valid_uv, result, Vec3[.float32, .WORLD, width](0))
+    return Vec3.select(valid_uv, result, Vec3[.float32, .world, width](0))

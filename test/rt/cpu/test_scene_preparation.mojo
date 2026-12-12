@@ -19,8 +19,8 @@ from bajo.rt.scene_preparation import (
 )
 
 
-def _vertices(count: Int, pattern: Int) -> List[Point3f32[.LOCAL]]:
-    var result = List[Point3f32[.LOCAL]]()
+def _vertices(count: Int, pattern: Int) -> List[Point3f32[.local]]:
+    var result = List[Point3f32[.local]]()
     for i in range(count):
         for corner in range(3):
             var z = bitcast[.float32](
@@ -32,7 +32,7 @@ def _vertices(count: Int, pattern: Int) -> List[Point3f32[.LOCAL]]:
             elif pattern == 3:
                 z = Float32(-1e-20) * Float32(i + corner + 1)
             result.append(
-                Point3f32[.LOCAL](
+                Point3f32[.local](
                     Float32(i) * 0.125 + Float32(1 if corner == 1 else 0),
                     Float32(1 if corner == 2 else 0),
                     z,
@@ -42,9 +42,9 @@ def _vertices(count: Int, pattern: Int) -> List[Point3f32[.LOCAL]]:
 
 
 def _scalar_bounds(
-    vertices: ImmSpan[Point3f32[.LOCAL], _]
-) raises -> AABB[.LOCAL]:
-    var result = AABB[.LOCAL].invalid()
+    vertices: ImmSpan[Point3f32[.local], _]
+) raises -> AABB[.local]:
+    var result = AABB[.local].invalid()
     for i in range(len(vertices) // 3):
         if not triangle_is_valid(
             vertices[3 * i], vertices[3 * i + 1], vertices[3 * i + 2]
@@ -58,9 +58,9 @@ def _scalar_bounds(
     return result
 
 
-def _check_bounds(vertices: ImmSpan[Point3f32[.LOCAL], _]) raises:
-    var old = AABB[.LOCAL].invalid()
-    var new = AABB[.LOCAL].invalid()
+def _check_bounds(vertices: ImmSpan[Point3f32[.local], _]) raises:
+    var old = AABB[.local].invalid()
+    var new = AABB[.local].invalid()
     var old_error = String("")
     var new_error = String("")
     try:
@@ -114,8 +114,8 @@ def test_mesh_validation_rejects_bad_lanes_and_preserves_error_priority() raises
     )
     builder.add_triangle_instance(
         mesh,
-        Affine3f32[.LOCAL, .WORLD].identity(),
-        AABB[.LOCAL].invalid(),
+        Affine3f32[.local, .world].identity(),
+        AABB[.local].invalid(),
         surface,
     )
     var message = String("")
@@ -129,12 +129,12 @@ def test_mesh_validation_rejects_bad_lanes_and_preserves_error_priority() raises
 
 
 def _scalar_lights(
-    vertices: ImmSpan[Point3f32[.LOCAL], _],
-    transform: Affine3f32[.LOCAL, .WORLD],
+    vertices: ImmSpan[Point3f32[.local], _],
+    transform: Affine3f32[.local, .world],
     radiance: Color,
     mut output: LightStore,
 ) raises:
-    var surface = SurfaceId(.EMISSIVE, UInt32(0))
+    var surface = SurfaceId(.emissive, UInt32(0))
     var reverse = transform.reverses_orientation()[0]
     for i in range(len(vertices) // 3):
         var p0 = transform.point(vertices[3 * i])
@@ -148,7 +148,7 @@ def _scalar_lights(
         if weight > 0:
             output.append(
                 LightRecord.triangle(
-                    PrimitiveId(PrimitiveKind.TRIANGLE_INSTANCE, UInt32(3)),
+                    PrimitiveId(PrimitiveKind.triangle_instance, UInt32(3)),
                     surface,
                     weight,
                     p0,
@@ -161,19 +161,19 @@ def _scalar_lights(
 
 
 def _check_lights(
-    vertices: ImmSpan[Point3f32[.LOCAL], _],
-    transform: Affine3f32[.LOCAL, .WORLD],
+    vertices: ImmSpan[Point3f32[.local], _],
+    transform: Affine3f32[.local, .world],
     radiance: Color,
     prefix: Float32,
 ) raises:
     var old = LightStore()
     var new = LightStore()
-    var surface = SurfaceId(.EMISSIVE, UInt32(0))
+    var surface = SurfaceId(.emissive, UInt32(0))
     var initial = LightRecord.sphere(
-        PrimitiveId(PrimitiveKind.SPHERE, UInt32(7)),
+        PrimitiveId(PrimitiveKind.sphere, UInt32(7)),
         surface,
         prefix,
-        Point3f32[.WORLD](0),
+        Point3f32[.world](0),
         1,
     )
     old.append(initial.copy())
@@ -225,8 +225,8 @@ def test_emissive_triangle_packets_preserve_records_aliases_and_failures() raise
         for pattern in range(3):
             var vertices = _vertices(count, pattern)
             for reflected in [False, True]:
-                var transform = Affine3f32[.LOCAL, .WORLD].from_scale(
-                    Vec3f32[.LOCAL](
+                var transform = Affine3f32[.local, .world].from_scale(
+                    Vec3f32[.local](
                         Float32(-1.125 if reflected else 2.125), 3.25, 1.5
                     )
                 )
@@ -234,10 +234,10 @@ def test_emissive_triangle_packets_preserve_records_aliases_and_failures() raise
                 transform.m01 = 0.125
                 _check_lights(vertices, transform, Color(2, 3, 4), 0.03125)
     var vertices = _vertices(35, 2)
-    var identity = Affine3f32[.LOCAL, .WORLD].identity()
+    var identity = Affine3f32[.local, .world].identity()
     # A zero-area world-space emitter is omitted; finite geometry can also
     # overflow either its per-light weight or the accumulated scene weight.
-    _check_lights(vertices, Affine3f32[.LOCAL, .WORLD](0), Color(2), 1)
+    _check_lights(vertices, Affine3f32[.local, .world](0), Color(2), 1)
     _check_lights(vertices, identity, Color(1e38), Float32(3.4e38))
     _check_lights(vertices, identity, Color(3.4e38), 1)
     for bad in range(35):
@@ -260,13 +260,13 @@ def test_instance_light_preparation_retains_uvs_emission_and_opacity_on_both_pat
             _vertices(triangles, 2), List[Float32](), texcoords^
         )
         for instance in range(2):
-            var transform = Affine3f32[.LOCAL, .WORLD].from_scale(
-                Vec3f32[.LOCAL](Float32(-1 if instance else 2), 3, 1)
+            var transform = Affine3f32[.local, .world].from_scale(
+                Vec3f32[.local](Float32(-1 if instance else 2), 3, 1)
             )
             builder.add_triangle_instance(
-                mesh, transform, AABB[.LOCAL].invalid(), surface
+                mesh, transform, AABB[.local].invalid(), surface
             )
-            var key = PrimitiveId(.TRIANGLE_INSTANCE, UInt32(instance)).value
+            var key = PrimitiveId(.triangle_instance, UInt32(instance)).value
             builder.emission.records[key] = AreaEmitter(
                 Color(Float32(2 + instance), 3, 4), instance == 1
             )
@@ -305,7 +305,7 @@ def test_instance_light_preparation_retains_uvs_emission_and_opacity_on_both_pat
                     )
                     assert_equal(
                         record.primitive.value,
-                        PrimitiveId(.TRIANGLE_INSTANCE, UInt32(instance)).value,
+                        PrimitiveId(.triangle_instance, UInt32(instance)).value,
                     )
                     assert_equal(record.flags, UInt32(instance))
                     assert_almost_equal(

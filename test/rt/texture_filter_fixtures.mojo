@@ -18,9 +18,9 @@ from bajo.rt.opacity import Opacity
 
 def texture_camera() -> Camera:
     return Camera.from_vfov(
-        Point3f32[.WORLD](0, 0, 2),
-        Point3f32[.WORLD](0),
-        Vec3f32[.WORLD](0, 1, 0),
+        Point3f32[.world](0, 0, 2),
+        Point3f32[.world](0),
+        Vec3f32[.world](0, 1, 0),
         90,
     )
 
@@ -29,12 +29,12 @@ def make_texture_plane(
     checker: Bool,
     filter: TextureFilter = .ewa,
     opacity: Bool = False,
-    material: MaterialKind = .LAMBERTIAN,
-    shape: PrimitiveKind = .TRIANGLE_INSTANCE,
+    material: MaterialKind = .lambertian,
+    shape: PrimitiveKind = .triangle_instance,
 ) raises -> SceneData:
     var builder = SceneBuilder()
     var pixels = List[Float32]()
-    var side = 128 if shape == .TRIANGLE_INSTANCE else 512
+    var side = 128 if shape == .triangle_instance else 512
     for y in range(side):
         for x in range(side):
             var value = Float32((x + y) & 1) if checker else Float32(0.5)
@@ -44,37 +44,37 @@ def make_texture_plane(
     )
     var texture_index = NO_TEXTURE if opacity else texture
     var matte = builder.surfaces.add_lambertian(Color(1), texture_index)
-    if material == .METAL:
+    if material == .metal:
         matte = builder.surfaces.add_metal(Color(1), 0, texture_index)
-    elif material == .COATED_DIFFUSE:
+    elif material == .coated_diffuse:
         matte = builder.surfaces.add_coated_diffuse(
             Color(1), 0.15, 1.5, texture_index=texture_index
         )
-    if shape == .SPHERE:
-        builder.add_sphere(Point3f32[.WORLD](0), 1, matte)
-    elif shape == .TRIANGLE:
+    if shape == .sphere:
+        builder.add_sphere(Point3f32[.world](0), 1, matte)
+    elif shape == .triangle:
         builder.add_triangle(
-            Point3f32[.WORLD](-10, -10, 0),
-            Point3f32[.WORLD](10, -10, 0),
-            Point3f32[.WORLD](0, 10, 0),
+            Point3f32[.world](-10, -10, 0),
+            Point3f32[.world](10, -10, 0),
+            Point3f32[.world](0, 10, 0),
             matte,
         )
     else:
-        var vertices = List[Point3f32[.LOCAL]](
+        var vertices = List[Point3f32[.local]](
             [
-                Point3f32[.LOCAL](-100, -100, 0),
-                Point3f32[.LOCAL](100, -100, 0),
-                Point3f32[.LOCAL](0, 100, 0),
+                Point3f32[.local](-100, -100, 0),
+                Point3f32[.local](100, -100, 0),
+                Point3f32[.local](0, 100, 0),
             ]
         )
-        var bounds = AABB[.LOCAL].invalid()
+        var bounds = AABB[.local].invalid()
         for point in vertices:
             bounds.grow(point)
         _ = builder.add_owned_triangle_mesh_instance(
             vertices^,
             List[Float32](),
             List[Float32]([Float32(-25), -25, 25, -25, 0, 25]),
-            Affine3f32[.LOCAL, .WORLD].identity(),
+            Affine3f32[.local, .world].identity(),
             bounds,
             matte,
         )
@@ -101,10 +101,10 @@ def make_texture_environment(
     builder.environment = Environment.image(
         texture,
         Color(1),
-        Affine3f32[.WORLD, .LOCAL].identity(),
-        Affine3f32[.LOCAL, .WORLD].identity(),
+        Affine3f32[.world, .local].identity(),
+        Affine3f32[.local, .world].identity(),
     )
     var matte = builder.add_lambertian(Color(0.5))
     # Retain a real scene kind while leaving every camera ray unobstructed.
-    builder.add_sphere(Point3f32[.WORLD](100, 0, 0), 1, matte)
+    builder.add_sphere(Point3f32[.world](100, 0, 0), 1, matte)
     return builder^.finish()

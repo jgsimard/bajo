@@ -21,8 +21,8 @@ from bajo.bvh.constants import EMPTY_LANE
 def check_closest[
     width: SIMDLength
 ](
-    mesh: SpatialMesh[.WORLD],
-    point: Point3f32[.WORLD],
+    mesh: SpatialMesh[.world],
+    point: Point3f32[.world],
     cutoff: Float32,
     group: Int,
 ) raises:
@@ -30,7 +30,7 @@ def check_closest[
     var expected = EMPTY_LANE
     var eu = Float32(0.0)
     var ev = Float32(0.0)
-    var ep = Point3f32[.WORLD](0.0)
+    var ep = Point3f32[.world](0.0)
     var view = mesh.view()
     for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
@@ -50,7 +50,7 @@ def check_closest[
             best2 = projected.distance2
             eu = Float32(projected.u)
             ev = Float32(projected.v)
-            ep = Point3f32[.WORLD](
+            ep = Point3f32[.world](
                 Float32(projected.point.x),
                 Float32(projected.point.y),
                 Float32(projected.point.z),
@@ -71,8 +71,8 @@ def check_closest[
 def check_furthest[
     width: SIMDLength
 ](
-    mesh: SpatialMesh[.WORLD],
-    point: Point3f32[.WORLD],
+    mesh: SpatialMesh[.world],
+    point: Point3f32[.world],
     cutoff: Float32,
     group: Int,
 ) raises:
@@ -80,7 +80,7 @@ def check_furthest[
     var expected = EMPTY_LANE
     var eu = Float32(0.0)
     var ev = Float32(0.0)
-    var ep = Point3f32[.WORLD](0.0)
+    var ep = Point3f32[.world](0.0)
     var view = mesh.view()
     for face in range(len(mesh.view().indices) // 3):
         if group >= 0 and mesh.bvh.groups[face] != UInt32(group):
@@ -114,10 +114,10 @@ def check_furthest[
         assert_equal(actual.point.z, ep.z)
 
 
-def check_fixture[width: SIMDLength](mesh: SpatialMesh[.WORLD]) raises:
+def check_fixture[width: SIMDLength](mesh: SpatialMesh[.world]) raises:
     var cutoffs: List[Float32] = [0.0, 0.1, 0.5, 4.0]
     for q in range(128):
-        var p = Point3f32[.WORLD](
+        var p = Point3f32[.world](
             Float32(q % 11) * 0.193 - 0.3,
             Float32((q * 17) % 13) * 0.157 - 0.2,
             Float32((q * 23) % 7) * 0.211 - 0.1,
@@ -131,10 +131,10 @@ def check_fixture[width: SIMDLength](mesh: SpatialMesh[.WORLD]) raises:
 
 
 def test_distance_pruning_widths_groups_updates_and_degenerate_ties() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     for i in range(48):
         points.append(
-            Point3f32[.WORLD](
+            Point3f32[.world](
                 Float32(i % 7) * 0.31,
                 Float32((i * 13) % 11) * 0.19,
                 Float32((i * 17) % 9) * 0.23,
@@ -181,7 +181,7 @@ def test_distance_pruning_widths_groups_updates_and_degenerate_ties() raises:
 
 
 def check_winding_cache[width: SIMDLength]() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
     var order: List[UInt32] = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]
@@ -189,10 +189,10 @@ def check_winding_cache[width: SIMDLength]() raises:
         var x = Float32(tet) * 3.0
         points.extend(
             [
-                Point3f32[.WORLD](x, 0.0, 0.0),
-                Point3f32[.WORLD](x + 1.0, 0.0, 0.0),
-                Point3f32[.WORLD](x, 1.0, 0.0),
-                Point3f32[.WORLD](x, 0.0, 1.0),
+                Point3f32[.world](x, 0.0, 0.0),
+                Point3f32[.world](x + 1.0, 0.0, 0.0),
+                Point3f32[.world](x, 1.0, 0.0),
+                Point3f32[.world](x, 0.0, 1.0),
             ]
         )
         for index in order:
@@ -201,7 +201,7 @@ def check_winding_cache[width: SIMDLength]() raises:
             groups.append(UInt32(tet % 2))
     indices.extend([UInt32(0), UInt32(0), UInt32(0)])
     groups.append(0)
-    var mesh = SpatialMesh[.WORLD, width](
+    var mesh = SpatialMesh[.world, width](
         DeviceContext.cpu(), points, indices, groups
     )
     var cache_address = Int(mesh.view().packed_triangles.unsafe_ptr())
@@ -223,7 +223,7 @@ def check_winding_cache[width: SIMDLength]() raises:
             mesh.group_root(999),
         ]
         for q in range(64):
-            var p = Point3f32[.WORLD](
+            var p = Point3f32[.world](
                 Float32(q % 7) * 0.17 - 0.05 + Float32(q % 3) * 3.0,
                 Float32(q % 5) * 0.23 + 0.01,
                 Float32(q % 3) * 0.31 + 0.02,
@@ -238,7 +238,7 @@ def check_winding_cache[width: SIMDLength]() raises:
                 )
     var previous = List[Float32](mesh.view().packed_triangles)
     var invalid = points.copy()
-    invalid.append(Point3f32[.WORLD](0.0))
+    invalid.append(Point3f32[.world](0.0))
     var failed = False
     try:
         mesh.refit(invalid)
@@ -272,14 +272,14 @@ def test_winding_cache_widths_tails_groups_updates_and_angles() raises:
 
 def check_bounds_refit[width: SIMDLength]() raises:
     for count in [0, 1, 15, 16, 17]:
-        var boxes = List[AABB[.WORLD]]()
+        var boxes = List[AABB[.world]]()
         var groups = List[UInt32]()
         for i in range(count):
-            var p = Point3f32[.WORLD](
+            var p = Point3f32[.world](
                 Float32(i) * 0.21, Float32(i % 3) * 0.13, Float32(i % 5) * 0.11
             )
             boxes.append(
-                AABB(p, Point3f32[.WORLD](p.x + 0.1, p.y + 0.2, p.z + 0.3))
+                AABB(p, Point3f32[.world](p.x + 0.1, p.y + 0.2, p.z + 0.3))
             )
             groups.append(UInt32(i % 3))
         var tree = SpatialBoundsBvh(boxes, groups)
@@ -287,16 +287,16 @@ def check_bounds_refit[width: SIMDLength]() raises:
             for i in range(count):
                 var x = Float32(count - i) * 0.17 + Float32(phase) * 0.21
                 boxes[i] = AABB(
-                    Point3f32[.WORLD](x, -0.13, Float32(i % 5) * 0.17),
-                    Point3f32[.WORLD](
+                    Point3f32[.world](x, -0.13, Float32(i % 5) * 0.17),
+                    Point3f32[.world](
                         x + 0.19, 0.33, Float32(i % 5) * 0.17 + 0.21
                     ),
                 )
             tree.refit[width](boxes)
             for q in range(20):
                 var box = AABB(
-                    Point3f32[.WORLD](Float32(q) * 0.19, -0.2, 0.2),
-                    Point3f32[.WORLD](Float32(q) * 0.19 + 0.31, 0.2, 0.5),
+                    Point3f32[.world](Float32(q) * 0.19, -0.2, 0.2),
+                    Point3f32[.world](Float32(q) * 0.19 + 0.31, 0.2, 0.5),
                 )
                 for group in range(-1, 4):
                     var root = UInt32(0) if group < 0 else tree.group_root(
@@ -331,24 +331,24 @@ def test_cached_ray_slabs_match_division_at_boundaries_and_scales() raises:
         10.0,
     ]
     for scale in scales:
-        var bounds = AABB(Point3f32[.WORLD](-scale), Point3f32[.WORLD](scale))
+        var bounds = AABB(Point3f32[.world](-scale), Point3f32[.world](scale))
         for q in range(256):
-            var origin = Point3f32[.WORLD](
+            var origin = Point3f32[.world](
                 Float32(q % 7 - 3) * scale,
                 Float32((q * 11) % 7 - 3) * scale,
                 Float32((q * 13) % 7 - 3) * scale,
             )
-            var direction = Vec3f32[.WORLD](
+            var direction = Vec3f32[.world](
                 Float32(q % 5 - 2) * scale,
                 Float32((q * 3) % 5 - 2) * scale,
                 Float32((q * 7) % 5 - 2) * scale,
             )
-            var inverse = Vec3[.float64, .WORLD](0.0)
+            var inverse = Vec3[.float64, .world](0.0)
             for axis in range(3):
                 var d = Float64(direction[axis])
                 inverse[axis] = 1.0 / d if d != 0.0 else 0.0
             for cutoff in cutoffs:
-                var ray = Rayf32[.WORLD](origin, direction, t_max=10.0)
+                var ray = Rayf32[.world](origin, direction, t_max=10.0)
                 for expanded in range(2):
                     var radius = scale * Float32(expanded) * 0.25
                     assert_equal(
@@ -360,7 +360,7 @@ def test_cached_ray_slabs_match_division_at_boundaries_and_scales() raises:
 
 
 def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
-    var points = List[Point3f32[.WORLD]]()
+    var points = List[Point3f32[.world]]()
     var indices = List[UInt32]()
     var groups = List[UInt32]()
     for face in range(64):
@@ -369,9 +369,9 @@ def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
         var base = UInt32(len(points))
         points.extend(
             [
-                Point3f32[.WORLD](x - 1.0, -1.0, z),
-                Point3f32[.WORLD](x + 1.0, -1.0, z),
-                Point3f32[.WORLD](x, 1.0, z),
+                Point3f32[.world](x - 1.0, -1.0, z),
+                Point3f32[.world](x + 1.0, -1.0, z),
+                Point3f32[.world](x, 1.0, z),
             ]
         )
         indices.extend([base, base + 1, base + 2])
@@ -379,13 +379,13 @@ def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
     var mesh = SpatialMesh(DeviceContext.cpu(), points, indices, groups=groups)
     var view = mesh.view()
     for q in range(128):
-        var ray = Rayf32[.WORLD](
-            Point3f32[.WORLD](
+        var ray = Rayf32[.world](
+            Point3f32[.world](
                 Float32(q % 7 - 3) * 0.11,
                 Float32((q * 17) % 7 - 3) * 0.09,
                 Float32(q % 3) * 0.17,
             ),
-            Vec3f32[.WORLD](0.0, 0.0, Float32(1.0 if q % 2 == 0 else -1.0)),
+            Vec3f32[.world](0.0, 0.0, Float32(1.0 if q % 2 == 0 else -1.0)),
             t_min=-2.0,
             t_max=2.0,
         )
@@ -431,7 +431,7 @@ def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
 
 
 def check_ordered_ray(
-    mesh: SpatialMesh[.WORLD], ray: Rayf32[.WORLD], group: Int
+    mesh: SpatialMesh[.world], ray: Rayf32[.world], group: Int
 ) raises:
     var view = mesh.view()
     var expected = EMPTY_LANE
@@ -472,7 +472,7 @@ def check_ordered_ray(
 def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
     var scales: List[Float32] = [1e-30, 1e-10, 1.0, 1e10, 1e30]
     for scale in scales:
-        var points = List[Point3f32[.WORLD]]()
+        var points = List[Point3f32[.world]]()
         var indices = List[UInt32]()
         var groups = List[UInt32]()
         for face in range(32):
@@ -481,9 +481,9 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
             var base = UInt32(len(points))
             points.extend(
                 [
-                    Point3f32[.WORLD](x - scale, -scale, z),
-                    Point3f32[.WORLD](x + scale, -scale, z + scale * 0.13),
-                    Point3f32[.WORLD](x, scale, z - scale * 0.07),
+                    Point3f32[.world](x - scale, -scale, z),
+                    Point3f32[.world](x + scale, -scale, z + scale * 0.13),
+                    Point3f32[.world](x, scale, z - scale * 0.07),
                 ]
             )
             indices.extend([base, base + 1, base + 2])
@@ -494,7 +494,7 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
         for phase in range(3):
             if phase != 0:
                 for vertex in range(len(points)):
-                    points[vertex] = Point3f32[.WORLD](
+                    points[vertex] = Point3f32[.world](
                         points[vertex].x
                         + scale * Float32(vertex % 3 - 1) * 0.23,
                         points[vertex].y - scale * 0.17,
@@ -505,13 +505,13 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
                 else:
                     mesh.rebuild(points)
             for q in range(128):
-                var ray = Rayf32[.WORLD](
-                    Point3f32[.WORLD](
+                var ray = Rayf32[.world](
+                    Point3f32[.world](
                         scale * Float32(q % 7 - 3) * 0.31,
                         scale * Float32((q * 17) % 7 - 3) * 0.27,
                         scale * Float32(q % 3 - 1),
                     ),
-                    Vec3f32[.WORLD](
+                    Vec3f32[.world](
                         scale * Float32(q % 3 - 1) * 0.13,
                         scale * Float32(q % 5 - 2) * 0.19,
                         scale * Float32(1.0 if q % 2 == 0 else -1.0),
@@ -524,24 +524,24 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
 
 
 def check_build_reduction[width: SIMDLength]() raises:
-    var items = List[BoundsItem[.WORLD]]()
+    var items = List[BoundsItem[.world]]()
     var order = List[UInt32]()
     for i in range(39):
-        var lo = Point3f32[.WORLD](
+        var lo = Point3f32[.world](
             -Float32(i % 5), -Float32(i % 7), -Float32(i % 11)
         )
-        var hi = Point3f32[.WORLD](
+        var hi = Point3f32[.world](
             Float32(i % 13), Float32(i % 17), Float32(i % 19)
         )
         items.append(BoundsItem(AABB(lo, hi), UInt32(i)))
         order.append(UInt32(38 - i))
-    var boxes = List[AABB[.WORLD]]()
+    var boxes = List[AABB[.world]]()
     var tree = SpatialBoundsBvh(boxes)
     for first in range(20):
         for count in range(1, 20):
-            var expected = AABB[.WORLD].invalid()
+            var expected = AABB[.world].invalid()
             for i in range(first, first + count):
-                expected = AABB[.WORLD].merge(
+                expected = AABB[.world].merge(
                     expected, items[Int(order[i])].bounds
                 )
             var actual = tree._range_bounds[width](items, order, first, count)

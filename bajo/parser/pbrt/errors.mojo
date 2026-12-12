@@ -1,7 +1,7 @@
 """Typed PBRT loading failures, including unsupported authored features."""
 
 
-__enum PbrtErrorKind(Equatable, ImplicitlyCopyable, Writable):
+enum PbrtErrorKind(Writable):
     case invalid_input
     case unsupported_feature
 

@@ -3,7 +3,7 @@
 from layout import TileTensor, Coord, Idx, row_major
 from std.utils.numerics import max_finite
 
-from std.memory import bitcast
+from std.memory import bitcast, MutOpaquePointer
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 
 from bajo.core import Point3f32, Rayf32, Vec3f32
@@ -38,7 +38,7 @@ struct WAVE_STATUS(Equatable, TrivialRegisterPassable, Writable):
     comptime SHADOW_OVERFLOW = UInt32(3)
 
 
-__enum WAVE_RNG_DOMAIN(Equatable, ImplicitlyCopyable, Writable):
+enum WAVE_RNG_DOMAIN(Writable):
     case BSDF
     case ROULETTE
     case LIGHT

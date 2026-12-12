@@ -554,8 +554,10 @@ struct SpatialBoundsBvh[frame: Frame = .WORLD](Copyable):
         return next_node
 
     def view(self) -> BoundsQueryView[origin_of(self), Self.frame]:
+        # Both lists remain valid while the view borrows this owner.
         return BoundsQueryView[origin_of(self), Self.frame](
-            self.bounds, self.nodes
+            ImmSpan(self.bounds).unsafe_origin_cast[origin_of(self)](),
+            ImmSpan(self.nodes).unsafe_origin_cast[origin_of(self)](),
         )
 
     def group_root(self, group: UInt32) -> UInt32:

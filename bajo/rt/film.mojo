@@ -6,7 +6,7 @@ from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.sys import simd_width_of
 from std.sys.info import size_of
 from std.utils.numerics import isfinite
-from std.memory import bitcast
+from std.memory import MutOpaquePointer, bitcast
 from bajo.core import dot, Vec3
 from bajo.core import Vec3f32
 from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX, XYZ_TO_SRGB_MATRIX

@@ -1,13 +1,13 @@
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import abs as simd_abs, fma, sqrt
-from std.memory import AddressSpace
+from std.memory import AddressSpace, MutOpaquePointer
 from std.utils.numerics import max_finite
 
 from bajo.core.utils import fmin, fmax
 from bajo.core.frame import Frame
 
 
-__enum GeoKind(Equatable, ImplicitlyCopyable):
+enum GeoKind:
     case VECTOR
     case POINT
     case NORMAL

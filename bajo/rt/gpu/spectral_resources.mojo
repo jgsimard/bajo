@@ -4,6 +4,7 @@ from bajo.gpu.buffers import _immut
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.collections import Array
+from std.memory import MutOpaquePointer
 from std.sys.info import size_of
 from bajo.core.rgb_spectrum import RgbSpectrumTable
 from bajo.core.spectrum_tables import (

@@ -770,8 +770,8 @@ struct CpuTlas[
                 _active: SIMD[.bool, length],
                 _child_ref: UInt32,
                 mut _packet_hit: Hit[.WORLD, length],
-            ): None,
-            lambda (_child_ref: UInt32): None,
+            ) -> None: None,
+            lambda (_child_ref: UInt32) -> None: None,
         )
         return hit
 
@@ -853,8 +853,8 @@ struct CpuTlas[
                 _active: SIMD[.bool, length],
                 _child_ref: UInt32,
                 mut _packet_hit: Hit[.WORLD, length],
-            ): None,
-            lambda (_child_ref: UInt32): None,
+            ) -> None: None,
+            lambda (_child_ref: UInt32) -> None: None,
         )
 
     def _trace_blases_packet_impl[

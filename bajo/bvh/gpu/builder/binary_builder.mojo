@@ -9,7 +9,7 @@ from bajo.bvh.gpu.builder.lbvh import build_binary_bvh_with_lbvh
 from bajo.bvh.gpu.utils import GpuBuildTimings
 
 
-__enum GpuBvhBuildMethod(Equatable, ImplicitlyCopyable):
+enum GpuBvhBuildMethod:
     """Compile-time GPU binary builder selector; LBVH remains the default."""
 
     case LBVH

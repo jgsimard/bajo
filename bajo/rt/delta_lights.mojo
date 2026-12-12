@@ -7,7 +7,7 @@ from bajo.core.color import Color
 from bajo.rt.spectrum_sources import NO_SPECTRUM
 
 
-__enum LightKind(Equatable, ImplicitlyCopyable, Writable):
+enum LightKind(Writable):
     case area
     case point
     case spot

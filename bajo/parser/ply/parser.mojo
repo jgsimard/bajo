@@ -10,7 +10,7 @@ from std.sys import size_of, Endian, num_logical_cores, simd_width_of
 from bajo.parser.ply.types import PlyMesh
 
 
-__enum _ScalarType(Equatable, ImplicitlyCopyable):
+enum _ScalarType:
     case I8
     case U8
     case I16

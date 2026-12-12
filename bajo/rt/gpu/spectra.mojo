@@ -1,5 +1,6 @@
 """Original spectral reconstruction tables uploaded without quantization."""
 
+from std.memory import MutOpaquePointer
 from max.gpu.host import DeviceBuffer, DeviceContext
 from bajo.gpu.buffers import _immut, upload_list
 from bajo.core.rgb_spectrum import RgbSpectrumTable, RgbSpectrumView

@@ -4,7 +4,7 @@
 from bajo.core.utils import enum_label
 
 
-__enum CpuTraversalMode(Equatable, ImplicitlyCopyable):
+enum CpuTraversalMode:
     """Select the packet-dispatch mode, independent of packet sizes."""
 
     case FIXED_PACKET

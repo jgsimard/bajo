@@ -2,6 +2,7 @@
 
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.sys.intrinsics import scatter
+from std.memory import MutOpaquePointer
 from bajo.core import Vec3, normalize
 from std.utils.numerics import max_finite
 from bajo.core.camera import Camera

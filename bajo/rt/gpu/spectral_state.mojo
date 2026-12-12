@@ -1,5 +1,6 @@
 """Per-camera-sample spectral state, independent of compacted ray slots."""
 
+from std.memory import MutOpaquePointer
 from bajo.gpu.buffers import _mut
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder

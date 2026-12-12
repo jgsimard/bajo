@@ -567,7 +567,7 @@ struct _GraphicsState(Copyable):
     var medium_boundary: UInt32
 
 
-__enum _ScopeKind(Equatable, ImplicitlyCopyable, Writable):
+enum _ScopeKind(Writable):
     case attribute
     case transform
     case object

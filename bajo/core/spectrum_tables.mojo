@@ -1,4 +1,5 @@
 """Packed original wavelength curves with the same view on host and device."""
+from std.memory import MutOpaquePointer
 
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.core.tensor_gather import gather_record_field

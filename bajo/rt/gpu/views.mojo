@@ -3,6 +3,7 @@
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from max.gpu.host import DeviceBuffer
 from bajo.gpu.buffers import _immut, _mut
+from std.memory import MutOpaquePointer
 
 from bajo.core import Affine3f32
 from bajo.rt.material_types import EnvironmentKind

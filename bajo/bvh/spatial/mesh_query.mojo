@@ -11,7 +11,7 @@ from layout import Idx, TileTensor, Coord, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.sys.intrinsics import strided_load
 from std.math import abs, sqrt, max, min, pi
-from std.memory import stack_allocation, bitcast
+from std.memory import MutOpaquePointer, stack_allocation, bitcast
 from std.sys.info import is_gpu
 from std.utils.numerics import isfinite
 from bajo.core import (

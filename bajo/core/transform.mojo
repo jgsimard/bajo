@@ -2,6 +2,7 @@ from layout import Coord, TileTensor, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.sys import align_of
 from std.math import abs, fma, sqrt
+from std.memory import MutOpaquePointer
 from std.utils.numerics import max_finite
 
 from bajo.core.vec import (

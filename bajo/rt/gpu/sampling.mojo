@@ -1,6 +1,7 @@
 """GPU launch sampling values, with optional stream-ordered graph offset."""
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from bajo.rt.render_types import SamplingConfig
+from std.memory import MutOpaquePointer
 
 
 @fieldwise_init

@@ -855,8 +855,8 @@ def _trace_sphere_blas_set_packet_policy_local[
             _active: SIMD[.bool, length],
             _child_ref: UInt32,
             mut _packet_hit: Hit[frame, length],
-        ): None,
-        lambda (_child_ref: UInt32): None,
+        ) -> None: None,
+        lambda (_child_ref: UInt32) -> None: None,
     )
     return hit
 

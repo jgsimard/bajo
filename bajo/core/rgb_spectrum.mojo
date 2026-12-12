@@ -3,7 +3,7 @@
 from layout import TileTensor, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.builtin.globals import global_constant
-from std.memory import bitcast
+from std.memory import bitcast, MutOpaquePointer
 from std.math import floor, sqrt, fma
 from std.utils.numerics import isfinite
 from std.reflection import source_location

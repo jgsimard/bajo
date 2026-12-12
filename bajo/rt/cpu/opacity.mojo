@@ -486,8 +486,8 @@ def trace_opacity_spheres[
             _active: SIMD[.bool, length],
             _child: UInt32,
             mut _hit: Hit[.WORLD, length],
-        ): None,
-        lambda (_child: UInt32): None,
+        ) -> None: None,
+        lambda (_child: UInt32) -> None: None,
     )
     return hit
 
@@ -603,7 +603,7 @@ def trace_opacity_instances_packet[
             _active: SIMD[.bool, length],
             _child: UInt32,
             mut _hit: Hit[.WORLD, length],
-        ): None,
-        lambda (_child: UInt32): None,
+        ) -> None: None,
+        lambda (_child: UInt32) -> None: None,
     )
     return hit

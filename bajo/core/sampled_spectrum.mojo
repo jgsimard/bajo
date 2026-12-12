@@ -9,6 +9,7 @@ from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.builtin.globals import global_constant
 from std.sys.info import is_gpu
 from std.math import atanh, cosh, floor, sqrt, exp
+from std.memory import MutOpaquePointer
 from bajo.core.cie_data import CIE_XYZ
 from bajo.core.vec import Vec3
 from bajo.core.tensor_gather import gather_record_vec3

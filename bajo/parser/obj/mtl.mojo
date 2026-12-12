@@ -1,4 +1,5 @@
 import std.os
+from std.memory import MutOpaquePointer
 
 from bajo.parser.obj.types import ObjMaterial, ObjMesh, ObjTexture
 from bajo.parser.asset_loader import AssetLoader
@@ -24,7 +25,7 @@ def _upsert_material(
     mut mesh: ObjMesh, var material: ObjMaterial
 ) raises -> Int:
     var next_index = len(mesh.materials)
-    var index = mesh.material_names.get_or_insert(material.name, next_index)
+    var index = mesh.material_names.setdefault(material.name, next_index)
     if index != next_index and mesh.materials[index].fallback:
         mesh.materials[index] = material^
         return index

@@ -7,7 +7,7 @@ from bajo.bvh.gpu import GpuBvhLayout
 comptime GPU_RT_LARGE_QUEUE_MIN_CAPACITY = 1 << 19
 
 
-__enum GpuRtSceneKind(Equatable, ImplicitlyCopyable, Intable):
+enum GpuRtSceneKind(Intable):
     """Geometry-presence mask used as one specialization value."""
 
     case SPHERES

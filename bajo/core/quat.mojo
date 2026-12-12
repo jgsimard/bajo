@@ -1,5 +1,6 @@
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import asin, atan2, cos, pi, sin, sqrt, fma
+from std.memory import MutOpaquePointer
 
 from bajo.core.vec import (
     Vec3,

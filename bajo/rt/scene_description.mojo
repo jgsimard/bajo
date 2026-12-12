@@ -1,4 +1,5 @@
 """Backend-neutral authored scene and render inputs."""
+from std.memory import MutOpaquePointer
 
 from bajo.core.camera import Camera
 from bajo.rt.render_types import RenderSettings

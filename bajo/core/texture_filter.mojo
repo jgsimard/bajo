@@ -5,7 +5,7 @@ from std.utils.numerics import isfinite
 from bajo.core import Vec3
 
 
-__enum TextureFilter(Equatable, ImplicitlyCopyable, Writable):
+enum TextureFilter(Writable):
     case point
     case bilinear
     case trilinear
@@ -26,7 +26,7 @@ __enum TextureFilter(Equatable, ImplicitlyCopyable, Writable):
                 self = Self.ewa
 
 
-__enum TextureWrap(Equatable, ImplicitlyCopyable, Writable):
+enum TextureWrap(Writable):
     case repeat
     case clamp
     case black

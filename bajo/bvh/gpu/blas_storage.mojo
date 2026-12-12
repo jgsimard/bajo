@@ -11,7 +11,7 @@ from bajo.bvh.constants import (
 from bajo.bvh.types import BlasDesc, BlasDescLayout
 
 
-__enum GpuBvhLayout(Equatable, ImplicitlyCopyable):
+enum GpuBvhLayout:
     """Enum-like compile-time selector for GPU BLAS byte layout."""
 
     case WIDE

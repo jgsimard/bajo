@@ -1,5 +1,5 @@
 """Material, texture, environment, and surface storage types."""
-
+from std.memory import MutOpaquePointer
 from layout import TileTensor, Coord, Idx, row_major
 from bajo.core.image import ImageTexture
 from bajo.core.texture_filter import TextureFootprint
@@ -31,7 +31,7 @@ from bajo.bvh.constants import PrimitiveKind
 comptime NO_TEXTURE = UInt32.max
 
 
-__enum EnvironmentKind(DevicePassable, Equatable, ImplicitlyCopyable, Writable):
+enum EnvironmentKind(DevicePassable, Writable):
     """Environment model."""
 
     case BLACK
@@ -114,7 +114,7 @@ struct Environment(Copyable, Writable):
         return result^
 
 
-__enum MaterialKind(Equatable, ImplicitlyCopyable, Writable):
+enum MaterialKind(Equatable, ImplicitlyCopyable, Writable):
     case LAMBERTIAN
     case METAL
     case DIELECTRIC
@@ -163,7 +163,7 @@ def sample_mix_branch(amount: Float32, mut random: Float32) -> Int:
     return 0
 
 
-__enum Integrator(Equatable, ImplicitlyCopyable, Writable):
+enum Integrator(Equatable, ImplicitlyCopyable, Writable):
     """Render algorithm."""
 
     case PATH

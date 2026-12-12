@@ -22,7 +22,11 @@ Only the grid/block launches used by renderer orchestration belong here.
 from std.builtin.device_passable import DevicePassable
 from std.collections.optional import OptionalReg
 from std.math import align_up
-from std.memory import unsafe_stack_allocation
+from std.memory import (
+    unsafe_stack_allocation,
+    MutOpaquePointer,
+    ImmOpaquePointer,
+)
 from std.reflection import call_location, reflect_fn, SourceLocation
 from std.sys.info import CompilationTarget, size_of
 from max.gpu.host import DeviceContext, Dim, LaunchAttribute, FuncAttribute

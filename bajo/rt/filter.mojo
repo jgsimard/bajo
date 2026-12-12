@@ -3,6 +3,7 @@
 Algorithm reference: pbrt-v4 filters.h/.cpp and util/sampling.h (Apache-2.0).
 The Gaussian table uses the authored radius at int(32 * radius) cells per axis.
 """
+from std.memory import MutOpaquePointer
 
 from layout import TileTensor, row_major
 from max.gpu.host import DeviceBuffer, DeviceContext

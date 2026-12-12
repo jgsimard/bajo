@@ -1,4 +1,4 @@
-__enum Frame(Equatable, ImplicitlyCopyable):
+enum Frame:
     case WORLD
     case CAMERA
     case LOCAL

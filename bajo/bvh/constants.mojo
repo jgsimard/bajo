@@ -11,7 +11,7 @@ comptime MORTON_REFINEMENT_TILE_SIZE = 256
 comptime MORTON_REFINEMENT_MIN_RUN = 8
 
 
-__enum TraceMode(Equatable, ImplicitlyCopyable):
+enum TraceMode:
     case CLOSEST_HIT
     case ANY_HIT
 
@@ -36,7 +36,7 @@ comptime TRIANGLE_LEAF_LAYOUT[width: SIMDLength] = row_major[
 ]()
 
 
-__enum PrimitiveKind(Equatable, ImplicitlyCopyable, Writable):
+enum PrimitiveKind(Writable):
     case UNKNOWN
     case TRIANGLE
     case SPHERE

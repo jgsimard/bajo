@@ -3,7 +3,7 @@
 from bajo.core.color import Color
 
 
-__enum DenoiseComponent(Equatable, ImplicitlyCopyable, Writable):
+enum DenoiseComponent(Writable):
     case PASSTHROUGH
     case DIFFUSE
     case GLOSSY

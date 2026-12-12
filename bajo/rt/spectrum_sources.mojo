@@ -8,7 +8,7 @@ from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import exp
 from std.bit import count_trailing_zeros
-from std.memory import pack_bits
+from std.memory import pack_bits, MutOpaquePointer
 from std.sys.info import size_of
 from bajo.core.color import Color
 from bajo.core.rgb_spectrum import RgbSpectrumView

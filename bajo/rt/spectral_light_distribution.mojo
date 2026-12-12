@@ -7,6 +7,7 @@ actual emitted energy always comes from wavelength-domain evaluation.
 
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import pi
+from std.memory import MutOpaquePointer
 from bajo.core import Vec3
 from bajo.core.color import Color
 from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX

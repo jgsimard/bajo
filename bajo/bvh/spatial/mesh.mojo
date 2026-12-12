@@ -322,7 +322,12 @@ struct SpatialMesh[
                 self._host_span[1, .uint32](),
                 self._host_span[2](),
                 BoundsQueryView[origin_of(self), Self.frame](
-                    self.bvh.bounds, self.bvh.nodes
+                    ImmSpan(self.bvh.bounds).unsafe_origin_cast[
+                        origin_of(self)
+                    ](),
+                    ImmSpan(self.bvh.nodes).unsafe_origin_cast[
+                        origin_of(self)
+                    ](),
                 ),
                 ImmSpan(
                     unsafe_ptr=self.packed_triangles.unsafe_ptr(),

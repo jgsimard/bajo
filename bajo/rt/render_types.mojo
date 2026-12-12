@@ -1,19 +1,19 @@
 """Render configuration, sampling, timing, and result value types."""
 
-from bajo.rt.texture_path_state import TexturePathView
-
-
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
+from std.memory import MutOpaquePointer
+
 
 from bajo.core.color import Color
 from bajo.postprocess.samples import DenoiseSampleBatch
 from bajo.rt.film import FilmResponse
 from bajo.rt.filter import ReconstructionFilter, FilterView
+from bajo.rt.texture_path_state import TexturePathView
 from bajo.core.random import Sampler
 from bajo.core.zsobol import zsobol_log2_samples
 
 
-__enum RenderColorMode(Equatable, ImplicitlyCopyable, Writable):
+enum RenderColorMode(Writable):
     case RGB
     case SPECTRAL
 

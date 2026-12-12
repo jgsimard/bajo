@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from std.memory import MutOpaquePointer
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder

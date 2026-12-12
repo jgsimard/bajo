@@ -5,6 +5,7 @@ from std.builtin.globals import global_constant
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.sys.info import is_gpu
 from std.math import floor
+from std.memory import MutOpaquePointer
 from bajo.core import Vec3
 from bajo.core.color import Color
 from bajo.core.tensor_gather import gather_record_vec3
@@ -21,7 +22,7 @@ from bajo.core.colorimetry import SRGB_TO_XYZ_MATRIX, XYZ_TO_SRGB_MATRIX
 from bajo.rt.spectrum_sources import blackbody_spectrum
 
 
-__enum FilmSensorKind(DevicePassable, Equatable, ImplicitlyCopyable, Writable):
+enum FilmSensorKind(DevicePassable, Writable):
     case cie1931
     case canon_eos_5d_mkiv
     case canon_eos_100d

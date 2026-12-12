@@ -4,7 +4,7 @@
 from bajo.core.utils import enum_label
 
 
-__enum CpuBvhBuildMethod(Equatable, ImplicitlyCopyable):
+enum CpuBvhBuildMethod:
     """Typed CPU builder selector; SAH is the packed-BLAS default."""
 
     case MEDIAN

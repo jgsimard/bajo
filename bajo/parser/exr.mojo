@@ -65,7 +65,7 @@ struct _Cursor[origin: ImmOrigin]:
         self.pos += count
 
 
-__enum _OutputChannel(Equatable, ImplicitlyCopyable, Intable):
+enum _OutputChannel(Intable):
     case RED
     case GREEN
     case BLUE

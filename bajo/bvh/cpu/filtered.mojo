@@ -174,7 +174,7 @@ def trace_filtered_triangle_blas_packet[
             _active: SIMD[.bool, length],
             _child: UInt32,
             mut _hit: Hit[frame, length],
-        ): None,
-        lambda (_child: UInt32): None,
+        ) -> None: None,
+        lambda (_child: UInt32) -> None: None,
     )
     return hit

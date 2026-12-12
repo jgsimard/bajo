@@ -2,6 +2,7 @@ from std.bit import bit_reverse
 from std.builtin.globals import global_constant
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import cos, floor, pi, sin, sqrt, cbrt, iota
+from std.memory import MutOpaquePointer
 from std.sys.info import is_gpu
 
 from bajo.core import Vec3, dot, Frame
@@ -13,9 +14,7 @@ from bajo.core.zsobol import (
 )
 
 
-__enum Sampler(
-    DevicePassable, Equatable, ImplicitlyCopyable, Intable, Writable
-):
+enum Sampler(DevicePassable, Intable, Writable):
     """Runtime-selectable sample sequence, validated at construction."""
 
     case INDEPENDENT

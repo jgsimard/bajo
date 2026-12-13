@@ -8,7 +8,7 @@ from layout import Coord, Idx, TileTensor, row_major
 from std.math import abs
 from bajo.parser.checksum import crc32
 from bajo.parser.deflate import inflate_zlib
-from bajo.rt.material_types import ImageTexture
+from bajo.core.image import ImageTexture
 
 
 @inline(.always)

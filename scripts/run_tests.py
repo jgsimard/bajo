@@ -254,9 +254,9 @@ def selected_runner_source(registered_runner, files):
     return "\n".join(lines) + "\n"
 
 
-def partition_suites(groups):
-    # Keep large backend suites separate to compile CPU renderers, GPU kernels
-    # and BVH builders independently. Other suites use a single binary.
+def partition_suites(groups, *, split_parsers=True):
+    # Compile large backend suites and parser formats independently, so unrelated
+    # formats can reuse their executables after a parser or test edit.
     suites = []
     for group, files in groups.items():
         size = sum(file.stat().st_size for file in files)
@@ -265,7 +265,8 @@ def partition_suites(groups):
             relative = file.relative_to(ROOT / "test" / group)
             backend = relative.parts[0] if len(relative.parts) > 1 else "shared"
             backends.setdefault(backend, []).append(file)
-        if size > 131072 and set(backends) & {"cpu", "gpu"}:
+        if (group == "parser" and split_parsers
+                or size > 131072 and set(backends) & {"cpu", "gpu"}):
             for backend, selected in backends.items():
                 suites.append((f"{group}/{backend}", group, sorted(selected)))
             continue
@@ -381,7 +382,7 @@ def main():
             compiler = shutil.which("mojo")
             if compiler is None:
                 raise ValueError("Mojo compiler not found; run through pixi")
-            suites = partition_suites(groups)
+            suites = partition_suites(groups, split_parsers=args.jobs > 1)
             jobs = min(args.jobs, len(suites))
             weighted = jobs == 8 and weighted_builds_available()
             if weighted:

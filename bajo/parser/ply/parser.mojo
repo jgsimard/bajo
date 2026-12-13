@@ -496,8 +496,10 @@ def _decode_vertex_property(
 def _vertex_permutation[
     record_width: Int, first: Int, components: Int, width: Int
 ]() -> Array[SIMDLength, width]:
+    # This function is evaluated for a comptime shuffle mask. Ordinary loops
+    # avoid generating an unrolled body just to interpret it at compile time.
     var result = Array[SIMDLength, width](fill=0)
-    comptime for lane in range(width):
+    for lane in range(width):
         result[lane] = SIMDLength(
             record_width * (lane // components)
             + first
@@ -701,7 +703,7 @@ def _triangle_layout(header: _Header) -> Bool:
 
 def _triangle_permutation[width: Int]() -> Array[SIMDLength, width]:
     var result = Array[SIMDLength, width](fill=0)
-    comptime for byte in range(width):
+    for byte in range(width):
         # Drop one count byte from each 13-byte triangle record. Padding
         # selects the zero vector used as the shuffle's second operand.
         result[byte] = SIMDLength(
@@ -712,7 +714,7 @@ def _triangle_permutation[width: Int]() -> Array[SIMDLength, width]:
 
 def _triangle_count_mask[width: Int]() -> UInt64:
     var result = UInt64(0)
-    comptime for face in range(width // 16):
+    for face in range(width // 16):
         result |= UInt64(1) << UInt64(13 * face)
     return result
 

@@ -1,6 +1,5 @@
 """Minimal OpenEXR scanline decoder for linear RGB environment maps."""
 
-from layout import Coord, Idx, TileTensor, row_major
 from std.bit import byte_swap
 from std.memory import bitcast
 from max.algorithm import parallelize
@@ -422,7 +421,7 @@ def _decode_channel[
     width: Int,
 ) raises:
     comptime vector_width = simd_width_of[Float32]()
-    var pixels = TileTensor(output, row_major(Coord(width, Idx[3])))
+    var pixels = output.unsafe_ptr()
 
     @inline(.always)
     def decode[lanes: Int](x: Int) raises {bytes, lane, mut pixels}:
@@ -449,7 +448,7 @@ def _decode_channel[
         if not isfinite(values).reduce_and():
             raise Error("OpenEXR environment contains a non-finite value")
         comptime offsets = iota[.int32, lanes]() * Int32(3)
-        pixels.ptr_at_offset(Coord(x, lane)).unsafe_scatter(offsets, values)
+        pixels.unsafe_offset(3 * x + lane).unsafe_scatter(offsets, values)
 
     var vector_end = width - width % vector_width
     for x in range(0, vector_end, vector_width):

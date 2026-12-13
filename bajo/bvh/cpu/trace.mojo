@@ -1,8 +1,6 @@
 from std.bit import count_trailing_zeros, log2_floor
 from std.memory import bitcast, pack_bits
-from std.sys.intrinsics import llvm_intrinsic
 from std.sys import size_of
-from std.sys.info import CompilationTarget
 
 from bajo.bvh.types import Hit
 from bajo.core.intersect import (
@@ -99,48 +97,11 @@ def _visit_set_lanes_until[
     return False
 
 
-def _extract_u32_lane[
-    width: SIMDLength
-](values: SIMD[.uint32, width], lane: Int) -> UInt32:
-    """Extract a dynamic SIMD lane without forcing a vector spill."""
-    comptime assert width in [2, 4, 8, 16]
-
-    comptime if width == 16 and CompilationTarget.has_avx512f():
-        var indices = SIMD[.uint32, width](UInt32(lane))
-        return llvm_intrinsic[
-            "llvm.x86.avx512.permvar.si.512",
-            SIMD[.uint32, width],
-            has_side_effect=False,
-        ](values, indices)[0]
-    elif width == 8 and CompilationTarget.has_avx2():
-        var indices = SIMD[.uint32, width](UInt32(lane))
-        return llvm_intrinsic[
-            "llvm.x86.avx2.permd",
-            SIMD[.uint32, width],
-            has_side_effect=False,
-        ](values, indices)[0]
-    elif width == 4 and CompilationTarget.has_avx():
-        var indices = SIMD[.int32, width](Int32(lane))
-        var floats = bitcast[.float32, width](values)
-        var permuted = llvm_intrinsic[
-            "llvm.x86.avx.vpermilvar.ps",
-            SIMD[.float32, width],
-            has_side_effect=False,
-        ](floats, indices)
-        return bitcast[.uint32, width](permuted)[0]
-    # elif width == 2:
-    #     if lane == 0:
-    #         return values[0]
-    #     return values[1]
-    else:
-        return values[lane]
-
-
 def _extract_f32_lane[
     width: SIMDLength
 ](values: SIMD[.float32, width], lane: Int) -> Float32:
     var bits = bitcast[.uint32, width](values)
-    var extracted = _extract_u32_lane(bits, lane)
+    var extracted = bits[lane]
     return bitcast[.float32, 1](SIMD[.uint32, 1](extracted))[0]
 
 

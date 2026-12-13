@@ -11,9 +11,9 @@ from bajo.rt import (
     SceneBuilder,
     SceneData,
     CpuScene,
-    render_wavefront,
     write_ppm_from_colors,
 )
+from bajo.rt.cpu.rgb import render_wavefront
 
 
 comptime IMAGE_WIDTH = 480

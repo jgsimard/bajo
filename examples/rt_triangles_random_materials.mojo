@@ -19,9 +19,9 @@ from bajo.rt import (
     SceneBuilder,
     SurfaceId,
     CpuScene,
-    render_wavefront,
     write_ppm_from_colors,
 )
+from bajo.rt.cpu.rgb import render_wavefront
 
 
 comptime OBJ_PATHS = (

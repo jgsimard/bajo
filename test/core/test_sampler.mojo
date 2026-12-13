@@ -98,12 +98,21 @@ def test_parallel_sobol_columns_match_scalar_polynomial_recurrences() raises:
 def test_sobol_packet_columns_match_independent_polynomial_recurrences() raises:
     # Width one is covered above with all direction bits and 4096 indices.
     comptime for width in [2, 4, 8, 16, 32]:
-        for sample in range(128):
+        for sample in range(162):
             var indices = SIMD[.uint32, width](0)
             for lane in range(width):
-                indices[lane] = UInt32(sample * width + lane) * UInt32(
-                    0x9E3779B9
-                )
+                if sample == 0:
+                    indices[lane] = 0
+                elif sample == 1:
+                    indices[lane] = UInt32.max
+                elif sample < 34:
+                    indices[lane] = UInt32(1) << UInt32(
+                        (sample - 2 + lane) % 32
+                    )
+                else:
+                    indices[lane] = UInt32(
+                        (sample - 34) * width + lane
+                    ) * UInt32(0x9E3779B9)
             for dimension in [2, 3]:
                 var actual = _sobol_bits(indices, dimension)
                 for lane in range(width):

@@ -1,6 +1,7 @@
 comptime TEST_FUNCTIONS = __functions_in_module()
 
 from std.math import min
+from std.memory import bitcast
 from std.testing import assert_equal, assert_true, assert_almost_equal
 
 from bajo.core import (
@@ -65,7 +66,6 @@ from bajo.bvh.cpu.builder.sah import _find_sah_split, _partition_items_by_bin
 
 from bajo.bvh.cpu.trace import (
     _extract_f32_lane,
-    _extract_u32_lane,
     trace_bounds_bvh_from_ref,
 )
 
@@ -187,17 +187,35 @@ def test_hit_load_store_span_with_nonzero_index() raises:
 
 
 def _test_extract_lane[width: SIMDLength]() raises:
-    var u32_values = SIMD[.uint32, width](0)
     var f32_values = SIMD[.float32, width](0.0)
     for lane in range(width):
-        u32_values[lane] = UInt32(100 + lane)
         f32_values[lane] = Float32(lane) + 0.25
 
     for lane in range(Int(width)):
-        assert_true(_extract_u32_lane(u32_values, lane) == UInt32(100 + lane))
         assert_almost_equal(
             _extract_f32_lane(f32_values, lane), Float32(lane) + 0.25
         )
+
+    var patterns = SIMD[.uint32, 8](
+        0,
+        0x80000000,
+        0x7F800000,
+        0xFF800000,
+        0x7FC12345,
+        0x7F800001,
+        0xFFFFFFFF,
+        0x01234567,
+    )
+    var u32_values = SIMD[.uint32, width](0)
+    for rotation in range(len(patterns)):
+        for lane in range(width):
+            u32_values[lane] = patterns[(rotation + lane) % len(patterns)]
+        f32_values = bitcast[.float32, width](u32_values)
+        for lane in range(width):
+            assert_equal(
+                bitcast[.uint32, 1](_extract_f32_lane(f32_values, lane))[0],
+                u32_values[lane],
+            )
 
 
 def test_extract_lane_all_cpu_bvh_widths() raises:

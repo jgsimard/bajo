@@ -1,6 +1,5 @@
 """Parser for binary little-endian PLY polygon meshes."""
 
-from layout import TileTensor, Coord, Idx, row_major
 from max.algorithm import parallelize
 from std.bit import byte_swap
 from std.math import ceildiv
@@ -527,54 +526,56 @@ def _decode_common_vertices[
     ]()
     comptime normal_mask = _vertex_permutation[record_width, 3, 3, 2 * width]()
     comptime zero = SIMD[.float32, 2 * width](0)
-    var source = TileTensor(
-        ptr=bytes.unsafe_ptr()
-        .unsafe_offset(data_offset)
-        .unsafe_bitcast[Float32](),
-        layout=row_major(Coord(len(positions) // 3, Idx[record_width])),
+    # Header validation and this task's vertex bounds cover the fixed-stride
+    # accesses without instantiating tensor layouts for these flat buffers.
+    var source = (
+        bytes.unsafe_ptr().unsafe_offset(data_offset).unsafe_bitcast[Float32]()
     )
-    var position_records = TileTensor(
-        ptr=positions.unsafe_ptr(),
-        layout=row_major(Coord(len(positions) // 3, Idx[3])),
-    )
-    var normal_records = TileTensor(
-        ptr=normals.unsafe_ptr(),
-        layout=row_major(Coord(len(normals) // 3, Idx[3])),
-    )
-    var uv_records = TileTensor(
-        ptr=texcoords.unsafe_ptr(),
-        layout=row_major(Coord(len(texcoords) // 2, Idx[2])),
-    )
+    var position_records = positions.unsafe_ptr()
+    var normal_records = normals.unsafe_ptr()
+    var uv_records = texcoords.unsafe_ptr()
     var vertex = begin
     while (end - vertex) * record_width >= 2 * width and 3 * (
         end - vertex
     ) >= width:
-        var block = source.load[width=2 * width, alignment=1]((vertex, 0))
+        var block = source.unsafe_offset(vertex * record_width).unsafe_load[
+            width=2 * width, alignment=1
+        ]()
         var p = block.shuffle[position_mask](zero).slice[width]()
         var n = block.shuffle[normal_mask](zero).slice[width]()
         # Padded xyz lanes overlap subsequent vertices owned by this task.
         # The loop bounds keep full stores inside its range; the tail replaces
         # padding and copies all remaining values, including their exact bits.
-        position_records.store[width=width]((vertex, 0), p)
-        normal_records.store[width=width]((vertex, 0), n)
+        position_records.unsafe_offset(3 * vertex).unsafe_store[width=width](p)
+        normal_records.unsafe_offset(3 * vertex).unsafe_store[width=width](n)
         comptime if record_width == 8:
             comptime uv_mask = _vertex_permutation[
                 record_width, 6, 2, 2 * width
             ]()
             var uv = block.shuffle[uv_mask](zero).slice[width // 2]()
-            uv_records.store[width=width // 2]((vertex, 0), uv)
+            uv_records.unsafe_offset(2 * vertex).unsafe_store[width=width // 2](
+                uv
+            )
         vertex += batch
     for index in range(vertex, end):
         comptime for lane in range(3):
-            position_records[index, lane] = source.load[alignment=1](
-                (index, lane)
-            )
-            normal_records[index, lane] = source.load[alignment=1](
-                (index, 3 + lane)
-            )
+            position_records[
+                unsafe_offset=3 * index + lane
+            ] = source.unsafe_offset(index * record_width + lane).unsafe_load[
+                alignment=1
+            ]()
+            normal_records[
+                unsafe_offset=3 * index + lane
+            ] = source.unsafe_offset(
+                index * record_width + 3 + lane
+            ).unsafe_load[
+                alignment=1
+            ]()
         comptime if record_width == 8:
-            uv_records.store[width=2](
-                (index, 0), source.load[width=2, alignment=1]((index, 6))
+            uv_records.unsafe_offset(2 * index).unsafe_store[width=2](
+                source.unsafe_offset(index * record_width + 6).unsafe_load[
+                    width=2, alignment=1
+                ]()
             )
 
 

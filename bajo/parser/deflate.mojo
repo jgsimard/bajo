@@ -8,8 +8,6 @@ written output. No speculative memory access extends outside either span.
 
 from std.bit import bit_reverse
 from std.math import clamp
-from std.sys.info import CompilationTarget
-from std.sys.intrinsics import llvm_intrinsic
 
 from bajo.parser.checksum import adler32
 
@@ -56,14 +54,9 @@ def _shift_right(value: UInt64, count: UInt64) -> UInt64:
 
 @inline(.always)
 def _extract_bits(value: UInt64, entry: UInt32) -> UInt64:
-    comptime if CompilationTarget._has_feature["bmi2"]():
-        # BZHI reads the low eight bits of the count: the combined codeword
-        # and extra-bit length stored in a leaf entry.
-        return llvm_intrinsic[
-            "llvm.x86.bmi.bzhi.64", UInt64, has_side_effect=False
-        ](value, UInt64(entry))
-    else:
-        return value & ((UInt64(1) << UInt64(entry & 31)) - 1)
+    # Huffman leaf construction keeps the bit count below 32; the low byte
+    # contains the count and upper bytes contain symbol/extra-bit metadata.
+    return value & ((UInt64(1) << UInt64(entry & 255)) - 1)
 
 
 struct _Bits[origin: ImmOrigin]:

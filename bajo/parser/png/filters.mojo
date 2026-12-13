@@ -5,7 +5,6 @@ Rows include their leading filter byte and one accessible padding byte after
 the last row. Four-byte pixel loads preserve the overlapping fourth byte.
 """
 
-from layout import Coord, TileTensor, row_major
 from std.math import abs, iota
 from std.memory import bitcast
 from std.sys import simd_width_of
@@ -94,32 +93,34 @@ def _predictive_diagonal[
     mut upper_left: SIMD[.int16, 16],
 ):
     var stride = width * 3 + 1
-    var scanlines = TileTensor(raw, row_major(len(raw) // stride, stride))
+    var base_offset = first_row * stride + 1 + diagonal * 3
     var packed = SIMD[.uint32, 4](0)
     var addresses = SIMD[.int, 4](0)
     var active = SIMD[.bool, 4](fill=False)
     comptime if steady:
         # Four ordinary accesses are faster in the interior on the measured CPU.
         comptime for row in range(4):
-            packed[row] = bitcast[.uint32, 1](
-                scanlines.load[width=4, alignment=1](
-                    Coord(first_row + row, 1 + (diagonal - row) * 3)
-                )
+            packed[row] = (
+                raw.unsafe_ptr()
+                .unsafe_offset(base_offset + row * (stride - 3))
+                .unsafe_bitcast[UInt32]()
+                .unsafe_load[alignment=1]()
             )
     else:
         var rows = iota[.int, 4]()
         var x = SIMD[.int, 4](diagonal) - rows
         active = x.ge(0) & x.lt(width)
         # RGB words are unaligned: use byte addresses rather than word offsets.
-        var base = Int(raw.unsafe_ptr()) + first_row * stride + 1 + diagonal * 3
+        var base = Int(raw.unsafe_ptr()) + base_offset
         addresses = SIMD[.int, 4](base) + rows * (stride - 3)
         packed = gather[alignment=1](addresses, active, SIMD[.uint32, 4](0))
     var above = UInt32(0)
     if steady or diagonal < width:
-        above = bitcast[.uint32, 1](
-            scanlines.load[width=4, alignment=1](
-                Coord(first_row - 1, 1 + diagonal * 3)
-            )
+        above = (
+            raw.unsafe_ptr()
+            .unsafe_offset(base_offset - stride)
+            .unsafe_bitcast[UInt32]()
+            .unsafe_load[alignment=1]()
         )
     var top = bitcast[.uint8, 16](SIMD[.uint32, 4](above, 0, 0, 0)).cast[
         .int16
@@ -147,10 +148,9 @@ def _predictive_diagonal[
     )
     comptime if steady:
         comptime for row in range(4):
-            scanlines.store[width=4, alignment=1](
-                Coord(first_row + row, 1 + (diagonal - row) * 3),
-                bitcast[.uint8, 4](output[row]),
-            )
+            raw.unsafe_ptr().unsafe_offset(
+                base_offset + row * (stride - 3)
+            ).unsafe_bitcast[UInt32]().unsafe_store[alignment=1](output[row])
     else:
         scatter[alignment=1](output, addresses, active)
     _ = len(raw)

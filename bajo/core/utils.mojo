@@ -1,10 +1,11 @@
 from std.math import pi
+from std.builtin._enum import __Enum
 from std.sys.info import size_of
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits
 
 
-def enum_label[T: EnumLike](value: T) -> String:
+def enum_label[T: __Enum](value: T) -> String:
     comptime names = ParameterList[T._enum_case_names]()
     var discriminant = value._get_enum_discriminant()
     comptime for index in range(len(names)):

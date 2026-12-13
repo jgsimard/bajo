@@ -8,29 +8,13 @@ from std.sys.info import size_of
 from std.sys.intrinsics import masked_store
 from bajo.core.vec import Vec3
 from bajo.core.color import Color
+from bajo.core.rgb_layout import (
+    rgb_rg_mask as _rgb_rg_mask,
+    rgb_blue_mask as _rgb_blue_mask,
+)
 from .types import AtrousSettings, DenoiseGuides, GuideLayout
 from .common import _reconstruct_pixel, _filter_pixel, _albedo, _color
 from .statistics import DenoiseStatistics
-
-
-def _rgb_rg_mask[length: Int, part: Int]() -> Array[SIMDLength, length]:
-    var mask = Array[SIMDLength, length](fill=0)
-    comptime for lane in range(length):
-        comptime offset = part * length + lane
-        mask[lane] = SIMDLength(
-            offset // 3 + (offset % 3) * length if offset % 3 < 2 else 0
-        )
-    return mask^
-
-
-def _rgb_blue_mask[length: Int, part: Int]() -> Array[SIMDLength, length]:
-    var mask = Array[SIMDLength, length](fill=0)
-    comptime for lane in range(length):
-        comptime offset = part * length + lane
-        mask[lane] = SIMDLength(
-            length + offset // 3 if offset % 3 == 2 else lane
-        )
-    return mask^
 
 
 def _store_color_packet[

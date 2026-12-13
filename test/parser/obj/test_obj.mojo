@@ -3,6 +3,7 @@ comptime TEST_FUNCTIONS = __functions_in_module()
 from std.testing import assert_almost_equal, assert_raises, assert_true
 
 from bajo.parser.asset_loader import MemoryAssetLoader
+from bajo.parser.text_loader import TextAssetLoader
 from bajo.core import Frame
 from bajo.parser.obj import (
     ObjMesh,
@@ -415,6 +416,31 @@ f 1 2 3"""
     assert_true(mesh.group_count() == 1)
     assert_true(mesh.groups[0].name == "Front")
     assert_true(mesh.groups[0].face_count == 2)
+
+
+@fieldwise_init
+struct _TextOnlyObjLoader(TextAssetLoader):
+    def read_text(self, path: String) raises -> String:
+        if path == "scene/mesh.obj":
+            return (
+                "mtllib paint.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\n"
+                "usemtl paint\nf 1 2 3\n"
+            )
+        if path == "scene/paint.mtl":
+            return "newmtl paint\nKd .25 .5 .75\nmap_Kd paint.png\n"
+        raise Error("unexpected text asset: " + path)
+
+
+def test_obj_and_material_libraries_accept_a_text_only_loader() raises:
+    var loader = _TextOnlyObjLoader()
+    var mesh = read_obj("scene/mesh.obj", loader)
+    assert_true(mesh.face_count() == 1)
+    assert_true(mesh.material_count() == 1)
+    ref material = mesh.materials[mesh.face_materials[0]]
+    assert_almost_equal(material.Kd[0], 0.25)
+    assert_almost_equal(material.Kd[1], 0.5)
+    assert_almost_equal(material.Kd[2], 0.75)
+    assert_true(mesh.textures[material.map_Kd].path == "scene/paint.png")
 
 
 def test_material_fallback_replacement_and_textures() raises:

@@ -2,7 +2,7 @@ from .lines import _ObjLines
 from .types import ObjGroup, ObjMaterial, ObjMesh
 from .mtl import _read_mtl_file
 from .cursor import ObjIndexLimit, ObjLineCursor, _record_kind, _next_corner
-from bajo.parser.asset_loader import AssetLoader
+from bajo.parser.text_loader import TextAssetLoader
 
 
 comptime _MAX_OBJ_INDEX = Int(0x7FFFFFFF)
@@ -183,7 +183,7 @@ def _parse_face_cursor(
 
 
 def _parse_obj_serial[
-    Loader: AssetLoader
+    Loader: TextAssetLoader
 ](path: String, text: StringSpan, loader: Loader) raises -> ObjMesh:
     var mesh = ObjMesh()
     var state = _ObjParserState()

@@ -11,7 +11,7 @@ from .cursor import ObjIndexLimit, ObjLineCursor, _record_kind, _next_corner
 from .constants import *
 from .serial import _ObjParserState, _parse_obj_serial
 from .mtl import _read_mtl_file
-from bajo.parser.asset_loader import AssetLoader
+from bajo.parser.text_loader import TextAssetLoader
 
 
 @fieldwise_init
@@ -339,7 +339,7 @@ def _decode_chunk(
 
 
 def _finish_metadata[
-    Loader: AssetLoader
+    Loader: TextAssetLoader
 ](
     path: String,
     text: StringSpan,
@@ -412,7 +412,7 @@ def _finish_metadata[
 
 
 def _parse_obj_bulk[
-    Loader: AssetLoader
+    Loader: TextAssetLoader
 ](
     path: String,
     text: StringSpan,

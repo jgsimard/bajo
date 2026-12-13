@@ -6,6 +6,7 @@ from bajo.parser.exr import parse_exr, read_exr
 from bajo.parser.ply import PlyMesh, parse_ply, read_ply
 from bajo.parser.png import parse_png, read_png
 from bajo.core.image import ImageTexture
+from bajo.parser.text_loader import TextAssetLoader
 
 
 def _is_exr_path(path: String) -> Bool:
@@ -21,11 +22,8 @@ def _is_exr_path(path: String) -> Bool:
     )
 
 
-trait AssetLoader:
+trait AssetLoader(TextAssetLoader):
     """Resolve scene assets by path, including referenced and included files."""
-
-    def read_text(self, path: String) raises -> String:
-        ...
 
     def read_ply_mesh(self, path: String) raises -> PlyMesh:
         ...

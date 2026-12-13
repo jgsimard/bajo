@@ -3,7 +3,7 @@ from std.builtin.globals import global_constant
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import cos, floor, pi, sin, sqrt, cbrt, iota
 from std.memory import MutOpaquePointer
-from std.sys.info import is_gpu
+from std.sys.info import is_gpu, CompilationTarget
 
 from bajo.core import Vec3, dot, Frame
 from bajo.core.zsobol import (
@@ -251,10 +251,34 @@ def _sobol_bits[
         return result
 
 
+def _sobol_nibble_table[
+    columns: SIMD[.uint32, 32], group: Int
+]() -> SIMD[.uint32, 16]:
+    # Map four index bits to their XOR of Sobol direction columns.
+    var table = SIMD[.uint32, 16](0)
+    for entry in range(16):
+        var value = UInt32(0)
+        for bit in range(4):
+            if entry & (1 << bit):
+                value ^= columns[4 * group + bit]
+        table[entry] = value
+    return table
+
+
 @inline(.always)
 def _sobol_fold_columns[
     length: SIMDLength, columns: SIMD[.uint32, 32]
 ](index: SIMD[.uint32, length],) -> SIMD[.uint32, length]:
+    comptime if 4 <= length <= 16 and CompilationTarget.has_avx512f():
+        # Each 16-entry lookup fits one register on this target. Keep the
+        # existing path for shorter packets and other instruction sets.
+        var result = SIMD[.uint32, length](0)
+        comptime for group in range(8):
+            var nibble = (index >> UInt32(4 * group)) & UInt32(15)
+            var table = materialize[_sobol_nibble_table[columns, group]()]()
+            var values = table._dynamic_shuffle(nibble.cast[.uint8]())
+            result ^= values
+        return result
     var packed_index = index.join(index).join(index.join(index))
     var result = SIMD[.uint32, length](0)
     comptime for group in range(8):

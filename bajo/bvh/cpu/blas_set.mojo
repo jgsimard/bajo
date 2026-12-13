@@ -26,7 +26,6 @@ from bajo.bvh.cpu.triangle_bvh import (
 from bajo.bvh.cpu.bounds_bvh import WideBvhNode
 from bajo.bvh.cpu.trace import (
     _extract_f32_lane,
-    _extract_u32_lane,
     trace_bounds_bvh_from_ref,
     trace_packed_bounds_bvh,
     trace_packed_bounds_bvh_rcp,
@@ -552,8 +551,8 @@ def _trace_blas_set_packet_policy_local[
         var initial_hit = Hit[frame](
             _extract_f32_lane(packet_hit.u, lane),
             _extract_f32_lane(packet_hit.v, lane),
-            _extract_u32_lane(packet_hit.prim, lane),
-            _extract_u32_lane(packet_hit.inst, lane),
+            packet_hit.prim[lane],
+            packet_hit.inst[lane],
             Normal3f32[frame](
                 _extract_f32_lane(packet_hit.normal.x, lane),
                 _extract_f32_lane(packet_hit.normal.y, lane),

@@ -1,6 +1,6 @@
 """OBJ entry point: scalar for small input, counted decoding for large input."""
 
-from bajo.parser.asset_loader import AssetLoader
+from bajo.parser.text_loader import TextAssetLoader
 from std.sys import num_logical_cores
 from .types import ObjMesh
 from .serial import _parse_obj_serial
@@ -8,7 +8,7 @@ from .parallel import _parse_obj_bulk
 
 
 def _parse_obj[
-    Loader: AssetLoader
+    Loader: TextAssetLoader
 ](path: String, text: StringSpan, loader: Loader) raises -> ObjMesh:
     if text.byte_length() < 256 * 1024:
         return _parse_obj_serial(path, text, loader)

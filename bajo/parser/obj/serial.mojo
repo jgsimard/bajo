@@ -165,21 +165,32 @@ def _parse_face_cursor(
         texcoord_limit,
         normal_limit,
     )
-    var shape = first.shape
     mesh.indices.append(first.idx)
     count += 1
 
-    comptime for corner_shape in range(1, 5):
-        if shape == corner_shape:
-            while cur.has_next():
-                mesh.indices.append(
-                    _next_corner[corner_shape](
-                        cur, position_limit, texcoord_limit, normal_limit
-                    )
+    def append_corners[shape: Int]() raises {imm, mut mesh, mut cur} -> Int:
+        var appended = 0
+        while cur.has_next():
+            mesh.indices.append(
+                _next_corner[shape](
+                    cur, position_limit, texcoord_limit, normal_limit
                 )
-                count += 1
-            _finish_face_parse(mesh, state, index_start, count, is_line)
+            )
+            appended += 1
+        return appended
+
+    match first.shape:
+        case 1:
+            count += append_corners[1]()
+        case 2:
+            count += append_corners[2]()
+        case 3:
+            count += append_corners[3]()
+        case 4:
+            count += append_corners[4]()
+        case _:
             return
+    _finish_face_parse(mesh, state, index_start, count, is_line)
 
 
 def _parse_obj_serial[

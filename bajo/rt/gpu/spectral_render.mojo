@@ -460,30 +460,32 @@ def spectral_bounce_kernel[
                 )
                 state.accumulate(index, beta * emission * weight)
             if bounce < max_depth:
-                comptime for kind in ParameterList.Of[
-                    MaterialKind.lambertian,
-                    MaterialKind.metal,
-                    MaterialKind.dielectric,
-                    MaterialKind.coated_diffuse,
-                ]():
-                    if hit.surface.kind() == kind:
-                        _shade[
-                            kind,
-                            integrator,
-                            scene_kind,
-                            Formats,
-                        ](
-                            scene,
-                            queues,
-                            state,
-                            sampling,
-                            path,
-                            ray,
-                            hit,
-                            beta,
-                            wavelengths,
-                            bounce,
-                        )
+
+                def shade[kind: MaterialKind]() {imm, mut wavelengths}:
+                    _shade[kind, integrator, scene_kind, Formats](
+                        scene,
+                        queues,
+                        state,
+                        sampling,
+                        path,
+                        ray,
+                        hit,
+                        beta,
+                        wavelengths,
+                        bounce,
+                    )
+
+                match hit.surface.kind():
+                    case .lambertian:
+                        shade[.lambertian]()
+                    case .metal:
+                        shade[.metal]()
+                    case .dielectric:
+                        shade[.dielectric]()
+                    case .coated_diffuse:
+                        shade[.coated_diffuse]()
+                    case .emissive | .mix:
+                        pass
         slot += Int(grid_dim.x * block_dim.x)
 
 

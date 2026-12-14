@@ -9,7 +9,7 @@ from bajo.rt.preview_types import PreviewResult
 from bajo.rt.material_types import Integrator
 from bajo.rt.gpu.prepared_renderer import GpuRtPreparedRenderer
 from bajo.rt.gpu.config import GpuRtSceneKind
-from bajo.rt.gpu.dispatch import GPU_RT_SCENE_KINDS, gpu_rt_scene_kind
+from bajo.rt.gpu.dispatch import gpu_rt_scene_kind
 
 
 comptime _RendererVariant[rgb_only: Bool] = Variant[
@@ -30,6 +30,10 @@ struct GpuRtAutoRenderer[rgb_only: Bool = False]:
     new owner after authored scene changes, matching GpuRtPreparedRenderer.
     """
 
+    comptime _PreparedRenderer[kind: GpuRtSceneKind] = GpuRtPreparedRenderer[
+        kind, _rgb_only=Self.rgb_only
+    ]
+
     var _kind: GpuRtSceneKind
     var _renderer: _RendererVariant[Self.rgb_only]
 
@@ -37,46 +41,105 @@ struct GpuRtAutoRenderer[rgb_only: Bool = False]:
         out self, settings: RenderSettings, camera: Camera, data: SceneData
     ) raises:
         self._kind = gpu_rt_scene_kind(data)
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime kind = GPU_RT_SCENE_KINDS[index]
-            if self._kind == kind:
+        match self._kind:
+            case .spheres:
                 self._renderer = _RendererVariant[Self.rgb_only](
-                    GpuRtPreparedRenderer[kind, _rgb_only=Self.rgb_only](
+                    Self._PreparedRenderer[.spheres](settings, camera, data)
+                )
+            case .triangles:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.triangles](settings, camera, data)
+                )
+            case .spheres_triangles:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.spheres_triangles](
                         settings, camera, data
                     )
                 )
-                return
-        raise Error("scene has no supported GPU geometry")
+            case .instances:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.instances](settings, camera, data)
+                )
+            case .spheres_instances:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.spheres_instances](
+                        settings, camera, data
+                    )
+                )
+            case .triangles_instances:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.triangles_instances](
+                        settings, camera, data
+                    )
+                )
+            case .all:
+                self._renderer = _RendererVariant[Self.rgb_only](
+                    Self._PreparedRenderer[.all](settings, camera, data)
+                )
 
     def scene_kind(self) -> GpuRtSceneKind:
         return self._kind
+
+    def _dispatch[
+        Result: Movable,
+        Operation: def[kind: GpuRtSceneKind](
+            mut renderer: Self._PreparedRenderer[kind]
+        ) raises -> Result,
+    ](mut self, operation: Operation) raises -> Result:
+        """Borrow the selected renderer for one synchronous operation."""
+        match self._kind:
+            case .spheres:
+                return operation[.spheres](
+                    self._renderer[Self._PreparedRenderer[.spheres]]
+                )
+            case .triangles:
+                return operation[.triangles](
+                    self._renderer[Self._PreparedRenderer[.triangles]]
+                )
+            case .spheres_triangles:
+                return operation[.spheres_triangles](
+                    self._renderer[Self._PreparedRenderer[.spheres_triangles]]
+                )
+            case .instances:
+                return operation[.instances](
+                    self._renderer[Self._PreparedRenderer[.instances]]
+                )
+            case .spheres_instances:
+                return operation[.spheres_instances](
+                    self._renderer[Self._PreparedRenderer[.spheres_instances]]
+                )
+            case .triangles_instances:
+                return operation[.triangles_instances](
+                    self._renderer[Self._PreparedRenderer[.triangles_instances]]
+                )
+            case .all:
+                return operation[.all](
+                    self._renderer[Self._PreparedRenderer[.all]]
+                )
 
     def render[
         integrator: Integrator
     ](
         mut self, settings: RenderSettings, camera: Camera
     ) raises -> RenderResult:
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime Renderer = GpuRtPreparedRenderer[
-                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
-            ]
-            if self._renderer.isa[Renderer]():
-                return self._renderer[Renderer].render[integrator](
-                    settings, camera
-                )
-        raise Error("invalid automatic GPU renderer state")
+        def call[
+            kind: GpuRtSceneKind
+        ](mut renderer: Self._PreparedRenderer[kind]) raises {
+            imm settings, imm camera
+        } -> RenderResult:
+            return renderer.render[integrator](settings, camera)
+
+        return self._dispatch[RenderResult](call)
 
     def enqueue[
         integrator: Integrator
     ](mut self, settings: RenderSettings) raises:
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime Renderer = GpuRtPreparedRenderer[
-                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
-            ]
-            if self._renderer.isa[Renderer]():
-                self._renderer[Renderer].enqueue[integrator](settings)
-                return
-        raise Error("invalid automatic GPU renderer state")
+        def call[
+            kind: GpuRtSceneKind
+        ](mut renderer: Self._PreparedRenderer[kind]) raises {imm settings}:
+            renderer.enqueue[integrator](settings)
+
+        self._dispatch[NoneType](call)
 
     def preview[
         integrator: Integrator
@@ -87,34 +150,35 @@ struct GpuRtAutoRenderer[rgb_only: Bool = False]:
         generation: UInt64,
         denoise: Bool = False,
     ) raises -> PreviewResult:
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime Renderer = GpuRtPreparedRenderer[
-                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
-            ]
-            if self._renderer.isa[Renderer]():
-                return self._renderer[Renderer].preview[integrator](
-                    settings, camera, generation, denoise
-                )
-        raise Error("invalid automatic GPU renderer state")
+        def call[
+            kind: GpuRtSceneKind
+        ](mut renderer: Self._PreparedRenderer[kind]) raises {
+            imm settings, imm camera, imm generation, imm denoise
+        } -> PreviewResult:
+            return renderer.preview[integrator](
+                settings, camera, generation, denoise
+            )
+
+        return self._dispatch[PreviewResult](call)
 
     def preview_pixels(mut self, generation: UInt64) raises -> List[Color]:
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime Renderer = GpuRtPreparedRenderer[
-                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
-            ]
-            if self._renderer.isa[Renderer]():
-                return self._renderer[Renderer].preview_pixels(generation)
-        raise Error("invalid automatic GPU renderer state")
+        def call[
+            kind: GpuRtSceneKind
+        ](mut renderer: Self._PreparedRenderer[kind]) raises {
+            imm generation
+        } -> List[Color]:
+            return renderer.preview_pixels(generation)
+
+        return self._dispatch[List[Color]](call)
 
     def refresh_preview(
         mut self, camera: Camera, generation: UInt64, denoise: Bool = False
     ) raises -> PreviewResult:
-        comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-            comptime Renderer = GpuRtPreparedRenderer[
-                GPU_RT_SCENE_KINDS[index], _rgb_only=Self.rgb_only
-            ]
-            if self._renderer.isa[Renderer]():
-                return self._renderer[Renderer].refresh_preview(
-                    camera, generation, denoise
-                )
-        raise Error("invalid automatic GPU renderer state")
+        def call[
+            kind: GpuRtSceneKind
+        ](mut renderer: Self._PreparedRenderer[kind]) raises {
+            imm camera, imm generation, imm denoise
+        } -> PreviewResult:
+            return renderer.refresh_preview(camera, generation, denoise)
+
+        return self._dispatch[PreviewResult](call)

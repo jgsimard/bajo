@@ -184,19 +184,30 @@ def _decode_face(
     var first = cur.next_first_face_index_at_token(
         positions, texcoords, normals
     )
-    comptime for shape in range(1, 5):
-        if first.shape == shape:
-            return _decode_corners[shape](
-                cur,
-                first.idx,
-                positions,
-                texcoords,
-                normals,
-                output,
-                offset,
-                is_line,
-            )
-    return 0
+
+    def decode_corners[shape: Int]() raises {imm, mut cur} -> Int:
+        return _decode_corners[shape](
+            cur,
+            first.idx,
+            positions,
+            texcoords,
+            normals,
+            output,
+            offset,
+            is_line,
+        )
+
+    match first.shape:
+        case 1:
+            return decode_corners[1]()
+        case 2:
+            return decode_corners[2]()
+        case 3:
+            return decode_corners[3]()
+        case 4:
+            return decode_corners[4]()
+        case _:
+            return 0
 
 
 def _decode_numeric(

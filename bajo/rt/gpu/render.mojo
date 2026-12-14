@@ -58,7 +58,7 @@ from bajo.rt.gpu.scheduler import (
 from bajo.rt.material_types import Integrator
 from bajo.rt.film import FilmResponse
 from bajo.rt.scene_data import SceneData
-from bajo.rt.gpu.dispatch import GPU_RT_SCENE_KINDS, gpu_rt_scene_kind
+from bajo.rt.gpu.dispatch import gpu_rt_scene_kind
 
 
 def _validate_rgb_settings(settings: RenderSettings) raises:
@@ -560,11 +560,32 @@ def render_gpu[
     """Select geometry with WIDE4 spheres, CWBVH8 triangles/BLASes and TLAS4."""
     comptime if _rgb_only:
         _validate_rgb_settings(settings)
-    var selected = gpu_rt_scene_kind(world)
-    comptime for index in range(len(GPU_RT_SCENE_KINDS)):
-        comptime kind = GPU_RT_SCENE_KINDS[index]
-        if selected == kind:
-            return render_gpu_configured[kind, integrator, _rgb_only=_rgb_only](
+    match gpu_rt_scene_kind(world):
+        case .spheres:
+            return render_gpu_configured[
+                .spheres, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .triangles:
+            return render_gpu_configured[
+                .triangles, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .spheres_triangles:
+            return render_gpu_configured[
+                .spheres_triangles, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .instances:
+            return render_gpu_configured[
+                .instances, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .spheres_instances:
+            return render_gpu_configured[
+                .spheres_instances, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .triangles_instances:
+            return render_gpu_configured[
+                .triangles_instances, integrator, _rgb_only=_rgb_only
+            ](settings, camera, world)
+        case .all:
+            return render_gpu_configured[.all, integrator, _rgb_only=_rgb_only](
                 settings, camera, world
             )
-    raise Error("scene has no supported GPU geometry")

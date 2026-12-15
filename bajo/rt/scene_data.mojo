@@ -939,7 +939,8 @@ struct SceneData:
         return records^
 
     def _build_light_store(mut self) raises:
-        for idx, surface in enumerate(self._triangle_surfaces):
+        for idx in range(len(self._triangle_surfaces)):
+            ref surface = self._triangle_surfaces[idx]
             var emitter = self.emitter(
                 PrimitiveId(.triangle, UInt32(idx)).value, surface
             )
@@ -969,7 +970,8 @@ struct SceneData:
                         )
                     )
 
-        for idx, surface in enumerate(self._sphere_surfaces):
+        for idx in range(len(self._sphere_surfaces)):
+            ref surface = self._sphere_surfaces[idx]
             var emitter = self.emitter(
                 PrimitiveId(.sphere, UInt32(idx)).value, surface
             )

@@ -46,72 +46,81 @@ def load_spectral_material[
     var base = CoatedParameters[1]()
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
-    comptime if kind == .lambertian:
-        var records = TileTensor(
-            ptr=scene.lambertians, layout=row_major(Coord(index + 1, Idx[3]))
-        )
-        rgb = Color(records.ptr_at_offset((index, 0)))
-        texture = scene.lambertian_texture_indices[unsafe_offset=index]
-        source = spectral.lambertians[unsafe_offset=index]
-    elif kind == .metal:
-        var records = TileTensor(
-            ptr=scene.metals,
-            layout=row_major(Coord(index + 1, Idx[MetalLayout.STRIDE])),
-        )
-        rgb = Color(records.ptr_at_offset((index, MetalLayout.ALBEDO)))
-        result.parameter = records.load[invariant=False](
-            (index, MetalLayout.FUZZ)
-        )
-        texture = bitcast[.uint32](records[index, MetalLayout.texture])
-        source = spectral.metals[unsafe_offset=index]
-    elif kind == .dielectric:
-        var records = TileTensor(
-            ptr=scene.dielectrics,
-            layout=row_major(Coord(index + 1, Idx[DielectricLayout.STRIDE])),
-        )
-        result.parameter = records.load[invariant=False](
-            (index, DielectricLayout.ETA)
-        )
-        result.roughness = records.load[invariant=False](
-            (index, DielectricLayout.ROUGHNESS)
-        )
-        var source = spectral.dielectrics[unsafe_offset=index]
-        var eta = scene.spectra.dielectric_eta[unsafe_offset=index]
-        if source != NO_SPECTRUM:
-            result.parameter = spectra.sample(
-                source, wavelengths, RgbSpectrumView.UNBOUNDED
-            ).s0
-            if spectral.dielectric_dispersive[unsafe_offset=index] != 0:
+    comptime match kind:
+        case .lambertian:
+            var records = TileTensor(
+                ptr=scene.lambertians,
+                layout=row_major(Coord(index + 1, Idx[3])),
+            )
+            rgb = Color(records.ptr_at_offset((index, 0)))
+            texture = scene.lambertian_texture_indices[unsafe_offset=index]
+            source = spectral.lambertians[unsafe_offset=index]
+        case .metal:
+            var records = TileTensor(
+                ptr=scene.metals,
+                layout=row_major(Coord(index + 1, Idx[MetalLayout.STRIDE])),
+            )
+            rgb = Color(records.ptr_at_offset((index, MetalLayout.ALBEDO)))
+            result.parameter = records.load[invariant=False](
+                (index, MetalLayout.FUZZ)
+            )
+            texture = bitcast[.uint32](records[index, MetalLayout.texture])
+            source = spectral.metals[unsafe_offset=index]
+        case .dielectric:
+            var records = TileTensor(
+                ptr=scene.dielectrics,
+                layout=row_major(
+                    Coord(index + 1, Idx[DielectricLayout.STRIDE])
+                ),
+            )
+            result.parameter = records.load[invariant=False](
+                (index, DielectricLayout.ETA)
+            )
+            result.roughness = records.load[invariant=False](
+                (index, DielectricLayout.ROUGHNESS)
+            )
+            var source = spectral.dielectrics[unsafe_offset=index]
+            var eta = scene.spectra.dielectric_eta[unsafe_offset=index]
+            if source != NO_SPECTRUM:
+                result.parameter = spectra.sample(
+                    source, wavelengths, RgbSpectrumView.UNBOUNDED
+                ).s0
+                if spectral.dielectric_dispersive[unsafe_offset=index] != 0:
+                    wavelengths.terminate_secondary(True)
+            elif eta != NO_SPECTRUM:
+                result.parameter = spectra.curves.sample(
+                    SIMD[.uint32, 1](eta), wavelengths
+                ).s0
                 wavelengths.terminate_secondary(True)
-        elif eta != NO_SPECTRUM:
-            result.parameter = spectra.curves.sample(
-                SIMD[.uint32, 1](eta), wavelengths
-            ).s0
-            wavelengths.terminate_secondary(True)
-        return result^
-    else:
-        comptime assert kind == .coated_diffuse
-        base = _sample_gpu_coated_parameters(
-            scene.coated_diffuses,
-            index,
-            u,
-            v,
-            scene.coated_diffuse_texture_indices,
-            texture_descs,
-            texture_pixels,
-            footprint,
-        )
-        var records = TileTensor(
-            ptr=scene.coated_diffuses,
-            layout=row_major(Coord(index + 1, Idx[CoatedDiffuseLayout.STRIDE])),
-        )
-        rgb = Color(records.ptr_at_offset((index, CoatedDiffuseLayout.ALBEDO)))
-        var textures = TileTensor(
-            ptr=scene.coated_diffuse_texture_indices,
-            layout=row_major(Coord(index + 1, Idx[3])),
-        )
-        texture = textures.load[invariant=False]((index, 0))
-        source = spectral.coated[unsafe_offset=index]
+            return result^
+        case .coated_diffuse:
+            base = _sample_gpu_coated_parameters(
+                scene.coated_diffuses,
+                index,
+                u,
+                v,
+                scene.coated_diffuse_texture_indices,
+                texture_descs,
+                texture_pixels,
+                footprint,
+            )
+            var records = TileTensor(
+                ptr=scene.coated_diffuses,
+                layout=row_major(
+                    Coord(index + 1, Idx[CoatedDiffuseLayout.STRIDE])
+                ),
+            )
+            rgb = Color(
+                records.ptr_at_offset((index, CoatedDiffuseLayout.ALBEDO))
+            )
+            var textures = TileTensor(
+                ptr=scene.coated_diffuse_texture_indices,
+                layout=row_major(Coord(index + 1, Idx[3])),
+            )
+            texture = textures.load[invariant=False]((index, 0))
+            source = spectral.coated[unsafe_offset=index]
+        case .emissive | .mix:
+            comptime assert False, "unsupported GPU spectral material kind"
     result.albedo = sample_bound_spectrum(
         spectra,
         SIMD[.uint32, 1](source),

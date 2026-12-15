@@ -50,17 +50,6 @@ from examples.stress_scenes import (
 )
 
 
-comptime _GEOMETRY_KINDS = (
-    GpuRtSceneKind.spheres,
-    GpuRtSceneKind.triangles,
-    GpuRtSceneKind.spheres_triangles,
-    GpuRtSceneKind.instances,
-    GpuRtSceneKind.spheres_instances,
-    GpuRtSceneKind.triangles_instances,
-    GpuRtSceneKind.all,
-)
-
-
 def _sphere_world() raises -> CpuScene[16, 16]:
     return CpuScene[16, 16](_sphere_scene_data())
 
@@ -577,13 +566,26 @@ def _configured_normals_for_mask(
     camera: Camera,
     data: SceneData,
 ) raises -> RenderResult:
-    comptime for kind_index in range(len(_GEOMETRY_KINDS)):
-        comptime kind = _GEOMETRY_KINDS[kind_index]
-        if bits == Int(kind):
-            return render_gpu_configured[kind=kind, integrator=.normals](
-                settings, camera, data
-            )
-    raise Error("test geometry mask is outside 1..7")
+    def render_normals[kind: GpuRtSceneKind]() raises {imm} -> RenderResult:
+        return render_gpu_configured[kind=kind, integrator=.normals](
+            settings, camera, data
+        )
+
+    match GpuRtSceneKind(bits):
+        case .spheres:
+            return render_normals[.spheres]()
+        case .triangles:
+            return render_normals[.triangles]()
+        case .spheres_triangles:
+            return render_normals[.spheres_triangles]()
+        case .instances:
+            return render_normals[.instances]()
+        case .spheres_instances:
+            return render_normals[.spheres_instances]()
+        case .triangles_instances:
+            return render_normals[.triangles_instances]()
+        case .all:
+            return render_normals[.all]()
 
 
 def test_gpu_scene_dispatch_matches_each_configured_geometry_kind() raises:
@@ -651,17 +653,32 @@ def _visibility_for_mask(
     mut ctx: DeviceContext,
     data: SceneData,
 ) raises -> List[UInt32]:
-    comptime for kind_index in range(len(_GEOMETRY_KINDS)):
-        comptime kind = _GEOMETRY_KINDS[kind_index]
-        if bits == Int(kind):
-            var scene = prepare_gpu_scene[kind](ctx, data)
-            var output = ctx.enqueue_create_buffer[.uint32](24)
-            ctx.enqueue_function[_geometry_visibility_kernel[kind]](
-                scene.view(), output, grid_dim=1, block_dim=32
-            )
-            with output.map_to_host() as values:
-                return List[UInt32](values.as_span())
-    raise Error("test geometry mask is outside 1..7")
+    def trace_visibility[
+        kind: GpuRtSceneKind
+    ]() raises {imm, mut ctx} -> List[UInt32]:
+        var scene = prepare_gpu_scene[kind](ctx, data)
+        var output = ctx.enqueue_create_buffer[.uint32](24)
+        ctx.enqueue_function[_geometry_visibility_kernel[kind]](
+            scene.view(), output, grid_dim=1, block_dim=32
+        )
+        with output.map_to_host() as values:
+            return List[UInt32](values.as_span())
+
+    match GpuRtSceneKind(bits):
+        case .spheres:
+            return trace_visibility[.spheres]()
+        case .triangles:
+            return trace_visibility[.triangles]()
+        case .spheres_triangles:
+            return trace_visibility[.spheres_triangles]()
+        case .instances:
+            return trace_visibility[.instances]()
+        case .spheres_instances:
+            return trace_visibility[.spheres_instances]()
+        case .triangles_instances:
+            return trace_visibility[.triangles_instances]()
+        case .all:
+            return trace_visibility[.all]()
 
 
 def test_gpu_geometry_masks_preserve_shadow_visibility() raises:

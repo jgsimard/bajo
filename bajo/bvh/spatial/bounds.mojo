@@ -139,7 +139,8 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
                 items, shared_pairs, group_index, output
             )
             return
-        for group in self.group_ids:
+        for group_slot in range(len(self.group_ids)):
+            ref group = self.group_ids[group_slot]
             self.group_roots.append(UInt32(output))
             if len(shared_pairs) > 0:
                 output = self._build_shared_group[precise](

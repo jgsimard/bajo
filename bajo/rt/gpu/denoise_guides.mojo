@@ -35,9 +35,9 @@ def _guide_kernel[
     kind: GpuRtSceneKind, Formats: _GpuRtKernelFormats
 ](
     scene: GpuRtSceneView,
-    camera_data: ImmPointer[Float32, ImmUntrackedOrigin],
-    fields: MutPointer[Float32, MutUntrackedOrigin],
-    surfaces: MutPointer[UInt32, MutUntrackedOrigin],
+    camera_data: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    fields: MutPointer[Float32, MutUnsafeUntrackedOrigin],
+    surfaces: MutPointer[UInt32, MutUnsafeUntrackedOrigin],
     width: Int32,
     height: Int32,
     sequence_length: UInt32,

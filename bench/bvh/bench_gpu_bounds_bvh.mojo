@@ -288,11 +288,11 @@ def _print_cwbvh8_stage(
 def _trace_cwbvh8_rays_kernel[
     mode: TraceMode,
 ](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    triangles: Pointer[Float32, ImmUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    triangles: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
-    rays: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
+    rays: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: Pointer[Float32, MutUnsafeUntrackedOrigin],
     ray_count: Int32,
 ):
     var ray_count_int = Int(ray_count)

@@ -21,16 +21,16 @@ comptime _FAT_LEAVES = UInt32(16)
 def finalize_wide_layout_kernel[
     block_size: Int
 ](
-    node_counts: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_counts: ImmSpan[UInt32, ImmUntrackedOrigin],
-    primitive_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    node_capacity_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    hploc_status: ImmSpan[UInt32, ImmUntrackedOrigin],
-    collapse_status: ImmSpan[UInt32, ImmUntrackedOrigin],
-    encoded_counts: ImmSpan[UInt32, ImmUntrackedOrigin],
-    node_offsets: MutSpan[UInt32, MutUntrackedOrigin],
-    leaf_offsets: MutSpan[UInt32, MutUntrackedOrigin],
-    summary: MutSpan[UInt32, MutUntrackedOrigin],
+    node_counts: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_counts: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    primitive_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    node_capacity_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    hploc_status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    collapse_status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    encoded_counts: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    node_offsets: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    leaf_offsets: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    summary: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
     segment_count: Int32,
     flags: UInt32,
 ):

@@ -110,10 +110,8 @@ struct SpatialMesh[
         ctx: DeviceContext[Self.target],
         points: ImmSpan[Point3f32[Self.frame], _],
         indices: ImmSpan[UInt32, _],
-        groups: ImmSpan[UInt32, _] = ImmSpan[UInt32, ImmUntrackedOrigin](),
-        velocities: ImmSpan[Vec3f32[Self.frame], _] = ImmSpan[
-            Vec3f32[Self.frame], ImmUntrackedOrigin
-        ](),
+        groups: ImmSpan[UInt32, _] = {},
+        velocities: ImmSpan[Vec3f32[Self.frame], _] = {},
         cache_winding: Bool = True,
         cache_adjacency: Bool = True,
         enable_winding: Bool = False,
@@ -246,7 +244,7 @@ struct SpatialMesh[
             ](
                 slot: Int,
                 values: ImmSpan[Scalar[dtype], _] = ImmSpan[
-                    Scalar[dtype], ImmUntrackedOrigin
+                    Scalar[dtype], ImmUnsafeUntrackedOrigin
                 ](),
             ) raises {imm} -> DeviceBuffer[dtype]:
                 if slot < 10:
@@ -432,7 +430,7 @@ struct SpatialMesh[
         begin: Int,
         end: Int,
         partials: MutSpan[AABB[Self.frame], _] = MutSpan[
-            AABB[Self.frame], MutUntrackedOrigin
+            AABB[Self.frame], MutUnsafeUntrackedOrigin
         ](),
     ):
         var has_cache = self.winding.packed_size() > 0

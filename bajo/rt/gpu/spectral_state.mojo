@@ -12,7 +12,7 @@ from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 struct GpuSpectralStateView(DevicePassable, TrivialRegisterPassable):
     comptime PLANES = 17
 
-    var fields: Pointer[Float32, MutUntrackedOrigin]
+    var fields: Pointer[Float32, MutUnsafeUntrackedOrigin]
     var capacity: Int32
     var sample_base: UInt32
 

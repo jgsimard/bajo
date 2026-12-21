@@ -13,7 +13,7 @@ def canonical_path(var path: String) raises -> String:
     )
     if not address:
         raise Error("could not resolve path: " + path)
-    var pointer = Pointer[UInt8, MutUntrackedOrigin](
+    var pointer = Pointer[UInt8, MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(address)
     )
     var length = Int(external_call["strlen", UInt](pointer))

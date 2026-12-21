@@ -32,19 +32,19 @@ struct TexturePathLayout:
 
 
 struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
-    var data: Optional[MutPointer[Float32, MutUntrackedOrigin]]
+    var data: Optional[MutPointer[Float32, MutUnsafeUntrackedOrigin]]
     var capacity: Int
     var base: UInt32
-    var camera: Optional[ImmPointer[Camera, ImmUntrackedOrigin]]
+    var camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]]
     var angular_step: Float32
     var scale_camera_fov: Bool
 
     def __init__(
         out self,
-        data: Optional[MutPointer[Float32, MutUntrackedOrigin]] = {},
+        data: Optional[MutPointer[Float32, MutUnsafeUntrackedOrigin]] = {},
         capacity: Int = 0,
         base: UInt32 = 0,
-        camera: Optional[ImmPointer[Camera, ImmUntrackedOrigin]] = {},
+        camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]] = {},
         angular_step: Float32 = 0,
         scale_camera_fov: Bool = False,
     ):

@@ -27,9 +27,9 @@ from bajo.core.texture_filter import (
 def _filter_kernel[
     _device: Bool = True
 ](
-    descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
-    words: ImmPointer[Float32, ImmUntrackedOrigin],
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    words: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 32:
@@ -123,9 +123,9 @@ def test_device_mipmap_and_ewa_sampling_match_cpu() raises:
 def _decode_kernel[
     _device: Bool = True
 ](
-    descriptors: Pointer[UInt32, ImmUntrackedOrigin],
-    words: Pointer[Float32, ImmUntrackedOrigin],
-    output: Pointer[UInt32, MutUntrackedOrigin],
+    descriptors: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    words: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 289:
@@ -206,9 +206,9 @@ def test_device_palette_and_raw_fallback_recover_texels_and_sample_domains() rai
 def _scalar_texture_kernel[
     _device: Bool = True
 ](
-    descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
-    words: ImmPointer[Float32, ImmUntrackedOrigin],
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    words: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 36:

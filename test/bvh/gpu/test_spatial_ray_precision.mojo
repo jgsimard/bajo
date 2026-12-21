@@ -88,24 +88,24 @@ def ray_kernel[
     _device: Bool = True
 ](
     count_arg: Int32,
-    points: ImmSpan[Float32, ImmUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    velocities: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    params: ImmSpan[Float32, ImmUntrackedOrigin],
-    roots: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[Float64, MutUntrackedOrigin],
+    points: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    velocities: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    params: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    roots: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[Float64, MutUnsafeUntrackedOrigin],
 ):
     var count = Int(count_arg)
     var lane = Int(global_idx.x)
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .world](
+    var view = MeshQueryView[ImmUnsafeUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
+        BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes),
     )
     var ray = Rayf32[.world](
         Point3f32[.world](

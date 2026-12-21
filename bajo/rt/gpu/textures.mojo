@@ -49,7 +49,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
     var width: Int
     var height: Int
     var format: UInt32
-    var descriptors: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
     var storage: Pointer[Float32, Self.origin]
     var mip_first: Int
     var mip_count: Int
@@ -75,7 +75,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
             Int(descs[index, GpuTextureDescLayout.WIDTH]),
             Int(descs[index, GpuTextureDescLayout.HEIGHT]),
             descs[index, GpuTextureDescLayout.FORMAT],
-            texture_descs.unsafe_origin_cast[ImmUntrackedOrigin](),
+            texture_descs.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
             texture_pixels,
             Int(descs[index, GpuTextureDescLayout.mip_first]),
             max(Int(descs[index, GpuTextureDescLayout.mip_count]), 1),

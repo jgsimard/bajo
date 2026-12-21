@@ -361,7 +361,7 @@ def trace_spectral_packets[
     sample_base: Int,
     sample_count: Int,
     components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUntrackedOrigin]
+        Pointer[UInt32, MutUnsafeUntrackedOrigin]
     ](),
 ):
     # NEE and MIS differ only in estimator weights, as in RGB transport.
@@ -411,7 +411,7 @@ def _trace_spectral_packets[
     sample_base: Int,
     sample_count: Int,
     components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUntrackedOrigin]
+        Pointer[UInt32, MutUnsafeUntrackedOrigin]
     ](),
 ):
     state.initialize[width](sample_count, sample_base, sampling)

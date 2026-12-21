@@ -120,14 +120,14 @@ struct FilterSample[width: SIMDLength](TrivialRegisterPassable):
 
 struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     var config: ReconstructionFilter
-    var data: Optional[ImmPointer[Float32, ImmUntrackedOrigin]]
+    var data: Optional[ImmPointer[Float32, ImmUnsafeUntrackedOrigin]]
     var nx: Int32
     var ny: Int32
 
     def __init__(
         out self,
         config: ReconstructionFilter = {},
-        data: Optional[ImmPointer[Float32, ImmUntrackedOrigin]] = {},
+        data: Optional[ImmPointer[Float32, ImmUnsafeUntrackedOrigin]] = {},
         nx: Int32 = 0,
         ny: Int32 = 0,
     ):

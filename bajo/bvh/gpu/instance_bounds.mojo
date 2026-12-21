@@ -24,9 +24,9 @@ def _extract_blas_root_children[
     width: SIMDLength,
     layout: GpuBvhLayout,
 ](
-    descriptors: Pointer[UInt32, ImmUntrackedOrigin],
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    output: Pointer[Float32, MutUntrackedOrigin],
+    descriptors: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: Pointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
 ):
     var index = global_idx.x

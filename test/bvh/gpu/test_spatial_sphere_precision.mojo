@@ -19,14 +19,14 @@ def sphere_kernel[
 ](
     count_arg: Int32,
     faces_arg: Int32,
-    points: ImmSpan[Float32, ImmUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    velocities: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    params: ImmSpan[Float32, ImmUntrackedOrigin],
-    roots: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    points: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    velocities: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    params: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    roots: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var count = Int(count_arg)
     var faces = Int(faces_arg)
@@ -35,11 +35,11 @@ def sphere_kernel[
         return
     for face in range(faces + 1):
         output[lane * (faces + 1) + face] = 0
-    var view = MeshQueryView[ImmUntrackedOrigin, .world](
+    var view = MeshQueryView[ImmUnsafeUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
+        BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes),
     )
     var center = Point3f32[.world](
         params[lane * 4], params[lane * 4 + 1], params[lane * 4 + 2]

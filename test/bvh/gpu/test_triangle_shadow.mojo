@@ -23,11 +23,11 @@ from bajo.core.random import Rng
 def _compare_masks[
     triangle_count: Int, frame: Frame
 ](
-    triangles: ImmPointer[Float32, ImmUntrackedOrigin],
-    wide_triangles: ImmPointer[Float32, ImmUntrackedOrigin],
-    vertices: ImmPointer[Float32, ImmUntrackedOrigin],
-    primitive_ids: ImmPointer[UInt32, ImmUntrackedOrigin],
-    results: MutPointer[UInt32, MutUntrackedOrigin],
+    triangles: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    wide_triangles: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    vertices: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    primitive_ids: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    results: MutPointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= triangle_count * 64:

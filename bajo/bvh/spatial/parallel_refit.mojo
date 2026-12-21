@@ -35,8 +35,8 @@ def forest_parents(nodes: ImmSpan[UInt32, _]) -> List[UInt32]:
 
 
 def forest_parents_kernel(
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    parents: MutSpan[UInt32, MutUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    parents: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var node_records = TileTensor(
         nodes, row_major(Coord(len(nodes) // 2, Idx[2]))
@@ -74,8 +74,8 @@ def forest_chunks(nodes: ImmSpan[UInt32, _]) -> List[UInt32]:
 
 
 def clear_refit_kernel(
-    counters: MutSpan[UInt32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    counters: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var i = Int(global_idx.x)
     if i < len(counters):
@@ -94,10 +94,10 @@ def _reject(status: MutSpan[UInt32, _]):
 def validate_mesh_refit_kernel[
     cache_keys: Bool = False
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    items: MutSpan[Float32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    items: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var triangles = TileTensor(
         indices, row_major(Coord(len(indices) // 3, Idx[3]))
@@ -131,9 +131,9 @@ def validate_mesh_refit_kernel[
 
 
 def validate_bounds_refit_kernel(
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    items: MutSpan[Float32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    items: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var input_records = TileTensor(
         input, row_major(Coord(len(input) // 6, Idx[6]))
@@ -203,12 +203,12 @@ def _publish_parent(
 
 
 def publish_bounds_refit_kernel(
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: MutSpan[Float32, MutUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    parents: ImmSpan[UInt32, ImmUntrackedOrigin],
-    counters: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    parents: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    counters: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     if status.unsafe_get(0) != 0:
         return
@@ -220,13 +220,13 @@ def publish_bounds_refit_kernel(
 def refit_mesh_chunks_kernel[
     block_size: Int
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    points: MutSpan[Float32, MutUntrackedOrigin],
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: MutSpan[Float32, MutUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
-    chunks: ImmSpan[UInt32, ImmUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    points: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    chunks: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var node_records = TileTensor(
         nodes, row_major(Coord(len(nodes) // 2, Idx[2]))
@@ -282,12 +282,12 @@ def refit_mesh_chunks_kernel[
 
 
 def publish_mesh_chunk_parents_kernel(
-    bounds: MutSpan[Float32, MutUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    parents: ImmSpan[UInt32, ImmUntrackedOrigin],
-    counters: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
-    chunks: ImmSpan[UInt32, ImmUntrackedOrigin],
+    bounds: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    parents: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    counters: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    chunks: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var i = Int(global_idx.x)
     if status.unsafe_get(0) == 0 and i < len(chunks):

@@ -17,9 +17,9 @@ comptime ordering = Ordering.relaxed
 def init_radix_workspace[
     NUM_PASSES: Int, BLOCK_SIZE: Int, count_dtype: DType = .int32
 ](
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
-    index: Pointer[UInt32, MutUntrackedOrigin],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    index: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     pass_hist_size: Scalar[count_dtype],
 ):
     var idx = block_idx.x * BLOCK_SIZE + thread_idx.x
@@ -39,8 +39,8 @@ def global_histogram[
     VEC_WIDTH: SIMDLength,
     ITEMS_PER_THREAD: Int,
 ](
-    sort: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
+    sort: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     size: Int32,
 ):
     var size_int = Int(size)
@@ -222,17 +222,17 @@ def scatter_radix_tile[
 
 
 comptime RadixScanArgs = TypeList.Of[
-    Pointer[UInt32, MutUntrackedOrigin],
-    Pointer[UInt32, MutUntrackedOrigin],
+    Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    Pointer[UInt32, MutUnsafeUntrackedOrigin],
     Int32,
 ]()
 comptime RadixBinningArgs[keys_dtype: DType, vals_dtype: DType] = TypeList.Of[
-    Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    Optional[Pointer[Scalar[vals_dtype], MutUntrackedOrigin]],
-    Optional[Pointer[Scalar[vals_dtype], MutUntrackedOrigin]],
-    Pointer[UInt32, MutUntrackedOrigin],
-    Pointer[UInt32, MutUntrackedOrigin],
+    Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    Optional[Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]],
+    Optional[Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]],
+    Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    Pointer[UInt32, MutUnsafeUntrackedOrigin],
     Int32,
     UInt32,
 ]()

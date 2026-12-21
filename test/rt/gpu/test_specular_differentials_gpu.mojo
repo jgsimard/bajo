@@ -35,8 +35,8 @@ def _geometry_kernel[
     kind: GpuRtSceneKind, transmitted: Bool
 ](
     scene: GpuRtSceneView,
-    fields: MutPointer[Float32, MutUntrackedOrigin],
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    fields: MutPointer[Float32, MutUnsafeUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 32:

@@ -82,8 +82,8 @@ bench_bvh_smoke = { depends-on = ["bench_bvh_cpu_grid"] }
 [dependencies]
 raylib = { git = "https://github.com/jgsimard/raylib.git", branch = "dev" }
 libpng = ">=1.6.59,<2"
-mojo = ">=1.4.0.dev2026121417,<2"
-max = ">=27.1.0.dev2026121417,<28"
+mojo = ">=1.4.0.dev2026122109,<2"
+max = ">=27.1.0.dev2026122109,<28"
 python = ">=3.15.3,<3.16"
 
 [feature.plotting.dependencies]

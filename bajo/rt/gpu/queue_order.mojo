@@ -30,9 +30,9 @@ comptime GPU_RT_ORDER_LAST_BOUNCE = 8
 struct GpuRtQueueOrderScratch(TrivialRegisterPassable):
     """Typed non-owning aliases for the invariant queue planes."""
 
-    var bins: Pointer[UInt32, MutUntrackedOrigin]
-    var indices: Pointer[UInt32, MutUntrackedOrigin]
-    var light_ids: Pointer[UInt32, MutUntrackedOrigin]
+    var bins: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var indices: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var light_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin]
 
     @staticmethod
     def from_queues(queues: GpuRtTraceQueueView) -> Self:

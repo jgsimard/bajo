@@ -16,8 +16,8 @@ from bajo.core import Rayf32
 
 
 comptime GpuCameraTraceFn = def(
-    Pointer[Float32, ImmUntrackedOrigin],
-    Pointer[Float32, ImmUntrackedOrigin],
+    Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    Pointer[Float32, ImmUnsafeUntrackedOrigin],
     UInt32,
     Rayf32[.world],
 ) thin -> Hit[.world]
@@ -27,11 +27,11 @@ def trace_bvh_camera_kernel[
     trace_ray: GpuCameraTraceFn,
     single_view: Bool = False,
 ](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    leaves: Pointer[Float32, ImmUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
+    camera_params: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: Pointer[Float32, MutUnsafeUntrackedOrigin],
     ray_count: Int32,
     width_px: Int32,
     height_px: Int32,

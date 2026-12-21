@@ -222,16 +222,18 @@ def _unfilter_rgb(mut raw: List[UInt8], width: Int, height: Int) raises:
         # The immutable previous row is disjoint from the mutable current row.
         # Keep both owning lists alive through the call, including SIMD padding.
         var above_ptr = (
-            ImmSpan(zero).unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
+            ImmSpan(zero)
+            .unsafe_ptr()
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
         )
         if y != 0:
             above_ptr = (
                 ImmSpan(raw)
                 .unsafe_ptr()
                 .unsafe_offset(offset + 1 - stride)
-                .unsafe_origin_cast[ImmUntrackedOrigin]()
+                .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
             )
-        var above = ImmSpan[UInt8, ImmUntrackedOrigin](
+        var above = ImmSpan[UInt8, ImmUnsafeUntrackedOrigin](
             unsafe_ptr=above_ptr, length=row_bytes
         )
         _unfilter_row(row, above, raw[offset])

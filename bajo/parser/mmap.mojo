@@ -6,7 +6,7 @@ from std.os import SEEK_END
 
 
 struct MMap:
-    comptime RawPointer = Pointer[UInt8, ImmUntrackedOrigin]
+    comptime RawPointer = Pointer[UInt8, ImmUnsafeUntrackedOrigin]
     var _data: Optional[Self.RawPointer]
     var _size: Int
 

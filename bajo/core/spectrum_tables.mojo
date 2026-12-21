@@ -13,7 +13,7 @@ from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 
 
 @fieldwise_init
-struct PiecewiseSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
+struct PiecewiseSpectrumView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
     Copyable, DevicePassable, TrivialRegisterPassable
 ):
     var samples: ImmPointer[Float32, Self.origin]

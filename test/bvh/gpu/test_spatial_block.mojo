@@ -120,18 +120,20 @@ def test_block_queries_empty_tree() raises:
 def _cutoff_kernel[
     block_size: Int
 ](
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var lane = Int(thread_idx.x)
-    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var view = BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes)
     var query = view.query_ray(
         Rayf32[.world](
             Point3f32[.world](0.5, 0.5, 0.0), Vec3f32[.world](0.0, 0.0, 1.0)
         )
     )
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
+    var batch = BlockBoundsQuery[ImmUnsafeUntrackedOrigin, .world, block_size](
+        query^
+    )
     output[lane] = 0
     var item = UInt32(999)
     var valid = batch.next(item, 2.0)
@@ -176,15 +178,17 @@ def test_block_ray_cutoffs_remain_monotonic() raises:
 def _wrong_shape_kernel[
     block_size: Int
 ](
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
-    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var view = BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes)
     var query = view.query_aabb(
         AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
     )
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
+    var batch = BlockBoundsQuery[ImmUnsafeUntrackedOrigin, .world, block_size](
+        query^
+    )
     var index = UInt32(99)
     var valid = batch.next(index)
     output[thread_idx.x] = UInt32(valid or batch.batch_valid or index != 99)

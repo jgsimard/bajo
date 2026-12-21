@@ -29,10 +29,10 @@ def compact_segmented_buffer_kernel[
     dtype: DType,
     item_stride: Int,
 ](
-    source: Pointer[Scalar[dtype], ImmUntrackedOrigin],
-    source_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    target_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    target: Pointer[Scalar[dtype], MutUntrackedOrigin],
+    source: Pointer[Scalar[dtype], ImmUnsafeUntrackedOrigin],
+    source_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    target_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    target: Pointer[Scalar[dtype], MutUnsafeUntrackedOrigin],
     scalar_count: Int32,
 ):
     """Copy exact final fields in parallel while preserving segment order."""

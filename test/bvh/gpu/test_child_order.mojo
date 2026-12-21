@@ -16,7 +16,7 @@ from bajo.core import Point3f32, Vec3f32, Rayf32
 
 @fieldwise_init
 struct _Visits(TrivialRegisterPassable):
-    var output: MutPointer[UInt32, MutUntrackedOrigin]
+    var output: MutPointer[UInt32, MutUnsafeUntrackedOrigin]
 
 
 def _record_leaf(
@@ -35,8 +35,8 @@ def _record_leaf(
 def _walk[
     width: SIMDLength
 ](
-    nodes: ImmPointer[Float32, ImmUntrackedOrigin],
-    output: MutPointer[UInt32, MutUntrackedOrigin],
+    nodes: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: MutPointer[UInt32, MutUnsafeUntrackedOrigin],
     cases: Int32,
 ):
     var index = Int(global_idx.x)

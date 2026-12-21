@@ -58,7 +58,7 @@ struct _GpuRtSubmissionScene(Copyable):
     """
 
     var view: GpuRtSceneView
-    var materials: Pointer[GpuRtMaterials, ImmUntrackedOrigin]
+    var materials: Pointer[GpuRtMaterials, ImmUnsafeUntrackedOrigin]
     var uniform_sampling_kind: PrimitiveKind
 
 
@@ -132,7 +132,7 @@ def enqueue_gpu_chunks[
     submission: _GpuRtSubmission[accelerator],
     settings: RenderSettings,
     chunk_callback: _ChunkCallback[accelerator],
-    sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
+    sample_offset: Optional[Pointer[UInt32, ImmUnsafeUntrackedOrigin]] = {},
     spectral: Bool = False,
 ) raises:
     """Validate and submit complete-pixel chunks through one transport callback.

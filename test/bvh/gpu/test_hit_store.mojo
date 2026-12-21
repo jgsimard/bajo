@@ -19,8 +19,8 @@ from bajo.core import Frame
 def _store_bits[
     frame: Frame, vectorized: Bool
 ](
-    words: ImmPointer[UInt32, ImmUntrackedOrigin],
-    output: MutPointer[UInt32, MutUntrackedOrigin],
+    words: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutPointer[UInt32, MutUnsafeUntrackedOrigin],
     count: Int32,
     offset: Int32,
 ):

@@ -23,7 +23,7 @@ from bajo.bvh.types import Hit
 
 
 def _record_leaf_order(
-    visits: Pointer[UInt32, MutUntrackedOrigin],
+    visits: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     data: UInt32,
     count: UInt32,
     ray: Rayf32[.world],
@@ -38,17 +38,20 @@ def _record_leaf_order(
 def _record_order_kernel[
     width: SIMDLength
 ](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    visits: Pointer[UInt32, MutUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    visits: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     if global_idx.x != 0:
         return
     visits[unsafe_offset=0] = 0
     _ = trace_ordered_bounds_bvh_state[
-        .world, width, Pointer[UInt32, MutUntrackedOrigin], _record_leaf_order
+        .world,
+        width,
+        Pointer[UInt32, MutUnsafeUntrackedOrigin],
+        _record_leaf_order,
     ](
         nodes,
-        visits.unsafe_origin_cast[MutUntrackedOrigin](),
+        visits.unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
         UInt32(0),
         Rayf32[.world](Point3f32[.world](0), Vec3f32[.world](0, 0, 1)),
     )
@@ -91,10 +94,10 @@ def test_ordered_binary_and_wide_leaf_visits_preserve_equal_distance_order() rai
 def _trace_kernel[
     any_hit: Bool
 ](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    leaves: Pointer[Float32, ImmUntrackedOrigin],
-    rays: Pointer[Float32, ImmUntrackedOrigin],
-    output: Pointer[Float32, MutUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    rays: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: Pointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
 ):
     var idx = global_idx.x
@@ -129,7 +132,7 @@ def _trace_kernel[
         ](
             nodes,
             GpuPrimitiveLeafState(
-                leaves.unsafe_origin_cast[ImmUntrackedOrigin]()
+                leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
             ),
             UInt32(0),
             _load_packed_ray[.world](rays, Int(count), idx),

@@ -16,64 +16,64 @@ from bajo.rt.gpu.spectral_resources import GpuSpectralSceneView
 struct GpuRtSphereView(TrivialRegisterPassable):
     """Host-side inputs for the sphere portion of a flat scene view."""
 
-    var nodes: Pointer[Float32, ImmUntrackedOrigin]
-    var leaves: Pointer[Float32, ImmUntrackedOrigin]
+    var nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
     var root: UInt32
-    var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
-    var signed_radii: Pointer[Float32, ImmUntrackedOrigin]
+    var surfaces: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var signed_radii: Pointer[Float32, ImmUnsafeUntrackedOrigin]
 
 
 @fieldwise_init
 struct GpuRtTriangleView(TrivialRegisterPassable):
     """Host-side inputs for the static-triangle portion of a scene view."""
 
-    var nodes: Pointer[Float32, ImmUntrackedOrigin]
-    var leaves: Pointer[Float32, ImmUntrackedOrigin]
+    var nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
     var root: UInt32
-    var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
-    var charts: ImmPointer[Float32, ImmUntrackedOrigin]
+    var surfaces: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var charts: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
 
 
 @fieldwise_init
 struct GpuRtInstanceView(TrivialRegisterPassable):
     """Host-side inputs for the triangle-instance portion of a scene view."""
 
-    var tlas_nodes: Pointer[Float32, ImmUntrackedOrigin]
-    var tlas_leaf_instances: Pointer[UInt32, ImmUntrackedOrigin]
-    var inv_transforms: Pointer[Float32, ImmUntrackedOrigin]
-    var blas_indices: Pointer[UInt32, ImmUntrackedOrigin]
-    var blas_descs: Pointer[UInt32, ImmUntrackedOrigin]
-    var blas_nodes: Pointer[Float32, ImmUntrackedOrigin]
-    var blas_leaves: Pointer[Float32, ImmUntrackedOrigin]
-    var normal_offsets: Pointer[UInt32, ImmUntrackedOrigin]
-    var normals: Pointer[Float32, ImmUntrackedOrigin]
-    var texcoord_offsets: Pointer[UInt32, ImmUntrackedOrigin]
-    var texcoords: Pointer[Float32, ImmUntrackedOrigin]
-    var charts: ImmPointer[Float32, ImmUntrackedOrigin]
-    var chart_offsets: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var tlas_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var tlas_leaf_instances: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var inv_transforms: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var blas_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var blas_descs: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var blas_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var blas_leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var normal_offsets: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var normals: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var texcoord_offsets: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var texcoords: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var charts: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
+    var chart_offsets: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
     var tlas_root: UInt32
     var count: Int32
     var blas_count: Int32
-    var surfaces: Pointer[UInt32, ImmUntrackedOrigin]
+    var surfaces: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
 
 
 @fieldwise_init
 struct GpuOpacityView(TrivialRegisterPassable):
-    var keys: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var descriptors: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var parameters: ImmPointer[Float32, ImmUntrackedOrigin]
-    var pixels: ImmPointer[Float32, ImmUntrackedOrigin]
+    var keys: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var parameters: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
+    var pixels: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
     var count: Int32
 
     var shared: Bool
-    var texture_descs: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var texture_descs: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
 
     def __init__(
         out self,
-        keys: ImmPointer[UInt32, ImmUntrackedOrigin],
-        descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
-        parameters: ImmPointer[Float32, ImmUntrackedOrigin],
-        pixels: ImmPointer[Float32, ImmUntrackedOrigin],
+        keys: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+        descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+        parameters: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+        pixels: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
         count: Int32,
     ):
         self = Self(
@@ -83,15 +83,15 @@ struct GpuOpacityView(TrivialRegisterPassable):
 
 @fieldwise_init
 struct GpuEmissionView(TrivialRegisterPassable):
-    var keys_and_flags: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var radiance: ImmPointer[Float32, ImmUntrackedOrigin]
+    var keys_and_flags: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var radiance: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
     var count: Int32
 
 
 @fieldwise_init
 struct GpuEnvironmentView(TrivialRegisterPassable):
-    var metadata: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var fields: ImmPointer[Float32, ImmUntrackedOrigin]
+    var metadata: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var fields: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
     var count: Int
     var has_images: Bool
 
@@ -108,38 +108,42 @@ struct GpuRtSceneView(Copyable, DevicePassable):
     var spheres: Optional[GpuRtSphereView]
     var triangles: Optional[GpuRtTriangleView]
     var instances: Optional[GpuRtInstanceView]
-    var emissives: Pointer[Float32, ImmUntrackedOrigin]
-    var lambertians: Pointer[Float32, ImmUntrackedOrigin]
-    var metals: Pointer[Float32, ImmUntrackedOrigin]
-    var dielectrics: Pointer[Float32, ImmUntrackedOrigin]
-    var coated_diffuses: Pointer[Float32, ImmUntrackedOrigin]
-    var lambertian_texture_indices: Pointer[UInt32, ImmUntrackedOrigin]
-    var coated_diffuse_texture_indices: Pointer[UInt32, ImmUntrackedOrigin]
-    var texture_descs: Pointer[UInt32, ImmUntrackedOrigin]
-    var texture_pixels: Pointer[Float32, ImmUntrackedOrigin]
-    var normal_maps: Pointer[UInt32, ImmUntrackedOrigin]
+    var emissives: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var lambertians: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var metals: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var dielectrics: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var coated_diffuses: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var lambertian_texture_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var coated_diffuse_texture_indices: Pointer[
+        UInt32, ImmUnsafeUntrackedOrigin
+    ]
+    var texture_descs: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var texture_pixels: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var normal_maps: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
     var normal_map_count: Int32
     var opacity: GpuOpacityView
     var emission: GpuEmissionView
     var spectra: GpuMaterialSpectraView
-    var mix_surfaces: Pointer[UInt32, ImmUntrackedOrigin]
-    var mix_amounts: Pointer[Float32, ImmUntrackedOrigin]
-    var mix_texture_indices: Pointer[UInt32, ImmUntrackedOrigin]
-    var mix_uv_scales: Pointer[Float32, ImmUntrackedOrigin]
-    var medium_absorption: Pointer[Float32, ImmUntrackedOrigin]
-    var sphere_media: Pointer[UInt32, ImmUntrackedOrigin]
-    var triangle_media: Pointer[UInt32, ImmUntrackedOrigin]
-    var instance_media: Pointer[UInt32, ImmUntrackedOrigin]
+    var mix_surfaces: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var mix_amounts: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var mix_texture_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var mix_uv_scales: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var medium_absorption: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var sphere_media: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var triangle_media: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var instance_media: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
     var sphere_media_count: Int32
     var triangle_media_count: Int32
     var instance_media_count: Int32
-    var light_kinds: Pointer[UInt32, ImmUntrackedOrigin]
-    var light_fields: Pointer[Float32, ImmUntrackedOrigin]
+    var light_kinds: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var light_fields: Pointer[Float32, ImmUnsafeUntrackedOrigin]
     var light_count: Int32
     var total_light_weight: Float32
     var environment_weight: Float32
-    var environment_alias_probabilities: Pointer[Float32, ImmUntrackedOrigin]
-    var environment_alias_indices: Pointer[UInt32, ImmUntrackedOrigin]
+    var environment_alias_probabilities: Pointer[
+        Float32, ImmUnsafeUntrackedOrigin
+    ]
+    var environment_alias_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
     var environment_alias_count: Int32
     var environment_kind: EnvironmentKind
     var environment_texture_index: UInt32
@@ -168,17 +172,17 @@ struct GpuRtSceneView(Copyable, DevicePassable):
 struct GpuRtTraceQueueView(DevicePassable, TrivialRegisterPassable):
     """Non-owning path input, shade outputs, counters, and radiance view."""
 
-    var src_path_ids: Pointer[UInt32, ImmUntrackedOrigin]
-    var src_path_fields: Pointer[Float32, ImmUntrackedOrigin]
-    var dst_path_ids: Pointer[UInt32, MutUntrackedOrigin]
-    var dst_path_fields: Pointer[Float32, MutUntrackedOrigin]
-    var shade_path_refs: Pointer[UInt32, MutUntrackedOrigin]
-    var shade_surfaces: Pointer[UInt32, MutUntrackedOrigin]
-    var shade_fields: Pointer[Float32, MutUntrackedOrigin]
-    var shadow_path_ids: Pointer[UInt32, MutUntrackedOrigin]
-    var shadow_fields: Pointer[Float32, MutUntrackedOrigin]
-    var counters: Pointer[UInt32, MutUntrackedOrigin]
-    var sample_radiance: Pointer[Float32, MutUntrackedOrigin]
+    var src_path_ids: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var src_path_fields: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var dst_path_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var dst_path_fields: Pointer[Float32, MutUnsafeUntrackedOrigin]
+    var shade_path_refs: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var shade_surfaces: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var shade_fields: Pointer[Float32, MutUnsafeUntrackedOrigin]
+    var shadow_path_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var shadow_fields: Pointer[Float32, MutUnsafeUntrackedOrigin]
+    var counters: Pointer[UInt32, MutUnsafeUntrackedOrigin]
+    var sample_radiance: Pointer[Float32, MutUnsafeUntrackedOrigin]
     var capacity: Int32
     var sample_base: UInt32
     var denoise_components: Int

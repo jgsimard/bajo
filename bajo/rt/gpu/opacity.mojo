@@ -85,11 +85,11 @@ struct _GpuOpacityFilter(Copyable, TriangleHitFilter):
     var view: GpuOpacityView
     var shape_key: UInt32
     var texcoord_offset: UInt32
-    var texcoords: ImmPointer[Float32, ImmUntrackedOrigin]
+    var texcoords: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
     var sample: Float32
     var ray: Rayf32[.world]
     var context: TextureRayContext[1]
-    var charts: ImmPointer[Float32, ImmUntrackedOrigin]
+    var charts: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
     var chart_first: UInt32
     var inverse: Affine3f32[.world, .local]
 

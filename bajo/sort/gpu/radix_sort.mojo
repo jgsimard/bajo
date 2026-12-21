@@ -31,9 +31,9 @@ def upsweep[
     VEC_WIDTH: SIMDLength,
     KEYS_PER_THREAD: Int,
 ](
-    keys_current: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
+    keys_current: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     size: Int32,
     radix_shift: Scalar[keys_dtype],
 ):
@@ -126,7 +126,7 @@ def upsweep[
 
 def scan[
     BLOCK_SIZE: Int
-](pass_hist: Pointer[UInt32, MutUntrackedOrigin], thread_blocks: Int32):
+](pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin], thread_blocks: Int32):
     var thread_blocks_int = Int(thread_blocks)
     var tid = Int(thread_idx.x)
     var bid = Int(block_idx.x)
@@ -171,14 +171,16 @@ def downsweep[
     KEYS_PER_THREAD: Int,
     HAVE_PAYLOAD: Bool,
 ](
-    keys_current: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    keys_alternate: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    vals_current_opt: Optional[Pointer[Scalar[vals_dtype], MutUntrackedOrigin]],
-    vals_alternate_opt: Optional[
-        Pointer[Scalar[vals_dtype], MutUntrackedOrigin]
+    keys_current: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    keys_alternate: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    vals_current_opt: Optional[
+        Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]
     ],
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
+    vals_alternate_opt: Optional[
+        Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]
+    ],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     size: Int32,
     radix_shift: UInt32,
 ):
@@ -595,7 +597,7 @@ def device_radix_sort_keys[
         workspace,
         keys.unsafe_ptr(),
         size,
-        Optional[MutPointer[Scalar[dtype], MutUntrackedOrigin]](),
+        Optional[MutPointer[Scalar[dtype], MutUnsafeUntrackedOrigin]](),
     )
 
 

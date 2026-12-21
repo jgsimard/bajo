@@ -14,7 +14,7 @@ def test_spectral_state_loads_plane_major_wavelengths_and_throughput() raises:
     for word in range(len(storage)):
         storage[word] = Float32(word)
     var state = GpuSpectralStateView(
-        storage.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+        storage.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
         capacity,
         123,
     )
@@ -49,7 +49,7 @@ def test_spectral_state_updates_preserve_neighbors_eta_and_guards() raises:
     var state = GpuSpectralStateView(
         storage.unsafe_ptr()
         .unsafe_offset(1)
-        .unsafe_origin_cast[MutUntrackedOrigin](),
+        .unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
         capacity,
         123,
     )

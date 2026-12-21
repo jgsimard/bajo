@@ -40,7 +40,7 @@ struct _EncodedLaunchWord(Copyable, DevicePassable, TrivialRegisterPassable):
 def _encoded_launch_kernel[
     add: Bool
 ](
-    output: Pointer[UInt32, MutUntrackedOrigin],
+    output: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     unused: _EmptyLaunchArg,
     packed: UInt64,
     seed: UInt32,

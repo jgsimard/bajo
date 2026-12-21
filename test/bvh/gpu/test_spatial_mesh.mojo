@@ -190,21 +190,21 @@ def test_gpu_empty_mesh_and_failed_update_atomicity() raises:
 def _edge_kernel[
     count: Int
 ](
-    points: ImmSpan[Float32, ImmUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    velocities: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[Float64, MutUntrackedOrigin],
+    points: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    velocities: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[Float64, MutUnsafeUntrackedOrigin],
     scale: Float32,
 ):
     if global_idx.x >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .world](
+    var view = MeshQueryView[ImmUnsafeUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
+        BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes),
     )
     var p = Point3f32[.world](scale * 0.25, scale * 0.25, scale)
     var projection = view.query_point_no_sign(p)
@@ -319,7 +319,7 @@ def _adjacent_normal_kernel[
     _device: Bool = True,
 ](
     view: MeshQueryView[origin, .world],
-    output: MutSpan[Float32, MutUntrackedOrigin],
+    output: MutSpan[Float32, MutUnsafeUntrackedOrigin],
     root: UInt32,
 ):
     var i = Int(global_idx.x)

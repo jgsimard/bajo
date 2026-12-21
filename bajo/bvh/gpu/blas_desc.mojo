@@ -14,12 +14,12 @@ def emit_segmented_blas_descriptors_kernel[
     node_f32_stride: Int,
     leaf_f32_stride: Int,
 ](
-    node_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    primitive_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    node_counts: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_counts: ImmSpan[UInt32, ImmUntrackedOrigin],
-    descs: MutSpan[UInt32, MutUntrackedOrigin],
+    node_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    primitive_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    node_counts: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_counts: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    descs: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
     segment_count: Int32,
 ):
     """Write one descriptor from device-resident segmented build results."""

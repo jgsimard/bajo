@@ -15,8 +15,8 @@ from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 @fieldwise_init
 struct GpuMaterialSpectraView(Copyable, DevicePassable):
     var curves: PiecewiseSpectrumView[]
-    var coated_eta_k: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var dielectric_eta: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var coated_eta_k: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var dielectric_eta: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
 
     comptime device_type: AnyType = Self
 

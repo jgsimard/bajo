@@ -50,12 +50,12 @@ from bajo.bvh.gpu.ray_ordering import GpuRayOrderWorkspace
 struct GpuTlasLeafState(TrivialRegisterPassable):
     """Explicit state consumed by the shared BVH traversal loop."""
 
-    var leaf_instances: Pointer[UInt32, ImmUntrackedOrigin]
-    var inst_inv_transform: Pointer[Float32, ImmUntrackedOrigin]
-    var inst_blas_indices: Pointer[UInt32, ImmUntrackedOrigin]
-    var blas_descs: Pointer[UInt32, ImmUntrackedOrigin]
-    var blas_wide_nodes: Pointer[Float32, ImmUntrackedOrigin]
-    var blas_leaves: Pointer[Float32, ImmUntrackedOrigin]
+    var leaf_instances: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var inst_inv_transform: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var inst_blas_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var blas_descs: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var blas_wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var blas_leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
     var instance_count: Int
     var blas_count: Int
 
@@ -208,12 +208,12 @@ def _trace_tlas_ray[
     ray: Rayf32[.world],
 ) -> Hit[.world]:
     var leaf_state = GpuTlasLeafState(
-        tlas_leaf_instances.unsafe_origin_cast[ImmUntrackedOrigin](),
-        inst_inv_transform.unsafe_origin_cast[ImmUntrackedOrigin](),
-        inst_blas_indices.unsafe_origin_cast[ImmUntrackedOrigin](),
-        blas_descs.unsafe_origin_cast[ImmUntrackedOrigin](),
-        blas_wide_nodes.unsafe_origin_cast[ImmUntrackedOrigin](),
-        blas_leaves.unsafe_origin_cast[ImmUntrackedOrigin](),
+        tlas_leaf_instances.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        inst_inv_transform.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        inst_blas_indices.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        blas_descs.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        blas_wide_nodes.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        blas_leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         instance_count,
         blas_count,
     )
@@ -266,16 +266,16 @@ def _trace_tlas_camera_kernel[
     blas_layout: GpuBvhLayout = .wide,
     single_view: Bool = False,
 ](
-    tlas_wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
-    tlas_leaf_instances: Pointer[UInt32, ImmUntrackedOrigin],
-    inst_inv_transform: Pointer[Float32, ImmUntrackedOrigin],
-    inst_blas_indices: Pointer[UInt32, ImmUntrackedOrigin],
-    blas_descs: Pointer[UInt32, ImmUntrackedOrigin],
-    blas_wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
-    blas_leaves: Pointer[Float32, ImmUntrackedOrigin],
+    tlas_wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    tlas_leaf_instances: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    inst_inv_transform: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    inst_blas_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    blas_descs: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    blas_wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    blas_leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     tlas_root_idx: UInt32,
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
+    camera_params: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: Pointer[Float32, MutUnsafeUntrackedOrigin],
     instance_count: Int32,
     blas_count: Int32,
     ray_count: Int32,
@@ -354,20 +354,20 @@ def _trace_tlas_rays_kernel[
     blas_layout: GpuBvhLayout,
     ordered_output: Bool = False,
 ](
-    nodes: ImmPointer[Float32, ImmUntrackedOrigin],
-    leaf_instances: ImmPointer[UInt32, ImmUntrackedOrigin],
-    inverse: ImmPointer[Float32, ImmUntrackedOrigin],
-    indices: ImmPointer[UInt32, ImmUntrackedOrigin],
-    descs: ImmPointer[UInt32, ImmUntrackedOrigin],
-    blas_nodes: ImmPointer[Float32, ImmUntrackedOrigin],
-    blas_leaves: ImmPointer[Float32, ImmUntrackedOrigin],
+    nodes: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    leaf_instances: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    inverse: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    descs: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    blas_nodes: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    blas_leaves: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
     root: UInt32,
     instance_count: Int32,
     blas_count: Int32,
-    rays: ImmPointer[Float32, ImmUntrackedOrigin],
-    hits: MutPointer[Float32, MutUntrackedOrigin],
+    rays: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: MutPointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
-    output_indices: ImmPointer[UInt32, ImmUntrackedOrigin],
+    output_indices: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= Int(count):

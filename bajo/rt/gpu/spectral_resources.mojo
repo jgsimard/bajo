@@ -30,16 +30,16 @@ from bajo.rt.spectral_light_distribution import (
 @fieldwise_init
 struct GpuSpectralSceneView(DevicePassable, TrivialRegisterPassable):
     var sources: SpectrumSourcesView[]
-    var lambertians: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var metals: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var coated: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var layers: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var reflectance: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var media: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var emitters: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var lambertians: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var metals: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var coated: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var layers: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var reflectance: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var media: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var emitters: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
     var environment: UInt32
-    var dielectrics: ImmPointer[UInt32, ImmUntrackedOrigin]
-    var dielectric_dispersive: ImmPointer[UInt32, ImmUntrackedOrigin]
+    var dielectrics: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var dielectric_dispersive: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
     var lighting: SpectralLightDistributionView[]
 
     comptime device_type: AnyType = Self
@@ -228,7 +228,7 @@ struct GpuSpectralResources:
                 SpectrumSourcesView(
                     device.nodes.unsafe_ptr()
                     .unsafe_bitcast[SpectrumSource]()
-                    .unsafe_origin_cast[ImmUntrackedOrigin](),
+                    .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
                     _immut(device.leaves),
                     _immut(device.ranges),
                     self.host.count,

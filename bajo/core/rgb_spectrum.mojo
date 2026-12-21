@@ -68,7 +68,7 @@ struct SigmoidPolynomial[width: SIMDLength = 1](TrivialRegisterPassable):
         return finite.select(value, x.gt(0).select(Float32(1), 0))
 
 
-struct RgbSpectrumView[origin: ImmOrigin = ImmUntrackedOrigin](
+struct RgbSpectrumView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
     Copyable, DevicePassable, TrivialRegisterPassable
 ):
     comptime ALBEDO = UInt32(0)

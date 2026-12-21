@@ -69,7 +69,7 @@ def test_environment_mis_density_uses_base_texels_with_uniform_support() raises:
     var context = TextureRayContext[1](
         camera=Pointer(to=camera)
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         angular_step=0.5,
     )
     for white in [False, True]:
@@ -119,7 +119,7 @@ def test_filtered_environment_sampler_covers_dark_texels_without_losing_energy()
     var context = TextureRayContext[1](
         camera=Pointer(to=camera)
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         angular_step=0.5,
     )
     var point = ShadingPoint[1](
@@ -231,7 +231,7 @@ def test_camera_fallback_remains_defined_outside_the_view_volume() raises:
     var context = TextureRayContext[1](
         camera=Pointer(to=camera)
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         angular_step=0.02,
     )
     for side in [-1, 1]:
@@ -261,7 +261,9 @@ def test_path_texture_state_survives_reordering_and_masks_chunk_padding() raises
 
     var storage = List[Float32](length=11 * TexturePathLayout.planes, fill=-99)
     var view = TexturePathView(
-        storage.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 11, 500
+        storage.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        11,
+        500,
     )
     var ids = SIMD[.uint32, 4](500, 503, 505, 9000)
     var active = SIMD[.bool, 4](True, True, True, False)
@@ -466,10 +468,14 @@ def test_primary_differentials_use_sequence_length_across_progressive_batches() 
     var full = SamplingConfig.from_settings(full_settings)
     var batch = SamplingConfig.from_settings(batch_settings)
     full.textures = TexturePathView(
-        full_fields.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 32
+        full_fields.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        32,
     )
     batch.textures = TexturePathView(
-        batch_fields.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 2
+        batch_fields.unsafe_ptr().unsafe_origin_cast[
+            MutUnsafeUntrackedOrigin
+        ](),
+        2,
     )
     var full_paths = PacketPathQueue[4](32)
     var batch_paths = PacketPathQueue[4](2)

@@ -132,7 +132,7 @@ struct GpuRtRenderTarget:
             base,
             self.camera.unsafe_ptr()
             .unsafe_bitcast[Camera]()
-            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
             Float32(2)
             / Float32(settings.image_height)
             * differential_sample_spacing(

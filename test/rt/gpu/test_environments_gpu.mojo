@@ -41,7 +41,7 @@ from test.rt.delta_light_fixtures import delta_camera
 
 def _probe[
     _device: Bool = True
-](scene: GpuRtSceneView, output: MutPointer[Float32, MutUntrackedOrigin]):
+](scene: GpuRtSceneView, output: MutPointer[Float32, MutUnsafeUntrackedOrigin]):
     from bajo.core.mappings import equal_area_square_to_sphere
 
     var index = Int(global_idx.x)
@@ -227,7 +227,7 @@ def test_device_split_uniform_renders_match_independent_single_environment() rai
 
 def _spectral_probe[
     _device: Bool = True
-](scene: GpuRtSceneView, output: MutPointer[Float32, MutUntrackedOrigin]):
+](scene: GpuRtSceneView, output: MutPointer[Float32, MutUnsafeUntrackedOrigin]):
     from bajo.rt.gpu.spectral_render import _environment
     from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 

@@ -17,7 +17,7 @@ def build_image_mipmaps(
     width: Int,
     height: Int,
     pixels: ImmSpan[Float32, _],
-    alpha: ImmSpan[Float32, _] = ImmSpan[Float32, ImmUntrackedOrigin](),
+    alpha: ImmSpan[Float32, _] = ImmSpan[Float32, ImmUnsafeUntrackedOrigin](),
 ) raises -> ImageMipmaps:
     """Build a pyramid after linear decoding, retaining straight RGB and alpha.
 

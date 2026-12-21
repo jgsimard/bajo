@@ -312,15 +312,15 @@ def _encode_cwbvh8_node[
 def encode_segmented_cwbvh8_nodes_kernel[
     leaf_width: SIMDLength,
 ](
-    wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
-    leaf_block_indices: Pointer[UInt32, ImmUntrackedOrigin],
-    node_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_block_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    primitive_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    node_counts: Pointer[UInt32, ImmUntrackedOrigin],
-    cwbvh_nodes: Pointer[Float32, MutUntrackedOrigin],
-    compact_primitive_ids: Pointer[UInt32, MutUntrackedOrigin],
-    triangle_counters: Pointer[UInt32, MutUntrackedOrigin],
+    wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    leaf_block_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    node_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_block_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    primitive_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    node_counts: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    cwbvh_nodes: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    compact_primitive_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    triangle_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     """Encode packed wide segments while retaining local CWBVH indices."""
     comptime assert leaf_width == CWBVH_LEAF_STORAGE_WIDTH
@@ -356,10 +356,10 @@ def encode_segmented_cwbvh8_nodes_kernel[
 def pack_segmented_cwbvh_triangles_kernel[
     single_segment: Bool = False,
 ](
-    vertices: Pointer[Float32, ImmUntrackedOrigin],
-    primitive_ids: Pointer[UInt32, ImmUntrackedOrigin],
-    primitive_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    triangles: Pointer[Float32, MutUntrackedOrigin],
+    vertices: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    primitive_ids: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    primitive_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    triangles: Pointer[Float32, MutUnsafeUntrackedOrigin],
     triangle_count: Int32,
 ):
     var triangle_idx = global_idx.x

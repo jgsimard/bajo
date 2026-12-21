@@ -213,7 +213,7 @@ def _gpu_rt_scene_trace_path[
         and Integrator.is_path_tracing[integrator]
     ):
         var primary_emitter = gpu_emitter(scene, primitive_value, surface_value)
-        Pointer[UInt32, MutUntrackedOrigin](
+        Pointer[UInt32, MutUnsafeUntrackedOrigin](
             unsafe_from_address=queues.denoise_components
         )[unsafe_offset=Int(path.path_id)] = denoise_component(
             SurfaceId.kind_from_raw(surface_value),
@@ -390,9 +390,9 @@ def gpu_rt_primary_scene_trace_kernel[
     Formats: _GpuRtKernelFormats,
     store_source_path: Bool,
 ](
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    source_path_ids: Pointer[UInt32, MutUntrackedOrigin],
-    source_path_fields: Pointer[Float32, MutUntrackedOrigin],
+    camera_params: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    source_path_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    source_path_fields: Pointer[Float32, MutUnsafeUntrackedOrigin],
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
     width_i32: Int32,

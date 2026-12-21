@@ -71,7 +71,7 @@ def _assert_queue_order[
         scene_view.instances.value().tlas_nodes = (
             nodes.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmUntrackedOrigin]()
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
         )
         scene_view.instances.value().tlas_root = 0
         var arena = GpuWavefrontArena(ctx, capacity)

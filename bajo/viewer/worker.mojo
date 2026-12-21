@@ -470,7 +470,7 @@ struct _WorkerState[gpu_enabled: Bool]:
 
 
 def _run_render_thread[gpu_enabled: Bool](address: UInt) -> UInt:
-    var state = Pointer[_WorkerState[gpu_enabled], MutUntrackedOrigin](
+    var state = Pointer[_WorkerState[gpu_enabled], MutUnsafeUntrackedOrigin](
         unsafe_from_address=Int(address)
     )
     while not Atomic.load[ordering=Ordering.acquire](Pointer(to=state[].stop)):
@@ -504,7 +504,7 @@ struct _RenderWorker[gpu_enabled: Bool]:
     # The owning handle stays alive until the thread has joined. `state` is a
     # non-owning view shared with the pthread callback under the status protocol.
     var _allocation: Allocation[_WorkerState[Self.gpu_enabled]]
-    var state: Pointer[_WorkerState[Self.gpu_enabled], MutUntrackedOrigin]
+    var state: Pointer[_WorkerState[Self.gpu_enabled], MutUnsafeUntrackedOrigin]
     var thread: UInt
 
     def __init__(
@@ -541,7 +541,7 @@ struct _RenderWorker[gpu_enabled: Bool]:
             state.unsafe_deinit_pointee()
             dealloc(allocation^)
             raise Error("could not start native rendering thread")
-        self.state = state.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.state = state.unsafe_origin_cast[MutUnsafeUntrackedOrigin]()
         self._allocation = allocation^
         self.thread = thread
 

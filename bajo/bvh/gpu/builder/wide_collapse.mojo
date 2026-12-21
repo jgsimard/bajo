@@ -426,14 +426,14 @@ def _write_hploc_terminal_leaf_block[
 def init_hploc_literature_wide_kernel[
     publish_single_root: Bool,
 ](
-    roots: ImmSpan[UInt32, ImmUntrackedOrigin],
-    segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    index_pairs: MutSpan[UInt64, MutUntrackedOrigin],
-    work_alloc_counter: MutSpan[UInt32, MutUntrackedOrigin],
-    work_group_counter: MutSpan[UInt32, MutUntrackedOrigin],
-    leaf_block_counter: MutSpan[UInt32, MutUntrackedOrigin],
-    wide_node_counter: MutSpan[UInt32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    roots: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    index_pairs: MutSpan[UInt64, MutUnsafeUntrackedOrigin],
+    work_alloc_counter: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    work_group_counter: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    leaf_block_counter: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    wide_node_counter: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var i = global_idx.x
     if i < len(index_pairs):
@@ -457,9 +457,9 @@ def init_hploc_literature_wide_kernel[
 
 
 def publish_hploc_literature_wide_roots_kernel(
-    roots: ImmSpan[UInt32, ImmUntrackedOrigin],
-    segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    index_pairs: MutSpan[UInt64, MutUntrackedOrigin],
+    roots: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    index_pairs: MutSpan[UInt64, MutUnsafeUntrackedOrigin],
 ):
     var segment_idx = global_idx.x
     if segment_idx >= len(roots):
@@ -485,30 +485,30 @@ def hploc_literature_to_wide_kernel[
     block_size: Int,
     sorted_leaf_bounds: Bool = False,
 ](
-    leaf_bounds: Pointer[Float32, MutUntrackedOrigin],
-    leaf_payloads: Pointer[UInt32, MutUntrackedOrigin],
-    leaf_ids: Pointer[UInt32, MutUntrackedOrigin],
-    node_meta: Pointer[UInt32, MutUntrackedOrigin],
-    node_bounds: Pointer[Float32, MutUntrackedOrigin],
-    node_leaf_counts: Pointer[UInt32, MutUntrackedOrigin],
-    compact_children: Pointer[UInt32, MutUntrackedOrigin],
-    compact_bounds: Pointer[Float32, MutUntrackedOrigin],
-    segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    internal_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    block_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    node_output_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_output_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    all_index_pairs: Pointer[UInt64, MutUntrackedOrigin],
-    all_work_alloc_counters: Pointer[UInt32, MutUntrackedOrigin],
-    all_work_group_counters: Pointer[UInt32, MutUntrackedOrigin],
-    all_leaf_block_counters: Pointer[UInt32, MutUntrackedOrigin],
-    all_wide_node_counters: Pointer[UInt32, MutUntrackedOrigin],
-    all_status: Pointer[UInt32, MutUntrackedOrigin],
-    all_wide_nodes: Pointer[Float32, MutUntrackedOrigin],
-    all_leaf_block_indices: Pointer[UInt32, MutUntrackedOrigin],
-    all_cwbvh_nodes: Pointer[Float32, MutUntrackedOrigin],
-    all_compact_primitive_ids: Pointer[UInt32, MutUntrackedOrigin],
-    all_triangle_counters: Pointer[UInt32, MutUntrackedOrigin],
+    leaf_bounds: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    leaf_payloads: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    leaf_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    node_meta: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    node_bounds: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    node_leaf_counts: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    compact_children: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    compact_bounds: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    internal_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    block_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    node_output_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_output_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    all_index_pairs: Pointer[UInt64, MutUnsafeUntrackedOrigin],
+    all_work_alloc_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_work_group_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_leaf_block_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_wide_node_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_status: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_wide_nodes: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    all_leaf_block_indices: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_cwbvh_nodes: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    all_compact_primitive_ids: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    all_triangle_counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     """Paper §3.4 for every segment in one top-down GPU dispatch."""
 

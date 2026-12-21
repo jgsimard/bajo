@@ -39,9 +39,9 @@ comptime FLAG_MASK = 3
 def init_onesweep_workspace[
     NUM_PASSES: Int, BLOCK_SIZE: Int
 ](
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
-    index: Pointer[UInt32, MutUntrackedOrigin],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    index: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     pass_hist_size: Int32,
 ):
     init_radix_workspace[NUM_PASSES, BLOCK_SIZE, .int32](
@@ -50,8 +50,8 @@ def init_onesweep_workspace[
 
 
 def scan_global(
-    global_hist: Pointer[UInt32, MutUntrackedOrigin],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
+    global_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     hist_blocks: Int32,
 ):
     var hist_blocks_int = Int(hist_blocks)
@@ -77,14 +77,16 @@ def digit_binning[
     KEYS_PER_THREAD: Int,
     HAVE_PAYLOAD: Bool,
 ](
-    keys_current: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    keys_alternate: Pointer[Scalar[keys_dtype], MutUntrackedOrigin],
-    vals_current_opt: Optional[Pointer[Scalar[vals_dtype], MutUntrackedOrigin]],
-    vals_alternate_opt: Optional[
-        Pointer[Scalar[vals_dtype], MutUntrackedOrigin]
+    keys_current: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    keys_alternate: Pointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin],
+    vals_current_opt: Optional[
+        Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]
     ],
-    pass_hist: Pointer[UInt32, MutUntrackedOrigin],
-    index: Pointer[UInt32, MutUntrackedOrigin],
+    vals_alternate_opt: Optional[
+        Pointer[Scalar[vals_dtype], MutUnsafeUntrackedOrigin]
+    ],
+    pass_hist: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    index: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     size: Int32,
     radix_shift: UInt32,
 ):
@@ -367,8 +369,8 @@ def onesweep_radix_sort_keys[
         ctx,
         keys.unsafe_ptr(),
         workspace.keys_alternate.unsafe_ptr(),
-        Optional[MutPointer[Scalar[keys_dtype], MutUntrackedOrigin]](),
-        Optional[MutPointer[Scalar[keys_dtype], MutUntrackedOrigin]](),
+        Optional[MutPointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin]](),
+        Optional[MutPointer[Scalar[keys_dtype], MutUnsafeUntrackedOrigin]](),
         workspace.global_hist.unsafe_ptr(),
         workspace.pass_hist.unsafe_ptr(),
         workspace.index.unsafe_ptr(),

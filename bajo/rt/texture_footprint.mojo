@@ -325,13 +325,13 @@ def differential_sample_spacing(sequence_length: UInt32) -> Float32:
 
 struct TextureRayContext[width: SIMDLength = 1](Copyable, ImplicitlyCopyable):
     var rays: RayDifferentials[Self.width]
-    var camera: Optional[ImmPointer[Camera, ImmUntrackedOrigin]]
+    var camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]]
     var angular_step: Float32
 
     def __init__(
         out self,
         rays: RayDifferentials[Self.width] = {},
-        camera: Optional[ImmPointer[Camera, ImmUntrackedOrigin]] = {},
+        camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]] = {},
         angular_step: Float32 = 0,
     ):
         self.rays = rays

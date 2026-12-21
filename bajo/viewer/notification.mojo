@@ -11,7 +11,7 @@ def create_notification() -> c_int:
 def _interrupted() -> Bool:
     return (
         external_call[
-            "__errno_location", Pointer[c_int, MutUntrackedOrigin]
+            "__errno_location", Pointer[c_int, MutUnsafeUntrackedOrigin]
         ]()[]
         == 4
     )

@@ -167,7 +167,9 @@ def test_constant_uvs_do_not_hide_an_invalid_geometric_differential() raises:
     assert_equal(surface.valid[0], False)
     var fields = List[Float32](length=TexturePathLayout.planes, fill=0)
     var storage = TexturePathView(
-        fields.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 1, 42
+        fields.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        1,
+        42,
     )
     storage.store_ray(UInt32(42), differential, SIMD[.bool, 1](True))
     storage.store_surface(UInt32(42), surface, normal, SIMD[.bool, 1](True))

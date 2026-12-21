@@ -97,15 +97,19 @@ def _download_u32(
 
 def _immut[
     dtype: DType
-](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], ImmUntrackedOrigin]:
-    return buffer.unsafe_ptr().unsafe_origin_cast[ImmUntrackedOrigin]()
+](buffer: DeviceBuffer[dtype]) -> Pointer[
+    Scalar[dtype], ImmUnsafeUntrackedOrigin
+]:
+    return buffer.unsafe_ptr().unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
 
 
 def _mut[
     dtype: DType
-](buffer: DeviceBuffer[dtype]) -> Pointer[Scalar[dtype], MutUntrackedOrigin]:
+](buffer: DeviceBuffer[dtype]) -> Pointer[
+    Scalar[dtype], MutUnsafeUntrackedOrigin
+]:
     return (
         buffer.unsafe_ptr()
         .unsafe_mut_cast[True]()
-        .unsafe_origin_cast[MutUntrackedOrigin]()
+        .unsafe_origin_cast[MutUnsafeUntrackedOrigin]()
     )

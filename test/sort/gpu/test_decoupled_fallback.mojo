@@ -243,8 +243,8 @@ def test_forced_fallback_keys_smaller_workgroups() raises:
 def _publish[
     STATE: UInt32
 ](
-    counts: Pointer[UInt32, MutUntrackedOrigin],
-    spine: Pointer[UInt32, MutUntrackedOrigin],
+    counts: Pointer[UInt32, MutUnsafeUntrackedOrigin],
+    spine: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var shared = stack_allocation[256, UInt32, address_space=.shared]()
     if thread_idx.x < 256:

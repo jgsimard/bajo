@@ -253,10 +253,10 @@ def reorder_forest[
 def reorder_mesh_kernel[
     block_size: Int
 ](
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: MutSpan[UInt32, MutUntrackedOrigin],
-    order: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    order: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     # Prior validation covers all geometry before any published leaf ID changes.
     if status[0] == 0:
@@ -271,10 +271,10 @@ def reorder_mesh_kernel[
 def reorder_bounds_kernel[
     block_size: Int
 ](
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: MutSpan[UInt32, MutUntrackedOrigin],
-    order: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    order: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     if status[0] == 0:
         reorder_forest[block_size](items, nodes, order)
@@ -323,12 +323,12 @@ def _bounds_record_valid(
 def bounds_update_kernel[
     rebuild: Bool, block_size: Int = UPDATE_BLOCK_SIZE
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    items: MutSpan[Float32, MutUntrackedOrigin],
-    bounds: MutSpan[Float32, MutUntrackedOrigin],
-    nodes: MutSpan[UInt32, MutUntrackedOrigin],
-    order: MutSpan[UInt32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    items: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    bounds: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    nodes: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    order: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var input_bounds = TileTensor(input, row_major(len(input) // 6, 6))
     if not _begin_single_block_update[block_size](status):
@@ -356,14 +356,14 @@ def bounds_update_kernel[
 def mesh_update_kernel[
     rebuild: Bool, block_size: Int = UPDATE_BLOCK_SIZE
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    points: MutSpan[Float32, MutUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    items: MutSpan[Float32, MutUntrackedOrigin],
-    bounds: MutSpan[Float32, MutUntrackedOrigin],
-    nodes: MutSpan[UInt32, MutUntrackedOrigin],
-    order: MutSpan[UInt32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    points: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    items: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    bounds: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    nodes: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    order: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var vertices = TileTensor(input, row_major(len(input) // 3, 3))
     var triangles = TileTensor(indices, row_major(len(indices) // 3, 3))
@@ -399,9 +399,9 @@ def mesh_update_kernel[
 def velocity_update_kernel[
     checked: Bool, block_size: Int = UPDATE_BLOCK_SIZE
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    velocities: MutSpan[Float32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    velocities: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     if not _begin_single_block_update[block_size](status):
         return
@@ -424,9 +424,9 @@ def velocity_update_kernel[
 def validate_velocity_blocks[
     block_size: Int, width: SIMDLength = 1
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    counters: MutSpan[UInt32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    counters: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     """Validate width adjacent components per lane, then publish one status.
 
@@ -473,9 +473,9 @@ def validate_velocity_blocks[
 def publish_velocity_blocks[
     block_size: Int, width: SIMDLength = 1
 ](
-    input: ImmSpan[Float32, ImmUntrackedOrigin],
-    velocities: MutSpan[Float32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    input: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    velocities: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     """Guarded copy after validation; both spans need width*4-byte alignment."""
     comptime assert width <= 8
@@ -496,8 +496,8 @@ def publish_velocity_blocks[
 
 
 def clear_velocity_kernel(
-    velocities: MutSpan[Float32, MutUntrackedOrigin],
-    status: MutSpan[UInt32, MutUntrackedOrigin],
+    velocities: MutSpan[Float32, MutUnsafeUntrackedOrigin],
+    status: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var i = Int(global_idx.x)
     if i < len(velocities):
@@ -534,11 +534,11 @@ def _rebuild_leaf(
 def rebuild_tile_sort_kernel[
     cached_keys: Bool = True
 ](
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    tiles: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    tiles: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var descriptors = TileTensor(tiles, row_major(len(tiles) // 3, 3))
     var node_fields = TileTensor(nodes, row_major(len(nodes) // 2, 2))
@@ -589,11 +589,11 @@ def rebuild_tile_sort_kernel[
 def rebuild_merge_order_kernel[
     cached_keys: Bool = True
 ](
-    items: ImmSpan[Float32, ImmUntrackedOrigin],
-    tiles: ImmSpan[UInt32, ImmUntrackedOrigin],
-    source: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    items: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    tiles: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    source: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
     merge_width: UInt32,
 ):
     var descriptors = TileTensor(tiles, row_major(len(tiles) // 3, 3))
@@ -625,10 +625,10 @@ def rebuild_merge_order_kernel[
 
 
 def publish_rebuild_order_kernel(
-    tiles: ImmSpan[UInt32, ImmUntrackedOrigin],
-    source: ImmSpan[UInt32, ImmUntrackedOrigin],
-    nodes: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    tiles: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    source: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    nodes: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var descriptors = TileTensor(tiles, row_major(len(tiles) // 3, 3))
     var node_fields = TileTensor(nodes, row_major(len(nodes) // 2, 2))
@@ -643,7 +643,9 @@ def publish_rebuild_order_kernel(
         node_fields[node, 1] = source[root + i]
 
 
-def clear_rebuild_order_kernel(order: MutSpan[UInt32, MutUntrackedOrigin]):
+def clear_rebuild_order_kernel(
+    order: MutSpan[UInt32, MutUnsafeUntrackedOrigin]
+):
     var i = Int(block_idx.x) * 256 + Int(thread_idx.x)
     if i < len(order):
         order[i] = 0

@@ -386,7 +386,7 @@ def _trace_packets[
     mut coated_diffuse_queue: PacketShadeQueue[length],
     sample_base: Int = -1,
     components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUntrackedOrigin]
+        Pointer[UInt32, MutUnsafeUntrackedOrigin]
     ](),
 ):
     # NEE and MIS share traversal, queues, BSDF sampling and light candidates.
@@ -439,7 +439,7 @@ def _trace_packets_impl[
     mut coated_diffuse_queue: PacketShadeQueue[length],
     sample_base: Int = -1,
     components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUntrackedOrigin]
+        Pointer[UInt32, MutUnsafeUntrackedOrigin]
     ](),
 ):
     var bounce_count = (

@@ -106,14 +106,14 @@ def test_gpu_many_group_queries_and_updates_match_cpu() raises:
 def _invalid_kernel[
     case_count: Int
 ](
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
 ):
     var lane = global_idx.x
     if lane >= case_count:
         return
-    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var view = BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes)
     var query = view.query_aabb(AABB[.world].invalid())
     var nan = bitcast[.float32](UInt32(0x7FC00000))
     if lane == 1:

@@ -39,7 +39,7 @@ comptime GpuLeafStateFn[frame: Frame, LeafState: AnyType] = def(
 
 @fieldwise_init
 struct GpuPrimitiveLeafState(TrivialRegisterPassable):
-    var leaves: Pointer[Float32, ImmUntrackedOrigin]
+    var leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
 
 
 def _dispatch_primitive_leaf[
@@ -647,7 +647,7 @@ def trace_bounds_bvh[
         ](
             wide_nodes,
             GpuPrimitiveLeafState(
-                leaves.unsafe_origin_cast[ImmUntrackedOrigin]()
+                leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
             ),
             root_idx,
             ray,

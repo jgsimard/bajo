@@ -227,13 +227,13 @@ def _trace_packet_range[
         queues.texture_camera = camera
         range_sampling.textures = TexturePathView(
             queues.texture_state.unsafe_ptr().unsafe_origin_cast[
-                MutUntrackedOrigin
+                MutUnsafeUntrackedOrigin
             ](),
             len(queues.texture_state) // TexturePathLayout.planes,
             UInt32(path_begin),
             Pointer(to=queues.texture_camera)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
             2
             * camera.fov_scale
             / Float32(settings.image_height)

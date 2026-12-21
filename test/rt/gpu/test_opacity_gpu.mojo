@@ -48,7 +48,7 @@ from test.rt.opacity_fixtures import (
 
 def _minified_opacity_kernel[
     format: GpuRtBvhFormat
-](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUntrackedOrigin],):
+](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUnsafeUntrackedOrigin],):
     var index = global_idx.x
     if index >= 1024:
         return
@@ -136,7 +136,7 @@ def _opacity_trace_kernel[
     kind: GpuRtSceneKind, format: GpuRtBvhFormat, tlas_format: GpuRtBvhFormat
 ](
     scene: GpuRtSceneView,
-    output: Pointer[Float32, MutUntrackedOrigin],
+    output: Pointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
 ):
     var index = global_idx.x
@@ -350,11 +350,11 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 0 1 2 1 -1 2]
 def _filtered_alpha_kernel[
     _device: Bool = True
 ](
-    keys: ImmPointer[UInt32, ImmUntrackedOrigin],
-    descriptors: ImmPointer[UInt32, ImmUntrackedOrigin],
-    parameters: ImmPointer[Float32, ImmUntrackedOrigin],
-    pixels: ImmPointer[Float32, ImmUntrackedOrigin],
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    keys: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
+    parameters: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    pixels: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var view = GpuOpacityView(keys, descriptors, parameters, pixels, 13)
     var index = global_idx.x

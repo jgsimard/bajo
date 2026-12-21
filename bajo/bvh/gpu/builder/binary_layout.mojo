@@ -133,10 +133,10 @@ def _warp_reduce_bounds(bounds: AABB[.world]) -> AABB[.world]:
 def compute_segment_bounds_partials_kernel[
     block_size: Int
 ](
-    leaf_bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    leaf_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    partial_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    out_partials: MutSpan[Float32, MutUntrackedOrigin],
+    leaf_bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    leaf_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    partial_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    out_partials: MutSpan[Float32, MutUnsafeUntrackedOrigin],
 ):
     comptime assert block_size % WARP_SIZE == 0
     var partial_idx = global_idx.x // WARP_SIZE
@@ -179,10 +179,10 @@ def compute_segment_bounds_partials_kernel[
 def reduce_segment_bounds_partials_kernel[
     block_size: Int
 ](
-    in_partials: ImmSpan[Float32, ImmUntrackedOrigin],
-    in_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    out_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    out_partials: MutSpan[Float32, MutUntrackedOrigin],
+    in_partials: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    in_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    out_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    out_partials: MutSpan[Float32, MutUnsafeUntrackedOrigin],
 ):
     comptime assert block_size % WARP_SIZE == 0
     var out_idx = global_idx.x // WARP_SIZE

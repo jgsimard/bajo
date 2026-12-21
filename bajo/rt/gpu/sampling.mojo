@@ -7,7 +7,7 @@ from std.memory import MutOpaquePointer
 @fieldwise_init
 struct GpuRtSamplingConfig(Copyable, DevicePassable):
     var fixed: SamplingConfig
-    var offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]]
+    var offset: Optional[Pointer[UInt32, ImmUnsafeUntrackedOrigin]]
 
     comptime device_type: AnyType = Self
 

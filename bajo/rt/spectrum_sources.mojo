@@ -97,7 +97,7 @@ def blackbody_spectrum[
 
 
 @fieldwise_init
-struct SpectrumSourcesView[origin: ImmOrigin = ImmUntrackedOrigin](
+struct SpectrumSourcesView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
     DevicePassable, TrivialRegisterPassable
 ):
     var sources: ImmPointer[SpectrumSource, Self.origin]

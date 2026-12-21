@@ -26,7 +26,7 @@ def _spectra_kernel[
 ](
     table: RgbSpectrumView[],
     film: FilmResponse,
-    output: Pointer[Float32, MutUntrackedOrigin],
+    output: Pointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var base = Int(global_idx.x) * Int(width)
     if base >= 257:
@@ -83,7 +83,7 @@ def _spectra_kernel[
 
 def _reference_kernel[
     _device: Bool = True
-](table: RgbSpectrumView[], output: Pointer[Float32, MutUntrackedOrigin]):
+](table: RgbSpectrumView[], output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     var index = Int(global_idx.x)
     if index >= 12:
         return
@@ -238,7 +238,7 @@ def test_gpu_wavelengths_spectral_arithmetic_and_cie_film_match_scalar_cpu() rai
 
 def _optical_scene_kernel[
     width: SIMDLength, _device: Bool = True
-](scene: GpuRtSceneView, output: Pointer[Float32, MutUntrackedOrigin]):
+](scene: GpuRtSceneView, output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     var base = Int(global_idx.x) * Int(width)
     if base >= 256:
         return

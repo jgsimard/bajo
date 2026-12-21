@@ -90,9 +90,9 @@ def _validate_source(index: UInt32, count: UInt32) raises:
 
 
 @fieldwise_init
-struct SpectralLightDistributionView[origin: ImmOrigin = ImmUntrackedOrigin](
-    DevicePassable, TrivialRegisterPassable
-):
+struct SpectralLightDistributionView[
+    origin: ImmOrigin = ImmUnsafeUntrackedOrigin
+](DevicePassable, TrivialRegisterPassable):
     var weights: ImmPointer[Float32, Self.origin]
     var probabilities: ImmPointer[Float32, Self.origin]
     var aliases: ImmPointer[UInt32, Self.origin]

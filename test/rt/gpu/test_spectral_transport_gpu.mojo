@@ -35,7 +35,7 @@ from test.rt.reflectance_fixtures import make_reflectance_scene
 
 def _reflectance_material_kernel[
     _device: Bool = True
-](scene: GpuRtSceneView, output: Pointer[Float32, MutUntrackedOrigin]):
+](scene: GpuRtSceneView, output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     var index = Int(global_idx.x)
     if index >= 16:
         return
@@ -115,7 +115,7 @@ def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raise
 
 def _canon_kernel[
     _device: Bool = True
-](film: FilmResponse, output: Pointer[Float32, MutUntrackedOrigin]):
+](film: FilmResponse, output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     if global_idx.x != 0:
         return
     var wavelengths = SampledWavelengths[1](

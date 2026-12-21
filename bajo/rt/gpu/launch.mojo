@@ -100,7 +100,7 @@ def _enqueue_arguments[
         device_context=ctx.assert_default_target(),
         func_name=name,
         dense_args_addrs=pointers,
-        dense_args_sizes=Optional[Pointer[UInt64, MutUntrackedOrigin]](),
+        dense_args_sizes=Optional[Pointer[UInt64, MutUnsafeUntrackedOrigin]](),
         num_args=validated[0],
         grid_dim=grid_dim,
         block_dim=block_dim,

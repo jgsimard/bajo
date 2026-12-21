@@ -236,7 +236,7 @@ struct GpuRtPreparedRenderer[
         var offset = (
             self._sample_offset.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmUntrackedOrigin]()
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
         )
         self.target.filter.update(self.ctx, settings.filter)
         var queues = gpu_rt_trace_queue_view(

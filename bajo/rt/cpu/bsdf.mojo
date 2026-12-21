@@ -85,7 +85,7 @@ struct _MaterialParameters[length: SIMDLength]:
         v: SIMD[.float32, Self.length],
         active: SIMD[.bool, Self.length],
         coated_fields: ImmSpan[Float32, _] = ImmSpan[
-            Float32, ImmUntrackedOrigin
+            Float32, ImmUnsafeUntrackedOrigin
         ](),
         footprint: TextureFootprint[Self.length] = TextureFootprint[
             Self.length

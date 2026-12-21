@@ -248,8 +248,8 @@ def test_sphere_ordered_hits() raises:
 def _copy_at_offset[
     copy_width: Int
 ](
-    source: ImmPointer[Float32, ImmUntrackedOrigin],
-    destination: MutPointer[Float32, MutUntrackedOrigin],
+    source: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    destination: MutPointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
     offset: Int32,
 ):

@@ -419,7 +419,7 @@ def spectral_bounce_kernel[
             var emitter = gpu_emitter(scene, primitive, hit.surface.value)
             var source = _emitter_source(scene, primitive)
             if bounce == 0 and Int(queues.denoise_components) != 0:
-                Pointer[UInt32, MutUntrackedOrigin](
+                Pointer[UInt32, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=queues.denoise_components
                 )[unsafe_offset=Int(path.path_id)] = denoise_component(
                     hit.surface.kind(),
@@ -491,8 +491,8 @@ def spectral_bounce_kernel[
 
 def spectral_resolve_kernel(
     state: GpuSpectralStateView,
-    weights: ImmPointer[Float32, ImmUntrackedOrigin],
-    pixels: Pointer[Float32, MutUntrackedOrigin],
+    weights: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    pixels: Pointer[Float32, MutUnsafeUntrackedOrigin],
     spp_arg: Int32,
     count_arg: Int32,
     film: FilmResponse,
@@ -528,9 +528,9 @@ def spectral_resolve_kernel(
 
 def spectral_capture_samples_kernel(
     state: GpuSpectralStateView,
-    weights: ImmPointer[Float32, ImmUntrackedOrigin],
-    colors: Pointer[Float32, MutUntrackedOrigin],
-    output_weights: Pointer[Float32, MutUntrackedOrigin],
+    weights: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    colors: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    output_weights: Pointer[Float32, MutUnsafeUntrackedOrigin],
     count: Int32,
     film: FilmResponse,
 ):

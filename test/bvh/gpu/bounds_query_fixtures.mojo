@@ -8,16 +8,16 @@ from bajo.bvh.spatial import BoundsQueryView
 def _query_kernel[
     query_count: Int
 ](
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
     root: UInt32,
     count: Int32,
 ):
     var lane = global_idx.x
     if lane >= query_count:
         return
-    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var view = BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes)
     var box = AABB(Point3f32[.world](0.0), Point3f32[.world](1.0))
     var ray = Rayf32[.world](
         Point3f32[.world](0.5, 0.5, -1.0), Vec3f32[.world](0.0, 0.0, 1.0)

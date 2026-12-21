@@ -37,8 +37,8 @@ def _case(
 def _precision_kernel[
     block_size: Int
 ](
-    data: ImmSpan[Float32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
+    data: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
     count: Int32,
 ):
     var lane = global_idx.x

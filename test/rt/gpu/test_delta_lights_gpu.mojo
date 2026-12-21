@@ -144,7 +144,7 @@ def test_spectral_delta_sources_and_mixed_area_environment_sampling() raises:
 
 def _shadow_kernel[
     _device: Bool = True
-](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUntrackedOrigin]):
+](scene: GpuRtSceneView, output: MutPointer[UInt32, MutUnsafeUntrackedOrigin]):
     var ray = Rayf32[.world](Point3f32[.world](0), Vec3f32[.world](0, 0, -1))
     var path = DeviceWavePath(
         0, 0, 0, 0, 0.001, 0, 0, -1, 1e30, 1, 1, 1, 0, True
@@ -226,7 +226,7 @@ def _spot_probe[
     _device: Bool = True
 ](
     scene: GpuRtSceneView,
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
     x: Float32,
     y: Float32,
     z: Float32,

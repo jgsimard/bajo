@@ -46,7 +46,7 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
     def __init__(
         out self,
         boxes: ImmSpan[AABB[Self.frame], _],
-        groups: ImmSpan[UInt32, _] = ImmSpan[UInt32, ImmUntrackedOrigin](),
+        groups: ImmSpan[UInt32, _] = {},
     ) raises:
         if len(groups) != 0 and len(groups) != len(boxes):
             raise Error("BVH group count must match item count")

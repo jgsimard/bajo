@@ -33,9 +33,9 @@ def refresh_adjacency(nodes: ImmSpan[UInt32, _], data: MutSpan[UInt32, _]):
 
 
 def refresh_adjacency_kernel(
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    data: MutSpan[UInt32, MutUntrackedOrigin],
-    status: ImmSpan[UInt32, ImmUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    data: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    status: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
 ):
     var node = Int(global_idx.x)
     if status[0] == 0 and node < len(nodes) // 2:

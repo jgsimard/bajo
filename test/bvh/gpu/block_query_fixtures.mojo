@@ -11,10 +11,10 @@ from bajo.bvh.spatial.block_query import BlockBoundsQuery
 def _block_kernel[
     block_size: Int, kind: Int
 ](
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[UInt32, MutUntrackedOrigin],
-    stats: MutSpan[UInt32, MutUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
+    stats: MutSpan[UInt32, MutUnsafeUntrackedOrigin],
     group_root: UInt32,
     item_count: Int32,
 ):
@@ -25,7 +25,7 @@ def _block_kernel[
         root = group_root
     elif block == 2:
         root = EMPTY_LANE
-    var view = BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes)
+    var view = BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes)
     var ray = Rayf32[.world](
         Point3f32[.world](0.5, 0.5, -1.0), Vec3f32[.world](0.0, 0.0, 1.0)
     )
@@ -45,7 +45,9 @@ def _block_kernel[
         )
     if block == 3:
         query = view.query_sphere(Point3f32[.world](0.0), -1.0)
-    var batch = BlockBoundsQuery[ImmUntrackedOrigin, .world, block_size](query^)
+    var batch = BlockBoundsQuery[ImmUnsafeUntrackedOrigin, .world, block_size](
+        query^
+    )
     for i in range(lane, Int(item_count), block_size):
         output[block * Int(item_count) + i] = 0
     stats[block * block_size + lane] = 0

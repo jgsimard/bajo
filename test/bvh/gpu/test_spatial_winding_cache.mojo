@@ -17,27 +17,29 @@ from test.bvh.winding_fixtures import append_tetra
 def _winding_kernel[
     count: Int
 ](
-    points: ImmSpan[Float32, ImmUntrackedOrigin],
-    indices: ImmSpan[UInt32, ImmUntrackedOrigin],
-    velocities: ImmSpan[Float32, ImmUntrackedOrigin],
-    bounds: ImmSpan[Float32, ImmUntrackedOrigin],
-    nodes: ImmSpan[UInt32, ImmUntrackedOrigin],
-    wb: ImmSpan[Float32, ImmUntrackedOrigin],
-    wn: ImmSpan[UInt32, ImmUntrackedOrigin],
-    offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    faces: ImmSpan[UInt32, ImmUntrackedOrigin],
-    output: MutSpan[Float64, MutUntrackedOrigin],
+    points: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    indices: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    velocities: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    bounds: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    wb: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    wn: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    faces: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    output: MutSpan[Float64, MutUnsafeUntrackedOrigin],
 ):
     var lane = Int(global_idx.x)
     if lane >= count:
         return
-    var view = MeshQueryView[ImmUntrackedOrigin, .world](
+    var view = MeshQueryView[ImmUnsafeUntrackedOrigin, .world](
         points,
         indices,
         velocities,
-        BoundsQueryView[ImmUntrackedOrigin, .world](bounds, nodes),
-        device_winding=DeviceWindingView[ImmUntrackedOrigin, .world](
-            BoundsQueryView[ImmUntrackedOrigin, .world](wb, wn), offsets, faces
+        BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](bounds, nodes),
+        device_winding=DeviceWindingView[ImmUnsafeUntrackedOrigin, .world](
+            BoundsQueryView[ImmUnsafeUntrackedOrigin, .world](wb, wn),
+            offsets,
+            faces,
         ),
     )
     var p = Point3f32[.world](

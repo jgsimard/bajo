@@ -133,8 +133,8 @@ def build_cwbvh8_bench_bvh[
 def _trace_cwbvh8_camera_ray[
     max_leaf_size: Int, stack_capacity: Int
 ](
-    nodes: ImmPointer[Float32, ImmUntrackedOrigin],
-    triangles: ImmPointer[Float32, ImmUntrackedOrigin],
+    nodes: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    triangles: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
     ray: Rayf32[.world],
 ) -> Hit[.world]:
@@ -157,12 +157,12 @@ def trace_cwbvh8_indexed_camera_kernel[
     max_leaf_size: Int = 3,
     stack_capacity: Int = GPU_STACK_SIZE,
 ](
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    primitive_ids: Pointer[UInt32, ImmUntrackedOrigin],
-    vertices: Pointer[Float32, ImmUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    primitive_ids: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    vertices: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
+    camera_params: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: Pointer[Float32, MutUnsafeUntrackedOrigin],
     ray_count: Int32,
     width_px: Int32,
     height_px: Int32,
@@ -181,12 +181,12 @@ def trace_cwbvh8_indexed_camera_kernel[
 
 
 def trace_cwbvh8_camera_stats_kernel(
-    nodes: Pointer[Float32, ImmUntrackedOrigin],
-    triangles: Pointer[Float32, ImmUntrackedOrigin],
+    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    triangles: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
-    camera_params: Pointer[Float32, ImmUntrackedOrigin],
-    hits: Pointer[Float32, MutUntrackedOrigin],
-    stats: Pointer[UInt32, MutUntrackedOrigin],
+    camera_params: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    hits: Pointer[Float32, MutUnsafeUntrackedOrigin],
+    stats: Pointer[UInt32, MutUnsafeUntrackedOrigin],
     ray_count: Int32,
     width_px: Int32,
     height_px: Int32,

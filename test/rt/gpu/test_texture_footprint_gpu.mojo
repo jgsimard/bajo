@@ -14,8 +14,8 @@ from bajo.rt.gpu.config import GpuRtSceneKind
 def _footprint_kernel[
     _device: Bool = True
 ](
-    storage: MutPointer[Float32, MutUntrackedOrigin],
-    output: MutPointer[Float32, MutUntrackedOrigin],
+    storage: MutPointer[Float32, MutUnsafeUntrackedOrigin],
+    output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 32:

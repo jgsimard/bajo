@@ -333,8 +333,8 @@ def _trace_sphere_bvh_camera_ray[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    wide_nodes: Pointer[Float32, ImmUntrackedOrigin],
-    leaf_spheres: Pointer[Float32, ImmUntrackedOrigin],
+    wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    leaf_spheres: Pointer[Float32, ImmUnsafeUntrackedOrigin],
     root_idx: UInt32,
     ray: Rayf32[.world],
 ) -> Hit[.world]:
@@ -424,12 +424,12 @@ def _intersect_sphere_leaf[
 def pack_segmented_sphere_leaf_lanes_kernel[
     width: SIMDLength,
 ](
-    spheres: ImmSpan[Float32, ImmUntrackedOrigin],
-    primitive_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_block_segment_offsets: ImmSpan[UInt32, ImmUntrackedOrigin],
-    leaf_block_indices: Pointer[UInt32, ImmUntrackedOrigin],
-    leaf_block_counts: Pointer[UInt32, ImmUntrackedOrigin],
-    leaf_spheres: Pointer[Float32, MutUntrackedOrigin],
+    spheres: ImmSpan[Float32, ImmUnsafeUntrackedOrigin],
+    primitive_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_block_segment_offsets: ImmSpan[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_block_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_block_counts: Pointer[UInt32, ImmUnsafeUntrackedOrigin],
+    leaf_spheres: Pointer[Float32, MutUnsafeUntrackedOrigin],
     leaf_lane_capacity: Int32,
 ):
     """Pack all sphere BLAS leaf ranges and restore local primitive IDs."""

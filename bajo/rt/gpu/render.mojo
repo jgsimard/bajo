@@ -234,7 +234,7 @@ def _enqueue_scene_spectral_chunk[
         state,
         target.arena.sample_radiance.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUntrackedOrigin](),
+        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         _mut(target.pixels),
         Int32(settings.samples_per_pixel),
         Int32(count),
@@ -248,7 +248,7 @@ def _enqueue_scene_spectral_chunk[
             state,
             target.arena.sample_radiance.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmUntrackedOrigin](),
+            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
             target.denoise_samples.value().colors,
             target.denoise_samples.value().weights,
             Int32(count),
@@ -361,7 +361,7 @@ def _gpu_rt_submission[
         _GpuRtSubmissionScene(
             world.view(),
             Pointer(to=world.materials).unsafe_origin_cast[
-                ImmUntrackedOrigin
+                ImmUnsafeUntrackedOrigin
             ](),
             world.lights.uniform_sampling_kind,
         ),
@@ -390,7 +390,7 @@ def enqueue_render_gpu[
         kind, sphere_format, triangle_format, tlas_format, blas_format
     ],
     settings: RenderSettings,
-    sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
+    sample_offset: Optional[Pointer[UInt32, ImmUnsafeUntrackedOrigin]] = {},
 ) raises:
     """Submit any prepared scene through one compile-time-specialized path."""
     comptime if Integrator.is_path_tracing[integrator]:
@@ -458,7 +458,7 @@ def _enqueue_render_gpu_rgb[
         kind, sphere_format, triangle_format, tlas_format, blas_format
     ],
     settings: RenderSettings,
-    sample_offset: Optional[Pointer[UInt32, ImmUntrackedOrigin]] = {},
+    sample_offset: Optional[Pointer[UInt32, ImmUnsafeUntrackedOrigin]] = {},
 ) raises:
     """Shared RGB scheduler; mode-aware entry points also use this path."""
     var submission = _gpu_rt_submission[

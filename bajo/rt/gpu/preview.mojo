@@ -18,9 +18,9 @@ from bajo.postprocess.gpu import (
 
 
 def gpu_rt_accumulate_preview_kernel(
-    incoming: ImmPointer[Float32, ImmUntrackedOrigin],
-    summed: MutPointer[Float32, MutUntrackedOrigin],
-    counters: ImmPointer[UInt32, ImmUntrackedOrigin],
+    incoming: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    summed: MutPointer[Float32, MutUnsafeUntrackedOrigin],
+    counters: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
     count: Int32,
     batch: Float32,
     reset: UInt32,
@@ -38,8 +38,8 @@ def gpu_rt_accumulate_preview_kernel(
 
 
 def _encode_preview_kernel(
-    source: ImmPointer[Float32, ImmUntrackedOrigin],
-    rgba: MutPointer[UInt8, MutUntrackedOrigin],
+    source: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+    rgba: MutPointer[UInt8, MutUnsafeUntrackedOrigin],
     count: Int32,
     divisor: Float32,
 ):

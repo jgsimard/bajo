@@ -68,7 +68,7 @@ def main() raises:
                         flat.append(moved[i]._max[axis])
                     if group_count:
                         groups.append(UInt32(i % group_count) * 65537)
-                var cpu = SpatialBoundsBvh(boxes, groups)
+                var cpu = SpatialBoundsBvh(boxes, ImmSpan(groups))
                 var gpu = GpuSpatialBoundsBvh(ctx, cpu.copy())
                 var input = upload_list(ctx, flat)
                 var graph = gpu.create_update_graph[False](ctx, input)

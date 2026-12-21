@@ -147,7 +147,7 @@ def _instance_light_record[
     instance_idx: Int,
     radiance: Color,
     two_sided: Bool,
-    texcoords: ImmSpan[Float32, _],
+    texcoords: Optional[ImmSpan[Float32, _]],
     triangle: Int,
     reverse: Bool,
 ) -> LightRecord:
@@ -157,9 +157,10 @@ def _instance_light_record[
     var v1 = Float32(0)
     var u2 = Float32(1)
     var v2 = Float32(1)
-    if len(texcoords):
+    if texcoords and len(texcoords.value()):
         var uv = TileTensor(
-            texcoords, row_major(Coord(len(texcoords) // 6, Idx[3], Idx[2]))
+            texcoords.value(),
+            row_major(Coord(len(texcoords.value()) // 6, Idx[3], Idx[2])),
         )[triangle, :, :]
         u0 = uv[0, 0]
         v0 = uv[0, 1]
@@ -201,7 +202,9 @@ def _append_instance_lights(
     instance_idx: Int,
     radiance: Color,
     mut output: LightStore,
-    texcoords: ImmSpan[Float32, _] = {},
+    texcoords: Optional[ImmSpan[Float32, _]] = Optional[
+        ImmSpan[Float32, ImmStaticOrigin]
+    ](),
     two_sided: Bool = False,
 ) raises:
     var status = 0

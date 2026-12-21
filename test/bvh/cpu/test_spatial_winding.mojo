@@ -47,7 +47,7 @@ def check_closed_components[width: SIMDLength]() raises:
     for face in range(len(indices) // 3):
         groups.append(UInt32(face % 3))
     var mesh = SpatialMesh[.world, width](
-        DeviceContext.cpu(), points, indices, groups
+        DeviceContext.cpu(), points, indices, ImmSpan(groups)
     )
     assert_equal(len(mesh.winding.bvh.item_bounds), 3)
     var cache_address = Int(mesh.view().packed_triangles.unsafe_ptr())
@@ -202,9 +202,15 @@ def test_uncached_winding_queries_and_position_updates() raises:
     var groups = List[UInt32]()
     for face in range(len(indices) // 3):
         groups.append(UInt32(face % 3))
-    var cached = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+    var cached = SpatialMesh(
+        DeviceContext.cpu(), points, indices, ImmSpan(groups)
+    )
     var uncached = SpatialMesh(
-        DeviceContext.cpu(), points, indices, groups, cache_winding=False
+        DeviceContext.cpu(),
+        points,
+        indices,
+        ImmSpan(groups),
+        cache_winding=False,
     )
     assert_equal(len(uncached.view().packed_triangles), 0)
     assert_equal(len(uncached.winding.face_components), 0)

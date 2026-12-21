@@ -84,7 +84,7 @@ def test_block_queries_multiple_blocks_groups_partial_batches_and_updates() rais
         )
         boxes.append(AABB(p, p + Vec3f32[.world](0.2)))
         groups.append(UInt32(i % 2))
-    var cpu = SpatialBoundsBvh(boxes, groups)
+    var cpu = SpatialBoundsBvh(boxes, ImmSpan(groups))
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, cpu.copy())
         for phase in range(3):

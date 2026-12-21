@@ -38,7 +38,7 @@ def load_spectral_material[
         return result^
     var base = _MaterialParameters[width]()
     base.load[kind, False, False](
-        surfaces, indices, u, v, active, fields, footprint
+        surfaces, indices, u, v, active, ImmSpan(fields), footprint
     )
     result.parameter = base.parameter
     result.roughness = base.roughness

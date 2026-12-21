@@ -7,7 +7,7 @@ optimized rendering BVHs.
 ```mojo
 from bajo.bvh.spatial import SpatialBoundsBvh
 
-var tree = SpatialBoundsBvh(boxes, groups)  # groups optional
+var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))  # groups optional
 var query = tree.view().query_sphere(center, radius, tree.group_root(group_id))
 var index = UInt32(0)
 while query.next(index):
@@ -47,6 +47,9 @@ Spatial query and update coverage lives in the
 vertices, triples of vertex IDs, optional per-face groups and per-vertex
 velocities. Shared vertices retain their original IDs. Missing velocities
 interpolate to zero; `set_velocities` updates or resets them in place.
+
+Omit optional spans when data is absent. Wrap supplied collections in
+`ImmSpan(...)` so the optional borrows their storage.
 
 ```mojo
 from bajo.bvh.spatial import SpatialMesh

@@ -28,7 +28,9 @@ def test_gpu_subnormal_bounds_publication_refit_and_graph() raises:
         )
         groups.append(UInt32(i % 3))
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes, groups))
+        var gpu = GpuSpatialBoundsBvh(
+            ctx, SpatialBoundsBvh(boxes, ImmSpan(groups))
+        )
         with gpu.bounds.map_to_host() as bounds:
             for i in range(len(gpu.host.bounds)):
                 assert_equal(

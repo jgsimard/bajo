@@ -112,7 +112,12 @@ def _check_material_packet[length: SIMDLength]() raises:
         var parameters = _MaterialParameters[length]()
         if prepared:
             parameters.load[.coated_diffuse](
-                surfaces, ids, u, SIMD[.float32, length](0.5), active, columns
+                surfaces,
+                ids,
+                u,
+                SIMD[.float32, length](0.5),
+                active,
+                ImmSpan(columns),
             )
         else:
             parameters.load[.coated_diffuse](

@@ -923,7 +923,7 @@ struct SceneData:
                         i,
                         radiance,
                         emitter.two_sided,
-                        texcoords,
+                        ImmSpan(texcoords),
                         first + lane,
                         reverse,
                     )
@@ -1053,7 +1053,7 @@ struct SceneData:
                 instance_idx,
                 radiance,
                 self._lights,
-                self._triangle_mesh_texcoords[mesh_idx],
+                ImmSpan(self._triangle_mesh_texcoords[mesh_idx]),
                 emitter.two_sided,
             )
 

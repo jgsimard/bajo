@@ -57,7 +57,7 @@ def test_device_bounds_refit_rebuild_groups_and_atomicity() raises:
             )
         )
         groups.append(UInt32(i % 3))
-    var cpu = SpatialBoundsBvh(boxes, groups)
+    var cpu = SpatialBoundsBvh(boxes, ImmSpan(groups))
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, cpu.copy())
         var bp = Int(gpu.bounds.unsafe_ptr())

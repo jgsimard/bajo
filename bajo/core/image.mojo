@@ -236,7 +236,7 @@ struct ImageTexture:
                 break
         if self.has_scalar_alpha:
             self.mipmaps = build_image_mipmaps(
-                self.width, self.height, self.pixels, self.alpha
+                self.width, self.height, self.pixels, ImmSpan(self.alpha)
             )
         else:
             self.mipmaps = build_image_mipmaps(

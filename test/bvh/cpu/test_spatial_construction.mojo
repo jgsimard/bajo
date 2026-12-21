@@ -46,7 +46,7 @@ def test_construction_thresholds_uneven_groups_and_collisions() raises:
             groups.append(labels[face % len(labels)])
         var global_tree = SpatialBoundsBvh(boxes)
         check_forest(global_tree, boxes)
-        var grouped_tree = SpatialBoundsBvh(boxes, groups)
+        var grouped_tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
         check_forest(grouped_tree, boxes)
 
 
@@ -83,7 +83,7 @@ def _check_parallel_group_emission_thresholds_and_refit(
                 )
             )
             groups.append(labels[group])
-    var tree = SpatialBoundsBvh(boxes, groups)
+    var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
     check_forest(tree, boxes)
     for i in range(len(boxes)):
         boxes[i] = AABB(
@@ -125,7 +125,7 @@ def test_morton_packet_tails_negative_coordinates() raises:
             groups.append(UInt32((i * 19) % 5))
         var tree = SpatialBoundsBvh(boxes)
         check_forest(tree, boxes)
-        var grouped = SpatialBoundsBvh(boxes, groups)
+        var grouped = SpatialBoundsBvh(boxes, ImmSpan(groups))
         check_forest(grouped, boxes)
 
 
@@ -153,7 +153,7 @@ def test_many_sparse_groups_preserve_membership_and_morton_order() raises:
                 )
             )
             groups.append(labels[face % group_count])
-        var tree = SpatialBoundsBvh(boxes, groups)
+        var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
         assert_equal(len(tree.group_ids), group_count)
         for group in range(group_count):
             assert_equal(tree.group_ids[group], labels[group])

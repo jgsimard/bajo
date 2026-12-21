@@ -12,7 +12,7 @@ def test_bounds_iterators_and_groups() raises:
         AABB(Point3f32[.world](0.5), Point3f32[.world](1.5)),
     ]
     var groups: List[UInt32] = [7, 8, 8]
-    var tree = SpatialBoundsBvh(boxes, groups)
+    var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
     var view = tree.view()
     var query = view.query_aabb(
         AABB(Point3f32[.world](1.0), Point3f32[.world](2.0))
@@ -91,7 +91,7 @@ def test_refit_rebuild_and_failed_update_preserve_buffers() raises:
         AABB(Point3f32[.world](4.0), Point3f32[.world](5.0)),
     ]
     var groups: List[UInt32] = [3, 4]
-    var tree = SpatialBoundsBvh(boxes, groups)
+    var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
     var bounds_address = Int(tree.bounds.unsafe_ptr())
     var nodes_address = Int(tree.nodes.unsafe_ptr())
     var original_nodes = tree.nodes.copy()
@@ -188,7 +188,7 @@ def test_group_mismatch_and_update_count_fail_atomically() raises:
     var rejected = False
     try:
         var groups: List[UInt32] = [1, 2]
-        var _ = SpatialBoundsBvh(boxes, groups)
+        var _ = SpatialBoundsBvh(boxes, ImmSpan(groups))
     except:
         rejected = True
     assert_true(rejected)

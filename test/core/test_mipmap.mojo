@@ -23,7 +23,7 @@ def test_odd_and_narrow_mipmaps_preserve_full_image_mean() raises:
                     pixels[3 * index + channel]
                 ) / Float64(width * height)
             expected_alpha += Float64(alpha[index]) / Float64(width * height)
-        var mips = build_image_mipmaps(width, height, pixels, alpha)
+        var mips = build_image_mipmaps(width, height, pixels, ImmSpan(alpha))
         if width == 1 and height == 1:
             assert_equal(mips.level_count(), 1)
             assert_equal(len(mips.pixels), 0)
@@ -47,7 +47,7 @@ def test_odd_and_narrow_mipmaps_preserve_full_image_mean() raises:
 def test_mipmaps_keep_straight_color_and_alpha_independent() raises:
     var pixels = List[Float32]([Float32(4), 0, 0, 0, 2, 0, 0, 0, 6, 4, 2, 6])
     var alpha = List[Float32]([Float32(0), 1, 1, 0])
-    var mips = build_image_mipmaps(2, 2, pixels, alpha)
+    var mips = build_image_mipmaps(2, 2, pixels, ImmSpan(alpha))
     assert_equal(mips.pixels[0], Float32(2))
     assert_equal(mips.pixels[1], Float32(1))
     assert_equal(mips.pixels[2], Float32(3))
@@ -62,7 +62,9 @@ def test_mipmap_rejects_invalid_channel_and_dimension_counts() raises:
         with assert_raises():
             _ = build_image_mipmaps(width, height, empty)
     with assert_raises():
-        _ = build_image_mipmaps(1, 1, [Float32(1), 2, 3], [Float32(0), 1])
+        _ = build_image_mipmaps(
+            1, 1, [Float32(1), 2, 3], ImmSpan([Float32(0), 1])
+        )
 
 
 def test_image_texture_filters_mixed_packet_lods_and_scalar_alpha() raises:

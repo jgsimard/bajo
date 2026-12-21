@@ -140,7 +140,7 @@ def _accumulate_direct_light_packet_runtime[
         lights.point.uv_u,
         lights.point.uv_v,
         coated_active,
-        coated_fields,
+        ImmSpan(coated_fields),
         footprint=lights.point.footprint,
     )
 
@@ -239,7 +239,7 @@ def _sample_bsdf_values[
         batch.uv_u,
         batch.uv_v,
         active,
-        coated_fields,
+        ImmSpan(coated_fields),
         footprint=sampling.textures.footprint(batch.path_ids, active),
     )
     var rng = path_stage_rng(sampling, batch.path_ids, stage)

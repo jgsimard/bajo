@@ -46,12 +46,15 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
     def __init__(
         out self,
         boxes: ImmSpan[AABB[Self.frame], _],
-        groups: ImmSpan[UInt32, _] = {},
+        groups: Optional[ImmSpan[UInt32, _]] = Optional[
+            ImmSpan[UInt32, ImmStaticOrigin]
+        ](),
     ) raises:
-        if len(groups) != 0 and len(groups) != len(boxes):
+        var group_count = len(groups.value()) if groups else 0
+        if group_count != 0 and group_count != len(boxes):
             raise Error("BVH group count must match item count")
         self.item_bounds = List[AABB[Self.frame]](capacity=len(boxes))
-        self.groups = List[UInt32](capacity=len(groups))
+        self.groups = List[UInt32](capacity=group_count)
         self.group_ids = {}
         self.group_roots = {}
         self.bounds = {}
@@ -61,10 +64,12 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
             self._append_validated_boxes[True](boxes)
         else:
             self._append_validated_boxes[False](boxes)
-        var group_index = self._collect_groups(groups)
+        var group_index = self._collect_groups(
+            groups.value()
+        ) if groups else Dict[UInt32, Int]()
         var item_count = len(self.item_bounds)
         var node_count = 2 * item_count - 1 if item_count > 0 else 0
-        if len(groups) > 0:
+        if group_count > 0:
             node_count += 2 * item_count - len(self.group_ids)
         self.bounds = List[Float32](unsafe_uninit_length=6 * node_count)
         self.nodes = List[UInt32](unsafe_uninit_length=2 * node_count)

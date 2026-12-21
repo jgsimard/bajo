@@ -50,7 +50,7 @@ def main() raises:
             var nodes = 0
             for repeat in range(8):
                 var start = perf_counter_ns()
-                var tree = SpatialBoundsBvh(boxes, groups)
+                var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
                 var elapsed = Float64(perf_counter_ns() - start) * 1e-6
                 nodes = len(tree.nodes) // 2
                 var digest = _forest_hash(tree)

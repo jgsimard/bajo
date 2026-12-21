@@ -29,7 +29,9 @@ def _check[
                 UInt32.max if i == count - 1 else UInt32(i % 17) * 65537
             )
     with DeviceContext() as ctx:
-        var gpu = GpuSpatialBoundsBvh(ctx, SpatialBoundsBvh(boxes, groups))
+        var gpu = GpuSpatialBoundsBvh(
+            ctx, SpatialBoundsBvh(boxes, ImmSpan(groups))
+        )
         var input = upload_list(ctx, flat)
         var graph = gpu.create_update_graph[rebuild, block_size](ctx, input)
         var addresses: List[Int] = [

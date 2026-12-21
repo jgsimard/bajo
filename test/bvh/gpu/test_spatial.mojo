@@ -20,7 +20,7 @@ def _check_gpu_bounds_queries_groups_and_updates(group_count: Int) raises:
         )
         boxes.append(AABB(p, p + Vec3f32[.world](0.25)))
         groups.append(UInt32(i % group_count))
-    var cpu = SpatialBoundsBvh(boxes, groups)
+    var cpu = SpatialBoundsBvh(boxes, ImmSpan(groups))
     with DeviceContext() as ctx:
         var gpu = GpuSpatialBoundsBvh(ctx, cpu.copy())
         var db = Int(gpu.bounds.unsafe_ptr())

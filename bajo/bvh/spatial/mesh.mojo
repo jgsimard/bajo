@@ -110,8 +110,12 @@ struct SpatialMesh[
         ctx: DeviceContext[Self.target],
         points: ImmSpan[Point3f32[Self.frame], _],
         indices: ImmSpan[UInt32, _],
-        groups: ImmSpan[UInt32, _] = {},
-        velocities: ImmSpan[Vec3f32[Self.frame], _] = {},
+        groups: Optional[ImmSpan[UInt32, _]] = Optional[
+            ImmSpan[UInt32, ImmStaticOrigin]
+        ](),
+        velocities: Optional[ImmSpan[Vec3f32[Self.frame], _]] = Optional[
+            ImmSpan[Vec3f32[Self.frame], ImmStaticOrigin]
+        ](),
         cache_winding: Bool = True,
         cache_adjacency: Bool = True,
         enable_winding: Bool = False,
@@ -125,10 +129,14 @@ struct SpatialMesh[
             raise Error("Mesh incidence storage exceeds UInt32 capacity")
         if len(indices) % 3 != 0:
             raise Error("Mesh indices must contain three vertex IDs per face")
-        if len(velocities) != 0 and len(velocities) != len(points):
+        var velocity_count = len(velocities.value()) if velocities else 0
+        if velocity_count != 0 and velocity_count != len(points):
             raise Error("Mesh velocity count must match vertex count")
         _validate_mesh_vectors[_, "Mesh vertices must be finite"](points)
-        _validate_mesh_vectors[_, "Mesh velocities must be finite"](velocities)
+        if velocities:
+            _validate_mesh_vectors[_, "Mesh velocities must be finite"](
+                velocities.value()
+            )
         for index in indices:
             if Int(index) >= len(points):
                 raise Error("Mesh vertex index is out of range")
@@ -181,9 +189,9 @@ struct SpatialMesh[
         _device_span[mut=True](host_indices).copy_from(indices)
         _device_span[mut=True](host_adjacency).copy_from(adjacency)
         _device_span[mut=True](host_velocities).fill(0)
-        if len(velocities):
+        if velocity_count:
             _device_span[mut=True](host_velocities).copy_from(
-                _packed_point3_span(velocities)
+                _packed_point3_span(velocities.value())
             )
         comptime if Self.target.is_cpu():
             self.points = host_points^
@@ -243,15 +251,19 @@ struct SpatialMesh[
                 dtype: DType
             ](
                 slot: Int,
-                values: ImmSpan[Scalar[dtype], _] = ImmSpan[
-                    Scalar[dtype], ImmUnsafeUntrackedOrigin
+                values: Optional[ImmSpan[Scalar[dtype], _]] = Optional[
+                    ImmSpan[Scalar[dtype], ImmStaticOrigin]
                 ](),
             ) raises {imm} -> DeviceBuffer[dtype]:
                 if slot < 10:
-                    _copy_staging_slice(staging_span, starts[slot], values)
-                    staging_span[
-                        starts[slot] + len(values) : starts[slot + 1]
-                    ].fill(0)
+                    var count = len(values.value()) if values else 0
+                    if values:
+                        _copy_staging_slice(
+                            staging_span, starts[slot], values.value()
+                        )
+                    staging_span[starts[slot] + count : starts[slot + 1]].fill(
+                        0
+                    )
                 return storage.create_sub_buffer[dtype](
                     starts[slot], sizes[slot]
                 )
@@ -259,16 +271,18 @@ struct SpatialMesh[
             self.points = part(0, _device_span[mut=False](host_points))
             self.indices = part(1, _device_span[mut=False](host_indices))
             self.velocities = part(2, _device_span[mut=False](host_velocities))
-            self.bounds = part(3, self.bvh.bounds)
-            self.nodes = part(4, self.bvh.nodes)
-            self.rebuild_tiles = part(5, tiles)
-            self.update_chunks = part(6, chunks)
+            self.bounds = part(3, ImmSpan(self.bvh.bounds))
+            self.nodes = part(4, ImmSpan(self.bvh.nodes))
+            self.rebuild_tiles = part(5, ImmSpan(tiles))
+            self.update_chunks = part(6, ImmSpan(chunks))
             self.velocity_counters = part[.uint32](8)
             self.update_status = part[.uint32](9)
             self.update_items = part[.float32](10)
             self.update_order = part[.uint32](11)
             self.rebuild_scratch = part[.uint32](12)
-            self.update_parents = part(13 if node_count >= 4096 else 7, parents)
+            self.update_parents = part(
+                13 if node_count >= 4096 else 7, ImmSpan(parents)
+            )
             staging.enqueue_copy_to(
                 storage.create_sub_buffer[.uint32](0, starts[10])
             )

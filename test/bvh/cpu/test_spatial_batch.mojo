@@ -21,7 +21,7 @@ def test_serial_batch_capacity_partial_exhaustion_and_zero_capacity() raises:
             )
         )
         groups.append(UInt32(i % 2))
-    var tree = SpatialBoundsBvh(boxes, groups)
+    var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
     var batch = tree.view().query_aabb(
         AABB(Point3f32[.world](0.0), Point3f32[.world](2.0))
     )
@@ -181,7 +181,7 @@ def test_packet_batches_match_scalar_for_widths_groups_tails_and_updates() raise
         )
         boxes.append(AABB(p, p + Vec3f32[.world](0.08)))
         groups.append(UInt32(i % 3))
-    var tree = SpatialBoundsBvh(boxes, groups)
+    var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
     for phase in range(3):
         check_packet_batches[1](tree)
         check_packet_batches[2](tree)

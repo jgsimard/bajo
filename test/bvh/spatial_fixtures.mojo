@@ -20,4 +20,4 @@ def tetrahedron[
     ]
     var indices: List[UInt32] = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]
     var groups: List[UInt32] = [7, 7, 8, 8]
-    return SpatialMesh(ctx, points, indices, groups)
+    return SpatialMesh(ctx, points, indices, ImmSpan(groups))

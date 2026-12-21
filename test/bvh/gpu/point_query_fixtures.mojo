@@ -147,7 +147,7 @@ def make_point_precision_mesh[
         )
         indices.extend([base, base + 1, base + 2])
         groups.append(UInt32(face % 3))
-    return SpatialMesh(ctx, points, indices, groups)
+    return SpatialMesh(ctx, points, indices, ImmSpan(groups))
 
 
 def assert_point_result(

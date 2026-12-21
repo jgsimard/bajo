@@ -166,7 +166,9 @@ def test_distance_pruning_widths_groups_updates_and_degenerate_ties() raises:
         ]
     )
     groups.extend([UInt32(0), UInt32(1), UInt32(2)])
-    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+    var mesh = SpatialMesh(
+        DeviceContext.cpu(), points, indices, ImmSpan(groups)
+    )
     for phase in range(3):
         if phase > 0:
             for i in range(len(points)):
@@ -202,7 +204,7 @@ def check_winding_cache[width: SIMDLength]() raises:
     indices.extend([UInt32(0), UInt32(0), UInt32(0)])
     groups.append(0)
     var mesh = SpatialMesh[.world, width](
-        DeviceContext.cpu(), points, indices, groups
+        DeviceContext.cpu(), points, indices, ImmSpan(groups)
     )
     var cache_address = Int(mesh.view().packed_triangles.unsafe_ptr())
     for phase in range(3):
@@ -282,7 +284,7 @@ def check_bounds_refit[width: SIMDLength]() raises:
                 AABB(p, Point3f32[.world](p.x + 0.1, p.y + 0.2, p.z + 0.3))
             )
             groups.append(UInt32(i % 3))
-        var tree = SpatialBoundsBvh(boxes, groups)
+        var tree = SpatialBoundsBvh(boxes, ImmSpan(groups))
         for phase in range(2):
             for i in range(count):
                 var x = Float32(count - i) * 0.17 + Float32(phase) * 0.21
@@ -376,7 +378,9 @@ def test_closest_ray_tightening_preserves_ties_and_negative_intervals() raises:
         )
         indices.extend([base, base + 1, base + 2])
         groups.append(UInt32(face % 3))
-    var mesh = SpatialMesh(DeviceContext.cpu(), points, indices, groups=groups)
+    var mesh = SpatialMesh(
+        DeviceContext.cpu(), points, indices, groups=ImmSpan(groups)
+    )
     var view = mesh.view()
     for q in range(128):
         var ray = Rayf32[.world](
@@ -489,7 +493,7 @@ def test_ordered_ray_scales_oblique_parallel_and_updates() raises:
             indices.extend([base, base + 1, base + 2])
             groups.append(UInt32(face % 3))
         var mesh = SpatialMesh(
-            DeviceContext.cpu(), points, indices, groups=groups
+            DeviceContext.cpu(), points, indices, groups=ImmSpan(groups)
         )
         for phase in range(3):
             if phase != 0:

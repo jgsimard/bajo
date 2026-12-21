@@ -348,14 +348,18 @@ def test_gpu_adjacency_view_survives_parallel_device_rebuild_and_graph() raises:
         for _ in range(4):
             groups.append(UInt32(t % 3))
     var cpu = SpatialMesh(
-        DeviceContext.cpu(), points, indices, groups, cache_winding=False
+        DeviceContext.cpu(),
+        points,
+        indices,
+        ImmSpan(groups),
+        cache_winding=False,
     )
     with DeviceContext() as ctx:
         var gpu = SpatialMesh(
             ctx,
             points,
             indices,
-            groups,
+            ImmSpan(groups),
             cache_winding=False,
         )
         var input = ctx.enqueue_create_buffer[.float32](len(cpu.view().points))

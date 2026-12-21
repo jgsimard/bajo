@@ -33,9 +33,9 @@ def _check[
         groups.append(UInt32(face % 3))
     # An unreferenced vertex must still be validated and copied.
     points.append(Point3f32[.world](1000.0))
-    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
+    var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, ImmSpan(groups))
     with DeviceContext() as ctx:
-        var gpu = SpatialMesh(ctx, points, indices, groups)
+        var gpu = SpatialMesh(ctx, points, indices, ImmSpan(groups))
         var flat = List[Float32](length=len(points) * 3, fill=0.0)
         var input = upload_list(ctx, flat)
         var bounds_address = Int(gpu.bounds.unsafe_ptr())

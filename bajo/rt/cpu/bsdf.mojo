@@ -84,8 +84,8 @@ struct _MaterialParameters[length: SIMDLength]:
         u: SIMD[.float32, Self.length],
         v: SIMD[.float32, Self.length],
         active: SIMD[.bool, Self.length],
-        coated_fields: ImmSpan[Float32, _] = ImmSpan[
-            Float32, ImmUnsafeUntrackedOrigin
+        coated_fields: Optional[ImmSpan[Float32, _]] = Optional[
+            ImmSpan[Float32, ImmStaticOrigin]
         ](),
         footprint: TextureFootprint[Self.length] = TextureFootprint[
             Self.length
@@ -101,14 +101,14 @@ struct _MaterialParameters[length: SIMDLength]:
         var texture_roughness = True
         var albedo = self.albedo
         comptime if kind == .coated_diffuse:
-            if len(coated_fields) > 0:
+            if coated_fields and len(coated_fields.value()) > 0:
                 var first = 0
                 while not active[first]:
                     first += 1
                 var ids = active.select(indices, indices[first])
                 var uniform = ids.eq(ids[first]).reduce_and()
                 var records = TileTensor(
-                    ptr=coated_fields.unsafe_ptr(),
+                    ptr=coated_fields.value().unsafe_ptr(),
                     layout=col_major(
                         Coord(
                             len(surfaces.coated_diffuses),

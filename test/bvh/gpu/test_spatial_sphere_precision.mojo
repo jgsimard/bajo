@@ -102,8 +102,10 @@ def test_sphere_exact_sets_groups_tangencies_and_extreme_scales() raises:
                 )
                 indices.extend([base, base + 1, base + 2])
                 groups.append(UInt32(face % 3))
-            var cpu = SpatialMesh(DeviceContext.cpu(), points, indices, groups)
-            var gpu = SpatialMesh(ctx, points, indices, groups)
+            var cpu = SpatialMesh(
+                DeviceContext.cpu(), points, indices, ImmSpan(groups)
+            )
+            var gpu = SpatialMesh(ctx, points, indices, ImmSpan(groups))
             var params = List[Float32]()
             var roots = List[UInt32]()
             var expected = List[UInt32]()

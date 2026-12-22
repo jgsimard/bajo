@@ -22,7 +22,7 @@ from bajo.rt.render_types import (
     RenderColorMode,
     RenderTimings,
     SamplingConfig,
-    EmptySamplingConfig,
+    UntexturedSamplingConfig,
 )
 from bajo.rt.material_types import Integrator, SurfaceStore
 from ..scene import CpuScene
@@ -165,9 +165,10 @@ comptime _CpuPacketRangeCallback[
     components_origin: MutOrigin,
     colors_origin: MutOrigin,
     weights_origin: MutOrigin,
+    filter_origin: ImmOrigin,
 ] = def(
     RenderSettings,
-    EmptySamplingConfig,
+    UntexturedSamplingConfig[filter_origin],
     Camera,
     CpuScene[world_bvh_width, instance_bvh_width],
     MutSpan[Color, output_origin],
@@ -190,6 +191,7 @@ def _trace_packet_range[
     components_origin: MutOrigin,
     colors_origin: MutOrigin,
     weights_origin: MutOrigin,
+    filter_origin: ImmOrigin,
     _rgb_only: Bool,
     length: SIMDLength,
     integrator: Integrator,
@@ -199,7 +201,7 @@ def _trace_packet_range[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: EmptySamplingConfig,
+    sampling: UntexturedSamplingConfig[filter_origin],
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, output_origin],
@@ -416,6 +418,7 @@ def _trace_packet_batches[
     components_origin: MutOrigin,
     colors_origin: MutOrigin,
     weights_origin: MutOrigin,
+    filter_origin: ImmOrigin,
     //,
     _rgb_only: Bool,
     PARALLEL: Bool,
@@ -428,7 +431,7 @@ def _trace_packet_batches[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: EmptySamplingConfig,
+    sampling: UntexturedSamplingConfig[filter_origin],
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     output: MutSpan[Color, output_origin],
@@ -454,6 +457,7 @@ def _trace_packet_batches[
         components_origin,
         colors_origin,
         weights_origin,
+        filter_origin,
     ] = _trace_packet_range[
         output_origin,
         spectra_origin,
@@ -461,6 +465,7 @@ def _trace_packet_batches[
         components_origin,
         colors_origin,
         weights_origin,
+        filter_origin,
         _rgb_only,
         length,
         integrator,
@@ -500,6 +505,7 @@ def _trace_packet_batches_shared[
     components_origin: MutOrigin,
     colors_origin: MutOrigin,
     weights_origin: MutOrigin,
+    filter_origin: ImmOrigin,
     //,
     length: SIMDLength,
     world_bvh_width: SIMDLength,
@@ -515,11 +521,12 @@ def _trace_packet_batches_shared[
         components_origin,
         colors_origin,
         weights_origin,
+        filter_origin,
     ],
     parallel: Bool,
     runtime_default: Bool,
     settings: RenderSettings,
-    sampling: EmptySamplingConfig,
+    sampling: UntexturedSamplingConfig[filter_origin],
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     output: MutSpan[Color, output_origin],
@@ -664,9 +671,10 @@ def _render_wavefront_configured[
         comptime if _rgb_only:
             if settings.color_mode != .rgb:
                 raise Error("CPU RGB entry points require RGB settings")
-        var sampling = SamplingConfig(settings)
         var filter_sampler = FilterSampler(DeviceContext.cpu(), settings.filter)
-        sampling.filter = filter_sampler.view()
+        var sampling = SamplingConfig(settings).with_filter(
+            filter_sampler.view()
+        )
         var total_t0 = perf_counter_ns()
         var pixel_count = settings.image_width * settings.image_height
         var path_count = pixel_count * settings.samples_per_pixel
@@ -797,9 +805,6 @@ def _render_wavefront_configured[
                 sample_weights,
             )
         var render_t1 = perf_counter_ns()
-        # FilterView carries an untracked view shared with device code. Keep
-        # its host owner alive until all workers have finished using the tables.
-        _ = filter_sampler^
 
         var total_t1 = perf_counter_ns()
         return RenderResult(

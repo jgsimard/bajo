@@ -48,7 +48,7 @@ def sample_gpu_light[
     normal: Vec3f32[.world],
     surface_value: UInt32,
     scene: GpuRtSceneView,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     bounce: UInt32,
 ) -> DirectLightCandidate[1]:
     comptime assert light_kind in (

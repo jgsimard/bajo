@@ -161,7 +161,7 @@ def gpu_trace_surface[
 ](
     scene: GpuRtSceneView,
     ray: Rayf32[.world],
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path_id: UInt32,
     bounce: UInt32,
     capacity: Int,

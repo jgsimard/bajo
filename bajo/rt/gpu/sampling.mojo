@@ -11,7 +11,7 @@ struct GpuRtSamplingConfig(Copyable, DevicePassable):
 
     def __init__(
         out self,
-        fixed: SamplingConfig[_, _],
+        fixed: SamplingConfig[_, _, _],
         offset: Optional[Pointer[UInt32, ImmUnsafeUntrackedOrigin]],
     ):
         self.fixed = fixed.unsafe_device_view()

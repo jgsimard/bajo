@@ -17,7 +17,7 @@ struct CameraSamples[width: SIMDLength](TrivialRegisterPassable):
 def sample_camera[
     width: SIMDLength
 ](
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     ids: SIMD[.uint32, width],
     pinhole: Bool = False,
 ) -> CameraSamples[width]:

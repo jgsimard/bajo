@@ -184,7 +184,7 @@ def _continue_gpu_path[
     dst_path_fields: MutPointer[Float32, _],
     counters: MutPointer[UInt32, _],
     capacity: Int,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     bounce: UInt32,
 ):
     """Apply roulette and append a sampled continuation to the next queue.
@@ -236,7 +236,7 @@ def _shade_diffuse_inline[
     dst_path_fields: MutPointer[Float32, _],
     counters: MutPointer[UInt32, _],
     capacity: Int,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     bounce: UInt32,
 ):
     comptime assert kind == .lambertian or kind == .coated_diffuse
@@ -352,7 +352,7 @@ def _route_surface_hit[
     sample_radiance: MutPointer[Float32, _],
     capacity: Int,
     sample_base: UInt32,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     medium_boundary: UInt32 = 0,
     geometric_normal: Vec3f32[.world] = Vec3f32[.world](0.0),
     emission_visible: Bool = True,
@@ -480,7 +480,7 @@ def _gpu_rt_shade_one[
     dst_path_fields: MutPointer[Float32, _],
     counters: MutPointer[UInt32, _],
     capacity_i32: Int32,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     bounce: UInt32,
 ):
     comptime assert MaterialKind.has_bsdf[MATERIAL_KIND]

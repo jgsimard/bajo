@@ -159,7 +159,7 @@ def _shade[
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
     state: GpuSpectralStateView,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path: DeviceWavePath,
     ray: Rayf32[.world],
     hit: SurfaceHit[1],

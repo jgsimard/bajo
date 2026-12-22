@@ -51,7 +51,6 @@ from bajo.rt.render_types import (
 )
 from bajo.rt.material_types import Integrator
 from bajo.rt.scene_data import SceneData
-from bajo.rt.filter import FilterView
 
 
 def _same_captured_fields[T: AnyType](a: T, b: T) -> Bool:
@@ -115,7 +114,11 @@ struct _RenderGraphArguments(Copyable):
     var camera: Int
     var pixels: Int
     var integrator: Integrator
-    var filter: FilterView
+    # The configuration is captured in settings; retain only table identity
+    # and dimensions here, since this cache key never reads table storage.
+    var filter_data: Int
+    var filter_nx: Int32
+    var filter_ny: Int32
 
     def matches(self, other: Self) -> Bool:
         return (
@@ -125,7 +128,9 @@ struct _RenderGraphArguments(Copyable):
             and _same_captured_fields(self.settings, other.settings)
             and _same_scene_capture(self.scene, other.scene)
             and _same_captured_fields(self.queues, other.queues)
-            and _same_captured_fields(self.filter, other.filter)
+            and self.filter_data == other.filter_data
+            and self.filter_nx == other.filter_nx
+            and self.filter_ny == other.filter_ny
         )
 
 
@@ -249,6 +254,7 @@ struct GpuRtPreparedRenderer[
         queues.sample_base = (
             0  # The scheduler sets this independently per chunk.
         )
+        var filter = self.target.filter.view()
         var arguments = _RenderGraphArguments(
             captured_settings.copy(),
             self.scene.view(),
@@ -256,7 +262,9 @@ struct GpuRtPreparedRenderer[
             Int(self.target.camera.unsafe_ptr()),
             Int(self.target.pixels.unsafe_ptr()),
             integrator,
-            self.target.filter.view(),
+            Int(filter.data.value()) if filter.data else 0,
+            filter.nx,
+            filter.ny,
         )
         if (
             not self._graph_arguments

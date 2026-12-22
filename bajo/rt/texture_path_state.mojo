@@ -34,7 +34,7 @@ struct TexturePathLayout:
 struct TexturePathView[
     data_origin: MutOrigin,
     camera_origin: ImmOrigin,
-](Copyable, DevicePassable, ImplicitlyCopyable, Writable):
+](DevicePassable, ImplicitlyCopyable, Writable):
     var data: Optional[MutPointer[Float32, Self.data_origin]]
     var capacity: Int
     var base: UInt32

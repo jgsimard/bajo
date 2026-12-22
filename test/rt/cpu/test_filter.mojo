@@ -104,7 +104,6 @@ def test_filter_sampling_widths_boundaries_and_analytic_filters() raises:
                     and packet.pixel_u[lane] <= 0.5 + config.x_radius + 1e-6
                 )
                 assert_true(packet.weight[lane] > 0)
-        _ = owner^
     var triangle = FilterSampler(
         DeviceContext.cpu(), ReconstructionFilter.triangle(2, 1)
     )
@@ -199,8 +198,7 @@ def test_pinhole_shortcut_keeps_filter_samples_and_rng_dimensions() raises:
         var filter = FilterSampler(DeviceContext.cpu(), config)
         for sampler in range(7):
             var settings = RenderSettings(8, 4, 16, 2026, 1, Sampler(sampler))
-            var sampling = SamplingConfig(settings)
-            sampling.filter = filter.view()
+            var sampling = SamplingConfig(settings).with_filter(filter.view())
             var ids = iota[.uint32, 4]() + UInt32(37)
             var expected = sample_camera(sampling, ids)
             var actual = sample_camera(sampling, ids, True)

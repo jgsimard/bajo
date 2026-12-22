@@ -73,7 +73,7 @@ def _accumulate_direct_light_packet[
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
     samples_per_pixel: Int,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     stage: UInt32,
     sample_base: Int = -1,
 ):
@@ -104,7 +104,7 @@ def _accumulate_direct_light_packet_runtime[
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
     samples_per_pixel: Int,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     stage: UInt32,
     sample_base: Int = -1,
 ):
@@ -228,7 +228,7 @@ def _sample_bsdf_values[
     lane_count: Int,
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     stage: UInt32,
 ) -> BsdfSample[length]:
     """Load and sample through the same setup used by scalar CPU shading."""
@@ -337,7 +337,7 @@ def _shade_material_packets[
     queue: PacketShadeQueue[length],
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     stage: UInt32,
 ):
     for packet_idx, batch in enumerate(queue.packets):
@@ -378,7 +378,7 @@ def _trace_packets[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, _],
     mut active_paths: PacketPathQueue[length],
@@ -429,7 +429,7 @@ def _trace_packets_impl[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, _],
     mut active_paths: PacketPathQueue[length],

@@ -62,7 +62,7 @@ struct SpectralSampleState:
 
     def initialize[
         width: SIMDLength = 1
-    ](mut self, count: Int, base: Int, sampling: SamplingConfig[_, _]):
+    ](mut self, count: Int, base: Int, sampling: SamplingConfig[_, _, _]):
         self.wavelengths.resize(unsafe_uninit_length=count)
         self.throughput.resize(unsafe_uninit_length=count)
         self.radiance.resize(unsafe_uninit_length=count)
@@ -137,7 +137,7 @@ def _shade[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
@@ -351,7 +351,7 @@ def trace_spectral_packets[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
@@ -399,7 +399,7 @@ def _trace_spectral_packets[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],

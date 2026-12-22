@@ -7,7 +7,7 @@ from std.memory import MutOpaquePointer
 
 from layout import TileTensor, row_major
 from max.gpu.host import DeviceBuffer, DeviceContext
-from bajo.gpu.buffers import _immut, upload_list
+from bajo.gpu.buffers import upload_list
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from std.math import abs, exp, pi, sqrt
 from std.utils.numerics import isfinite
@@ -118,25 +118,38 @@ struct FilterSample[width: SIMDLength](TrivialRegisterPassable):
     var weight: SIMD[.float32, Self.width]
 
 
-struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
+struct FilterView[origin: ImmOrigin](
+    DevicePassable, ImplicitlyCopyable, Writable
+):
     var config: ReconstructionFilter
-    var data: Optional[ImmPointer[Float32, ImmUnsafeUntrackedOrigin]]
+    var data: Optional[ImmPointer[Float32, Self.origin]]
     var nx: Int32
     var ny: Int32
 
     def __init__(
-        out self,
-        config: ReconstructionFilter = {},
-        data: Optional[ImmPointer[Float32, ImmUnsafeUntrackedOrigin]] = {},
-        nx: Int32 = 0,
-        ny: Int32 = 0,
+        out self: FilterView[type_of(data.value()).origin],
+        config: ReconstructionFilter,
+        data: Optional[ImmPointer[Float32, _]],
+        nx: Int32,
+        ny: Int32,
     ):
         self.config = config
         self.data = data
         self.nx = nx
         self.ny = ny
 
-    comptime device_type: AnyType = Self
+    def __init__(
+        out self: FilterView[ImmStaticOrigin], config: ReconstructionFilter
+    ):
+        self.config = config
+        self.data = None
+        self.nx = 0
+        self.ny = 0
+
+    def __init__(out self: FilterView[ImmStaticOrigin]):
+        self = FilterView(ReconstructionFilter())
+
+    comptime device_type: AnyType = DeviceFilterView
 
     def _to_device_type(
         self, mut encoder: Some[DeviceTypeEncoder], target: MutOpaquePointer[_]
@@ -146,6 +159,16 @@ struct FilterView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     @staticmethod
     def get_type_name() -> String:
         return "FilterView"
+
+    def unsafe_device_view(self) -> DeviceFilterView:
+        """Build a GPU ABI value; retain the table owner until work completes.
+        """
+        var data = Optional[ImmPointer[Float32, DeviceFilterView.origin]]()
+        if self.data:
+            data = self.data.value().unsafe_origin_cast[
+                DeviceFilterView.origin
+            ]()
+        return DeviceFilterView(self.config, data, self.nx, self.ny)
 
     def _cell(
         self, cdf: TileTensor[.float32, _, _], count: Int, u: Float32
@@ -364,13 +387,12 @@ struct FilterSampler:
         if not self.config.matches(config):
             self = Self(ctx, config)
 
-    def view(self) -> FilterView:
-        """Borrow tables without tracking their lifetime; retain this owner."""
-        guard case .some(ref data) = self.data else:
-            return FilterView(self.config)
-        return FilterView(
-            self.config,
-            Optional(_immut(data)),
-            self.nx,
-            self.ny,
-        )
+    def view(self) -> FilterView[origin_of(self.data.value())]:
+        """Borrow the table while retaining its owner's lifetime."""
+        var data = Optional[ImmPointer[Float32, origin_of(self.data.value())]]()
+        if self.data:
+            data = self.data.value().unsafe_ptr().as_imm()
+        return FilterView(self.config, data, self.nx, self.ny)
+
+
+comptime DeviceFilterView = FilterView[ImmUnsafeUntrackedOrigin]

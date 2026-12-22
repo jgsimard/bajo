@@ -7,7 +7,7 @@ from std.memory import MutOpaquePointer
 from bajo.core.color import Color
 from bajo.postprocess.samples import DenoiseSampleBatch
 from bajo.rt.film import FilmResponse
-from bajo.rt.filter import ReconstructionFilter, FilterView
+from bajo.rt.filter import ReconstructionFilter, FilterView, DeviceFilterView
 from bajo.rt.texture_path_state import TexturePathView, DeviceTexturePathView
 from bajo.core.random import Sampler
 from bajo.core.zsobol import zsobol_log2_samples
@@ -134,7 +134,8 @@ struct RenderSettings(Copyable, Writable):
 struct SamplingConfig[
     texture_data_origin: MutOrigin,
     texture_camera_origin: ImmOrigin,
-](Copyable, DevicePassable, ImplicitlyCopyable, Writable):
+    filter_origin: ImmOrigin,
+](DevicePassable, ImplicitlyCopyable, Writable):
     """Compact CPU/GPU description of one batch in a pixel sample sequence."""
 
     var seed: UInt64
@@ -144,20 +145,22 @@ struct SamplingConfig[
     var sequence_length: UInt32
     var image_width: UInt32
     var image_height: UInt32
-    var filter: FilterView
+    var filter: FilterView[Self.filter_origin]
     var textures: TexturePathView[
         Self.texture_data_origin, Self.texture_camera_origin
     ]
 
     def __init__(
-        out self: SamplingConfig[textures.data_origin, textures.camera_origin],
+        out self: SamplingConfig[
+            textures.data_origin, textures.camera_origin, filter.origin
+        ],
         seed: UInt64,
         sampler: Sampler,
         samples_per_pixel: UInt32,
         sample_offset: UInt32,
         sequence_length: UInt32,
         image_width: UInt32,
-        filter: FilterView,
+        filter: FilterView[_],
         image_height: UInt32 = 1,
         *,
         textures: TexturePathView[_, _],
@@ -185,7 +188,9 @@ struct SamplingConfig[
 
     def with_textures(
         self, textures: TexturePathView[_, _]
-    ) -> SamplingConfig[textures.data_origin, textures.camera_origin]:
+    ) -> SamplingConfig[
+        textures.data_origin, textures.camera_origin, Self.filter_origin
+    ]:
         return SamplingConfig(
             self.seed,
             self.sampler,
@@ -198,12 +203,34 @@ struct SamplingConfig[
             textures=textures,
         )
 
+    def with_filter(
+        self, filter: FilterView[_]
+    ) -> SamplingConfig[
+        Self.texture_data_origin, Self.texture_camera_origin, filter.origin
+    ]:
+        return SamplingConfig(
+            self.seed,
+            self.sampler,
+            self.samples_per_pixel,
+            self.sample_offset,
+            self.sequence_length,
+            self.image_width,
+            filter,
+            self.image_height,
+            textures=self.textures,
+        )
+
     def unsafe_device_view(self) -> DeviceSamplingConfig:
         """Build the concrete sampling value used at GPU submission boundaries.
         """
-        return self.with_textures(self.textures.unsafe_device_view())
+        return self.with_textures(
+            self.textures.unsafe_device_view()
+        ).with_filter(self.filter.unsafe_device_view())
 
-    def __init__(out self: EmptySamplingConfig, settings: RenderSettings):
+    def __init__(
+        out self: UntexturedSamplingConfig[ImmStaticOrigin],
+        settings: RenderSettings,
+    ):
         self = SamplingConfig(
             settings.rng_seed,
             settings.sampler,
@@ -217,13 +244,15 @@ struct SamplingConfig[
         )
 
 
-comptime EmptySamplingConfig = SamplingConfig[
-    MutUnsafeUntrackedOrigin, ImmStaticOrigin
+comptime UntexturedSamplingConfig[filter_origin: ImmOrigin] = SamplingConfig[
+    MutUnsafeUntrackedOrigin, ImmStaticOrigin, filter_origin
 ]
 
 
 comptime DeviceSamplingConfig = SamplingConfig[
-    DeviceTexturePathView.data_origin, DeviceTexturePathView.camera_origin
+    DeviceTexturePathView.data_origin,
+    DeviceTexturePathView.camera_origin,
+    DeviceFilterView.origin,
 ]
 
 

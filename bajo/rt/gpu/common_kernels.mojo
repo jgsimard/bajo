@@ -45,7 +45,7 @@ def make_gpu_rt_primary_path(
     width_i32: Int32,
     height_i32: Int32,
     samples_per_pixel_i32: Int32,
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     sample_radiance: MutPointer[Float32, _],
     capacity: Int,
 ) -> DeviceWavePath:

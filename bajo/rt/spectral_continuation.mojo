@@ -24,7 +24,7 @@ struct SpectralContinuation[width: SIMDLength](TrivialRegisterPassable):
 def finish_spectral_continuation[
     kind: MaterialKind, width: SIMDLength
 ](
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path_ids: SIMD[.uint32, width],
     depth: UInt32,
     throughput: SampledSpectrum[width],

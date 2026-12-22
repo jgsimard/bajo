@@ -17,7 +17,7 @@ from bajo.rt.gpu import (
     GpuRtRenderTarget,
     download_gpu_pixels,
 )
-from bajo.rt.filter import FilterView, FilterSampler, ReconstructionFilter
+from bajo.rt.filter import DeviceFilterView, FilterSampler, ReconstructionFilter
 from bajo.rt.material_types import Integrator
 from test.rt.filter_fixtures import make_filter_edge
 from test.rt.helpers import assert_pixels_close
@@ -25,7 +25,7 @@ from test.rt.helpers import assert_pixels_close
 
 def _filter_kernel[
     _device: Bool = True
-](view: FilterView, output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
+](view: DeviceFilterView, output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     var index = global_idx.x
     if index >= 257:
         return
@@ -75,7 +75,6 @@ def test_gpu_filter_tables_sample_default_rectangular_and_analytic_filters() rai
                     assert_almost_equal(
                         values[3 * index + 2], sample.weight, atol=2e-6
                     )
-            _ = host^
             _ = device^
 
 

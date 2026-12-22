@@ -173,7 +173,7 @@ def path_stage_rng(seed: UInt64, path_id: UInt32, stage: UInt32) -> Rng[1]:
 def path_stage_rng[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path_id: SIMD[.uint32, length],
     stage: UInt32,
 ) -> Rng[length]:
@@ -209,7 +209,7 @@ def path_stage_rng[
 def path_stage_seed[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path_id: SIMD[.uint32, length],
     stage: UInt32,
 ) -> SIMD[.uint32, length]:
@@ -257,7 +257,7 @@ def russian_roulette(
 def russian_roulette[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig[_, _],
+    sampling: SamplingConfig[_, _, _],
     path_id: SIMD[.uint32, length],
     depth: UInt32,
     throughput: Vec3[.float32, .world, length],

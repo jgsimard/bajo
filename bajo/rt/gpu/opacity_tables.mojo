@@ -4,7 +4,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from bajo.core.image import ImageTexture
 from bajo.rt.gpu.upload import _upload_nonempty
-from bajo.rt.gpu.views import GpuOpacityView, _immut
+from bajo.rt.gpu.views import GpuOpacityView
 from bajo.rt.material_types import NO_TEXTURE
 from bajo.rt.material_storage import TextureDescLayout
 from bajo.rt.scene_data import SceneData
@@ -156,15 +156,34 @@ struct GpuOpacityTables:
             self.texture_descs = {}
             self.shared = False
 
-    def view(self) -> GpuOpacityView:
-        var descriptors = _immut(self.descriptors)
+    def view(
+        self,
+    ) -> GpuOpacityView[
+        origin_of(
+            self.keys,
+            self.descriptors,
+            self.parameters,
+            self.pixels,
+            self.texture_descs.value(),
+        )
+    ]:
+        comptime origin = origin_of(
+            self.keys,
+            self.descriptors,
+            self.parameters,
+            self.pixels,
+            self.texture_descs.value(),
+        )
+        var descriptors: ImmPointer[
+            UInt32, origin
+        ] = self.descriptors.unsafe_ptr().as_imm()
         if self.shared:
-            descriptors = _immut(self.texture_descs.value())
-        return GpuOpacityView(
-            _immut(self.keys),
-            _immut(self.descriptors),
-            _immut(self.parameters),
-            _immut(self.pixels),
+            descriptors = self.texture_descs.value().unsafe_ptr().as_imm()
+        return GpuOpacityView[origin](
+            self.keys.unsafe_ptr().as_imm(),
+            self.descriptors.unsafe_ptr().as_imm(),
+            self.parameters.unsafe_ptr().as_imm(),
+            self.pixels.unsafe_ptr().as_imm(),
             self.count,
             self.shared,
             descriptors,

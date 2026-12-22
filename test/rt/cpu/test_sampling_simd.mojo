@@ -2,6 +2,9 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from std.math import floor
 from std.memory import bitcast
 from std.random import Random
@@ -60,7 +63,14 @@ def _streams[length: SIMDLength]() raises:
             UInt32(0xC0000009),
         ]:
             var config = SamplingConfig(
-                2026, Sampler(sampler), 7, 100, 1024, 320
+                2026,
+                Sampler(sampler),
+                7,
+                100,
+                1024,
+                320,
+                filter=FilterView(),
+                textures=TexturePathView(),
             )
             var paths = ids.cast[.uint32]()
             var expected = List[Float32]()
@@ -76,13 +86,13 @@ def _streams[length: SIMDLength]() raises:
 
 
 def test_zsobol_odd_sequence_preserves_streams_across_partial_batches() raises:
-    var full = SamplingConfig.from_settings(
+    var full = SamplingConfig(
         RenderSettings(9, 73, 5, UInt64(97), 4, .z_sobol, 0, 5)
     )
-    var first = SamplingConfig.from_settings(
+    var first = SamplingConfig(
         RenderSettings(9, 73, 2, UInt64(97), 4, .z_sobol, 0, 5)
     )
-    var second = SamplingConfig.from_settings(
+    var second = SamplingConfig(
         RenderSettings(9, 73, 3, UInt64(97), 4, .z_sobol, 2, 5)
     )
     for pixel in [0, 8, 9, 656]:
@@ -342,7 +352,16 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
         SIMD[.bool, length](fill=True),
     )
     for sampler in range(7):
-        var config = SamplingConfig(2026, Sampler(sampler), 7, 100, 1024, 320)
+        var config = SamplingConfig(
+            2026,
+            Sampler(sampler),
+            7,
+            100,
+            1024,
+            320,
+            filter=FilterView(),
+            textures=TexturePathView(),
+        )
         for packet in range(20):
             var ids = SIMD[.uint32, length](0)
             var active = SIMD[.bool, length](fill=True)
@@ -351,7 +370,13 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
                 active[lane] = (packet + lane) % 5 != 0
             var rng = path_stage_rng(config, ids, UInt32(0x80000001))
             var sampled = _sample_direct_light_candidate(
-                world, point, rng, active
+                world,
+                point,
+                rng,
+                active,
+                environment_context=TextureRayContext[
+                    type_of(point).length, _
+                ](),
             )
             for lane in range(Int(length)):
                 var scalar_rng = path_stage_rng(
@@ -363,7 +388,12 @@ def _direct_lights[length: SIMDLength](image_environment: Bool) raises:
                     True,
                 )
                 var expected = _sample_direct_light_candidate(
-                    world, scalar_point, scalar_rng
+                    world,
+                    scalar_point,
+                    scalar_rng,
+                    environment_context=TextureRayContext[
+                        type_of(scalar_point).length, _
+                    ](),
                 )
                 assert_equal(
                     sampled.valid[lane], expected.valid[0] and active[lane]

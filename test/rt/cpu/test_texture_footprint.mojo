@@ -66,10 +66,8 @@ def test_environment_mis_density_uses_base_texels_with_uniform_support() raises:
     var world = CpuScene[4, 4](make_texture_environment(True))
     ref data = world.scene_data()
     var camera = texture_camera()
-    var context = TextureRayContext[1](
-        camera=Pointer(to=camera)
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+    var context = TextureRayContext[1, _](
+        camera=Pointer(to=camera).as_imm(),
         angular_step=0.5,
     )
     for white in [False, True]:
@@ -86,7 +84,7 @@ def test_environment_mis_density_uses_base_texels_with_uniform_support() raises:
         var expected = Float32(3 if white else 1) / (8 * pi)
         assert_almost_equal(pdf, expected, atol=2e-6)
         var radiance = filtered_environment_radiance(
-            data.environment(), data.surfaces(), direction, context
+            data.environment(), data.surfaces(), direction, context=context
         )
         assert_almost_equal(radiance.x, Float32(0.5), atol=2e-4)
         var weight = _environment_miss_weight(
@@ -101,8 +99,6 @@ def test_environment_mis_density_uses_base_texels_with_uniform_support() raises:
             weight, 0.04 / (0.04 + expected * expected), atol=2e-6
         )
 
-    _ = camera
-
 
 def test_filtered_environment_sampler_covers_dark_texels_without_losing_energy() raises:
     from test.rt.texture_filter_fixtures import (
@@ -116,10 +112,8 @@ def test_filtered_environment_sampler_covers_dark_texels_without_losing_energy()
 
     var world = CpuScene[4, 4](make_texture_environment(True))
     var camera = texture_camera()
-    var context = TextureRayContext[1](
-        camera=Pointer(to=camera)
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+    var context = TextureRayContext[1, _](
+        camera=Pointer(to=camera).as_imm(),
         angular_step=0.5,
     )
     var point = ShadingPoint[1](
@@ -143,8 +137,6 @@ def test_filtered_environment_sampler_covers_dark_texels_without_losing_energy()
         integral += Float64(sample.emission.x / sample.light_pdf)
     assert_true(uniform_dark > 900 and uniform_dark < 1150)
     assert_almost_equal(integral / 4096, Float64(2 * pi), atol=0.03)
-
-    _ = camera
 
 
 def test_ray_differentials_match_independent_plane_intersections() raises:
@@ -228,10 +220,8 @@ def test_camera_fallback_remains_defined_outside_the_view_volume() raises:
         Vec3f32[.world](0, 1, 0),
         90,
     )
-    var context = TextureRayContext[1](
-        camera=Pointer(to=camera)
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+    var context = TextureRayContext[1, _](
+        camera=Pointer(to=camera).as_imm(),
         angular_step=0.02,
     )
     for side in [-1, 1]:
@@ -248,7 +238,6 @@ def test_camera_fallback_remains_defined_outside_the_view_volume() raises:
         assert_almost_equal(abs(result.footprint.dudx), Float32(0.1), atol=1e-6)
         assert_almost_equal(abs(result.footprint.dvdy), Float32(0.1), atol=1e-6)
         assert_true(isfinite(result.footprint.dudx)[0])
-    _ = camera
     assert_equal(differential_sample_spacing(1), Float32(1))
     assert_equal(differential_sample_spacing(16), Float32(0.25))
     assert_equal(differential_sample_spacing(256), Float32(0.125))
@@ -261,7 +250,7 @@ def test_path_texture_state_survives_reordering_and_masks_chunk_padding() raises
 
     var storage = List[Float32](length=11 * TexturePathLayout.planes, fill=-99)
     var view = TexturePathView(
-        storage.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        storage.unsafe_ptr(),
         11,
         500,
     )
@@ -292,7 +281,6 @@ def test_path_texture_state_survives_reordering_and_masks_chunk_padding() raises
     assert_equal(context.rays.direction_dx.x, SIMD[.float32, 4](3, 1, 2, 0))
     view.invalidate(reordered, active)
     assert_equal(view.context(reordered, active).rays.valid.reduce_or(), False)
-    _ = storage^
 
 
 def test_minified_cpu_render_recovers_checkerboard_mean_across_packets_and_chunks() raises:
@@ -346,8 +334,14 @@ def test_minified_opacity_is_filtered_before_primary_and_shadow_acceptance() rai
             Vec3[.float32, .world, 16](0, 0.2, 0),
             SIMD[.bool, 16](fill=True),
         )
-        var context = TextureRayContext[16](differential)
-        assert_equal(world.trace_surface(rays).hit.reduce_or(), False)
+        var context = TextureRayContext[16, _](differential)
+        assert_equal(
+            world.trace_surface(
+                rays,
+                texture_context=TextureRayContext[type_of(rays).length, _](),
+            ).hit.reduce_or(),
+            False,
+        )
         var hit = world.trace_surface(rays, texture_context=context)
         var shadow = world.occluded(rays, texture_context=context)
         assert_equal(hit.hit, shadow)
@@ -424,7 +418,7 @@ def test_rank_one_triangle_uv_mapping_keeps_its_varying_coordinate() raises:
             Vec3f32[.world](0, 0, -1),
         )
         var zero = Vec3f32[.world](0)
-        var context = TextureRayContext[1](
+        var context = TextureRayContext[1, _](
             RayDifferentials[1](
                 zero,
                 zero,
@@ -465,17 +459,11 @@ def test_primary_differentials_use_sequence_length_across_progressive_batches() 
         sample_offset=14,
         sample_sequence_length=16,
     )
-    var full = SamplingConfig.from_settings(full_settings)
-    var batch = SamplingConfig.from_settings(batch_settings)
-    full.textures = TexturePathView(
-        full_fields.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
-        32,
+    var full = SamplingConfig(full_settings).with_textures(
+        TexturePathView(full_fields.unsafe_ptr(), 32)
     )
-    batch.textures = TexturePathView(
-        batch_fields.unsafe_ptr().unsafe_origin_cast[
-            MutUnsafeUntrackedOrigin
-        ](),
-        2,
+    var batch = SamplingConfig(batch_settings).with_textures(
+        TexturePathView(batch_fields.unsafe_ptr(), 2)
     )
     var full_paths = PacketPathQueue[4](32)
     var batch_paths = PacketPathQueue[4](2)
@@ -505,8 +493,6 @@ def test_primary_differentials_use_sequence_length_across_progressive_batches() 
             assert_almost_equal(
                 a.direction_dy[channel], b.direction_dy[channel], atol=1e-7
             )
-    _ = full_fields^
-    _ = batch_fields^
 
 
 def test_constant_uvs_remain_constant_when_auxiliary_plane_intersections_fail() raises:

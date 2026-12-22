@@ -78,7 +78,7 @@ def _gpu_rt_coated_shade_shared_kernel[
     var sampling = sampling_arg.load()
     var capacity = Int(queues.capacity)
     var counters = queues.counters
-    var fields = queues.shade_fields.unsafe_mut_cast[False]()
+    var fields = queues.shade_fields.as_imm()
     var shade_tile = gpu_rt_shade_tile(fields, capacity)
     var work_count = Int(counters[unsafe_offset=WAVE_COUNTER.SHADE])
     var slot = global_idx.x
@@ -94,8 +94,8 @@ def _gpu_rt_coated_shade_shared_kernel[
         var surface_value = queues.shade_surfaces[unsafe_offset=idx]
         if SurfaceId.kind_from_raw(surface_value) == .coated_diffuse:
             var work = load_device_wave_shade(
-                queues.shade_path_refs.unsafe_mut_cast[False](),
-                queues.shade_surfaces.unsafe_mut_cast[False](),
+                queues.shade_path_refs.as_imm(),
+                queues.shade_surfaces.as_imm(),
                 fields,
                 capacity,
                 idx,

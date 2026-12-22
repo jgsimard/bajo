@@ -42,7 +42,7 @@ def finish_continuation[
     medium_ids: SIMD[.uint32, length],
     sampled: BsdfSample[length],
     active: SIMD[.bool, length],
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     depth: UInt32,
 ) -> ContinuationBatch[length]:
     var weight = throughput * sampled.weight

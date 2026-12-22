@@ -58,27 +58,65 @@ struct GpuRtInstanceView(TrivialRegisterPassable):
 
 
 @fieldwise_init
-struct GpuOpacityView(TrivialRegisterPassable):
-    var keys: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
-    var descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
-    var parameters: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
-    var pixels: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
+struct GpuOpacityView[origin: ImmOrigin](
+    DevicePassable, TrivialRegisterPassable
+):
+    var keys: ImmPointer[UInt32, Self.origin]
+    var descriptors: ImmPointer[UInt32, Self.origin]
+    var parameters: ImmPointer[Float32, Self.origin]
+    var pixels: ImmPointer[Float32, Self.origin]
     var count: Int32
 
     var shared: Bool
-    var texture_descs: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var texture_descs: ImmPointer[UInt32, Self.origin]
 
     def __init__(
-        out self,
-        keys: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
-        descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin],
-        parameters: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
-        pixels: ImmPointer[Float32, ImmUnsafeUntrackedOrigin],
+        out self: GpuOpacityView[
+            origin_of(
+                keys.origin,
+                descriptors.origin,
+                parameters.origin,
+                pixels.origin,
+            )
+        ],
+        keys: ImmPointer[UInt32, _],
+        descriptors: ImmPointer[UInt32, _],
+        parameters: ImmPointer[Float32, _],
+        pixels: ImmPointer[Float32, _],
         count: Int32,
     ):
-        self = Self(
+        self = type_of(self)(
             keys, descriptors, parameters, pixels, count, False, descriptors
         )
+
+    comptime device_type: AnyType = DeviceGpuOpacityView
+
+    def _to_device_type(
+        self, mut encoder: Some[DeviceTypeEncoder], target: MutOpaquePointer[_]
+    ):
+        encoder.encode(self, target)
+
+    @staticmethod
+    def get_type_name() -> String:
+        return "GpuOpacityView"
+
+    def unsafe_device_view(self) -> DeviceGpuOpacityView:
+        """Build a scene ABI field; retain the owners until GPU work completes.
+        """
+        return DeviceGpuOpacityView(
+            self.keys.unsafe_origin_cast[DeviceGpuOpacityView.origin](),
+            self.descriptors.unsafe_origin_cast[DeviceGpuOpacityView.origin](),
+            self.parameters.unsafe_origin_cast[DeviceGpuOpacityView.origin](),
+            self.pixels.unsafe_origin_cast[DeviceGpuOpacityView.origin](),
+            self.count,
+            self.shared,
+            self.texture_descs.unsafe_origin_cast[
+                DeviceGpuOpacityView.origin
+            ](),
+        )
+
+
+comptime DeviceGpuOpacityView = GpuOpacityView[ImmUnsafeUntrackedOrigin]
 
 
 @fieldwise_init
@@ -121,7 +159,7 @@ struct GpuRtSceneView(Copyable, DevicePassable):
     var texture_pixels: Pointer[Float32, ImmUnsafeUntrackedOrigin]
     var normal_maps: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
     var normal_map_count: Int32
-    var opacity: GpuOpacityView
+    var opacity: DeviceGpuOpacityView
     var emission: GpuEmissionView
     var spectra: GpuMaterialSpectraView
     var mix_surfaces: Pointer[UInt32, ImmUnsafeUntrackedOrigin]

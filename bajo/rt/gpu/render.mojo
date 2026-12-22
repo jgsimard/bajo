@@ -233,7 +233,7 @@ def _enqueue_scene_spectral_chunk[
         ctx,
         state,
         target.arena.sample_radiance.unsafe_ptr()
-        .unsafe_mut_cast[False]()
+        .as_imm()
         .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
         _mut(target.pixels),
         Int32(settings.samples_per_pixel),
@@ -247,7 +247,7 @@ def _enqueue_scene_spectral_chunk[
             ctx,
             state,
             target.arena.sample_radiance.unsafe_ptr()
-            .unsafe_mut_cast[False]()
+            .as_imm()
             .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
             target.denoise_samples.value().colors,
             target.denoise_samples.value().weights,

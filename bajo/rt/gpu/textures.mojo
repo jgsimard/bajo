@@ -42,14 +42,16 @@ from bajo.rt.gpu.material_layout import (
 
 
 @fieldwise_init
-struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
+struct _GpuImageTextureView[origin: ImmOrigin, descriptor_origin: ImmOrigin](
+    TrivialRegisterPassable
+):
     """Borrowed pixels and dimensions decoded from one texture descriptor."""
 
     var pixels: Pointer[Float32, Self.origin]
     var width: Int
     var height: Int
     var format: UInt32
-    var descriptors: ImmPointer[UInt32, ImmUnsafeUntrackedOrigin]
+    var descriptors: ImmPointer[UInt32, Self.descriptor_origin]
     var storage: Pointer[Float32, Self.origin]
     var mip_first: Int
     var mip_count: Int
@@ -59,7 +61,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
     @staticmethod
     def load(
         texture_idx: UInt32,
-        texture_descs: ImmPointer[UInt32, _],
+        texture_descs: ImmPointer[UInt32, Self.descriptor_origin],
         texture_pixels: Pointer[Float32, Self.origin],
     ) -> Self:
         var index = Int(texture_idx)
@@ -75,7 +77,7 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
             Int(descs[index, GpuTextureDescLayout.WIDTH]),
             Int(descs[index, GpuTextureDescLayout.HEIGHT]),
             descs[index, GpuTextureDescLayout.FORMAT],
-            texture_descs.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+            texture_descs,
             texture_pixels,
             Int(descs[index, GpuTextureDescLayout.mip_first]),
             max(Int(descs[index, GpuTextureDescLayout.mip_count]), 1),
@@ -235,16 +237,16 @@ struct _GpuImageTextureView[origin: ImmOrigin](TrivialRegisterPassable):
         return self.environment_texel(y * self.width + x)
 
 
-struct _GpuPyramidView[origin: ImmOrigin](
+struct _GpuPyramidView[origin: ImmOrigin, descriptor_origin: ImmOrigin](
     TexturePyramid, TrivialRegisterPassable
 ):
-    var image: _GpuImageTextureView[Self.origin]
+    var image: _GpuImageTextureView[Self.origin, Self.descriptor_origin]
     var environment: Bool
     var scalar: Bool
 
     def __init__(
         out self,
-        image: _GpuImageTextureView[Self.origin],
+        image: _GpuImageTextureView[Self.origin, Self.descriptor_origin],
         environment: Bool,
         scalar: Bool = False,
     ):

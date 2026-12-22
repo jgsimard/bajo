@@ -21,7 +21,7 @@ def _initialize_path_packets_range[
 ](
     mut paths: PacketPathQueue[length],
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     camera: Camera,
     path_begin: Int,
     path_end: Int,

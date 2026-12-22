@@ -46,18 +46,46 @@ from bajo.bvh.gpu.ray_launch import (
 from bajo.bvh.gpu.ray_ordering import GpuRayOrderWorkspace
 
 
-@fieldwise_init
-struct GpuTlasLeafState(TrivialRegisterPassable):
+struct GpuTlasLeafState[origin: ImmOrigin](TrivialRegisterPassable):
     """Explicit state consumed by the shared BVH traversal loop."""
 
-    var leaf_instances: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
-    var inst_inv_transform: Pointer[Float32, ImmUnsafeUntrackedOrigin]
-    var inst_blas_indices: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
-    var blas_descs: Pointer[UInt32, ImmUnsafeUntrackedOrigin]
-    var blas_wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin]
-    var blas_leaves: Pointer[Float32, ImmUnsafeUntrackedOrigin]
+    var leaf_instances: ImmPointer[UInt32, Self.origin]
+    var inst_inv_transform: ImmPointer[Float32, Self.origin]
+    var inst_blas_indices: ImmPointer[UInt32, Self.origin]
+    var blas_descs: ImmPointer[UInt32, Self.origin]
+    var blas_wide_nodes: ImmPointer[Float32, Self.origin]
+    var blas_leaves: ImmPointer[Float32, Self.origin]
     var instance_count: Int
     var blas_count: Int
+
+    def __init__(
+        out self: GpuTlasLeafState[
+            origin_of(
+                leaf_instances.origin,
+                inst_inv_transform.origin,
+                inst_blas_indices.origin,
+                blas_descs.origin,
+                blas_wide_nodes.origin,
+                blas_leaves.origin,
+            )
+        ],
+        leaf_instances: ImmPointer[UInt32, _],
+        inst_inv_transform: ImmPointer[Float32, _],
+        inst_blas_indices: ImmPointer[UInt32, _],
+        blas_descs: ImmPointer[UInt32, _],
+        blas_wide_nodes: ImmPointer[Float32, _],
+        blas_leaves: ImmPointer[Float32, _],
+        instance_count: Int,
+        blas_count: Int,
+    ):
+        self.leaf_instances = leaf_instances
+        self.inst_inv_transform = inst_inv_transform
+        self.inst_blas_indices = inst_blas_indices
+        self.blas_descs = blas_descs
+        self.blas_wide_nodes = blas_wide_nodes
+        self.blas_leaves = blas_leaves
+        self.instance_count = instance_count
+        self.blas_count = blas_count
 
 
 @inline(.always)
@@ -150,6 +178,7 @@ def _intersect_tlas_instance_block[
 
 @inline(.always)
 def _intersect_tlas_leaf_state[
+    origin: ImmOrigin,
     tlas_leaf_width: SIMDLength,
     blas_node_width: SIMDLength,
     blas_leaf_width: SIMDLength,
@@ -157,7 +186,7 @@ def _intersect_tlas_leaf_state[
     blas_leaf_fn: GpuLeafFn[.local],
     blas_layout: GpuBvhLayout = .wide,
 ](
-    state: GpuTlasLeafState,
+    state: GpuTlasLeafState[origin],
     leaf_block_idx: UInt32,
     item_count: UInt32,
     ray: Rayf32[.world],
@@ -208,16 +237,17 @@ def _trace_tlas_ray[
     ray: Rayf32[.world],
 ) -> Hit[.world]:
     var leaf_state = GpuTlasLeafState(
-        tlas_leaf_instances.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        inst_inv_transform.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        inst_blas_indices.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        blas_descs.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        blas_wide_nodes.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        blas_leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        tlas_leaf_instances,
+        inst_inv_transform,
+        inst_blas_indices,
+        blas_descs,
+        blas_wide_nodes,
+        blas_leaves,
         instance_count,
         blas_count,
     )
     comptime leaf_fn = _intersect_tlas_leaf_state[
+        leaf_state.origin,
         tlas_leaf_width,
         blas_node_width,
         blas_leaf_width,
@@ -230,7 +260,7 @@ def _trace_tlas_ray[
         hit = trace_ordered_bounds_bvh_state[
             .world,
             tlas_node_width,
-            GpuTlasLeafState,
+            type_of(leaf_state),
             leaf_fn,
         ](tlas_wide_nodes, leaf_state, tlas_root_idx, ray)
     else:
@@ -238,7 +268,7 @@ def _trace_tlas_ray[
             .world,
             tlas_node_width,
             mode,
-            GpuTlasLeafState,
+            type_of(leaf_state),
             leaf_fn,
             tlas_node_width == 2,
             # Preserve the existing any-hit ordering for each BLAS layout.

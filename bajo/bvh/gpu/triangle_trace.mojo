@@ -47,8 +47,8 @@ def _trace_triangle_bvh_camera_ray[
     node_width: SIMDLength,
     leaf_width: SIMDLength,
 ](
-    wide_nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
-    leaf_vertices: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    wide_nodes: ImmPointer[Float32, _],
+    leaf_vertices: ImmPointer[Float32, _],
     root_idx: UInt32,
     ray: Rayf32[.world],
 ) -> Hit[.world]:

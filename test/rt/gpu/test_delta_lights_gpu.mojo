@@ -2,6 +2,9 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from max.gpu.host import DeviceContext
 from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import Point3f32, Vec3f32, Rayf32
@@ -156,7 +159,16 @@ def _shadow_kernel[
         Vec3f32[.world](0, 0, 1),
         SurfaceId[1](.lambertian, 0).value[0],
         scene,
-        SamplingConfig(0, .independent, 1, 0, 1, 1),
+        SamplingConfig(
+            0,
+            .independent,
+            1,
+            0,
+            1,
+            1,
+            filter=FilterView(),
+            textures=TexturePathView(),
+        ),
         0,
     )
     comptime Formats = _gpu_rt_kernel_formats[.spheres]
@@ -165,7 +177,9 @@ def _shadow_kernel[
         sample.valid[0] and sample.is_delta[0] and not sample.is_environment[0]
     )
     output[unsafe_offset=1] = UInt32(
-        _trace_scene_any[.spheres, Formats](scene, shadow)
+        _trace_scene_any[.spheres, Formats](
+            scene, shadow, texture_context=TextureRayContext[1, _]()
+        )
     )
 
 
@@ -246,7 +260,16 @@ def _spot_probe[
         -normalize(Vec3f32[.world](x, y, z)),
         SurfaceId[1](.lambertian, 0).value[0],
         scene,
-        SamplingConfig(0, .independent, 1, 0, 1, 1),
+        SamplingConfig(
+            0,
+            .independent,
+            1,
+            0,
+            1,
+            1,
+            filter=FilterView(),
+            textures=TexturePathView(),
+        ),
         0,
     )
     output[unsafe_offset=0] = Float32(sample.valid[0] and sample.is_delta[0])

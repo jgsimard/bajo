@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.filter import FilterView
 from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import (
     Vec3,
@@ -167,13 +168,15 @@ def test_constant_uvs_do_not_hide_an_invalid_geometric_differential() raises:
     assert_equal(surface.valid[0], False)
     var fields = List[Float32](length=TexturePathLayout.planes, fill=0)
     var storage = TexturePathView(
-        fields.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        fields.unsafe_ptr(),
         1,
         42,
     )
     storage.store_ray(UInt32(42), differential, SIMD[.bool, 1](True))
     storage.store_surface(UInt32(42), surface, normal, SIMD[.bool, 1](True))
-    var sampling = SamplingConfig(0, .independent, 1, 0, 1, 1, textures=storage)
+    var sampling = SamplingConfig(
+        0, .independent, 1, 0, 1, 1, textures=storage, filter=FilterView()
+    )
     _ = finish_continuation(
         UInt32(42),
         ray.o,
@@ -189,8 +192,6 @@ def test_constant_uvs_do_not_hide_an_invalid_geometric_differential() raises:
     assert_equal(
         storage.context(UInt32(42), SIMD[.bool, 1](True)).rays.valid[0], False
     )
-    # TexturePathView erases the borrow; retain its allocation through the check.
-    _ = fields^
 
 
 def test_sphere_normal_and_tangent_derivatives_match_perturbed_intersections() raises:
@@ -207,7 +208,7 @@ def test_sphere_normal_and_tangent_derivatives_match_perturbed_intersections() r
         var zero = Vec3f32[.world](0)
         var dx = Vec3f32[.world](0.01, 0, 0)
         var dy = Vec3f32[.world](0, 0.01, 0)
-        var context = TextureRayContext[1](
+        var context = TextureRayContext[1, _](
             RayDifferentials[1](dx, dy, zero, zero, True)
         )
         var hit = world.trace_surface(ray, texture_context=context)
@@ -215,10 +216,22 @@ def test_sphere_normal_and_tangent_derivatives_match_perturbed_intersections() r
         for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
-                Rayf32[.world](ray.o + dp * 0.05, direction)
+                Rayf32[.world](ray.o + dp * 0.05, direction),
+                texture_context=TextureRayContext[
+                    type_of(
+                        Rayf32[.world](ray.o + dp * 0.05, direction)
+                    ).length,
+                    _,
+                ](),
             )
             var minus = world.trace_surface(
-                Rayf32[.world](ray.o - dp * 0.05, direction)
+                Rayf32[.world](ray.o - dp * 0.05, direction),
+                texture_context=TextureRayContext[
+                    type_of(
+                        Rayf32[.world](ray.o - dp * 0.05, direction)
+                    ).length,
+                    _,
+                ](),
             )
             var dn = (plus.normal - minus.normal) / Float32(0.1)
             var dt = (plus.dpdu - minus.dpdu) / Float32(0.1)
@@ -249,7 +262,7 @@ def test_rank_one_uv_instance_normals_keep_both_spatial_derivatives() raises:
         var dy = Vec3f32[.world](0, 0.01, 0)
         var hit = world.trace_surface(
             ray,
-            texture_context=TextureRayContext[1](
+            texture_context=TextureRayContext[1, _](
                 RayDifferentials[1](dx, dy, zero, zero, True)
             ),
         )
@@ -265,10 +278,16 @@ def test_rank_one_uv_instance_normals_keep_both_spatial_derivatives() raises:
         for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
-                Rayf32[.world](ray.o + dp * 0.05, ray.d)
+                Rayf32[.world](ray.o + dp * 0.05, ray.d),
+                texture_context=TextureRayContext[
+                    type_of(Rayf32[.world](ray.o + dp * 0.05, ray.d)).length, _
+                ](),
             )
             var minus = world.trace_surface(
-                Rayf32[.world](ray.o - dp * 0.05, ray.d)
+                Rayf32[.world](ray.o - dp * 0.05, ray.d),
+                texture_context=TextureRayContext[
+                    type_of(Rayf32[.world](ray.o - dp * 0.05, ray.d)).length, _
+                ](),
             )
             var reference = (plus.normal - minus.normal) / Float32(0.1)
             var actual = (
@@ -296,7 +315,7 @@ def test_mapped_normal_derivatives_include_interpolated_frame_changes() raises:
         var dy = Vec3f32[.world](0, 0.1, 0)
         var hit = world.trace_surface(
             ray,
-            texture_context=TextureRayContext[1](
+            texture_context=TextureRayContext[1, _](
                 RayDifferentials[1](dx, dy, zero, zero, True)
             ),
         )
@@ -325,10 +344,16 @@ def test_mapped_normal_derivatives_include_interpolated_frame_changes() raises:
         for axis in range(2):
             var dp = dx if axis == 0 else dy
             var plus = world.trace_surface(
-                Rayf32[.world](ray.o + dp * 0.05, ray.d)
+                Rayf32[.world](ray.o + dp * 0.05, ray.d),
+                texture_context=TextureRayContext[
+                    type_of(Rayf32[.world](ray.o + dp * 0.05, ray.d)).length, _
+                ](),
             )
             var minus = world.trace_surface(
-                Rayf32[.world](ray.o - dp * 0.05, ray.d)
+                Rayf32[.world](ray.o - dp * 0.05, ray.d),
+                texture_context=TextureRayContext[
+                    type_of(Rayf32[.world](ray.o - dp * 0.05, ray.d)).length, _
+                ](),
             )
             var normal_plus = materials.shading_normal(
                 plus.surface,
@@ -376,7 +401,7 @@ def test_mapped_sphere_pole_uses_finite_shading_and_invalidates_optical_derivati
         Vec3f32[.world](0.1, 0, 0), Vec3f32[.world](0, 0.1, 0), zero, zero, True
     )
     var hit = world.trace_surface(
-        ray, texture_context=TextureRayContext[1](rays)
+        ray, texture_context=TextureRayContext[1, _](rays)
     )
     var normal = materials.shading_normal(
         hit.surface,

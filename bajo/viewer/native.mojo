@@ -586,34 +586,34 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
         else:
             moving_time = max(moving_time - dt, 0)
         if view.worker.ready():
-            if view.worker.state[].exported_path:
+            if view.worker.state()[].exported_path:
                 export_status = String(
-                    t"Saved {view.worker.state[].exported_path}"
+                    t"Saved {view.worker.state()[].exported_path}"
                 )
-            if view.worker.state[].error != "":
-                if view.worker.state[].export_path:
+            if view.worker.state()[].error != "":
+                if view.worker.state()[].export_path:
                     export_status = String(
-                        t"Save failed: {view.worker.state[].error}"
+                        t"Save failed: {view.worker.state()[].error}"
                     )
                 else:
                     var obsolete_postprocess_error = (
-                        view.worker.state[].error.startswith(
+                        view.worker.state()[].error.startswith(
                             "Denoising failed:"
                         )
-                        and Bool(view.worker.state[].result)
-                        and view.worker.state[]
+                        and Bool(view.worker.state()[].result)
+                        and view.worker.state()[]
                         .result.value()
                         .presentation_revision
                         != presentation_revision
                     )
                     if not obsolete_postprocess_error:
-                        error_text = view.worker.state[].error
+                        error_text = view.worker.state()[].error
             if box_request_in_flight:
-                boxes = view.worker.state[].take_boxes()
+                boxes = view.worker.state()[].take_boxes()
                 have_boxes = True
                 box_request_in_flight = False
-            if view.worker.state[].result:
-                var completed = view.worker.state[].result.take()
+            if view.worker.state()[].result:
+                var completed = view.worker.state()[].result.take()
                 timings.finish_request(
                     completed.preparation_ns,
                     completed.batch_ns,
@@ -644,13 +644,13 @@ def _session(mut window: Window, mut options: ViewerOptions) raises -> Bool:
                         window.update_texture(
                             texture.value().texture, accumulation.rgba
                         )
-            elif not view.worker.state[].export_path:
+            elif not view.worker.state()[].export_path:
                 # Bounds-only preparation and failed operations have no frame.
                 timings.finish_request(
-                    view.worker.state[].operation_ns,
+                    view.worker.state()[].operation_ns,
                     0,
                     0,
-                    view.worker.state[].operation_ns,
+                    view.worker.state()[].operation_ns,
                     0,
                     False,
                 )

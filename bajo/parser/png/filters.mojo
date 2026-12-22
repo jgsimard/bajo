@@ -37,33 +37,38 @@ def _undo_sub(row: MutSpan[UInt8, _]):
         row[x] += row[x - 3]
 
 
-def _undo_up(row: MutSpan[UInt8, _], above: ImmSpan[UInt8, _]):
+def _undo_up(raw: MutSpan[UInt8, _], first: Int, row_bytes: Int):
+    var row = raw[first : first + row_bytes]
+    var above = raw.unsafe_ptr().unsafe_offset(first - row_bytes - 1)
     comptime lanes = simd_width_of[UInt8]()
     var end = len(row) // lanes * lanes
     for x in range(0, end, lanes):
         var ptr = row.unsafe_ptr().unsafe_offset(x)
         ptr.unsafe_store[width=lanes](
             ptr.unsafe_load[width=lanes]()
-            + above.unsafe_ptr().unsafe_offset(x).unsafe_load[width=lanes]()
+            + above.unsafe_offset(x).unsafe_load[width=lanes]()
         )
     for x in range(end, len(row)):
-        row[x] += above[x]
+        row[x] += above[unsafe_offset=x]
 
 
 def _undo_predictive[
-    paeth: Bool
-](row: MutSpan[UInt8, _], above: ImmSpan[UInt8, _]):
+    paeth: Bool, first_row: Bool
+](raw: MutSpan[UInt8, _], first: Int, row_bytes: Int):
+    var row = raw[first : first + row_bytes]
     var left = SIMD[.int16, 4](0)
     var upper_left = SIMD[.int16, 4](0)
     for x in range(0, len(row), 3):
         var ptr = row.unsafe_ptr().unsafe_offset(x)
         var filtered = ptr.unsafe_load[width=4]()
-        var up = (
-            above.unsafe_ptr()
-            .unsafe_offset(x)
-            .unsafe_load[width=4]()
-            .cast[.int16]()
-        )
+        var up = SIMD[.int16, 4](0)
+        comptime if not first_row:
+            up = (
+                raw.unsafe_ptr()
+                .unsafe_offset(first - row_bytes - 1 + x)
+                .unsafe_load[width=4]()
+                .cast[.int16]()
+            )
         var predictor: SIMD[.int16, 4]
         comptime if paeth:
             var a = abs(up - upper_left)
@@ -175,20 +180,24 @@ def _undo_predictive_four[
         )
 
 
-def _unfilter_row(
-    row: MutSpan[UInt8, _], above: ImmSpan[UInt8, _], filter: UInt8
-) raises:
+def _unfilter_row[
+    first_row: Bool
+](raw: MutSpan[UInt8, _], first: Int, row_bytes: Int, filter: UInt8) raises:
     match filter:
         case 0:
             pass
         case 1:
-            _undo_sub(row)
+            _undo_sub(raw[first : first + row_bytes])
         case 2:
-            _undo_up(row, above)
+            comptime if not first_row:
+                _undo_up(raw, first, row_bytes)
         case 3:
-            _undo_predictive[False](row, above)
+            _undo_predictive[False, first_row](raw, first, row_bytes)
         case 4:
-            _undo_predictive[True](row, above)
+            comptime if first_row:
+                _undo_sub(raw[first : first + row_bytes])
+            else:
+                _undo_predictive[True, False](raw, first, row_bytes)
         case _:
             raise Error("invalid PNG filter type")
 
@@ -196,11 +205,11 @@ def _unfilter_row(
 def _unfilter_rgb(mut raw: List[UInt8], width: Int, height: Int) raises:
     var row_bytes = 3 * width
     var stride = row_bytes + 1
-    var zero = List[UInt8](length=row_bytes + 1, fill=0)
+    var data = MutSpan(raw)
     var y = 0
     while y < height:
         var offset = y * stride
-        var filter = raw[offset]
+        var filter = data[offset]
         if (
             width >= 4
             and y > 0
@@ -208,34 +217,19 @@ def _unfilter_rgb(mut raw: List[UInt8], width: Int, height: Int) raises:
             and (filter == 3 or filter == 4)
         ):
             if (
-                raw[offset + stride] == filter
-                and raw[offset + 2 * stride] == filter
-                and raw[offset + 3 * stride] == filter
+                data[offset + stride] == filter
+                and data[offset + 2 * stride] == filter
+                and data[offset + 3 * stride] == filter
             ):
                 if filter == 3:
-                    _undo_predictive_four[False](raw, y, width)
+                    _undo_predictive_four[False](data, y, width)
                 else:
-                    _undo_predictive_four[True](raw, y, width)
+                    _undo_predictive_four[True](data, y, width)
                 y += 4
                 continue
-        var row = raw[offset + 1 : offset + stride]
-        # The immutable previous row is disjoint from the mutable current row.
-        # Keep both owning lists alive through the call, including SIMD padding.
-        var above_ptr = (
-            ImmSpan(zero)
-            .unsafe_ptr()
-            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
-        )
-        if y != 0:
-            above_ptr = (
-                ImmSpan(raw)
-                .unsafe_ptr()
-                .unsafe_offset(offset + 1 - stride)
-                .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
-            )
-        var above = ImmSpan[UInt8, ImmUnsafeUntrackedOrigin](
-            unsafe_ptr=above_ptr, length=row_bytes
-        )
-        _unfilter_row(row, above, raw[offset])
+        # One tracked buffer covers both disjoint rows and SIMD padding.
+        if y == 0:
+            _unfilter_row[True](data, offset + 1, row_bytes, filter)
+        else:
+            _unfilter_row[False](data, offset + 1, row_bytes, filter)
         y += 1
-    _ = len(zero)

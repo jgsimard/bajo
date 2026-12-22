@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from std.math import abs
 from std.tempfile import TemporaryDirectory
 from std.testing import assert_equal, assert_true, assert_almost_equal
@@ -83,7 +84,15 @@ ObjectInstance "patch"
         var hit = world.trace_surface(
             Rayf32[.world](
                 Point3f32[.world](x, 0.25, 1), Vec3f32[.world](0, 0, -1)
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](x, 0.25, 1), Vec3f32[.world](0, 0, -1)
+                    )
+                ).length,
+                _,
+            ](),
         )
         assert_true(hit.hit[0])
         assert_almost_equal(hit.t, 1)
@@ -112,7 +121,15 @@ ObjectInstance "patch"
     var hit = world.trace_surface(
         Rayf32[.world](
             Point3f32[.world](7.5, 6.75, 2), Vec3f32[.world](0, 0, -1)
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](7.5, 6.75, 2), Vec3f32[.world](0, 0, -1)
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_true(hit.hit[0])
     assert_almost_equal(hit.uv_u, 0.25)

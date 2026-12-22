@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from std.testing import assert_almost_equal, assert_equal
 from bajo.core.aabb import compute_bounds
 from bajo.core import Affine3f32, Point3f32, Point3, Ray, Rayf32, Vec3, Vec3f32
@@ -139,7 +140,11 @@ def check_surface_packets[length: SIMDLength](world: CpuScene[16, 16]) raises:
         rays.o.y[lane] = target.y
         rays.o.z[lane] = target.z + 3.0
         valid[lane] = lane % 3 != 0
-    var actual = world.trace_surface(rays, valid)
+    var actual = world.trace_surface(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
     for lane in range(length):
         if not valid[lane]:
             assert_equal(actual.hit[lane], False)
@@ -150,7 +155,18 @@ def check_surface_packets[length: SIMDLength](world: CpuScene[16, 16]) raises:
                     rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]
                 ),
                 Vec3f32[.world](0.0, 0.0, -1.0),
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](
+                            rays.o.x[lane], rays.o.y[lane], rays.o.z[lane]
+                        ),
+                        Vec3f32[.world](0.0, 0.0, -1.0),
+                    )
+                ).length,
+                _,
+            ](),
         )
         assert_equal(actual.hit[lane], expected.hit)
         assert_equal(actual.surface.value[lane], expected.surface.value)

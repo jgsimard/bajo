@@ -137,7 +137,6 @@ struct _SphereBuild[frame: Frame, width: SIMDLength](Copyable):
         method: CpuBvhBuildMethod = .median
     ](out self, spheres: ImmSpan[Sphere[Self.frame], _]):
         self.sphere_count = len(spheres)
-        self.leaf_blocks = []
 
         var sphere_ptr = spheres.unsafe_ptr()
         var items = List[BoundsItem[Self.frame]](

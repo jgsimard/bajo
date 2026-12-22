@@ -2,6 +2,8 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from max.gpu.host import DeviceContext
 from max.gpu import global_idx
 from std.testing import assert_almost_equal
@@ -50,7 +52,7 @@ def _probe[
     var direction = equal_area_square_to_sphere[.world, 1](
         (Float32(index % 16) + 0.5) / 16, (Float32(index // 16) + 0.5) / 16
     )
-    var context = TextureRayContext[1](
+    var context = TextureRayContext[1, _](
         rays=RayDifferentials[1](
             Vec3f32[.world](0),
             Vec3f32[.world](0),
@@ -60,7 +62,11 @@ def _probe[
         )
     )
     var rgb = _gpu_environment_radiance(
-        scene, scene.texture_descs, scene.texture_pixels, direction, context
+        scene,
+        scene.texture_descs,
+        scene.texture_pixels,
+        direction,
+        context=context,
     )
     for channel in range(3):
         output[unsafe_offset=index * 19 + channel] = rgb[channel]
@@ -84,7 +90,16 @@ def _probe[
             Vec3f32[.world](0, 0, 1),
             SurfaceId[1](.lambertian, 0).value[0],
             scene,
-            SamplingConfig(39, .independent, 1, 0, 1, 256),
+            SamplingConfig(
+                39,
+                .independent,
+                1,
+                0,
+                1,
+                256,
+                filter=FilterView(),
+                textures=TexturePathView(),
+            ),
             0,
         )
         comptime first = 12 if spectral else 5
@@ -121,7 +136,7 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                     (Float32(index % 16) + 0.5) / 16,
                     (Float32(index // 16) + 0.5) / 16,
                 )
-                var context = TextureRayContext[1](
+                var context = TextureRayContext[1, _](
                     rays=RayDifferentials[1](
                         Vec3f32[.world](0),
                         Vec3f32[.world](0),
@@ -131,7 +146,7 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                     )
                 )
                 var rgb = scene_environment_radiance(
-                    world.scene_data(), direction, context
+                    world.scene_data(), direction, context=context
                 )
                 for channel in range(3):
                     assert_almost_equal(
@@ -151,7 +166,16 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                 )
                 for spectral in [False, True]:
                     var rng = path_stage_rng(
-                        SamplingConfig(39, .independent, 1, 0, 1, 256),
+                        SamplingConfig(
+                            39,
+                            .independent,
+                            1,
+                            0,
+                            1,
+                            256,
+                            filter=FilterView(),
+                            textures=TexturePathView(),
+                        ),
                         UInt32(index),
                         wavefront_rng_light_stage(0),
                     )
@@ -159,7 +183,13 @@ def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises
                     if spectral:
                         distribution = Optional(lighting)
                     var sample = _sample_direct_light_candidate(
-                        world, point, rng, lighting=distribution
+                        world,
+                        point,
+                        rng,
+                        lighting=distribution,
+                        environment_context=TextureRayContext[
+                            type_of(point).length, _
+                        ](),
                     )
                     var first = 12 if spectral else 5
                     for channel in range(3):
@@ -234,7 +264,12 @@ def _spectral_probe[
     var wavelengths = SampledWavelengths[1](
         SampledSpectrum[1](450, 550, 650, 750), SampledSpectrum[1](1)
     )
-    var result = _environment(scene, Vec3f32[.world](0, 0, 1), wavelengths)
+    var result = _environment(
+        scene,
+        Vec3f32[.world](0, 0, 1),
+        wavelengths,
+        context=TextureRayContext[1, _](),
+    )
     for index in range(4):
         output[unsafe_offset=index] = result.packed()[index]
 

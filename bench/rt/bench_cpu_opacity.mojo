@@ -1,4 +1,5 @@
 """Alpha visibility through 2048 spheres; median of seven warmed runs."""
+from bajo.rt.texture_footprint import TextureRayContext
 from std.time import perf_counter_ns
 from std.benchmark import keep
 from bajo.benchmark.timing import summarize_timings
@@ -59,14 +60,21 @@ def main() raises:
     def primary() {imm} -> Float64:
         var checksum = Float64(0)
         for ray in packets:
-            var hit = world.trace_surface(ray)
+            var hit = world.trace_surface(
+                ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+            )
             checksum += Float64(hit.t.reduce_add())
         return checksum
 
     def shadow() {imm} -> Float64:
         var checksum = Float64(0)
         for ray in packets:
-            checksum += Float64(world.occluded(ray).reduce_bit_count())
+            checksum += Float64(
+                world.occluded(
+                    ray,
+                    texture_context=TextureRayContext[type_of(ray).length, _](),
+                ).reduce_bit_count()
+            )
         return checksum
 
     measure("alpha sphere primary 4096 rays", primary)

@@ -1,5 +1,7 @@
 """Deterministic GPU surface guides with no radiance transport or readback."""
 
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from .launch import enqueue_rt_function
 
 
@@ -53,16 +55,24 @@ def _guide_kernel[
     )
     var camera = Camera(ImmSpan(unsafe_ptr=camera_data, length=Camera.STRIDE))
     var ray = denoise_guide_ray(camera, i, Int(width), Int(height))
-    var context = TextureRayContext[1]()
+    var context = TextureRayContext[1, _]()
     if scene.has_textures:
         context = denoise_guide_context(
             camera, ray, i, Int(width), Int(height), sequence_length
         )
     var sampling = SamplingConfig(
-        0, .independent, 1, 0, 1, UInt32(width), image_height=UInt32(height)
+        0,
+        .independent,
+        1,
+        0,
+        1,
+        UInt32(width),
+        image_height=UInt32(height),
+        filter=FilterView(),
+        textures=TexturePathView(),
     )
     var hit, primitive = gpu_trace_surface[.normals, kind, Formats](
-        scene, ray, sampling, UInt32(i), 0, 1, 0.5, context
+        scene, ray, sampling, UInt32(i), 0, 1, 0.5, guide_context=context
     )
     surfaces[unsafe_offset=i] = GuideLayout.MISS
     # Initialize misses too: guide buffers are reused and publicly inspectable.

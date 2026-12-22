@@ -18,7 +18,7 @@ from bajo.rt.gpu.views import GpuRtSceneView
 def _wide_order_bounds[
     width: Int
 ](
-    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmPointer[Float32, _],
     root: UInt32,
 ) -> Tuple[
     Point3f32[.world], Point3f32[.world]
@@ -46,7 +46,7 @@ def _wide_order_bounds[
 
 
 def _compressed_order_bounds(
-    nodes: Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    nodes: ImmPointer[Float32, _],
     root: UInt32,
 ) -> Tuple[Point3f32[.world], Point3f32[.world]]:
     var fields = TileTensor(ptr=nodes, layout=row_major(Int(root) + 1, 20))

@@ -16,8 +16,8 @@ from bajo.core import Rayf32
 
 
 comptime GpuCameraTraceFn = def(
-    Pointer[Float32, ImmUnsafeUntrackedOrigin],
-    Pointer[Float32, ImmUnsafeUntrackedOrigin],
+    ImmPointer[Float32, _],
+    ImmPointer[Float32, _],
     UInt32,
     Rayf32[.world],
 ) thin -> Hit[.world]

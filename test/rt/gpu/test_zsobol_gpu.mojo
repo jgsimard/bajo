@@ -15,7 +15,11 @@ from bajo.core.zsobol import (
     zsobol_sample_index,
 )
 from bajo.rt.common import path_stage_rng
-from bajo.rt.render_types import RenderSettings, SamplingConfig
+from bajo.rt.render_types import (
+    RenderSettings,
+    SamplingConfig,
+    DeviceSamplingConfig,
+)
 from test.core.zsobol_reference import ZSOBOL_REFERENCE
 
 
@@ -60,7 +64,7 @@ def _reference_kernel[
 def _stream_kernel[
     width: SIMDLength, _device: Bool = True
 ](
-    config: SamplingConfig,
+    config: DeviceSamplingConfig,
     stage: UInt32,
     output: Pointer[Float32, MutUnsafeUntrackedOrigin],
 ):
@@ -96,7 +100,7 @@ def test_gpu_zsobol_matches_independent_pbrt_references() raises:
 
 def test_gpu_zsobol_packet_streams_match_cpu_across_stages() raises:
     var settings = RenderSettings(9, 73, 7, UInt64(2026), 8, .z_sobol, 101, 256)
-    var config = SamplingConfig.from_settings(settings)
+    var config = SamplingConfig(settings)
     with DeviceContext() as ctx:
         var output = ctx.enqueue_create_buffer[.float32](257 * 12)
         for stage in [

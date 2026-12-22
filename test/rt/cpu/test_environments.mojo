@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from std.math import pi
 from std.testing import assert_equal, assert_almost_equal, assert_true
 from bajo.core import Point3f32, Vec3f32
@@ -56,7 +57,11 @@ def test_rotated_image_mixture_integrates_to_known_radiance_and_density() raises
             var direction = equal_area_square_to_sphere[.world, 1](
                 (Float32(x) + 0.5) / 128, (Float32(y) + 0.5) / 128
             )
-            radiance += scene_environment_radiance(data, direction)
+            radiance += scene_environment_radiance(
+                data,
+                direction,
+                context=TextureRayContext[type_of(direction).width, _](),
+            )
             pdf += Float64(scene_environment_pdf(data, direction))
     for channel in range(3):
         assert_almost_equal(
@@ -78,7 +83,14 @@ def test_sampled_environment_mixture_uses_summed_energy_and_matching_pdf() raise
         var jitter = rng.f32()
         var component = rng.f32()
         var sample = _sample_environment_candidate(
-            world, point, u, v, jitter, True, component_u=component
+            world,
+            point,
+            u,
+            v,
+            jitter,
+            True,
+            component_u=component,
+            environment_context=TextureRayContext[type_of(point).length, _](),
         )
         assert_true(sample.valid[0] and sample.is_environment[0])
         assert_almost_equal(
@@ -148,7 +160,11 @@ def test_environment_mixture_competes_with_finite_lights_at_its_total_power() ra
     var environments = 0
     for _ in range(8192):
         var sample = _sample_direct_light_candidate(
-            world, point, rng, allow_transmission=True
+            world,
+            point,
+            rng,
+            allow_transmission=True,
+            environment_context=TextureRayContext[type_of(point).length, _](),
         )
         assert_true(sample.valid[0])
         if sample.is_environment[0]:
@@ -180,7 +196,11 @@ def test_authored_environment_spectra_keep_independent_shapes_and_scales() raise
         SampledSpectrum[1](450, 550, 650, 750), SampledSpectrum[1](1)
     )
     var result = scene_spectral_environment(
-        data, resources.view(), Vec3f32[.world](0, 0, 1), wavelengths
+        data,
+        resources.view(),
+        Vec3f32[.world](0, 0, 1),
+        wavelengths,
+        context=TextureRayContext[1, _](),
     )
     for index in range(4):
         var nm = Float64(450 + 100 * index)
@@ -228,6 +248,9 @@ def test_simd_lanes_choose_independent_image_components_in_rgb_and_spectral_prop
                 SIMD[.bool, width](fill=True),
                 lighting=distribution,
                 component_u=selector,
+                environment_context=TextureRayContext[
+                    type_of(point).length, _
+                ](),
             )
             for lane in range(width):
                 var scalar_point = ShadingPoint[1](
@@ -242,6 +265,9 @@ def test_simd_lanes_choose_independent_image_components_in_rgb_and_spectral_prop
                     True,
                     lighting=distribution,
                     component_u=selector[lane],
+                    environment_context=TextureRayContext[
+                        type_of(scalar_point).length, _
+                    ](),
                 )
                 assert_equal(packet.valid[lane], scalar.valid[0])
                 assert_almost_equal(

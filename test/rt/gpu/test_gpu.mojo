@@ -1,5 +1,6 @@
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from test.rt.scene_fixtures import (
     _sphere_scene_data,
     _triangle_scene_data,
@@ -644,7 +645,12 @@ def _geometry_visibility_kernel[
         _trace_scene_any[
             kind,
             Formats,
-        ](scene, _visibility_ray(index), index >= 12)
+        ](
+            scene,
+            _visibility_ray(index),
+            index >= 12,
+            texture_context=TextureRayContext[1, _](),
+        )
     )
 
 
@@ -693,7 +699,12 @@ def test_gpu_geometry_masks_preserve_shadow_visibility() raises:
         with DeviceContext() as ctx:
             var values = _visibility_for_mask(bits, ctx, world.scene_data())
             for index in range(24):
-                var expected = world.occluded(_visibility_ray(index))
+                var expected = world.occluded(
+                    _visibility_ray(index),
+                    texture_context=TextureRayContext[
+                        type_of(_visibility_ray(index)).length, _
+                    ](),
+                )
                 assert_equal(values[index], UInt32(expected))
                 hits += Int(expected)
         assert_true(hits > 0)

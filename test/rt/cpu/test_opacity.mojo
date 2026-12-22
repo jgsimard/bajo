@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from test.rt.opacity_fixtures import (
     _coplanar_textured_source,
     _textured_emitter_source,
@@ -62,12 +63,26 @@ Shape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0]
     )
     assert_equal(len(parsed.data.opacity().records), 1)
     var world = CpuScene[4, 4](parsed^.take_data())
-    var hit = world.trace_surface(_ray())
+    var hit = world.trace_surface(
+        _ray(), texture_context=TextureRayContext[type_of(_ray()).length, _]()
+    )
     assert_equal(hit.hit[0], True)
     assert_almost_equal(hit.t[0], 2.0)
     assert_equal(hit.surface.index()[0], UInt32(2))
-    assert_equal(world.occluded(_ray())[0], True)
-    assert_equal(world.occluded(_ray(1.99))[0], False)
+    assert_equal(
+        world.occluded(
+            _ray(),
+            texture_context=TextureRayContext[type_of(_ray()).length, _](),
+        )[0],
+        True,
+    )
+    assert_equal(
+        world.occluded(
+            _ray(1.99),
+            texture_context=TextureRayContext[type_of(_ray(1.99)).length, _](),
+        )[0],
+        False,
+    )
     _check_opacity_packet[16](world)
 
 
@@ -80,12 +95,26 @@ def test_coplanar_candidates_in_one_mesh_use_png_alpha() raises:
     )
     var parsed = read_pbrt("main.pbrt", loader)
     var world = CpuScene[4, 4](parsed^.take_data())
-    var hit = world.trace_surface(_ray())
+    var hit = world.trace_surface(
+        _ray(), texture_context=TextureRayContext[type_of(_ray()).length, _]()
+    )
     assert_equal(hit.hit[0], True)
     assert_almost_equal(hit.t[0], 2.0)
     assert_almost_equal(hit.uv_u[0], 0.75)
-    assert_equal(world.occluded(_ray())[0], True)
-    assert_equal(world.occluded(_ray(1.99))[0], False)
+    assert_equal(
+        world.occluded(
+            _ray(),
+            texture_context=TextureRayContext[type_of(_ray()).length, _](),
+        )[0],
+        True,
+    )
+    assert_equal(
+        world.occluded(
+            _ray(1.99),
+            texture_context=TextureRayContext[type_of(_ray(1.99)).length, _](),
+        )[0],
+        False,
+    )
     _check_opacity_packet[16](world)
 
 
@@ -103,8 +132,16 @@ def test_transparent_only_instance_is_invisible_to_primary_and_shadow_packets() 
         Vec3[.float32, .world, 4](0, 0, -1),
     )
     var valid = SIMD[.bool, 4](True, False, True, False)
-    var hit = world.trace_surface(rays, valid)
-    var blocked = world.occluded(rays, valid)
+    var hit = world.trace_surface(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
+    var blocked = world.occluded(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
     for lane in range(4):
         assert_equal(hit.hit[lane], False)
         assert_equal(blocked[lane], False)
@@ -123,8 +160,12 @@ Shape "trianglemesh" "point3 P" [-10 -10 0 10 -10 0 0 10 0] "float alpha" .25
             Point3f32[.world](Float32(index) / 8192.0, 0.1, 2),
             Vec3f32[.world](0, 0, -1),
         )
-        var primary = world.trace_surface(ray)
-        var shadow = world.occluded(ray)
+        var primary = world.trace_surface(
+            ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+        )
+        var shadow = world.occluded(
+            ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+        )
         assert_equal(primary.hit[0], shadow[0])
         accepted += Int(primary.hit[0])
     assert_true(accepted > 940 and accepted < 1110)
@@ -170,10 +211,23 @@ def test_masked_emitter_sampling_preserves_pdf_and_fractional_coverage() raises:
         var rng = Rng[4](17, ids)
         var masked_rng = Rng[4](17, ids)
         var transparent_rng = Rng[4](17, ids)
-        var full = _sample_direct_light_candidate(opaque, point, rng)
-        var sample = _sample_direct_light_candidate(masked, point, masked_rng)
+        var full = _sample_direct_light_candidate(
+            opaque,
+            point,
+            rng,
+            environment_context=TextureRayContext[type_of(point).length, _](),
+        )
+        var sample = _sample_direct_light_candidate(
+            masked,
+            point,
+            masked_rng,
+            environment_context=TextureRayContext[type_of(point).length, _](),
+        )
         var zero = _sample_direct_light_candidate(
-            transparent, point, transparent_rng
+            transparent,
+            point,
+            transparent_rng,
+            environment_context=TextureRayContext[type_of(point).length, _](),
         )
         for lane in range(4):
             assert_equal(full.valid[lane], True)
@@ -228,7 +282,9 @@ def test_fractional_emissive_hit_uses_position_stable_alpha() raises:
             Point3f32[.world](Float32(index) / 4096.0, 0, 0),
             Vec3f32[.world](0, 0, 1),
         )
-        var hit = world.trace_surface(ray)
+        var hit = world.trace_surface(
+            ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+        )
         if hit.hit:
             tested += 1
             var visible = opacity_accepts(
@@ -283,8 +339,16 @@ def _check_opacity_packet[width: SIMDLength](world: CpuScene[4, 4]) raises:
         rays.d.z[lane] = -1 if lane % 3 else -2
         rays.t_max[lane] = 1 if lane % 4 == 0 else 100
         valid[lane] = lane % 7 != 1
-    var primary = world.trace_surface(rays, valid)
-    var shadow = world.occluded(rays, valid)
+    var primary = world.trace_surface(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
+    var shadow = world.occluded(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
     var samples = opacity_ray_sample(rays)
     for lane in range(Int(width)):
         var ray = Rayf32[.world](
@@ -298,9 +362,16 @@ def _check_opacity_packet[width: SIMDLength](world: CpuScene[4, 4]) raises:
             assert_equal(primary.hit[lane], False)
             assert_equal(shadow[lane], False)
             continue
-        var expected = world.trace_surface(ray)
+        var expected = world.trace_surface(
+            ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+        )
         assert_equal(primary.hit[lane], expected.hit[0])
-        assert_equal(shadow[lane], world.occluded(ray)[0])
+        assert_equal(
+            shadow[lane],
+            world.occluded(
+                ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+            )[0],
+        )
         if expected.hit[0]:
             assert_almost_equal(primary.t[lane], expected.t[0], atol=2e-6)
             assert_equal(primary.surface.value[lane], expected.surface.value[0])
@@ -343,14 +414,26 @@ def test_sphere_alpha_rejects_front_root_and_accepts_back_root() raises:
         Point3[.float32, .world, 8](0.70710678, 0, 2),
         Vec3[.float32, .world, 8](0, 0, -1),
     )
-    var hit = world.trace_surface(rays)
+    var hit = world.trace_surface(
+        rays, texture_context=TextureRayContext[type_of(rays).length, _]()
+    )
     for lane in range(8):
         assert_equal(hit.hit[lane], True)
         assert_almost_equal(hit.t[lane], Float32(2.70710678), atol=2e-6)
     rays.t_max = 2
-    assert_equal(world.occluded(rays).reduce_or(), False)
+    assert_equal(
+        world.occluded(
+            rays, texture_context=TextureRayContext[type_of(rays).length, _]()
+        ).reduce_or(),
+        False,
+    )
     rays.t_max = 3
-    assert_equal(world.occluded(rays).reduce_and(), True)
+    assert_equal(
+        world.occluded(
+            rays, texture_context=TextureRayContext[type_of(rays).length, _]()
+        ).reduce_and(),
+        True,
+    )
 
 
 def test_point_opacity_hash_packets_preserve_scalar_golden_bits() raises:
@@ -403,18 +486,10 @@ def test_scalar_opacity_pyramids_retain_channels_policies_and_shared_storage() r
     var data = make_filtered_opacity_scene()
     var packed = pack_opacity_tables(data)
     var view = GpuOpacityView(
-        packed.keys.unsafe_ptr()
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        packed.descriptors.unsafe_ptr()
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        packed.parameters.unsafe_ptr()
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-        packed.pixels.unsafe_ptr()
-        .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        packed.keys.unsafe_ptr().as_imm(),
+        packed.descriptors.unsafe_ptr().as_imm(),
+        packed.parameters.unsafe_ptr().as_imm(),
+        packed.pixels.unsafe_ptr().as_imm(),
         Int32(len(packed.keys)),
     )
     assert_equal(len(packed.keys), 13)

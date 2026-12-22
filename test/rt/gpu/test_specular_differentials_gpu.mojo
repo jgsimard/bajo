@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.filter import FilterView
 from max.gpu import global_idx
 from max.gpu.host import DeviceContext
 from std.testing import assert_equal, assert_almost_equal, assert_true
@@ -66,11 +67,11 @@ def _geometry_kernel[
         SIMD[.bool, 1](True),
     )
     var sampling = SamplingConfig(
-        0, .independent, 1, 0, 1, 32, textures=storage
+        0, .independent, 1, 0, 1, 32, textures=storage, filter=FilterView()
     )
     comptime Formats = _gpu_rt_kernel_formats[kind]
     var hit, _ = gpu_trace_surface[.path, kind, Formats](
-        scene, ray, sampling, id, 0, 32
+        scene, ray, sampling, id, 0, 32, guide_context=TextureRayContext[1, _]()
     )
     var sample = BsdfSample[1](
         reflect(ray.d, hit.normal), Color(1), 1, True, hit.hit
@@ -141,7 +142,7 @@ def _compare_geometry[
                     zero,
                     True,
                 )
-                var context = TextureRayContext[1](differential)
+                var context = TextureRayContext[1, _](differential)
                 var hit = world.trace_surface(ray, texture_context=context)
                 var normal = materials.shading_normal(
                     hit.surface,

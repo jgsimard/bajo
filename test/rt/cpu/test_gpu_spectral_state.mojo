@@ -14,7 +14,7 @@ def test_spectral_state_loads_plane_major_wavelengths_and_throughput() raises:
     for word in range(len(storage)):
         storage[word] = Float32(word)
     var state = GpuSpectralStateView(
-        storage.unsafe_ptr().unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        storage.unsafe_ptr(),
         capacity,
         123,
     )
@@ -38,7 +38,6 @@ def test_spectral_state_loads_plane_major_wavelengths_and_throughput() raises:
                 radiance[channel], Float32((12 + channel) * capacity + index)
             )
     assert_equal(state.sample_base, UInt32(123))
-    # The GPU ABI uses an untracked pointer; retain its owner through the reads.
     assert_equal(storage[16 * capacity], Float32(16 * capacity))
 
 
@@ -47,9 +46,7 @@ def test_spectral_state_updates_preserve_neighbors_eta_and_guards() raises:
     # Guard words surround the exact device buffer, including its eta plane.
     var storage = List[Float32](length=17 * capacity + 2, fill=-999)
     var state = GpuSpectralStateView(
-        storage.unsafe_ptr()
-        .unsafe_offset(1)
-        .unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        storage.unsafe_ptr().unsafe_offset(1),
         capacity,
         123,
     )

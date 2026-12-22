@@ -1,5 +1,6 @@
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from test.parser.pbrt_fixtures import _triangle_ply
 
 
@@ -902,7 +903,16 @@ AttributeEnd
         Rayf32[.world](
             Point3f32[.world](2.25, 3.25, 5.0),
             Vec3f32[.world](0.0, 0.0, -1.0),
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](2.25, 3.25, 5.0),
+                    Vec3f32[.world](0.0, 0.0, -1.0),
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_true(hit.hit[0])
     assert_almost_equal(hit.uv_u[0], 0.25)

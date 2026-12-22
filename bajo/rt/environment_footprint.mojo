@@ -67,7 +67,7 @@ def environment_texture_coordinates[
 ](
     transform: Affine3f32[.world, .local],
     direction: Vec3[.float32, .world, width],
-    context: TextureRayContext[width] = {},
+    context: TextureRayContext[width, _],
 ) -> Tuple[SquareUV[width], TextureFootprint[width]]:
     var uv = equal_area_sphere_to_square(
         environment_local_direction(transform, direction)

@@ -1,7 +1,6 @@
 """Per-camera-sample spectral state, independent of compacted ray slots."""
 
 from std.memory import MutOpaquePointer
-from bajo.gpu.buffers import _mut
 from layout import TileTensor, Coord, Idx, row_major
 from std.builtin.device_passable import DevicePassable, DeviceTypeEncoder
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -9,14 +8,16 @@ from bajo.core.sampled_spectrum import SampledSpectrum, SampledWavelengths
 
 
 @fieldwise_init
-struct GpuSpectralStateView(DevicePassable, TrivialRegisterPassable):
+struct GpuSpectralStateView[origin: MutOrigin](
+    DevicePassable, TrivialRegisterPassable
+):
     comptime PLANES = 17
 
-    var fields: Pointer[Float32, MutUnsafeUntrackedOrigin]
+    var fields: MutPointer[Float32, Self.origin]
     var capacity: Int32
     var sample_base: UInt32
 
-    comptime device_type: AnyType = Self
+    comptime device_type: AnyType = DeviceGpuSpectralStateView
 
     def _to_device_type(
         self, mut encoder: Some[DeviceTypeEncoder], target: MutOpaquePointer[_]
@@ -57,19 +58,28 @@ struct GpuSpectralStateView(DevicePassable, TrivialRegisterPassable):
         self.store(12, index, self.load(12, index) + value)
 
 
+# Kernel signatures use this concrete type. Host views retain their owner's
+# origin until DevicePassable encodes their fields for submission.
+comptime DeviceGpuSpectralStateView = GpuSpectralStateView[
+    MutUnsafeUntrackedOrigin
+]
+
+
 struct GpuSpectralState:
     var fields: DeviceBuffer[.float32]
     var capacity: Int
 
     def __init__(out self, mut ctx: DeviceContext, capacity: Int) raises:
         self.fields = ctx.enqueue_create_buffer[.float32](
-            GpuSpectralStateView.PLANES * capacity
+            DeviceGpuSpectralStateView.PLANES * capacity
         )
         self.capacity = capacity
 
-    def view(self, sample_base: UInt32) -> GpuSpectralStateView:
+    def view(
+        self, sample_base: UInt32
+    ) -> GpuSpectralStateView[origin_of(self.fields).unsafe_mut_cast[True]()]:
         return GpuSpectralStateView(
-            _mut(self.fields),
+            self.fields.unsafe_ptr().unsafe_mut_cast[True](),
             Int32(self.capacity),
             sample_base,
         )

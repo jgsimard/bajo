@@ -199,7 +199,7 @@ def test_pinhole_shortcut_keeps_filter_samples_and_rng_dimensions() raises:
         var filter = FilterSampler(DeviceContext.cpu(), config)
         for sampler in range(7):
             var settings = RenderSettings(8, 4, 16, 2026, 1, Sampler(sampler))
-            var sampling = SamplingConfig.from_settings(settings)
+            var sampling = SamplingConfig(settings)
             sampling.filter = filter.view()
             var ids = iota[.uint32, 4]() + UInt32(37)
             var expected = sample_camera(sampling, ids)

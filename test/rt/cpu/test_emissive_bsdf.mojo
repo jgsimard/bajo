@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from test.rt.emissive_fixtures import (
     make_emissive_plane,
     make_depth_scene,
@@ -104,7 +105,12 @@ def test_two_sided_direct_light_and_hit_pdfs_agree_from_the_back() raises:
             Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
         )
         var rng = Rng[1](17, UInt64(0))
-        var sample = _sample_direct_light_candidate(world, point, rng)
+        var sample = _sample_direct_light_candidate(
+            world,
+            point,
+            rng,
+            environment_context=TextureRayContext[type_of(point).length, _](),
+        )
         assert_equal(sample.valid[0], two_sided)
         if two_sided:
             var distance = sample.shadow_t_max + RT_SHADOW_END_OFFSET
@@ -118,7 +124,9 @@ def test_two_sided_direct_light_and_hit_pdfs_agree_from_the_back() raises:
             )
             assert_almost_equal(sample.light_pdf, pdf, atol=1e-6)
             var ray = Rayf32[.world](point.p, sample.direction)
-            var hit = world.trace_surface(ray)
+            var hit = world.trace_surface(
+                ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+            )
             assert_equal(hit.emission_two_sided[0], True)
             assert_almost_equal(
                 light_pdf_for_emissive_hit(world, ray, hit), pdf, atol=1e-5
@@ -186,7 +194,9 @@ AttributeEnd
             Vec3[.float32, .world, 4](0, 0, -1),
         )
         var hits = world.trace_surface(
-            rays, SIMD[.bool, 4](True, True, True, False)
+            rays,
+            SIMD[.bool, 4](True, True, True, False),
+            texture_context=TextureRayContext[type_of(rays).length, _](),
         )
         for lane in range(4):
             assert_equal(hits.hit[lane], lane < 3)
@@ -238,7 +248,11 @@ def _check_packet_emission[
         rays.o.x[lane] = Float32(lane % 4) * 3
         rays.o.z[lane] = Float32(0 if back else 2)
         active[lane] = lane % 5 != 4
-    var hits = world.trace_surface(rays, active)
+    var hits = world.trace_surface(
+        rays,
+        active,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
     ref data = world.scene_data()
     for lane in range(width):
         assert_equal(hits.hit[lane], active[lane])

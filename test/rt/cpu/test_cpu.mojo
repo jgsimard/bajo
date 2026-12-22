@@ -1,5 +1,7 @@
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
+from bajo.rt.texture_path_state import TexturePathView
 from test.helpers import assert_vec_equal
 from test.rt.helpers import assert_pixels_close
 
@@ -152,7 +154,7 @@ def test_pinhole_primary_paths_preserve_sampler_dimensions_and_signed_zero() rai
                 var settings = RenderSettings(
                     16, 16, 2, UInt64(2026), 1, Sampler(sampler)
                 )
-                var sampling = SamplingConfig.from_settings(settings)
+                var sampling = SamplingConfig(settings)
                 var paths = PacketPathQueue[16](17)
                 var weights = List[Float32](length=17, fill=0)
                 _initialize_path_packets_range(
@@ -232,7 +234,9 @@ def test_bounded_geometry_preserves_equal_distance_priority() raises:
     var ray = Rayf32[.world](
         Point3f32[.world](0), Vec3f32[.world](0, 0, -1), 0.001, 100
     )
-    var scalar = world.trace_surface(ray)
+    var scalar = world.trace_surface(
+        ray, texture_context=TextureRayContext[type_of(ray).length, _]()
+    )
     assert_equal(scalar.surface.value[0], first.value[0])
     var wide = world.trace_surface(
         Ray[.float32, .world, 16](
@@ -240,7 +244,18 @@ def test_bounded_geometry_preserves_equal_distance_priority() raises:
             ray.d.broadcast[16](),
             SIMD[.float32, 16](ray.t_min),
             SIMD[.float32, 16](ray.t_max),
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Ray[.float32, .world, 16](
+                    ray.o.broadcast[16](),
+                    ray.d.broadcast[16](),
+                    SIMD[.float32, 16](ray.t_min),
+                    SIMD[.float32, 16](ray.t_max),
+                )
+            ).length,
+            _,
+        ](),
     )
     for lane in range(16):
         assert_equal(wide.surface.value[lane], first.value[0])
@@ -857,7 +872,7 @@ def test_wavefront_philox_streams_are_deterministic_and_separate() raises:
 def test_zsobol_settings_validate_the_full_pixel_sample_domain() raises:
     var settings = RenderSettings(9, 73, 3, UInt64(0), 5, .z_sobol, 0, 5)
     settings.validate()
-    var sampling = SamplingConfig.from_settings(settings)
+    var sampling = SamplingConfig(settings)
     assert_equal(sampling.image_width, UInt32(9))
     assert_equal(sampling.image_height, UInt32(73))
     assert_equal(sampling.sequence_length, UInt32(5))
@@ -878,18 +893,16 @@ def test_sample_sequences_are_deterministic_and_batch_invariant() raises:
             for sample in range(4):
                 var full_path = UInt32(pixel * 4 + sample)
                 var batch_path = UInt32(pixel * 2 + sample % 2)
-                var batch_config = SamplingConfig.from_settings(first)
+                var batch_config = SamplingConfig(first)
                 if sample >= 2:
-                    batch_config = SamplingConfig.from_settings(second)
+                    batch_config = SamplingConfig(second)
                 var expected = path_stage_rng(
-                    SamplingConfig.from_settings(full), full_path, UInt32(7)
+                    SamplingConfig(full), full_path, UInt32(7)
                 )
                 var actual = path_stage_rng(batch_config, batch_path, UInt32(7))
                 assert_equal(
                     path_stage_seed(batch_config, batch_path, UInt32(7)),
-                    path_stage_seed(
-                        SamplingConfig.from_settings(full), full_path, UInt32(7)
-                    ),
+                    path_stage_seed(SamplingConfig(full), full_path, UInt32(7)),
                 )
                 for _ in range(4):
                     assert_equal(actual.f32(), expected.f32())
@@ -1089,7 +1102,16 @@ def test_world_hit_maps_material_and_normal() raises:
                 Rayf32[.world](
                     Point3f32[.world](0.0),
                     Vec3f32[.world](0.0, 0.0, -1.0),
-                )
+                ),
+                texture_context=TextureRayContext[
+                    type_of(
+                        Rayf32[.world](
+                            Point3f32[.world](0.0),
+                            Vec3f32[.world](0.0, 0.0, -1.0),
+                        )
+                    ).length,
+                    _,
+                ](),
             )
             assert_true(compact.hit)
             assert_equal(compact.surface.value, hit.surface.value)
@@ -1183,7 +1205,16 @@ def test_world_hits_triangle() raises:
         Rayf32[.world](
             Point3f32[.world](0.0),
             Vec3f32[.world](0.0, 0.0, -1.0),
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](0.0),
+                    Vec3f32[.world](0.0, 0.0, -1.0),
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_true(compact.hit)
     assert_equal(compact.surface.value, hit.surface.value)
@@ -1322,7 +1353,16 @@ def test_triangle_mesh_instances_use_instance_surfaces() raises:
         Rayf32[.world](
             Point3f32[.world](1.5, 0.0, 0.0),
             Vec3f32[.world](0.0, 0.0, -1.0),
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](1.5, 0.0, 0.0),
+                    Vec3f32[.world](0.0, 0.0, -1.0),
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_true(compact.hit)
     assert_equal(compact.surface.value, hit1.surface.value)
@@ -1368,7 +1408,11 @@ def _check_world_occlusion_packets[
                 expected[lane] = (
                     visible_geometry and valid[lane] and scenario < 3
                 )
-            var actual = world.occluded(rays, valid)
+            var actual = world.occluded(
+                rays,
+                valid,
+                texture_context=TextureRayContext[type_of(rays).length, _](),
+            )
             for lane in range(length):
                 assert_equal(actual[lane], expected[lane])
                 if valid[lane]:
@@ -1378,7 +1422,18 @@ def _check_world_occlusion_packets[
                             Vec3f32[.world](0.0, 0.0, -1.0),
                             rays.t_min[lane],
                             rays.t_max[lane],
-                        )
+                        ),
+                        texture_context=TextureRayContext[
+                            type_of(
+                                Rayf32[.world](
+                                    Point3f32[.world](rays.o.x[lane], 0.0, 0.0),
+                                    Vec3f32[.world](0.0, 0.0, -1.0),
+                                    rays.t_min[lane],
+                                    rays.t_max[lane],
+                                )
+                            ).length,
+                            _,
+                        ](),
                     )
                     assert_equal(actual[lane], scalar[0])
 
@@ -1423,7 +1478,12 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
         0.001,
         3.0,
     )
-    assert_true(world.occluded(sphere_ray))
+    assert_true(
+        world.occluded(
+            sphere_ray,
+            texture_context=TextureRayContext[type_of(sphere_ray).length, _](),
+        )
+    )
     assert_false(
         world.occluded(
             Rayf32[.world](
@@ -1431,7 +1491,18 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
                 Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 1.0,
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](-2.0, 0.0, 0.0),
+                        Vec3f32[.world](0.0, 0.0, -1.0),
+                        0.001,
+                        1.0,
+                    )
+                ).length,
+                _,
+            ](),
         )
     )
 
@@ -1441,7 +1512,14 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
         0.001,
         4.0,
     )
-    assert_true(world.occluded(triangle_ray))
+    assert_true(
+        world.occluded(
+            triangle_ray,
+            texture_context=TextureRayContext[
+                type_of(triangle_ray).length, _
+            ](),
+        )
+    )
     assert_false(
         world.occluded(
             Rayf32[.world](
@@ -1449,7 +1527,18 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
                 Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 2.0,
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](0.0),
+                        Vec3f32[.world](0.0, 0.0, -1.0),
+                        0.001,
+                        2.0,
+                    )
+                ).length,
+                _,
+            ](),
         )
     )
 
@@ -1459,7 +1548,14 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
         0.001,
         5.0,
     )
-    assert_true(world.occluded(instance_ray))
+    assert_true(
+        world.occluded(
+            instance_ray,
+            texture_context=TextureRayContext[
+                type_of(instance_ray).length, _
+            ](),
+        )
+    )
     assert_false(
         world.occluded(
             Rayf32[.world](
@@ -1467,7 +1563,18 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
                 Vec3f32[.world](0.0, 0.0, -1.0),
                 0.001,
                 3.0,
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](2.0, 0.0, 0.0),
+                        Vec3f32[.world](0.0, 0.0, -1.0),
+                        0.001,
+                        3.0,
+                    )
+                ).length,
+                _,
+            ](),
         )
     )
 
@@ -1476,7 +1583,16 @@ def test_world_occluded_covers_all_geometry_and_ray_interval() raises:
             Rayf32[.world](
                 Point3f32[.world](5.0, 0.0, 0.0),
                 Vec3f32[.world](0.0, 0.0, -1.0),
-            )
+            ),
+            texture_context=TextureRayContext[
+                type_of(
+                    Rayf32[.world](
+                        Point3f32[.world](5.0, 0.0, 0.0),
+                        Vec3f32[.world](0.0, 0.0, -1.0),
+                    )
+                ).length,
+                _,
+            ](),
         )
     )
 
@@ -1742,7 +1858,11 @@ def test_instance_packet_matches_scalar_normals_and_uvs() raises:
         SIMD[.float32, 4](10.0),
     )
     var valid = SIMD[.bool, 4](True, True, True, False)
-    var packet = world.trace_surface(rays, valid)
+    var packet = world.trace_surface(
+        rays,
+        valid,
+        texture_context=TextureRayContext[type_of(rays).length, _](),
+    )
     assert_true(packet.hit[0])
     assert_false(packet.hit[1])
     assert_true(packet.hit[2])
@@ -1754,7 +1874,10 @@ def test_instance_packet_matches_scalar_normals_and_uvs() raises:
             rays.t_min[lane],
             rays.t_max[lane],
         )
-        var scalar = world.trace_surface(scalar_ray)
+        var scalar = world.trace_surface(
+            scalar_ray,
+            texture_context=TextureRayContext[type_of(scalar_ray).length, _](),
+        )
         var hit = packet.get(lane)
         assert_equal(hit.hit, scalar.hit)
         if not hit.hit:
@@ -1802,9 +1925,7 @@ def test_direct_light_packet_matches_scalar_for_mixed_materials() raises:
         direct.surface_kinds[lane] = ids[lane].kind().value()
         direct.surface_indices[lane] = ids[lane].index()
     var pixels = List[Color](length=4, fill=Color(0.0))
-    var sampling = SamplingConfig.from_settings(
-        RenderSettings(4, 1, 1, UInt64(2026))
-    )
+    var sampling = SamplingConfig(RenderSettings(4, 1, 1, UInt64(2026)))
     _accumulate_direct_light_packet[.mis, 4](
         pixels,
         paths,
@@ -1904,6 +2025,7 @@ def test_environment_packet_accumulates_only_misses() raises:
         1,
         world,
         0,
+        textures=TexturePathView(),
     )
     for pixel in pixels:
         assert_vec_equal(pixel, Color(0.25))
@@ -1915,9 +2037,13 @@ def test_environment_packet_accumulates_only_misses() raises:
         1,
         world,
         0,
+        textures=TexturePathView(),
     )
     var radiance = filtered_environment_radiance(
-        scene.environment(), scene.surfaces(), Vec3f32[.world](0.0, 0.0, 1.0)
+        scene.environment(),
+        scene.surfaces(),
+        Vec3f32[.world](0.0, 0.0, 1.0),
+        context=TextureRayContext[1, _](),
     )
     var expected = Color(0.25) + Color(0.5, 0.75, 1.0) * radiance
     assert_vec_equal(pixels[0], expected)
@@ -1943,7 +2069,7 @@ def test_textured_coated_packet_scattering_matches_scalar() raises:
         n_samples=2,
     )
     var settings = RenderSettings(2, 2, 1, UInt64(2026))
-    var sampling = SamplingConfig.from_settings(settings)
+    var sampling = SamplingConfig(settings)
     var batch = ShadePacket[4]()
     batch.surface_indices = SIMD[.uint32, 4](
         first.index(), second.index(), 12345, 12345

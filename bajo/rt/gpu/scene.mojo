@@ -226,7 +226,7 @@ struct GpuRtScene[
             _immut(self.materials.texture_pixels),
             _immut(self.materials.normal_maps),
             self.materials.normal_map_count,
-            self.materials.opacity.view(),
+            self.materials.opacity.view().unsafe_device_view(),
             self.materials.emission.view(),
             self.materials.spectra.view(),
             _immut(self.materials.mix_surfaces),

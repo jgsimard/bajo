@@ -38,7 +38,7 @@ def _test_continuation[
     bounce: UInt32 = 0,
     delta: Bool = True,
 ) raises:
-    var sampling = SamplingConfig.from_settings(RenderSettings(8, 1, 1, 42, 8))
+    var sampling = SamplingConfig(RenderSettings(8, 1, 1, 42, 8))
     var path = DeviceWavePath(
         UInt32(7),
         1.0,

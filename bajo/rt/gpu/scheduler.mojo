@@ -141,7 +141,7 @@ def enqueue_gpu_chunks[
     target.filter.update(ctx, settings.filter)
     if len(submission.scene.materials[].texture_descs) > 1:
         target.ensure_textures(ctx)
-    var fixed_sampling = SamplingConfig.from_settings(settings)
+    var fixed_sampling = SamplingConfig(settings)
     fixed_sampling.filter = target.filter.view()
     var sampling = GpuRtSamplingConfig(fixed_sampling, sample_offset)
     var film = settings.film.copy()
@@ -153,7 +153,7 @@ def enqueue_gpu_chunks[
         )
         sampling.fixed.textures = target.texture_view(
             UInt32(sample_begin), settings
-        )
+        ).unsafe_device_view()
         chunk_callback(
             ctx,
             target,

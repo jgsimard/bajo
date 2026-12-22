@@ -1,5 +1,6 @@
 """Width-generic packet CPU wavefront kernels."""
 
+from bajo.rt.texture_footprint import TextureRayContext
 from bajo.rt.environment_collection import scene_environment_radiance
 
 from bajo.rt.denoise_guides import denoise_component
@@ -72,7 +73,7 @@ def _accumulate_direct_light_packet[
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
     samples_per_pixel: Int,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     stage: UInt32,
     sample_base: Int = -1,
 ):
@@ -103,7 +104,7 @@ def _accumulate_direct_light_packet_runtime[
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
     samples_per_pixel: Int,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     stage: UInt32,
     sample_base: Int = -1,
 ):
@@ -227,7 +228,7 @@ def _sample_bsdf_values[
     lane_count: Int,
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     stage: UInt32,
 ) -> BsdfSample[length]:
     """Load and sample through the same setup used by scalar CPU shading."""
@@ -267,7 +268,8 @@ def _accumulate_environment_packet[
     world: CpuScene[world_bvh_width, instance_bvh_width],
     bounce: Int,
     sample_base: Int = -1,
-    textures: TexturePathView = {},
+    *,
+    textures: TexturePathView[_, _],
 ):
     _accumulate_environment_packet_runtime[
         length, world_bvh_width, instance_bvh_width
@@ -281,7 +283,7 @@ def _accumulate_environment_packet[
         world,
         bounce,
         sample_base,
-        textures,
+        textures=textures,
     )
 
 
@@ -299,7 +301,8 @@ def _accumulate_environment_packet_runtime[
     world: CpuScene[world_bvh_width, instance_bvh_width],
     bounce: Int,
     sample_base: Int = -1,
-    textures: TexturePathView = {},
+    *,
+    textures: TexturePathView[_, _],
 ):
     if not misses.reduce_or():
         return
@@ -309,7 +312,7 @@ def _accumulate_environment_packet_runtime[
     var emission = scene_environment_radiance(
         world.scene_data(),
         direction,
-        textures.context(packet.path_ids, misses),
+        context=textures.context(packet.path_ids, misses),
     )
     var weight = _environment_miss_weight(
         policy, world, direction, bounce, packet.bsdf_pdfs, packet.deltas
@@ -334,7 +337,7 @@ def _shade_material_packets[
     queue: PacketShadeQueue[length],
     surfaces: SurfaceStore,
     coated_fields: ImmSpan[Float32, _],
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     stage: UInt32,
 ):
     for packet_idx, batch in enumerate(queue.packets):
@@ -375,7 +378,7 @@ def _trace_packets[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, _],
     mut active_paths: PacketPathQueue[length],
@@ -384,10 +387,8 @@ def _trace_packets[
     mut metal_queue: PacketShadeQueue[length],
     mut dielectric_queue: PacketShadeQueue[length],
     mut coated_diffuse_queue: PacketShadeQueue[length],
-    sample_base: Int = -1,
-    components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUnsafeUntrackedOrigin]
-    ](),
+    sample_base: Int,
+    components: Optional[MutPointer[UInt32, _]],
 ):
     # NEE and MIS share traversal, queues, BSDF sampling and light candidates.
     # Only their estimator weights differ, so compile that transport once.
@@ -428,7 +429,7 @@ def _trace_packets_impl[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, _],
     mut active_paths: PacketPathQueue[length],
@@ -437,10 +438,8 @@ def _trace_packets_impl[
     mut metal_queue: PacketShadeQueue[length],
     mut dielectric_queue: PacketShadeQueue[length],
     mut coated_diffuse_queue: PacketShadeQueue[length],
-    sample_base: Int = -1,
-    components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUnsafeUntrackedOrigin]
-    ](),
+    sample_base: Int,
+    components: Optional[MutPointer[UInt32, _]],
 ):
     var bounce_count = (
         settings.max_depth + 1 if Integrator.is_path_tracing[integrator] else 1
@@ -473,7 +472,9 @@ def _trace_packets_impl[
             ](
                 ray_packet,
                 valid_lanes,
-                sampling.textures.context(packet.path_ids, valid_lanes),
+                texture_context=sampling.textures.context(
+                    packet.path_ids, valid_lanes
+                ),
             )
             if sampling.textures.data:
                 var texture_context = sampling.textures.context(
@@ -636,7 +637,7 @@ def _trace_packets_impl[
                     world,
                     bounce,
                     sample_base,
-                    sampling.textures,
+                    textures=sampling.textures,
                 )
                 # The terminal vertex contributes emitted light, but cannot
                 # sample direct illumination or start another scattering event.
@@ -715,7 +716,7 @@ def _trace_packets_impl[
                     direct_lights.sample.valid &= ~world.occluded(
                         shadow_rays,
                         direct_lights.sample.valid,
-                        sampling.textures.shadow_context(
+                        texture_context=sampling.textures.shadow_context(
                             packet.path_ids,
                             direct_lights.sample.direction,
                             direct_lights.sample.shadow_t_max,
@@ -752,7 +753,9 @@ def _trace_packets_impl[
                     color = scene_environment_radiance(
                         world.scene_data(),
                         ray_packet.d,
-                        sampling.textures.context(packet.path_ids, valid_lanes),
+                        context=sampling.textures.context(
+                            packet.path_ids, valid_lanes
+                        ),
                     )
                     var hits = surface_hits.hit & valid_lanes
                     if hits.reduce_or():
@@ -764,7 +767,13 @@ def _trace_packets_impl[
                             surface_hits.normal,
                             rng,
                         )
-                        var blocked = world.occluded(ao_ray, hits)
+                        var blocked = world.occluded(
+                            ao_ray,
+                            hits,
+                            texture_context=TextureRayContext[
+                                type_of(ao_ray).length, _
+                            ](),
+                        )
                         var ao_value = blocked.select(Float32(0.08), 1.0)
                         color = Vec3.select(
                             hits,

@@ -51,7 +51,7 @@ def _record_order_kernel[
         _record_leaf_order,
     ](
         nodes,
-        visits.unsafe_origin_cast[MutUnsafeUntrackedOrigin](),
+        visits,
         UInt32(0),
         Rayf32[.world](Point3f32[.world](0), Vec3f32[.world](0, 0, 1)),
     )
@@ -120,20 +120,20 @@ def _trace_kernel[
             UInt32(hit.is_occluded())
         )
     else:
+        var leaf_state = GpuPrimitiveLeafState(leaves)
         var hit = trace_ordered_bounds_bvh_state[
             .world,
             2,
-            GpuPrimitiveLeafState,
+            type_of(leaf_state),
             _dispatch_primitive_leaf[
                 .world,
                 .closest_hit,
                 _intersect_triangle_leaf[.world, 1, .closest_hit],
+                leaves.origin,
             ],
         ](
             nodes,
-            GpuPrimitiveLeafState(
-                leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
-            ),
+            leaf_state,
             UInt32(0),
             _load_packed_ray[.world](rays, Int(count), idx),
         )

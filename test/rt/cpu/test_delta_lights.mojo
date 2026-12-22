@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from std.testing import assert_equal, assert_almost_equal, assert_true
 from std.math import pi, cos, sqrt
 from bajo.core import Point3f32, Vec3f32, Affine3f32
@@ -24,7 +25,12 @@ def test_delta_selection_probability_shadow_bounds_and_mis_weight() raises:
         var point = ShadingPoint[1](
             Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
         )
-        var sample = _sample_direct_light_candidate(world, point, rng)
+        var sample = _sample_direct_light_candidate(
+            world,
+            point,
+            rng,
+            environment_context=TextureRayContext[type_of(point).length, _](),
+        )
         assert_true(sample.valid[0] and sample.is_delta[0])
         assert_equal(sample.is_environment[0], False)
         assert_equal(sample.light_pdf, Float32(1))
@@ -105,7 +111,12 @@ def test_spot_has_cubic_cosine_falloff_and_preserves_affine_cones() raises:
         True,
     )
     var rng = Rng[1](seed=17, id=0)
-    var sample = _sample_direct_light_candidate(world, point, rng)
+    var sample = _sample_direct_light_candidate(
+        world,
+        point,
+        rng,
+        environment_context=TextureRayContext[type_of(point).length, _](),
+    )
     assert_true(sample.valid[0])
     var distance_squared = (
         position.x * position.x
@@ -140,13 +151,26 @@ def test_finite_shadows_stop_at_the_source_and_distant_shadows_do_not() raises:
                 Point3f32[.world](0), Vec3f32[.world](0, 0, 1), True
             )
             var rng = Rng[1](seed=7, id=0)
-            var sample = _sample_direct_light_candidate(world, point, rng)
+            var sample = _sample_direct_light_candidate(
+                world,
+                point,
+                rng,
+                environment_context=TextureRayContext[
+                    type_of(point).length, _
+                ](),
+            )
             assert_true(sample.valid[0])
             var shadow = spawn_surface_ray(
                 point.p, sample.direction, sample.shadow_t_max
             )
             assert_equal(
-                world.occluded(shadow), SIMD[.bool, 1](distant or not behind)
+                world.occluded(
+                    shadow,
+                    texture_context=TextureRayContext[
+                        type_of(shadow).length, _
+                    ](),
+                ),
+                SIMD[.bool, 1](distant or not behind),
             )
 
 

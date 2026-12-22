@@ -40,7 +40,9 @@ from bajo.rt.wavefront_contract import (
 )
 from bajo.rt.gpu.views import GpuRtSceneView, GpuRtTraceQueueView
 from bajo.rt.gpu.config import _GpuRtKernelFormats, GpuRtSceneKind
-from bajo.rt.gpu.spectral_state import GpuSpectralStateView
+from bajo.rt.gpu.spectral_state import (
+    DeviceGpuSpectralStateView as GpuSpectralStateView,
+)
 from bajo.rt.gpu.surface_query import gpu_trace_surface
 from bajo.rt.gpu.spectral_bsdf import load_spectral_material
 from bajo.rt.gpu.light_sampling import sample_gpu_light
@@ -88,7 +90,7 @@ def _environment(
     scene: GpuRtSceneView,
     direction: Vec3f32[.world],
     wavelengths: SampledWavelengths[1],
-    context: TextureRayContext[1] = {},
+    context: TextureRayContext[1, _],
 ) -> SampledSpectrum[1]:
     var spectral = scene.spectral.value()
     var result = SampledSpectrum[1]()
@@ -104,12 +106,12 @@ def _environment(
                 scene.texture_pixels,
                 direction,
                 environment,
-                context,
+                context=context,
             )
         var texel = Color(1)
         if environment.kind == .image:
             var uv, footprint = environment_texture_coordinates(
-                environment.world_to_light, direction, context
+                environment.world_to_light, direction, context=context
             )
             texel = _GpuImageTextureView.load(
                 environment.texture, scene.texture_descs, scene.texture_pixels
@@ -157,7 +159,7 @@ def _shade[
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
     state: GpuSpectralStateView,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     path: DeviceWavePath,
     ray: Rayf32[.world],
     hit: SurfaceHit[1],
@@ -203,7 +205,7 @@ def _shade[
                 scene,
                 shadow,
                 False,
-                sampling.textures.shadow_context(
+                texture_context=sampling.textures.shadow_context(
                     path.path_id, shadow.d, shadow.t_max, SIMD[.bool, 1](True)
                 ),
             ):
@@ -213,7 +215,7 @@ def _shade[
                         scene,
                         light.direction,
                         wavelengths,
-                        sampling.textures.environment_context(),
+                        context=sampling.textures.environment_context(),
                     )
                 else:
                     var source = light.spectrum_ids[0]
@@ -393,7 +395,15 @@ def spectral_bounce_kernel[
             integrator,
             scene_kind,
             Formats,
-        ](scene, ray, sampling, path.path_id, bounce, Int(state.capacity))
+        ](
+            scene,
+            ray,
+            sampling,
+            path.path_id,
+            bounce,
+            Int(state.capacity),
+            guide_context=TextureRayContext[1, _](),
+        )
         var beta = state.load(8, index) * _absorption(
             scene, path.medium_id, hit.t * length(ray.d), wavelengths
         )
@@ -409,7 +419,7 @@ def spectral_bounce_kernel[
                     scene,
                     ray.d,
                     wavelengths,
-                    sampling.textures.context(
+                    context=sampling.textures.context(
                         path.path_id, SIMD[.bool, 1](True)
                     ),
                 )

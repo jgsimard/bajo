@@ -153,27 +153,30 @@ def test_worker_publishes_frames_bounds_and_reuses_cpu_scene() raises:
     var worker = RenderWorker(scene^)
     worker.submit(camera, settings, 7, 3, 0, True, True)
     _wait(worker)
-    assert_equal(worker.state[].error, String(""))
-    assert_true(len(worker.state[].boxes) > 0)
-    var result = worker.state[].result.take()
+    assert_equal(worker.state()[].error, String(""))
+    assert_true(len(worker.state()[].boxes) > 0)
+    var result = worker.state()[].result.take()
     assert_equal(result.generation, UInt64(7))
     assert_equal(result.samples, 1)
     assert_equal(len(result.pixels), 48)
     var nodes = Int(
-        worker.state[].scene.cpu_scene().triangle_bvh.value().nodes.unsafe_ptr()
+        worker.state()[]
+        .scene.cpu_scene()
+        .triangle_bvh.value()
+        .nodes.unsafe_ptr()
     )
     worker.acknowledge()
     camera.origin.x += 0.1
     settings.sample_offset = 1
     worker.submit(camera, settings, 8, 4, 0, True, False)
     _wait(worker)
-    assert_equal(worker.state[].error, String(""))
-    var next_result = worker.state[].result.take()
+    assert_equal(worker.state()[].error, String(""))
+    var next_result = worker.state()[].result.take()
     assert_equal(next_result.generation, UInt64(8))
     assert_equal(len(next_result.pixels), 48)
     assert_equal(
         Int(
-            worker.state[]
+            worker.state()[]
             .scene.cpu_scene()
             .triangle_bvh.value()
             .nodes.unsafe_ptr()
@@ -199,10 +202,10 @@ def test_worker_notification_and_retained_queues_across_batches() raises:
         settings.sample_offset = batch * 2
         worker.submit(camera, settings, UInt64(batch), 0, 0, True, False)
         _wait(worker)
-        assert_equal(worker.state[].error, String(""))
-        var result = worker.state[].result.take()
+        assert_equal(worker.state()[].error, String(""))
+        var result = worker.state()[].result.take()
         var expected = render_wavefront[.path](
-            settings, camera, worker.state[].scene.cpu_scene()
+            settings, camera, worker.state()[].scene.cpu_scene()
         )
         assert_equal(len(result.pixels), len(expected.pixels))
         for i in range(len(expected.pixels)):
@@ -211,7 +214,7 @@ def test_worker_notification_and_retained_queues_across_batches() raises:
                     bitcast[.uint32](result.pixels[i][channel]),
                     bitcast[.uint32](expected.pixels[i][channel]),
                 )
-        ref arena = worker.state[].cpu_path.arenas[0]
+        ref arena = worker.state()[].cpu_path.arenas[0]
         var active = Int(arena.active_paths.packets.unsafe_ptr())
         var next = Int(arena.next_paths.packets.unsafe_ptr())
         if batch:
@@ -241,16 +244,16 @@ def test_cpu_only_worker_reports_gpu_request_and_accepts_next_cpu_frame() raises
     worker.submit(camera, settings, 1, 3, 1, True, False)
     _wait(worker)
     assert_equal(
-        worker.state[].error,
+        worker.state()[].error,
         String("GPU tracing is disabled for this CPU-only worker"),
     )
-    assert_true(not worker.state[].result)
+    assert_true(not worker.state()[].result)
     worker.acknowledge()
 
     worker.submit(camera, settings, 2, 3, 0, True, False)
     _wait(worker)
-    assert_equal(worker.state[].error, String(""))
-    var frame = worker.state[].result.take()
+    assert_equal(worker.state()[].error, String(""))
+    var frame = worker.state()[].result.take()
     assert_equal(frame.generation, UInt64(2))
     assert_equal(len(frame.pixels), 48)
     worker.acknowledge()

@@ -323,23 +323,47 @@ def differential_sample_spacing(sequence_length: UInt32) -> Float32:
     return max(1 / sqrt(Float32(max(sequence_length, 1))), 0.125)
 
 
-struct TextureRayContext[width: SIMDLength = 1](Copyable, ImplicitlyCopyable):
+struct TextureRayContext[width: SIMDLength, camera_origin: ImmOrigin](
+    Copyable, ImplicitlyCopyable
+):
     var rays: RayDifferentials[Self.width]
-    var camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]]
+    var camera: Optional[ImmPointer[Camera, Self.camera_origin]]
     var angular_step: Float32
 
     def __init__(
-        out self,
-        rays: RayDifferentials[Self.width] = {},
-        camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]] = {},
+        out self: TextureRayContext[Self.width, type_of(camera.value()).origin],
+        rays: RayDifferentials[Self.width],
+        camera: Optional[ImmPointer[Camera, _]],
         angular_step: Float32 = 0,
     ):
         self.rays = rays
         self.camera = camera
         self.angular_step = angular_step
 
-    def get(self, lane: Int) -> TextureRayContext[1]:
-        return TextureRayContext[1](
+    def __init__(out self: TextureRayContext[Self.width, ImmStaticOrigin]):
+        self.rays = {}
+        self.camera = None
+        self.angular_step = 0
+
+    def __init__(
+        out self: TextureRayContext[Self.width, ImmStaticOrigin],
+        rays: RayDifferentials[Self.width],
+    ):
+        self.rays = rays
+        self.camera = None
+        self.angular_step = 0
+
+    def __init__(
+        out self: TextureRayContext[Self.width, type_of(camera.value()).origin],
+        camera: Optional[ImmPointer[Camera, _]],
+        angular_step: Float32 = 0,
+    ):
+        self.rays = {}
+        self.camera = camera
+        self.angular_step = angular_step
+
+    def get(self, lane: Int) -> TextureRayContext[1, Self.camera_origin]:
+        return TextureRayContext[1, Self.camera_origin](
             self.rays.get(lane), self.camera, self.angular_step
         )
 

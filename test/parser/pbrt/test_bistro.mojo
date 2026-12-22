@@ -2,6 +2,7 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_footprint import TextureRayContext
 from std.math import sqrt
 from std.testing import assert_almost_equal, assert_equal, assert_raises
 
@@ -64,7 +65,16 @@ Shape "trianglemesh"
     var hit = world.trace_surface(
         Rayf32[.world](
             Point3f32[.world](0.4, 0.9, 2.0), Vec3f32[.world](0.0, 0.0, -1.0)
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](0.4, 0.9, 2.0),
+                    Vec3f32[.world](0.0, 0.0, -1.0),
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_equal(hit.hit[0], True)
     assert_almost_equal(hit.uv_u[0], 0.2, atol=1e-6)
@@ -101,7 +111,16 @@ Shape "trianglemesh"
     var hit = world.trace_surface(
         Rayf32[.world](
             Point3f32[.world](0.2, 0.3, -2.0), Vec3f32[.world](0.0, 0.0, 1.0)
-        )
+        ),
+        texture_context=TextureRayContext[
+            type_of(
+                Rayf32[.world](
+                    Point3f32[.world](0.2, 0.3, -2.0),
+                    Vec3f32[.world](0.0, 0.0, 1.0),
+                )
+            ).length,
+            _,
+        ](),
     )
     assert_equal(hit.hit[0], True)
     assert_equal(hit.front_face[0], True)

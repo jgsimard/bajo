@@ -25,15 +25,21 @@ from bajo.core.intersect import intersect_ray_tri_edges_scaled
 
 
 @fieldwise_init
-struct _FilteredTriangleLeaf[Filter: TriangleHitFilter](Copyable):
-    var leaves: ImmPointer[Float32, ImmUnsafeUntrackedOrigin]
+struct _FilteredTriangleLeaf[Filter: TriangleHitFilter, origin: ImmOrigin](
+    Copyable
+):
+    var leaves: ImmPointer[Float32, Self.origin]
     var filter: Self.Filter
 
 
 def _filtered_triangle_leaf[
-    frame: Frame, width: SIMDLength, mode: TraceMode, Filter: TriangleHitFilter
+    frame: Frame,
+    width: SIMDLength,
+    mode: TraceMode,
+    Filter: TriangleHitFilter,
+    origin: ImmOrigin,
 ](
-    state: _FilteredTriangleLeaf[Filter],
+    state: _FilteredTriangleLeaf[Filter, origin],
     block: UInt32,
     count: UInt32,
     ray: Rayf32[frame],
@@ -110,14 +116,14 @@ def trace_gpu_blas_filtered[
             nodes, leaves, root, ray, filter
         )
     else:
-        var state = _FilteredTriangleLeaf(
-            leaves.unsafe_origin_cast[ImmUnsafeUntrackedOrigin](), filter.copy()
-        )
+        var state = _FilteredTriangleLeaf(leaves, filter.copy())
         return trace_bounds_bvh_state[
             frame,
             node_width,
             mode,
-            _FilteredTriangleLeaf[Filter],
-            _filtered_triangle_leaf[frame, leaf_width, mode, Filter],
+            type_of(state),
+            _filtered_triangle_leaf[
+                frame, leaf_width, mode, Filter, leaves.origin
+            ],
             node_width == 2,
         ](nodes, state, root, ray)

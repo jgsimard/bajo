@@ -344,9 +344,7 @@ def test_path_store_static_and_dynamic_extents_match() raises:
 
 
 def test_shared_roulette_matches_scalar_streams() raises:
-    var sampling = SamplingConfig.from_settings(
-        RenderSettings(4, 4, 4, UInt64(2026), 8)
-    )
+    var sampling = SamplingConfig(RenderSettings(4, 4, 4, UInt64(2026), 8))
     var input = _values[16](0)
     var incident = Vec3[.float32, .world, 16](0.0, 0.0, -1.0)
     var weight = Vec3[.float32, .world, 16](0.1, 0.2, 0.3)

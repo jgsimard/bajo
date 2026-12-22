@@ -62,7 +62,7 @@ struct SpectralSampleState:
 
     def initialize[
         width: SIMDLength = 1
-    ](mut self, count: Int, base: Int, sampling: SamplingConfig):
+    ](mut self, count: Int, base: Int, sampling: SamplingConfig[_, _]):
         self.wavelengths.resize(unsafe_uninit_length=count)
         self.throughput.resize(unsafe_uninit_length=count)
         self.radiance.resize(unsafe_uninit_length=count)
@@ -89,10 +89,10 @@ def _environment[
     spectra: SpectrumSourcesView[_],
     direction: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
-    context: TextureRayContext[width] = {},
+    context: TextureRayContext[width, _],
 ) -> SampledSpectrum[width]:
     return scene_spectral_environment(
-        world.scene_data(), spectra, direction, wavelengths, context
+        world.scene_data(), spectra, direction, wavelengths, context=context
     )
 
 
@@ -137,7 +137,7 @@ def _shade[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
@@ -184,7 +184,7 @@ def _shade[
             mask,
             SIMD[.bool, width](fill=kind == .dielectric),
             Optional(lighting),
-            sampling.textures.environment_context[width](),
+            environment_context=sampling.textures.environment_context[width](),
         )
         if light.valid.reduce_or():
             var emission = SampledSpectrum[width]()
@@ -217,7 +217,7 @@ def _shade[
                         spectra,
                         light.direction,
                         wavelengths,
-                        sampling.textures.environment_context[width](),
+                        context=sampling.textures.environment_context[width](),
                     ),
                     emission,
                 )
@@ -230,7 +230,7 @@ def _shade[
             var visible = light.valid & ~world.occluded(
                 shadow,
                 light.valid,
-                sampling.textures.shadow_context(
+                texture_context=sampling.textures.shadow_context(
                     packet.path_ids,
                     light.direction,
                     light.shadow_t_max,
@@ -351,7 +351,7 @@ def trace_spectral_packets[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
@@ -360,9 +360,7 @@ def trace_spectral_packets[
     mut next_paths: PacketPathQueue[width],
     sample_base: Int,
     sample_count: Int,
-    components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUnsafeUntrackedOrigin]
-    ](),
+    components: Optional[MutPointer[UInt32, _]],
 ):
     # NEE and MIS differ only in estimator weights, as in RGB transport.
     comptime transport = Integrator.mis if Integrator.uses_direct_lighting[
@@ -401,7 +399,7 @@ def _trace_spectral_packets[
 ](
     policy: Integrator,
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     world: CpuScene[world_width, instance_width],
     spectra: SpectrumSourcesView[_],
     lighting: SpectralLightDistributionView[_],
@@ -410,9 +408,7 @@ def _trace_spectral_packets[
     mut next_paths: PacketPathQueue[width],
     sample_base: Int,
     sample_count: Int,
-    components: Optional[MutPointer[UInt32, _]] = Optional[
-        Pointer[UInt32, MutUnsafeUntrackedOrigin]
-    ](),
+    components: Optional[MutPointer[UInt32, _]],
 ):
     state.initialize[width](sample_count, sample_base, sampling)
     for bounce in range(settings.max_depth + 1):
@@ -441,7 +437,13 @@ def _trace_spectral_packets[
             )
             var hit = world.trace_surface_configured[
                 width, traversal_mode, *adaptive_packet_sizes
-            ](ray, active, sampling.textures.context(packet.path_ids, active))
+            ](
+                ray,
+                active,
+                texture_context=sampling.textures.context(
+                    packet.path_ids, active
+                ),
+            )
             if sampling.textures.data:
                 var texture_context = sampling.textures.context(
                     packet.path_ids, active
@@ -536,7 +538,7 @@ def _trace_spectral_packets[
                 spectra,
                 ray.d,
                 wavelengths,
-                sampling.textures.context(packet.path_ids, active),
+                context=sampling.textures.context(packet.path_ids, active),
             )
             var miss_pdf = scene_environment_pdf(
                 world.scene_data(), ray.d, Optional(lighting)

@@ -485,7 +485,8 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .world, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-        texture_context: TextureRayContext[length] = {},
+        *,
+        texture_context: TextureRayContext[length, _],
     ) -> SIMD[.bool, length]:
         """Trace visibility in geometry order, skipping already blocked lanes.
         """
@@ -499,7 +500,11 @@ struct CpuScene[
                     trace_opacity_spheres[
                         Self.world_bvh_width, Self.world_bvh_width, .any_hit
                     ](
-                        self._scene, sphere_bvh, rays, active, texture_context
+                        self._scene,
+                        sphere_bvh,
+                        rays,
+                        active,
+                        texture_context=texture_context,
                     ).t.eq(
                         0
                     )
@@ -519,7 +524,11 @@ struct CpuScene[
                         .any_hit,
                         length,
                     ](
-                        self._scene, triangle_bvh, rays, active, texture_context
+                        self._scene,
+                        triangle_bvh,
+                        rays,
+                        active,
+                        texture_context=texture_context,
                     ).t.eq(
                         0
                     )
@@ -538,7 +547,7 @@ struct CpuScene[
                 self.triangle_mesh_blases.value(),
                 rays,
                 active,
-                texture_context,
+                texture_context=texture_context,
             )
         return result
 
@@ -550,7 +559,7 @@ struct CpuScene[
         blases: CpuBlasSet[.triangle, Self.instance_bvh_width],
         rays: Ray[.float32, .world, length],
         valid: SIMD[.bool, length],
-        texture_context: TextureRayContext[length] = {},
+        texture_context: TextureRayContext[length, _],
     ) -> SIMD[.bool, length]:
         if len(self._scene.opacity().records):
             return valid & trace_opacity_instances_packet[
@@ -558,7 +567,16 @@ struct CpuScene[
                 Self.instance_bvh_width,
                 .any_hit,
                 length,
-            ](self._scene, tlas, blases, rays, valid, texture_context).t.eq(0)
+            ](
+                self._scene,
+                tlas,
+                blases,
+                rays,
+                valid,
+                texture_context=texture_context,
+            ).t.eq(
+                0
+            )
         comptime if length == 1:
             var hit = tlas.trace_blases[
                 Self.instance_bvh_width,
@@ -574,14 +592,18 @@ struct CpuScene[
             ](rays, blases, valid)
 
     def _trace_closest(
-        self, ray: Rayf32[.world], texture_context: TextureRayContext[1] = {}
+        self,
+        ray: Rayf32[.world],
+        texture_context: TextureRayContext[1, _],
     ) -> _WorldHit:
-        var closest = self._trace_geometry[.sphere](ray, texture_context)
+        var closest = self._trace_geometry[.sphere](
+            ray, texture_context=texture_context
+        )
         var triangle_ray = Rayf32[.world](
             ray.o, ray.d, ray.t_min, closest.surface.t
         )
         var triangle_hit = self._trace_geometry[.triangle](
-            triangle_ray, texture_context
+            triangle_ray, texture_context=texture_context
         )
         if triangle_hit.surface.hit and (
             not closest.surface.hit
@@ -593,7 +615,7 @@ struct CpuScene[
             ray.o, ray.d, ray.t_min, closest.surface.t
         )
         var instance_hit = self._trace_geometry[.triangle_instance](
-            instance_ray, texture_context
+            instance_ray, texture_context=texture_context
         )
         if instance_hit.surface.hit and (
             not closest.surface.hit
@@ -603,7 +625,9 @@ struct CpuScene[
         return closest^
 
     def trace(self, ray: Rayf32[.world]) -> Optional[HitRecord]:
-        var hit = self._trace_closest(ray)
+        var hit = self._trace_closest(
+            ray, texture_context=TextureRayContext[1, _]()
+        )
         if not hit.surface.hit:
             return None
         return HitRecord(
@@ -621,20 +645,22 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .world, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-        texture_context: TextureRayContext[length] = {},
+        *,
+        texture_context: TextureRayContext[length, _],
     ) -> SurfaceHit[length]:
         var result: SurfaceHit[length]
         comptime if length == 1:
             if not valid[0]:
                 return SurfaceHit[length](rays.t_max)
             var hit = self._trace_closest(
-                rebind[Rayf32[.world]](rays), texture_context.get(0)
+                rebind[Rayf32[.world]](rays),
+                texture_context=texture_context.get(0),
             )
             result = rebind[SurfaceHit[length]](hit.surface).copy()
         else:
             result = self._trace_surface_shared_stack[
                 length, CpuTraversalMode.auto_coherent
-            ](rays, valid, texture_context)
+            ](rays, valid, texture_context=texture_context)
         return result^
 
     def trace_surface_configured[
@@ -645,21 +671,24 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .world, length],
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-        texture_context: TextureRayContext[length] = {},
+        *,
+        texture_context: TextureRayContext[length, _],
     ) -> SurfaceHit[length]:
         """Trace using an explicit compile-time traversal configuration."""
         comptime if length == 1:
-            return self.trace_surface(rays, valid, texture_context)
+            return self.trace_surface(
+                rays, valid, texture_context=texture_context
+            )
         elif traversal_mode == .adaptive:
             var result = self._trace_surface_shared_stack[
                 length, traversal_mode, *adaptive_packet_sizes
-            ](rays, valid, texture_context)
+            ](rays, valid, texture_context=texture_context)
             return result^
         else:
             # Adaptive sizes do not affect fixed or automatic traversal.
             var result = self._trace_surface_shared_stack[
                 length, traversal_mode
-            ](rays, valid, texture_context)
+            ](rays, valid, texture_context=texture_context)
             return result^
 
     def _trace_world_triangle_packet[
@@ -700,7 +729,8 @@ struct CpuScene[
         rays: Ray[.float32, .world, length],
         hits: Hit[.world, length],
         active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-        texture_context: TextureRayContext[length] = {},
+        *,
+        texture_context: TextureRayContext[length, _],
     ) -> SurfaceHit[length]:
         return _assemble_surface_hit[kind, length](
             self._scene,
@@ -708,7 +738,7 @@ struct CpuScene[
             rays,
             hits,
             active,
-            texture_context,
+            texture_context=texture_context,
         )
 
     def _trace_surface_shared_stack[
@@ -719,7 +749,7 @@ struct CpuScene[
         self,
         rays: Ray[.float32, .world, length],
         valid: SIMD[.bool, length],
-        texture_context: TextureRayContext[length] = {},
+        texture_context: TextureRayContext[length, _],
     ) -> SurfaceHit[length]:
         """Trace SIMD packets through world and instance acceleration."""
         comptime assert length > 1
@@ -729,7 +759,13 @@ struct CpuScene[
             if len(self._scene.opacity().records):
                 hits = trace_opacity_spheres[
                     Self.world_bvh_width, Self.world_bvh_width, .closest_hit
-                ](self._scene, sphere_bvh, rays, valid, texture_context)
+                ](
+                    self._scene,
+                    sphere_bvh,
+                    rays,
+                    valid,
+                    texture_context=texture_context,
+                )
             else:
                 hits = trace_blas_set_packet[
                     Self.world_bvh_width,
@@ -738,7 +774,7 @@ struct CpuScene[
                     Frame.world,
                 ](sphere_bvh, UInt32(0), rays, valid)
             result = self._surface_from_hit[.sphere](
-                rays, hits, valid, texture_context
+                rays, hits, valid, texture_context=texture_context
             )
 
         if case .some(ref triangle_bvh) = self.triangle_bvh:
@@ -757,7 +793,7 @@ struct CpuScene[
                     triangle_bvh,
                     bounded_triangles,
                     valid,
-                    texture_context,
+                    texture_context=texture_context,
                 )
             else:
                 hits = self._trace_world_triangle_packet[
@@ -766,7 +802,10 @@ struct CpuScene[
             _merge_surface_hit(
                 result,
                 self._surface_from_hit[.triangle](
-                    rays, hits, valid & hits.t.lt(result.t), texture_context
+                    rays,
+                    hits,
+                    valid & hits.t.lt(result.t),
+                    texture_context=texture_context,
                 ),
             )
 
@@ -789,7 +828,7 @@ struct CpuScene[
                     blases,
                     bounded_rays,
                     valid,
-                    texture_context,
+                    texture_context=texture_context,
                 )
             else:
                 hits = tlas.trace_blases_packet[
@@ -798,7 +837,10 @@ struct CpuScene[
             _merge_surface_hit(
                 result,
                 self._surface_from_hit[.triangle_instance](
-                    rays, hits, valid & hits.t.lt(result.t), texture_context
+                    rays,
+                    hits,
+                    valid & hits.t.lt(result.t),
+                    texture_context=texture_context,
                 ),
             )
         return result^
@@ -806,7 +848,9 @@ struct CpuScene[
     def _trace_geometry[
         kind: PrimitiveKind
     ](
-        self, ray: Rayf32[.world], texture_context: TextureRayContext[1] = {}
+        self,
+        ray: Rayf32[.world],
+        texture_context: TextureRayContext[1, _],
     ) -> _WorldHit:
         """Use scalar traversal and the same SIMD hit assembly at width one."""
         var hits: Hit[.world]
@@ -830,7 +874,12 @@ struct CpuScene[
             if len(self._scene.opacity().records):
                 hits = trace_opacity_triangles[
                     Self.world_bvh_width, Self.world_bvh_width, .closest_hit
-                ](self._scene, triangle_bvh, ray, texture_context)
+                ](
+                    self._scene,
+                    triangle_bvh,
+                    ray,
+                    texture_context=texture_context,
+                )
             else:
                 hits = trace_blas_set[
                     Self.world_bvh_width,
@@ -854,7 +903,7 @@ struct CpuScene[
                     tlas,
                     blases,
                     ray,
-                    texture_context,
+                    texture_context=texture_context,
                 )
             else:
                 hits = tlas.trace_blases[
@@ -880,7 +929,8 @@ def _assemble_surface_hit[
     rays: Ray[.float32, .world, length],
     hits: Hit[.world, length],
     active: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    texture_context: TextureRayContext[length] = {},
+    *,
+    texture_context: TextureRayContext[length, _],
 ) -> SurfaceHit[length]:
     """Assemble shading attributes at every width, including one."""
     var mask = active & hits.is_hit()

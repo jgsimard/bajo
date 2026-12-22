@@ -501,10 +501,9 @@ def _bajo_viewer_cpu_render_thread(address: UInt) abi("C") -> UInt:
 
 
 struct _RenderWorker[gpu_enabled: Bool]:
-    # The owning handle stays alive until the thread has joined. `state` is a
-    # non-owning view shared with the pthread callback under the status protocol.
+    # The owning handle stays alive until the thread has joined. Accessors
+    # borrow its storage; the status protocol controls sharing with the callback.
     var _allocation: Allocation[_WorkerState[Self.gpu_enabled]]
-    var state: Pointer[_WorkerState[Self.gpu_enabled], MutUnsafeUntrackedOrigin]
     var thread: UInt
 
     def __init__(
@@ -541,14 +540,22 @@ struct _RenderWorker[gpu_enabled: Bool]:
             state.unsafe_deinit_pointee()
             dealloc(allocation^)
             raise Error("could not start native rendering thread")
-        self.state = state.unsafe_origin_cast[MutUnsafeUntrackedOrigin]()
         self._allocation = allocation^
         self.thread = thread
+
+    def state(
+        self,
+    ) -> MutPointer[
+        _WorkerState[Self.gpu_enabled],
+        type_of(self._allocation.unsafe_ptr()).origin.unsafe_mut_cast[True](),
+    ]:
+        """Borrow shared state while retaining its owning allocation."""
+        return self._allocation.unsafe_ptr().unsafe_mut_cast[True]()
 
     def idle(self) -> Bool:
         return (
             Atomic.load[ordering=Ordering.acquire](
-                Pointer(to=self.state[].status)
+                Pointer(to=self.state()[].status)
             )
             == 0
         )
@@ -556,7 +563,7 @@ struct _RenderWorker[gpu_enabled: Bool]:
     def ready(self) -> Bool:
         return (
             Atomic.load[ordering=Ordering.acquire](
-                Pointer(to=self.state[].status)
+                Pointer(to=self.state()[].status)
             )
             == 2
         )
@@ -577,53 +584,53 @@ struct _RenderWorker[gpu_enabled: Bool]:
     ) raises:
         if not self.idle():
             raise Error("render worker is busy")
-        self.state[].camera = camera
-        self.state[].settings = settings.copy()
-        self.state[].generation = generation
-        self.state[].integrator = integrator
-        self.state[].backend = backend
-        self.state[].trace_requested = trace
-        self.state[].debug_requested = debug
-        self.state[].preview_requested = preview
-        self.state[].refresh_requested = refresh
-        self.state[].denoise_enabled = denoise
-        self.state[].presentation_revision = presentation_revision
-        self.state[].error = ""
-        self.state[].export_path = ""
-        self.state[].exported_path = ""
+        self.state()[].camera = camera
+        self.state()[].settings = settings.copy()
+        self.state()[].generation = generation
+        self.state()[].integrator = integrator
+        self.state()[].backend = backend
+        self.state()[].trace_requested = trace
+        self.state()[].debug_requested = debug
+        self.state()[].preview_requested = preview
+        self.state()[].refresh_requested = refresh
+        self.state()[].denoise_enabled = denoise
+        self.state()[].presentation_revision = presentation_revision
+        self.state()[].error = ""
+        self.state()[].export_path = ""
+        self.state()[].exported_path = ""
         Atomic.store[ordering=Ordering.release](
-            Pointer(to=self.state[].status), UInt32(1)
+            Pointer(to=self.state()[].status), UInt32(1)
         )
-        notify(self.state[].notification)
+        notify(self.state()[].notification)
 
     def submit_export(
         self, path: String, generation: UInt64, backend: Int
     ) raises:
         if not self.idle():
             raise Error("render worker is busy")
-        self.state[].generation = generation
-        self.state[].backend = backend
-        self.state[].export_path = path
-        self.state[].exported_path = ""
-        self.state[].error = ""
-        self.state[].result = {}
+        self.state()[].generation = generation
+        self.state()[].backend = backend
+        self.state()[].export_path = path
+        self.state()[].exported_path = ""
+        self.state()[].error = ""
+        self.state()[].result = {}
         Atomic.store[ordering=Ordering.release](
-            Pointer(to=self.state[].status), UInt32(1)
+            Pointer(to=self.state()[].status), UInt32(1)
         )
-        notify(self.state[].notification)
+        notify(self.state()[].notification)
 
     def save_image(self, path: String, generation: UInt64, backend: Int) raises:
         """Finish in-flight work and export before a native viewer closes."""
         while not self.idle():
             if self.ready():
-                self.state[].result = {}
+                self.state()[].result = {}
                 self.acknowledge()
                 break
             _ = external_call["usleep", c_int](UInt32(1000))
         self.submit_export(path, generation, backend)
         while not self.ready():
             _ = external_call["usleep", c_int](UInt32(1000))
-        var error = self.state[].error.copy()
+        var error = self.state()[].error.copy()
         self.acknowledge()
         if error:
             raise Error(error)
@@ -681,18 +688,18 @@ struct _RenderWorker[gpu_enabled: Bool]:
     def acknowledge(self):
         # Call only after consuming the published result/error/debug snapshot.
         Atomic.store[ordering=Ordering.release](
-            Pointer(to=self.state[].status), UInt32(0)
+            Pointer(to=self.state()[].status), UInt32(0)
         )
 
     def __deinit__(deinit self):
         Atomic.store[ordering=Ordering.release](
-            Pointer(to=self.state[].stop), UInt32(1)
+            Pointer(to=self.state()[].stop), UInt32(1)
         )
-        notify(self.state[].notification)
+        notify(self.state()[].notification)
         _ = external_call["pthread_join", c_int](self.thread, UInt(0))
-        if self.state[].notification >= 0:
-            _ = external_call["close", c_int](self.state[].notification)
-        self.state.unsafe_deinit_pointee()
+        if self.state()[].notification >= 0:
+            _ = external_call["close", c_int](self.state()[].notification)
+        self.state().unsafe_deinit_pointee()
         dealloc(self._allocation^)
 
 

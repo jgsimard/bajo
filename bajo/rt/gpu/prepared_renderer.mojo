@@ -235,7 +235,7 @@ struct GpuRtPreparedRenderer[
         captured_settings.sample_offset = 0
         var offset = (
             self._sample_offset.unsafe_ptr()
-            .unsafe_mut_cast[False]()
+            .as_imm()
             .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
         )
         self.target.filter.update(self.ctx, settings.filter)

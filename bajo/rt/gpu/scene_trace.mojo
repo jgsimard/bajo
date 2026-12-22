@@ -102,7 +102,7 @@ def _gpu_rt_scene_trace_path[
     var path: DeviceWavePath,
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     bounce: UInt32,
     uniform_sampling_kind: UInt32,
     use_mis: Bool,
@@ -141,7 +141,15 @@ def _gpu_rt_scene_trace_path[
     )
     var hit, primitive_value = gpu_trace_surface[
         integrator, scene_kind, Formats
-    ](scene, ray, sampling, path.path_id, bounce, capacity)
+    ](
+        scene,
+        ray,
+        sampling,
+        path.path_id,
+        bounce,
+        capacity,
+        guide_context=TextureRayContext[1, _](),
+    )
     var closest_t = hit.t[0]
     if path.medium_id != 0:
         var medium = Int(path.medium_id)
@@ -163,7 +171,9 @@ def _gpu_rt_scene_trace_path[
                 texture_descs,
                 texture_pixels,
                 ray.d,
-                sampling.textures.context(path.path_id, SIMD[.bool, 1](True)),
+                context=sampling.textures.context(
+                    path.path_id, SIMD[.bool, 1](True)
+                ),
             )
             var environment_light_pdf = Float32(0.0)
             comptime if Integrator.uses_direct_lighting[integrator]:
@@ -196,7 +206,7 @@ def _gpu_rt_scene_trace_path[
                     texture_descs,
                     texture_pixels,
                     ray.d,
-                    sampling.textures.context(
+                    context=sampling.textures.context(
                         path.path_id, SIMD[.bool, 1](True)
                     ),
                 ),
@@ -345,7 +355,7 @@ def _gpu_rt_scene_trace_one[
     idx: Int,
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     bounce: UInt32,
     allow_scattering: Bool,
     uniform_sampling_kind: UInt32,
@@ -501,23 +511,24 @@ def _trace_scene_any[
     scene: GpuRtSceneView,
     ray: Rayf32[.world],
     separate_traversal: Bool = False,
-    texture_context: TextureRayContext[1] = {},
+    *,
+    texture_context: TextureRayContext[1, _],
 ) -> Bool:
     if scene.opacity.count > 0:
         comptime if scene_kind.has_spheres():
             if trace_gpu_opacity_spheres[Formats.sphere, .any_hit](
-                scene, ray, texture_context
+                scene, ray, texture_context=texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_triangles():
             if trace_gpu_opacity_triangles[Formats.triangle, .any_hit](
-                scene, ray, texture_context
+                scene, ray, texture_context=texture_context
             ).is_occluded():
                 return True
         comptime if scene_kind.has_instances():
             if trace_gpu_opacity_instances[
                 Formats.tlas, Formats.blas, .any_hit
-            ](scene, ray, texture_context).is_occluded():
+            ](scene, ray, texture_context=texture_context).is_occluded():
                 return True
         return False
     comptime if scene_kind.has_spheres():
@@ -606,13 +617,13 @@ def _gpu_rt_shadow_one[
     idx: Int,
     scene: GpuRtSceneView,
     queues: GpuRtTraceQueueView,
-    textures: TexturePathView,
+    textures: TexturePathView[_, _],
 ):
     comptime assert Integrator.uses_visibility[integrator]
     # var counters = queues.counters
     var capacity = Int(queues.capacity)
-    var path_ids = queues.shadow_path_ids.unsafe_mut_cast[False]()
-    var fields = queues.shadow_fields.unsafe_mut_cast[False]()
+    var path_ids = queues.shadow_path_ids.as_imm()
+    var fields = queues.shadow_fields.as_imm()
     var work = load_gpu_rt_shadow[integrator != .ao](
         path_ids, fields, capacity, idx
     )
@@ -631,7 +642,7 @@ def _gpu_rt_shadow_one[
         scene_kind == .triangles
         and integrator == .mis
         and capacity >= GPU_RT_LARGE_QUEUE_MIN_CAPACITY,
-        textures.shadow_context(
+        texture_context=textures.shadow_context(
             work.path_id, ray.d, ray.t_max, SIMD[.bool, 1](True)
         ),
     )

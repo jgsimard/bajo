@@ -123,17 +123,27 @@ struct GpuRtRenderTarget:
 
     def texture_view(
         self, base: UInt32, settings: RenderSettings
-    ) -> TexturePathView:
+    ) -> TexturePathView[
+        origin_of(self.texture_state.value()).unsafe_mut_cast[True](),
+        origin_of(self.camera),
+    ]:
+        var data = Optional[
+            MutPointer[
+                Float32,
+                origin_of(self.texture_state.value()).unsafe_mut_cast[True](),
+            ]
+        ]()
+        var camera = Optional[ImmPointer[Camera, origin_of(self.camera)]]()
         if not self.texture_state:
-            return TexturePathView()
+            return TexturePathView(data, 0, camera=camera)
+        data = self.texture_state.value().unsafe_ptr().unsafe_mut_cast[True]()
+        camera = self.camera.unsafe_ptr().unsafe_bitcast[Camera]().as_imm()
         return TexturePathView(
-            _mut(self.texture_state.value()),
+            data,
             self.arena.capacity,
             base,
-            self.camera.unsafe_ptr()
-            .unsafe_bitcast[Camera]()
-            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
-            Float32(2)
+            camera=camera,
+            angular_step=Float32(2)
             / Float32(settings.image_height)
             * differential_sample_spacing(
                 UInt32(settings.sample_sequence_length)

@@ -2,6 +2,8 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from std.builtin.globals import global_constant
 from std.math import abs
 from std.testing import (
@@ -532,7 +534,16 @@ def _spectral_continuation_contract[width: SIMDLength]() raises:
     from bajo.rt.render_types import SamplingConfig
     from bajo.rt.wavefront_contract import wavefront_rng_roulette_stage
 
-    var sampling = SamplingConfig(2026, .independent, 1, 0, 1, 32)
+    var sampling = SamplingConfig(
+        2026,
+        .independent,
+        1,
+        0,
+        1,
+        32,
+        filter=FilterView(),
+        textures=TexturePathView(),
+    )
     var ids = SIMD[.uint32, width](0)
     var active = SIMD[.bool, width](fill=True)
     for lane in range(Int(width)):

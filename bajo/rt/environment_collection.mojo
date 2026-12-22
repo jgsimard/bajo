@@ -20,12 +20,12 @@ def scene_environment_radiance[
 ](
     data: SceneData,
     direction: Vec3[.float32, .world, width],
-    context: TextureRayContext[width] = {},
+    context: TextureRayContext[width, _],
 ) -> Vec3[.float32, .world, width]:
     var result = Vec3[.float32, .world, width](0)
     for index in range(data.environment_count()):
         result += filtered_environment_radiance(
-            data.environment(index), data.surfaces(), direction, context
+            data.environment(index), data.surfaces(), direction, context=context
         )
     return result
 
@@ -48,7 +48,7 @@ def scene_environment_pdf[
                 var uv, _ = environment_texture_coordinates(
                     environment.world_to_light,
                     direction,
-                    TextureRayContext[width](),
+                    context=TextureRayContext[width, _](),
                 )
                 texel = (
                     data.surfaces()
@@ -74,7 +74,7 @@ def scene_spectral_environment[
     spectra: SpectrumSourcesView[_],
     direction: Vec3[.float32, .world, width],
     wavelengths: SampledWavelengths[width],
-    context: TextureRayContext[width] = {},
+    context: TextureRayContext[width, _],
 ) -> SampledSpectrum[width]:
     var result = SampledSpectrum[width]()
     for index in range(data.environment_count()):
@@ -87,7 +87,7 @@ def scene_spectral_environment[
         var texel = Vec3[.float32, .world, width](1)
         if environment.kind == .image:
             var uv, footprint = environment_texture_coordinates(
-                environment.world_to_light, direction, context
+                environment.world_to_light, direction, context=context
             )
             texel = (
                 data.surfaces()

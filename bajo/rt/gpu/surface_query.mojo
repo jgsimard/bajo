@@ -28,6 +28,7 @@ from bajo.core.geometry import (
     sphere_uv_derivatives,
 )
 from bajo.core.texture_filter import TextureFootprint
+from bajo.core.camera import Camera
 from bajo.rt.render_types import SamplingConfig
 from bajo.rt.material_types import (
     PrimitiveId,
@@ -160,12 +161,13 @@ def gpu_trace_surface[
 ](
     scene: GpuRtSceneView,
     ray: Rayf32[.world],
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     path_id: UInt32,
     bounce: UInt32,
     capacity: Int,
     guide_mix_random: Float32 = -1,
-    guide_context: TextureRayContext[1] = {},
+    *,
+    guide_context: TextureRayContext[1, _],
 ) -> Tuple[SurfaceHit[1], UInt32]:
     var texture_descs = scene.texture_descs
     var texture_pixels = scene.texture_pixels
@@ -183,11 +185,25 @@ def gpu_trace_surface[
     var normal_b1 = Vec3f32[.world](0)
     var normal_b2 = Vec3f32[.world](0)
     var need_chart = scene.has_textures
-    var texture_context = sampling.textures.context(
-        path_id, SIMD[.bool, 1](True)
+    comptime camera_origin = origin_of(
+        sampling.texture_camera_origin, guide_context.camera_origin
     )
-    if not sampling.textures.data:
-        texture_context = guide_context
+    var path_context = sampling.textures.context(path_id, SIMD[.bool, 1](True))
+    var rays = guide_context.rays
+    var angular_step = guide_context.angular_step
+    var camera = Optional[ImmPointer[Camera, camera_origin]]()
+    if sampling.textures.data:
+        rays = path_context.rays
+        angular_step = path_context.angular_step
+        if path_context.camera:
+            camera = Optional[ImmPointer[Camera, camera_origin]](
+                path_context.camera.value()
+            )
+    elif guide_context.camera:
+        camera = Optional[ImmPointer[Camera, camera_origin]](
+            guide_context.camera.value()
+        )
+    var texture_context = TextureRayContext[1, _](rays, camera, angular_step)
     var closest_t = ray.t_max
     var outward = Vec3f32[.world](0.0)
     var surface_value = UInt32(0)
@@ -207,7 +223,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             sphere_hit = trace_gpu_opacity_spheres[
                 Formats.sphere, .closest_hit
-            ](scene, ray, texture_context)
+            ](scene, ray, texture_context=texture_context)
         else:
             sphere_hit = trace_bounds_bvh[
                 .world,
@@ -256,7 +272,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             triangle_hit = trace_gpu_opacity_triangles[
                 Formats.triangle, .closest_hit
-            ](scene, triangle_ray, texture_context)
+            ](scene, triangle_ray, texture_context=texture_context)
         else:
             triangle_hit = trace_gpu_blas[
                 .world,
@@ -330,7 +346,7 @@ def gpu_trace_surface[
         if scene.opacity.count > 0:
             instance_hit = trace_gpu_opacity_instances[
                 Formats.tlas, Formats.blas, .closest_hit
-            ](scene, instance_ray, texture_context)
+            ](scene, instance_ray, texture_context=texture_context)
         else:
             instance_hit = _trace_tlas_ray[
                 Formats.tlas.node_width,

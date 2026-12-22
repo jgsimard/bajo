@@ -1,5 +1,7 @@
 """Host/device-safe path tracing helpers shared by CPU and GPU integrators."""
 
+from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.filter import FilterView
 from bajo.core.mappings import equal_area_sphere_to_square
 
 from std.math import pi
@@ -87,12 +89,12 @@ def filtered_environment_radiance[
     environment: Environment,
     surfaces: SurfaceStore,
     direction: Vec3[.float32, .world, length],
-    context: TextureRayContext[length] = {},
+    context: TextureRayContext[length, _],
 ) -> Vec3[.float32, .world, length]:
     if environment.kind != .image:
         return environment_radiance(environment, surfaces, direction)
     var uv, footprint = environment_texture_coordinates(
-        environment.world_to_light, direction, context
+        environment.world_to_light, direction, context=context
     )
     return (
         surfaces.image_textures[
@@ -153,7 +155,16 @@ def environment_pdf_from_radiance[
 def path_stage_rng(seed: UInt64, path_id: UInt32, stage: UInt32) -> Rng[1]:
     """Create the deterministic Philox stream owned by one path stage."""
     return path_stage_rng(
-        SamplingConfig(seed, .independent, 1, 0, 1, 1),
+        SamplingConfig(
+            seed,
+            .independent,
+            1,
+            0,
+            1,
+            1,
+            filter=FilterView(),
+            textures=TexturePathView(),
+        ),
         path_id,
         stage,
     )
@@ -162,7 +173,9 @@ def path_stage_rng(seed: UInt64, path_id: UInt32, stage: UInt32) -> Rng[1]:
 def path_stage_rng[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig, path_id: SIMD[.uint32, length], stage: UInt32
+    sampling: SamplingConfig[_, _],
+    path_id: SIMD[.uint32, length],
+    stage: UInt32,
 ) -> Rng[length]:
     """Create a batch-invariant stream for one pixel sample and path stage."""
     var batch_spp = sampling.samples_per_pixel
@@ -196,7 +209,9 @@ def path_stage_rng[
 def path_stage_seed[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig, path_id: SIMD[.uint32, length], stage: UInt32
+    sampling: SamplingConfig[_, _],
+    path_id: SIMD[.uint32, length],
+    stage: UInt32,
 ) -> SIMD[.uint32, length]:
     """Hash an integer pixel/sample/stage identity for internal estimators.
 
@@ -223,7 +238,16 @@ def russian_roulette(
 ) -> RussianRouletteResult[1]:
     """Unbiased continuation using a stream separate from BSDF sampling."""
     return russian_roulette(
-        SamplingConfig(seed, .independent, 1, 0, 1, 1),
+        SamplingConfig(
+            seed,
+            .independent,
+            1,
+            0,
+            1,
+            1,
+            filter=FilterView(),
+            textures=TexturePathView(),
+        ),
         path_id,
         depth,
         throughput,
@@ -233,7 +257,7 @@ def russian_roulette(
 def russian_roulette[
     length: SIMDLength = 1
 ](
-    sampling: SamplingConfig,
+    sampling: SamplingConfig[_, _],
     path_id: SIMD[.uint32, length],
     depth: UInt32,
     throughput: Vec3[.float32, .world, length],

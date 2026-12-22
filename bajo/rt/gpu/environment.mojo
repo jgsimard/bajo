@@ -143,7 +143,7 @@ def _gpu_environment_component_radiance(
     texture_pixels: ImmPointer[Float32, _],
     direction: Vec3f32[.world],
     environment: _GpuEnvironmentComponent,
-    context: TextureRayContext[1] = {},
+    context: TextureRayContext[1, _],
 ) -> Color:
     match environment.kind:
         case .black:
@@ -155,7 +155,7 @@ def _gpu_environment_component_radiance(
         case .image:
             pass
     var uv, footprint = environment_texture_coordinates(
-        environment.world_to_light, direction, context
+        environment.world_to_light, direction, context=context
     )
     return environment.scale * _GpuImageTextureView.load(
         environment.texture, texture_descs, texture_pixels
@@ -167,7 +167,7 @@ def _gpu_environment_radiance(
     texture_descs: ImmPointer[UInt32, _],
     texture_pixels: ImmPointer[Float32, _],
     direction: Vec3f32[.world],
-    context: TextureRayContext[1] = {},
+    context: TextureRayContext[1, _],
 ) -> Color:
     var result = Color(0)
     for index in range(scene.environments.count):
@@ -177,6 +177,6 @@ def _gpu_environment_radiance(
             texture_pixels,
             direction,
             _gpu_environment_component(scene, index),
-            context,
+            context=context,
         )
     return result

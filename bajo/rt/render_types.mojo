@@ -8,7 +8,7 @@ from bajo.core.color import Color
 from bajo.postprocess.samples import DenoiseSampleBatch
 from bajo.rt.film import FilmResponse
 from bajo.rt.filter import ReconstructionFilter, FilterView
-from bajo.rt.texture_path_state import TexturePathView
+from bajo.rt.texture_path_state import TexturePathView, DeviceTexturePathView
 from bajo.core.random import Sampler
 from bajo.core.zsobol import zsobol_log2_samples
 
@@ -131,7 +131,10 @@ struct RenderSettings(Copyable, Writable):
                 raise Error("Z-Sobol pixel/sample index exceeds 52 bits")
 
 
-struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
+struct SamplingConfig[
+    texture_data_origin: MutOrigin,
+    texture_camera_origin: ImmOrigin,
+](Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     """Compact CPU/GPU description of one batch in a pixel sample sequence."""
 
     var seed: UInt64
@@ -142,19 +145,22 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     var image_width: UInt32
     var image_height: UInt32
     var filter: FilterView
-    var textures: TexturePathView
+    var textures: TexturePathView[
+        Self.texture_data_origin, Self.texture_camera_origin
+    ]
 
     def __init__(
-        out self,
+        out self: SamplingConfig[textures.data_origin, textures.camera_origin],
         seed: UInt64,
         sampler: Sampler,
         samples_per_pixel: UInt32,
         sample_offset: UInt32,
         sequence_length: UInt32,
         image_width: UInt32,
-        filter: FilterView = {},
+        filter: FilterView,
         image_height: UInt32 = 1,
-        textures: TexturePathView = {},
+        *,
+        textures: TexturePathView[_, _],
     ):
         self.seed = seed
         self.sampler = sampler
@@ -166,7 +172,7 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         self.filter = filter
         self.textures = textures
 
-    comptime device_type: AnyType = Self
+    comptime device_type: AnyType = DeviceSamplingConfig
 
     def _to_device_type(
         self, mut encoder: Some[DeviceTypeEncoder], target: MutOpaquePointer[_]
@@ -177,9 +183,28 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     def get_type_name() -> String:
         return "SamplingConfig"
 
-    @staticmethod
-    def from_settings(settings: RenderSettings) -> Self:
-        return Self(
+    def with_textures(
+        self, textures: TexturePathView[_, _]
+    ) -> SamplingConfig[textures.data_origin, textures.camera_origin]:
+        return SamplingConfig(
+            self.seed,
+            self.sampler,
+            self.samples_per_pixel,
+            self.sample_offset,
+            self.sequence_length,
+            self.image_width,
+            self.filter,
+            self.image_height,
+            textures=textures,
+        )
+
+    def unsafe_device_view(self) -> DeviceSamplingConfig:
+        """Build the concrete sampling value used at GPU submission boundaries.
+        """
+        return self.with_textures(self.textures.unsafe_device_view())
+
+    def __init__(out self: EmptySamplingConfig, settings: RenderSettings):
+        self = SamplingConfig(
             settings.rng_seed,
             settings.sampler,
             UInt32(settings.samples_per_pixel),
@@ -188,7 +213,18 @@ struct SamplingConfig(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             UInt32(settings.image_width),
             FilterView(settings.filter),
             UInt32(settings.image_height),
+            textures=TexturePathView(),
         )
+
+
+comptime EmptySamplingConfig = SamplingConfig[
+    MutUnsafeUntrackedOrigin, ImmStaticOrigin
+]
+
+
+comptime DeviceSamplingConfig = SamplingConfig[
+    DeviceTexturePathView.data_origin, DeviceTexturePathView.camera_origin
+]
 
 
 @fieldwise_init

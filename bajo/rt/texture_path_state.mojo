@@ -31,20 +31,26 @@ struct TexturePathLayout:
     comptime planes = 33
 
 
-struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
-    var data: Optional[MutPointer[Float32, MutUnsafeUntrackedOrigin]]
+struct TexturePathView[
+    data_origin: MutOrigin,
+    camera_origin: ImmOrigin,
+](Copyable, DevicePassable, ImplicitlyCopyable, Writable):
+    var data: Optional[MutPointer[Float32, Self.data_origin]]
     var capacity: Int
     var base: UInt32
-    var camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]]
+    var camera: Optional[ImmPointer[Camera, Self.camera_origin]]
     var angular_step: Float32
     var scale_camera_fov: Bool
 
     def __init__(
-        out self,
-        data: Optional[MutPointer[Float32, MutUnsafeUntrackedOrigin]] = {},
-        capacity: Int = 0,
+        out self: TexturePathView[
+            type_of(data.value()).origin, type_of(camera.value()).origin
+        ],
+        data: Optional[MutPointer[Float32, _]],
+        capacity: Int,
         base: UInt32 = 0,
-        camera: Optional[ImmPointer[Camera, ImmUnsafeUntrackedOrigin]] = {},
+        *,
+        camera: Optional[ImmPointer[Camera, _]],
         angular_step: Float32 = 0,
         scale_camera_fov: Bool = False,
     ):
@@ -55,7 +61,27 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         self.angular_step = angular_step
         self.scale_camera_fov = scale_camera_fov
 
-    comptime device_type: AnyType = Self
+    def __init__(out self: EmptyTexturePathView):
+        self = TexturePathView(
+            Optional[MutPointer[Float32, MutUnsafeUntrackedOrigin]](),
+            0,
+            camera=Optional[ImmPointer[Camera, ImmStaticOrigin]](),
+        )
+
+    def __init__(
+        out self: TexturePathView[data.origin, ImmStaticOrigin],
+        data: MutPointer[Float32, _],
+        capacity: Int,
+        base: UInt32 = 0,
+    ):
+        self = TexturePathView(
+            data,
+            capacity,
+            base,
+            camera=Optional[ImmPointer[Camera, ImmStaticOrigin]](),
+        )
+
+    comptime device_type: AnyType = DeviceTexturePathView
 
     def _to_device_type(
         self, mut encoder: Some[DeviceTypeEncoder], target: MutOpaquePointer[_]
@@ -66,6 +92,32 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
     def get_type_name() -> String:
         return "TexturePathView"
 
+    def unsafe_device_view(self) -> DeviceTexturePathView:
+        """Build a GPU ABI value; retain both owners until GPU work completes.
+        """
+        var data = Optional[
+            MutPointer[Float32, DeviceTexturePathView.data_origin]
+        ]()
+        if self.data:
+            data = self.data.value().unsafe_origin_cast[
+                DeviceTexturePathView.data_origin
+            ]()
+        var camera = Optional[
+            ImmPointer[Camera, DeviceTexturePathView.camera_origin]
+        ]()
+        if self.camera:
+            camera = self.camera.value().unsafe_origin_cast[
+                DeviceTexturePathView.camera_origin
+            ]()
+        return DeviceTexturePathView(
+            data,
+            self.capacity,
+            self.base,
+            camera=camera,
+            angular_step=self.angular_step,
+            scale_camera_fov=self.scale_camera_fov,
+        )
+
     def camera_step(self) -> Float32:
         if self.scale_camera_fov and self.camera:
             return self.angular_step * self.camera.value()[].fov_scale
@@ -73,9 +125,9 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
 
     def environment_context[
         width: SIMDLength = 1
-    ](self) -> TextureRayContext[width]:
+    ](self) -> TextureRayContext[width, Self.camera_origin]:
         """Use the same camera approximation for NEE and scattered misses."""
-        return TextureRayContext[width](
+        return TextureRayContext[width, Self.camera_origin](
             camera=self.camera, angular_step=self.camera_step()
         )
 
@@ -178,9 +230,11 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         width: SIMDLength
     ](
         self, ids: SIMD[.uint32, width], active: SIMD[.bool, width]
-    ) -> TextureRayContext[width]:
+    ) -> TextureRayContext[width, Self.camera_origin]:
         if not self.data:
-            return TextureRayContext[width]()
+            return TextureRayContext[width, Self.camera_origin](
+                camera=Optional[ImmPointer[Camera, Self.camera_origin]]()
+            )
         var ray = RayDifferentials[width](
             self.load_vector(TexturePathLayout.origin_dx, ids, active),
             self.load_vector(TexturePathLayout.origin_dy, ids, active),
@@ -188,7 +242,9 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             self.load_vector(TexturePathLayout.direction_dy, ids, active),
             self._load(TexturePathLayout.valid, ids, active).ne(0) & active,
         )
-        return TextureRayContext[width](ray, self.camera, self.camera_step())
+        return TextureRayContext[width, Self.camera_origin](
+            ray, self.camera, self.camera_step()
+        )
 
     def store_surface[
         width: SIMDLength
@@ -293,9 +349,11 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
         direction: Vec3[.float32, .world, width],
         distance: SIMD[.float32, width],
         active: SIMD[.bool, width],
-    ) -> TextureRayContext[width]:
+    ) -> TextureRayContext[width, Self.camera_origin]:
         if not self.data:
-            return TextureRayContext[width]()
+            return TextureRayContext[width, Self.camera_origin](
+                camera=Optional[ImmPointer[Camera, Self.camera_origin]]()
+            )
         var dx = self.load_vector(TexturePathLayout.position_dx, ids, active)
         var dy = self.load_vector(TexturePathLayout.position_dy, ids, active)
         var finite_light = distance.gt(0) & distance.lt(max_finite[.float32]())
@@ -313,7 +371,7 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             & ddx.is_finite()
             & ddy.is_finite()
         )
-        return TextureRayContext[width](
+        return TextureRayContext[width, Self.camera_origin](
             RayDifferentials[width](dx, dy, ddx, ddy, valid),
             self.camera,
             self.camera_step(),
@@ -326,3 +384,13 @@ struct TexturePathView(Copyable, DevicePassable, ImplicitlyCopyable, Writable):
             self._store(
                 TexturePathLayout.valid, ids, SIMD[.float32, width](0), active
             )
+
+
+comptime EmptyTexturePathView = TexturePathView[
+    MutUnsafeUntrackedOrigin, ImmStaticOrigin
+]
+
+
+comptime DeviceTexturePathView = TexturePathView[
+    MutUnsafeUntrackedOrigin, ImmUnsafeUntrackedOrigin
+]

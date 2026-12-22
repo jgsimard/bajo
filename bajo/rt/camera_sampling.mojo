@@ -17,7 +17,9 @@ struct CameraSamples[width: SIMDLength](TrivialRegisterPassable):
 def sample_camera[
     width: SIMDLength
 ](
-    sampling: SamplingConfig, ids: SIMD[.uint32, width], pinhole: Bool = False
+    sampling: SamplingConfig[_, _],
+    ids: SIMD[.uint32, width],
+    pinhole: Bool = False,
 ) -> CameraSamples[width]:
     var rng = path_stage_rng(sampling, ids, UInt32(0))
     var lens_u = SIMD[.float32, width](0)

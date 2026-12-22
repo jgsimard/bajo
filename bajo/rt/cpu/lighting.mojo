@@ -285,7 +285,8 @@ def _sample_environment_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
-    environment_context: TextureRayContext[length] = {},
+    *,
+    environment_context: TextureRayContext[length, _],
     component_u: SIMD[.float32, length] = SIMD[.float32, length](0),
 ) -> DirectLightCandidate[length]:
     ref data = world.scene_data()
@@ -314,7 +315,7 @@ def _sample_environment_candidate[
                 direction,
             )
     var emission = scene_environment_radiance(
-        data, direction, environment_context
+        data, direction, context=environment_context
     )
     var light_pdf = scene_environment_pdf(data, direction, lighting)
     var geometry = finish_environment_light_geometry(
@@ -346,7 +347,8 @@ def _sample_direct_light_candidate[
     lighting: Optional[SpectralLightDistributionView[_]] = Optional[
         SpectralLightDistributionView[]
     ](),
-    environment_context: TextureRayContext[length] = {},
+    *,
+    environment_context: TextureRayContext[length, _],
 ) -> DirectLightCandidate[length]:
     """Select and sample emitters across a packet; scalar is width one."""
     ref data = world.scene_data()
@@ -377,8 +379,8 @@ def _sample_direct_light_candidate[
             jitter_v,
             allow_transmission,
             lighting,
-            environment_context,
-            selection_u / environment_probability,
+            environment_context=environment_context,
+            component_u=selection_u / environment_probability,
         )
         result.valid &= environment_lanes
     var finite_lanes = active & ~environment_lanes

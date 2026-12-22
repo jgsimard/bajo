@@ -7,20 +7,23 @@ from max.gpu.host import DeviceContext
 from std.testing import assert_almost_equal
 from bajo.core import Point3f32, Vec3f32, Rayf32
 from bajo.rt.texture_footprint import RayDifferentials
-from bajo.rt.texture_path_state import TexturePathView, TexturePathLayout
+from bajo.rt.texture_path_state import (
+    TexturePathView,
+    DeviceTexturePathView,
+    TexturePathLayout,
+)
 from bajo.rt.gpu.config import GpuRtSceneKind
 
 
 def _footprint_kernel[
     _device: Bool = True
 ](
-    storage: MutPointer[Float32, MutUnsafeUntrackedOrigin],
+    state: DeviceTexturePathView,
     output: MutPointer[Float32, MutUnsafeUntrackedOrigin],
 ):
     var index = global_idx.x
     if index >= 32:
         return
-    var state = TexturePathView(storage, 32, 500)
     var id = UInt32(500 + index)
     var ray = Rayf32[.world](
         Point3f32[.world](0), Vec3f32[.world](0.1, 0.2, -1)
@@ -57,8 +60,11 @@ def test_device_differentials_and_path_storage_match_analytic_plane() raises:
             32 * TexturePathLayout.planes
         )
         var output = ctx.enqueue_create_buffer[.float32](32 * 4)
+        var state = TexturePathView(
+            storage.unsafe_ptr().unsafe_mut_cast[True](), 32, 500
+        )
         ctx.enqueue_function[_footprint_kernel[True]](
-            storage, output, grid_dim=1, block_dim=32
+            state, output, grid_dim=1, block_dim=32
         )
         with output.map_to_host() as values:
             for index in range(32):
@@ -74,6 +80,7 @@ def test_device_differentials_and_path_storage_match_analytic_plane() raises:
                 assert_almost_equal(
                     values[4 * index + 3], Float32(-0.01), atol=1e-7
                 )
+        _ = storage^
 
 
 def test_gpu_minified_checker_render_matches_cpu_across_filters_and_chunks() raises:

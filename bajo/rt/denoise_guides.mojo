@@ -48,9 +48,9 @@ def denoise_guide_context[
     width: Int,
     height: Int,
     sequence_length: UInt32,
-) -> TextureRayContext[length]:
+) -> TextureRayContext[length, ImmStaticOrigin]:
     # Offsets follow pixel decoding so the last column stays on its scanline.
-    return TextureRayContext[length](
+    return TextureRayContext[length, _](
         RayDifferentials[length].from_neighbors(
             ray,
             denoise_guide_ray(camera, index, width, height, 1, 0),

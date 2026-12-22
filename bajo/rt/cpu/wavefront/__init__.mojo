@@ -13,7 +13,6 @@ from std.time import perf_counter_ns
 from std.memory import ArcPointer
 
 from bajo.core.camera import Camera
-from bajo.core import Point3f32, Vec3f32
 from bajo.bvh.cpu.traversal_mode import CpuTraversalMode
 from bajo.core.color import Color
 from bajo.postprocess.samples import DenoiseSampleBatch
@@ -23,6 +22,7 @@ from bajo.rt.render_types import (
     RenderColorMode,
     RenderTimings,
     SamplingConfig,
+    EmptySamplingConfig,
 )
 from bajo.rt.material_types import Integrator, SurfaceStore
 from ..scene import CpuScene
@@ -63,7 +63,6 @@ struct _PacketQueueArena[length: SIMDLength]:
     var samples: List[Color]
     var weights: List[Float32]
     var texture_state: List[Float32]
-    var texture_camera: Camera
     var spectral: SpectralSampleState
 
     def __init__(
@@ -78,12 +77,6 @@ struct _PacketQueueArena[length: SIMDLength]:
             length=capacity
             * TexturePathLayout.planes if len(surfaces.image_textures) else 0,
             fill=0,
-        )
-        self.texture_camera = Camera(
-            Point3f32[.world](0),
-            Point3f32[.world](0, 0, -1),
-            Vec3f32[.world](0, 1, 0),
-            1,
         )
         self.spectral = {}
         var shade_capacity = capacity if path_tracing else 0
@@ -174,7 +167,7 @@ comptime _CpuPacketRangeCallback[
     weights_origin: MutOrigin,
 ] = def(
     RenderSettings,
-    SamplingConfig,
+    EmptySamplingConfig,
     Camera,
     CpuScene[world_bvh_width, instance_bvh_width],
     MutSpan[Color, output_origin],
@@ -206,7 +199,7 @@ def _trace_packet_range[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: EmptySamplingConfig,
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     pixels: MutSpan[Color, output_origin],
@@ -220,25 +213,28 @@ def _trace_packet_range[
     sample_colors: Optional[MutPointer[Color, colors_origin]],
     sample_weights: Optional[MutPointer[Float32, weights_origin]],
 ):
-    var range_sampling = sampling.copy()
+    var data = Optional[type_of(queues.texture_state.unsafe_ptr())]()
+    var camera_ptr = Pointer(to=camera).as_imm()
+    var texture_camera = Optional[type_of(camera_ptr)]()
+    var angular_step = Float32(0)
     if len(queues.texture_state):
-        # Keep the camera in worker-owned storage: the device-compatible view
-        # erases origins, so a temporary argument address can expire mid-trace.
-        queues.texture_camera = camera
-        range_sampling.textures = TexturePathView(
-            queues.texture_state.unsafe_ptr().unsafe_origin_cast[
-                MutUnsafeUntrackedOrigin
-            ](),
-            len(queues.texture_state) // TexturePathLayout.planes,
-            UInt32(path_begin),
-            Pointer(to=queues.texture_camera)
-            .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmUnsafeUntrackedOrigin](),
+        data = queues.texture_state.unsafe_ptr()
+        texture_camera = camera_ptr
+        angular_step = (
             2
             * camera.fov_scale
             / Float32(settings.image_height)
-            * differential_sample_spacing(sampling.sequence_length),
+            * differential_sample_spacing(sampling.sequence_length)
         )
+    var range_sampling = sampling.with_textures(
+        TexturePathView(
+            data,
+            len(queues.texture_state) // TexturePathLayout.planes,
+            UInt32(path_begin),
+            camera=texture_camera,
+            angular_step=angular_step,
+        )
+    )
     _initialize_path_packets_range[length](
         queues.active_paths,
         settings,
@@ -432,7 +428,7 @@ def _trace_packet_batches[
     *adaptive_packet_sizes: SIMDLength,
 ](
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: EmptySamplingConfig,
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     output: MutSpan[Color, output_origin],
@@ -523,7 +519,7 @@ def _trace_packet_batches_shared[
     parallel: Bool,
     runtime_default: Bool,
     settings: RenderSettings,
-    sampling: SamplingConfig,
+    sampling: EmptySamplingConfig,
     camera: Camera,
     world: CpuScene[world_bvh_width, instance_bvh_width],
     output: MutSpan[Color, output_origin],
@@ -668,7 +664,7 @@ def _render_wavefront_configured[
         comptime if _rgb_only:
             if settings.color_mode != .rgb:
                 raise Error("CPU RGB entry points require RGB settings")
-        var sampling = SamplingConfig.from_settings(settings)
+        var sampling = SamplingConfig(settings)
         var filter_sampler = FilterSampler(DeviceContext.cpu(), settings.filter)
         sampling.filter = filter_sampler.view()
         var total_t0 = perf_counter_ns()
@@ -801,7 +797,7 @@ def _render_wavefront_configured[
                 sample_weights,
             )
         var render_t1 = perf_counter_ns()
-        # SamplingConfig carries an untracked view shared with device code. Keep
+        # FilterView carries an untracked view shared with device code. Keep
         # its host owner alive until all workers have finished using the tables.
         _ = filter_sampler^
 

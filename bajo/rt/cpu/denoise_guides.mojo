@@ -44,12 +44,12 @@ def make_cpu_denoise_guides[
         var valid = indices.lt(count)
         var safe_indices = valid.select(indices, 0)
         var ray = denoise_guide_ray(camera, safe_indices, width, height)
-        var context = TextureRayContext[packet_width]()
+        var context = TextureRayContext[packet_width, _]()
         if len(scene.scene_data().surfaces().image_textures) > 0:
             context = denoise_guide_context(
                 camera, ray, safe_indices, width, height, sequence_length
             )
-        var hit = scene.trace_surface(ray, valid, context)
+        var hit = scene.trace_surface(ray, valid, texture_context=context)
         var active = valid & hit.hit
         if not active.reduce_or():
             return

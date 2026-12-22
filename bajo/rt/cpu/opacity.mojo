@@ -120,7 +120,7 @@ def _triangle_footprint[
     mesh: UInt32,
     primitive: UInt32,
     ray: Ray[.float32, .world, width],
-    context: TextureRayContext[width],
+    context: TextureRayContext[width, _],
 ) -> TextureFootprint[width]:
     if not context.rays.valid.reduce_or() and not context.camera:
         return TextureFootprint[width].point()
@@ -187,15 +187,15 @@ def _triangle_footprint[
 
 
 @fieldwise_init
-struct _CpuOpacityFilter[origin: ImmOrigin, length: SIMDLength = 1](
-    Copyable, TriangleHitFilter
-):
+struct _CpuOpacityFilter[
+    origin: ImmOrigin, camera_origin: ImmOrigin, length: SIMDLength = 1
+](Copyable, TriangleHitFilter):
     var data: ImmPointer[SceneData, Self.origin]
     var shape_key: UInt32
     var mesh: UInt32
     var sample: SIMD[.float32, Self.length]
     var ray: Ray[.float32, .world, Self.length]
-    var context: TextureRayContext[Self.length]
+    var context: TextureRayContext[Self.length, Self.camera_origin]
 
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
         ref data = self.data[unsafe_offset=0]
@@ -303,7 +303,7 @@ def trace_opacity_triangles[
     data: SceneData,
     blases: CpuBlasSet[.triangle, node_width, leaf_width],
     ray: Rayf32[.world],
-    texture_context: TextureRayContext[1] = {},
+    texture_context: TextureRayContext[1, _],
 ) -> Hit[.world]:
     var filter = _CpuOpacityFilter(
         Pointer(to=data),
@@ -325,7 +325,7 @@ def trace_opacity_instances[
     tlas: CpuTlas[node_width, 1],
     blases: CpuBlasSet[.triangle, blas_width, blas_width],
     ray: Rayf32[.world],
-    texture_context: TextureRayContext[1] = {},
+    texture_context: TextureRayContext[1, _],
 ) -> Hit[.world]:
     var sample = opacity_ray_sample(ray)
 
@@ -380,7 +380,8 @@ def trace_opacity_spheres[
     blases: CpuBlasSet[.sphere, node_width, leaf_width],
     rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
-    texture_context: TextureRayContext[length] = {},
+    *,
+    texture_context: TextureRayContext[length, _],
 ) -> Hit[.world, length]:
     """Accelerated alpha spheres, testing both roots before hit reduction."""
     var hit = Hit[.world, length].miss(rays.t_max)
@@ -502,7 +503,7 @@ def trace_opacity_triangles_packet[
     blases: CpuBlasSet[.triangle, node_width, leaf_width],
     rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length],
-    texture_context: TextureRayContext[length] = {},
+    texture_context: TextureRayContext[length, _],
 ) -> Hit[.world, length]:
     var filter = _CpuOpacityFilter(
         Pointer(to=data),
@@ -528,7 +529,7 @@ def trace_opacity_instances_packet[
     blases: CpuBlasSet[.triangle, blas_width, blas_width],
     rays: Ray[.float32, .world, length],
     valid: SIMD[.bool, length],
-    texture_context: TextureRayContext[length] = {},
+    texture_context: TextureRayContext[length, _],
 ) -> Hit[.world, length]:
     var hit = Hit[.world, length].miss(rays.t_max)
     var sample = opacity_ray_sample(rays)

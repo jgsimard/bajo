@@ -70,7 +70,7 @@ def _assert_queue_order[
                 data[6 * tlas_width + lane] = bitcast[.float32](UInt32(0))
         scene_view.instances.value().tlas_nodes = (
             nodes.unsafe_ptr()
-            .unsafe_mut_cast[False]()
+            .as_imm()
             .unsafe_origin_cast[ImmUnsafeUntrackedOrigin]()
         )
         scene_view.instances.value().tlas_root = 0

@@ -2,8 +2,6 @@
 
 comptime TEST_FUNCTIONS = __functions_in_module()
 
-from bajo.rt.render_types import RenderResult
-
 from max.gpu.host import DeviceContext
 from std.testing import assert_almost_equal
 from bajo.core.color import Color
@@ -39,20 +37,15 @@ def test_gpu_clamps_complete_path_after_emission_and_environment_accumulation() 
         for spp in [5, 8]:
             settings.samples_per_pixel = spp
             settings.sample_sequence_length = spp
-            for integrator in [Integrator.path, Integrator.mis]:
-                var cpu: RenderResult
-                if integrator == .path:
-                    cpu = render_wavefront[.path, 4](settings, camera, world)
-                else:
-                    cpu = render_wavefront[.mis, 4](settings, camera, world)
+            comptime for integrator in [Integrator.path, Integrator.mis]:
+                var cpu = render_wavefront[integrator, 4](
+                    settings, camera, world
+                )
                 for capacity in [7, 48]:
                     var target = GpuRtRenderTarget(
                         ctx, settings, camera, capacity
                     )
-                    if integrator == .path:
-                        enqueue_render_gpu[.path](ctx, target, scene, settings)
-                    else:
-                        enqueue_render_gpu[.mis](ctx, target, scene, settings)
+                    enqueue_render_gpu[integrator](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     assert_pixels_close(gpu, cpu.pixels, atol=1e-5)
                     for pixel in gpu:
@@ -82,16 +75,15 @@ def test_gpu_clamps_varying_samples_before_scalar_or_vector_reduction() raises:
                     expected[pixel] += settings.film.apply_sample(
                         raw.pixels[pixel]
                     ) / Float32(spp)
-            for integrator in [Integrator.path, Integrator.nee, Integrator.mis]:
+            comptime for integrator in [
+                Integrator.path,
+                Integrator.nee,
+                Integrator.mis,
+            ]:
                 for capacity in [7, 48]:
                     var target = GpuRtRenderTarget(
                         ctx, settings, camera, capacity
                     )
-                    if integrator == .path:
-                        enqueue_render_gpu[.path](ctx, target, scene, settings)
-                    elif integrator == .nee:
-                        enqueue_render_gpu[.nee](ctx, target, scene, settings)
-                    else:
-                        enqueue_render_gpu[.mis](ctx, target, scene, settings)
+                    enqueue_render_gpu[integrator](ctx, target, scene, settings)
                     var gpu = download_gpu_pixels(ctx, target)
                     assert_pixels_close(gpu, expected, atol=1e-5)

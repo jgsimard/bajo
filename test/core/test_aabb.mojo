@@ -75,7 +75,7 @@ def test_aabb_load_store6_with_nonzero_base() raises:
 
     var checked = AABB[.world].load6(data, 6)
     var pointer = AABB[.world].load6(data.unsafe_ptr(), 6)
-    var readonly = data.unsafe_ptr().unsafe_mut_cast[False]()
+    var readonly = data.unsafe_ptr().as_imm()
     var offset = AABB[.world].load6(readonly.unsafe_offset(6))
     assert_vec_equal(checked._min, b._min)
     assert_vec_equal(checked._max, b._max)

@@ -105,8 +105,8 @@ def _test_continuation[
         return
 
     var result = load_gpu_rt_path[integrator](
-        ids.unsafe_ptr().unsafe_mut_cast[False](),
-        fields.unsafe_ptr().unsafe_mut_cast[False](),
+        ids.unsafe_ptr().as_imm(),
+        fields.unsafe_ptr().as_imm(),
         CAPACITY,
         0,
     )

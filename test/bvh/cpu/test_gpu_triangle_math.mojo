@@ -78,8 +78,8 @@ def test_gpu_triangle_nearest_hit_normal_and_occlusion() raises:
         var ids = List[UInt32](length=3, fill=EMPTY_LANE)
         var counter = List[UInt32](length=1, fill=0)
         _encode_cwbvh8_node[4](
-            wide.unsafe_ptr().unsafe_mut_cast[False](),
-            indices.unsafe_ptr().unsafe_mut_cast[False](),
+            wide.unsafe_ptr().as_imm(),
+            indices.unsafe_ptr().as_imm(),
             nodes.unsafe_ptr(),
             ids.unsafe_ptr(),
             counter.unsafe_ptr(),
@@ -89,7 +89,7 @@ def test_gpu_triangle_nearest_hit_normal_and_occlusion() raises:
         var ordinary = Hit[.world].miss(ray.t_max)
         assert_true(
             _intersect_triangle_leaf[.world, 4, .closest_hit](
-                wide_leaf.unsafe_ptr().unsafe_mut_cast[False](),
+                wide_leaf.unsafe_ptr().as_imm(),
                 0,
                 3,
                 ray,
@@ -97,15 +97,15 @@ def test_gpu_triangle_nearest_hit_normal_and_occlusion() raises:
             )
         )
         var compressed = trace_cwbvh8_triangles[.world, .closest_hit](
-            nodes.unsafe_ptr().unsafe_mut_cast[False](),
-            packed.unsafe_ptr().unsafe_mut_cast[False](),
+            nodes.unsafe_ptr().as_imm(),
+            packed.unsafe_ptr().as_imm(),
             0,
             ray,
         )
         var indexed = trace_cwbvh8_indexed_triangles[.world, .closest_hit](
-            nodes.unsafe_ptr().unsafe_mut_cast[False](),
-            ids.unsafe_ptr().unsafe_mut_cast[False](),
-            vertices.unsafe_ptr().unsafe_mut_cast[False](),
+            nodes.unsafe_ptr().as_imm(),
+            ids.unsafe_ptr().as_imm(),
+            vertices.unsafe_ptr().as_imm(),
             0,
             ray,
         )
@@ -117,17 +117,17 @@ def test_gpu_triangle_nearest_hit_normal_and_occlusion() raises:
             assert_almost_equal(hit.normal.z, 0.8944272)
         assert_true(
             trace_cwbvh8_triangles[.world, .any_hit](
-                nodes.unsafe_ptr().unsafe_mut_cast[False](),
-                packed.unsafe_ptr().unsafe_mut_cast[False](),
+                nodes.unsafe_ptr().as_imm(),
+                packed.unsafe_ptr().as_imm(),
                 0,
                 ray,
             ).is_occluded()
         )
         assert_true(
             trace_cwbvh8_indexed_triangles[.world, .any_hit](
-                nodes.unsafe_ptr().unsafe_mut_cast[False](),
-                ids.unsafe_ptr().unsafe_mut_cast[False](),
-                vertices.unsafe_ptr().unsafe_mut_cast[False](),
+                nodes.unsafe_ptr().as_imm(),
+                ids.unsafe_ptr().as_imm(),
+                vertices.unsafe_ptr().as_imm(),
                 0,
                 ray,
             ).is_occluded()
@@ -137,8 +137,8 @@ def test_gpu_triangle_nearest_hit_normal_and_occlusion() raises:
         )
         assert_true(
             not trace_cwbvh8_triangles[.world, .closest_hit](
-                nodes.unsafe_ptr().unsafe_mut_cast[False](),
-                packed.unsafe_ptr().unsafe_mut_cast[False](),
+                nodes.unsafe_ptr().as_imm(),
+                packed.unsafe_ptr().as_imm(),
                 0,
                 miss,
             ).is_hit()

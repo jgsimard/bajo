@@ -52,7 +52,7 @@ def test_gpu_emissive_diffuse_continues_reflection_and_matches_path_and_mis() ra
                         atol=1e-5,
                         rtol=1e-5,
                     )
-                    if integrator == .path:
+                    comptime if integrator == .path:
                         var expected = Color(0.1, 0.1, 0.075)
                         if two_sided or not back:
                             expected += Color(0.1, 0.2, 0.3)
@@ -84,19 +84,18 @@ Shape "trianglemesh" "point3 P" [-1 -1 2 1 -1 2 0 1 2]
     var world = CpuScene[16, 16](parsed^.take_data())
     with DeviceContext() as ctx:
         var scene = prepare_gpu_scene[kind=.instances](ctx, world.scene_data())
-        comptime for integrator in [Integrator.mis]:
-            var gpu = render_and_compare[integrator](
-                ctx,
-                settings,
-                camera,
-                world,
-                scene,
-                3 * 32,
-                atol=1e-4,
-                rtol=1e-4,
-            )
-            for pixel in gpu:
-                assert_true(pixel.x > 0.05)
+        var gpu = render_and_compare[.mis](
+            ctx,
+            settings,
+            camera,
+            world,
+            scene,
+            3 * 32,
+            atol=1e-4,
+            rtol=1e-4,
+        )
+        for pixel in gpu:
+            assert_true(pixel.x > 0.05)
 
 
 def test_emissive_coated_and_dielectric_surfaces_continue_their_bsdfs() raises:

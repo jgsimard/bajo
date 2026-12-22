@@ -28,8 +28,8 @@ def test_uploaded_mip_levels_preserve_bits_and_match_cpu_filtered_samples() rais
         )
         surfaces.image_textures[image].prepare_mipmaps()
     var packed = pack_texture_tables(surfaces)
-    var descriptors = packed.descriptors.unsafe_ptr().unsafe_mut_cast[False]()
-    var words = packed.words.unsafe_ptr().unsafe_mut_cast[False]()
+    var descriptors = packed.descriptors.unsafe_ptr().as_imm()
+    var words = packed.words.unsafe_ptr().as_imm()
     for image in range(len(surfaces.image_textures)):
         ref source = surfaces.image_textures[image]
         var view = _GpuImageTextureView.load(UInt32(image), descriptors, words)
@@ -165,8 +165,8 @@ def test_palette_and_raw_fallback_preserve_every_float32_bit() raises:
     )
     var expected_words = 3 + 2 * (256 + 17 * 17) + 257 * 3
     assert_equal(len(packed.words), expected_words)
-    var descriptors = packed.descriptors.unsafe_ptr().unsafe_mut_cast[False]()
-    var words = packed.words.unsafe_ptr().unsafe_mut_cast[False]()
+    var descriptors = packed.descriptors.unsafe_ptr().as_imm()
+    var words = packed.words.unsafe_ptr().as_imm()
     for image in range(len(surfaces.image_textures)):
         var view = _GpuImageTextureView.load(UInt32(image), descriptors, words)
         ref source = surfaces.image_textures[image]
@@ -182,8 +182,8 @@ def test_palette_and_raw_fallback_preserve_every_float32_bit() raises:
 def test_paletted_nearest_bilinear_and_environment_addressing_match_source() raises:
     var surfaces = make_textures()
     var packed = pack_texture_tables(surfaces)
-    var descriptors = packed.descriptors.unsafe_ptr().unsafe_mut_cast[False]()
-    var words = packed.words.unsafe_ptr().unsafe_mut_cast[False]()
+    var descriptors = packed.descriptors.unsafe_ptr().as_imm()
+    var words = packed.words.unsafe_ptr().as_imm()
     for image in range(len(surfaces.image_textures)):
         var view = _GpuImageTextureView.load(UInt32(image), descriptors, words)
         ref source = surfaces.image_textures[image]
@@ -222,8 +222,8 @@ def test_scalar_texture_upload_preserves_alpha_and_opaque_rgb_semantics() raises
     for index in range(len(surfaces.image_textures)):
         surfaces.image_textures[index].prepare_mipmaps()
     var packed = pack_texture_tables(surfaces)
-    var descriptors = packed.descriptors.unsafe_ptr().unsafe_mut_cast[False]()
-    var words = packed.words.unsafe_ptr().unsafe_mut_cast[False]()
+    var descriptors = packed.descriptors.unsafe_ptr().as_imm()
+    var words = packed.words.unsafe_ptr().as_imm()
     for index in range(len(surfaces.image_textures)):
         var texture = _GpuImageTextureView.load(
             UInt32(index), descriptors, words

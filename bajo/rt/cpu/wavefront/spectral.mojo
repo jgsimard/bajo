@@ -60,9 +60,10 @@ struct SpectralSampleState:
         self.radiance = {}
         self.eta_scale = {}
 
-    def initialize[
+    def reset_for_batch[
         width: SIMDLength = 1
     ](mut self, count: Int, base: Int, sampling: SamplingConfig[_, _, _]):
+        """Reset sample values for a batch while reusing allocated buffers."""
         self.wavelengths.resize(unsafe_uninit_length=count)
         self.throughput.resize(unsafe_uninit_length=count)
         self.radiance.resize(unsafe_uninit_length=count)
@@ -410,7 +411,7 @@ def _trace_spectral_packets[
     sample_count: Int,
     components: Optional[MutPointer[UInt32, _]],
 ):
-    state.initialize[width](sample_count, sample_base, sampling)
+    state.reset_for_batch[width](sample_count, sample_base, sampling)
     for bounce in range(settings.max_depth + 1):
         if len(paths) == 0:
             break

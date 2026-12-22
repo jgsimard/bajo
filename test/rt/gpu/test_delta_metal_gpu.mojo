@@ -59,19 +59,14 @@ def test_gpu_delta_metal_direct_lighting_preserves_reflected_emission() raises:
                 )
                 var world = builder^.finish()
                 var scene = prepare_gpu_scene[kind=.triangles](ctx, world)
-                for integrator_index in range(2):
+                comptime for integrator in [Integrator.nee, Integrator.mis]:
                     for capacity in [8 * 6 * 3, 7 * 3]:
                         var target = GpuRtRenderTarget(
                             ctx, settings, camera, capacity
                         )
-                        if integrator_index == 0:
-                            enqueue_render_gpu[.nee](
-                                ctx, target, scene, settings
-                            )
-                        else:
-                            enqueue_render_gpu[.mis](
-                                ctx, target, scene, settings
-                            )
+                        enqueue_render_gpu[integrator](
+                            ctx, target, scene, settings
+                        )
                         var pixels = download_gpu_pixels(ctx, target)
                         for pixel in pixels:
                             assert_almost_equal(

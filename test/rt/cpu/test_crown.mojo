@@ -143,13 +143,13 @@ def test_gpu_texture_and_bump_adapters_match_cpu() raises:
     var data = _flatten_dielectrics(world)
     for u in [0.1, 0.6]:
         var gpu = _sample_gpu_coated_parameters(
-            records.unsafe_ptr().unsafe_mut_cast[False](),
+            records.unsafe_ptr().as_imm(),
             0,
             Float32(u),
             0.5,
-            indices.unsafe_ptr().unsafe_mut_cast[False](),
-            descs.unsafe_ptr().unsafe_mut_cast[False](),
-            pixels.unsafe_ptr().unsafe_mut_cast[False](),
+            indices.unsafe_ptr().as_imm(),
+            descs.unsafe_ptr().as_imm(),
+            pixels.unsafe_ptr().as_imm(),
         )
         var cpu = world.surfaces().sample_conductor_roughness(
             conductor, Float32(u), 0.5
@@ -162,9 +162,9 @@ def test_gpu_texture_and_bump_adapters_match_cpu() raises:
         normal,
         0.25,
         0.5,
-        data.unsafe_ptr().unsafe_mut_cast[False](),
-        descs.unsafe_ptr().unsafe_mut_cast[False](),
-        pixels.unsafe_ptr().unsafe_mut_cast[False](),
+        data.unsafe_ptr().as_imm(),
+        descs.unsafe_ptr().as_imm(),
+        pixels.unsafe_ptr().as_imm(),
     )
     assert_almost_equal(cpu.x[0], gpu.x[0])
     assert_almost_equal(cpu.y[0], gpu.y[0])
@@ -189,8 +189,8 @@ def test_gpu_medium_queue_roundtrip() raises:
         0,
     )
     var loaded = load_device_wave_path(
-        ids.unsafe_ptr().unsafe_mut_cast[False](),
-        fields.unsafe_ptr().unsafe_mut_cast[False](),
+        ids.unsafe_ptr().as_imm(),
+        fields.unsafe_ptr().as_imm(),
         2,
         0,
     )
@@ -203,8 +203,8 @@ def test_gpu_medium_queue_roundtrip() raises:
         1,
     )
     loaded = load_gpu_rt_path[.mis](
-        ids.unsafe_ptr().unsafe_mut_cast[False](),
-        fields.unsafe_ptr().unsafe_mut_cast[False](),
+        ids.unsafe_ptr().as_imm(),
+        fields.unsafe_ptr().as_imm(),
         2,
         1,
     )

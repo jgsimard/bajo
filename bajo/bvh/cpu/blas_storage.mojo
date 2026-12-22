@@ -7,13 +7,18 @@ from bajo.core import Frame
 
 
 @fieldwise_init
-struct _CpuBlasView[origin: ImmOrigin, frame: Frame, node_width: SIMDLength](
-    Copyable
-):
+struct _CpuBlasView[
+    node_origin: ImmOrigin,
+    leaf_origin: ImmOrigin,
+    frame: Frame,
+    node_width: SIMDLength,
+](Copyable):
     """Borrowed node and leaf storage for one resolved CPU BLAS."""
 
-    var nodes: ImmSpan[WideBvhNode[Self.frame, Self.node_width], Self.origin]
-    var leaves: ImmPointer[Float32, Self.origin]
+    var nodes: ImmSpan[
+        WideBvhNode[Self.frame, Self.node_width], Self.node_origin
+    ]
+    var leaves: ImmPointer[Float32, Self.leaf_origin]
 
 
 @fieldwise_init
@@ -32,20 +37,20 @@ struct CpuBlasSet[
     def _view[
         frame: Frame
     ](self, desc: BlasDesc) -> _CpuBlasView[
-        origin_of(self), frame, Self.node_width
+        origin_of(self.nodes[0]),
+        origin_of(self.leaves[0]),
+        frame,
+        Self.node_width,
     ]:
         """Decode a resolved descriptor while borrowing both owner buffers."""
         var nodes = (
             self.nodes.unsafe_ptr()
             .unsafe_offset(Int(desc.node_f32_base))
             .unsafe_bitcast[WideBvhNode[frame, Self.node_width]]()
-            .unsafe_origin_cast[origin_of(self)]()
         )
-        var leaves = (
-            self.leaves.unsafe_ptr()
-            .unsafe_offset(Int(desc.leaf_f32_base))
-            .unsafe_origin_cast[origin_of(self)]()
+        var leaves = self.leaves.unsafe_ptr().unsafe_offset(
+            Int(desc.leaf_f32_base)
         )
-        return _CpuBlasView[origin_of(self), frame, Self.node_width](
+        return _CpuBlasView(
             ImmSpan(unsafe_ptr=nodes, length=Int(desc.node_count)), leaves
         )

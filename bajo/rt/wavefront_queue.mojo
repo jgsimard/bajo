@@ -267,22 +267,16 @@ struct ShadePacket[length: SIMDLength](TilePacket):
         StaticString("gnz"),
     ]()
     comptime FLOAT_FIELDS = len(Self.FLOAT_NAMES)
-    var floats: Array[SIMD[.float32, Self.length], Self.FLOAT_FIELDS]
-    var path_ids: SIMD[.uint32, Self.length]
-    var surface_indices: SIMD[.uint32, Self.length]
-    var front_faces: SIMD[.bool, Self.length]
-    var medium_ids: SIMD[.uint32, Self.length]
-    var medium_boundaries: SIMD[.uint32, Self.length]
+    var floats = Array[SIMD[.float32, Self.length], Self.FLOAT_FIELDS](fill=0.0)
+    var path_ids: SIMD[.uint32, Self.length] = 0
+    var surface_indices: SIMD[.uint32, Self.length] = 0
+    var front_faces = SIMD[.bool, Self.length](fill=False)
+    var medium_ids: SIMD[.uint32, Self.length] = 0
+    var medium_boundaries: SIMD[.uint32, Self.length] = 0
 
+    # TilePacket requires an exact zero-argument initializer.
     def __init__(out self):
-        self.floats = Array[SIMD[.float32, Self.length], Self.FLOAT_FIELDS](
-            fill=0.0
-        )
-        self.path_ids = 0
-        self.surface_indices = 0
-        self.front_faces = SIMD[.bool, Self.length](fill=False)
-        self.medium_ids = 0
-        self.medium_boundaries = 0
+        pass
 
     def tile(
         ref self,

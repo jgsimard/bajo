@@ -37,14 +37,10 @@ struct WideBvhNode[frame: Frame, width: SIMDLength](Copyable):
         is_leaf_ref(data[i]) == True   -> leaf payload index
     """
 
-    var aabb: AxisAlignedBoundingBox[.float32, Self.frame, Self.width]
-    var data: SIMD[.uint32, Self.width]
-
-    def __init__(out self):
-        self.aabb = AxisAlignedBoundingBox[
-            .float32, Self.frame, Self.width
-        ].invalid()
-        self.data = SIMD[.uint32, Self.width](EMPTY_LANE)
+    var aabb = AxisAlignedBoundingBox[
+        .float32, Self.frame, Self.width
+    ].invalid()
+    var data = SIMD[.uint32, Self.width](EMPTY_LANE)
 
 
 def _checked_typed_leaf_range[

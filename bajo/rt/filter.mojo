@@ -314,18 +314,15 @@ struct FilterSampler:
     """Packed filter tables owned by a CPU or GPU device context."""
 
     var config: ReconstructionFilter
-    var data: Optional[DeviceBuffer[.float32]]
-    var nx: Int32
-    var ny: Int32
+    var data: Optional[DeviceBuffer[.float32]] = {}
+    var nx: Int32 = 0
+    var ny: Int32 = 0
 
     def __init__(
         out self, ctx: DeviceContext[_], config: ReconstructionFilter
     ) raises:
         config.validate()
         self.config = config
-        self.nx = 0
-        self.ny = 0
-        self.data = {}
         if config.kind != ReconstructionFilter.GAUSSIAN:
             return
         var nx = Int(32 * config.x_radius)

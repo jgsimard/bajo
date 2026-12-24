@@ -38,10 +38,10 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
 
     var item_bounds: List[AABB[Self.frame]]
     var groups: List[UInt32]
-    var group_ids: List[UInt32]
-    var group_roots: List[UInt32]
-    var bounds: List[Float32]
-    var nodes: List[UInt32]
+    var group_ids: List[UInt32] = {}
+    var group_roots: List[UInt32] = {}
+    var bounds: List[Float32] = {}
+    var nodes: List[UInt32] = {}
 
     def __init__(
         out self,
@@ -55,10 +55,6 @@ struct SpatialBoundsBvh[frame: Frame = .world](Copyable):
             raise Error("BVH group count must match item count")
         self.item_bounds = List[AABB[Self.frame]](capacity=len(boxes))
         self.groups = List[UInt32](capacity=group_count)
-        self.group_ids = {}
-        self.group_roots = {}
-        self.bounds = {}
-        self.nodes = {}
         var precise = bounds_have_subnormal(boxes)
         if precise:
             self._append_validated_boxes[True](boxes)

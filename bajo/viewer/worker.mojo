@@ -55,13 +55,10 @@ def _render_backend[
     return renderer.render[integrator](settings, camera)
 
 
+@fieldwise_init
 struct GpuBackend:
-    var preview_result: Optional[PreviewResult]
-    var renderer: Optional[GpuRtAutoRenderer[]]
-
-    def __init__(out self):
-        self.preview_result = {}
-        self.renderer = {}
+    var preview_result: Optional[PreviewResult] = {}
+    var renderer: Optional[GpuRtAutoRenderer[]] = {}
 
     def render[
         integrator: Integrator
@@ -95,19 +92,19 @@ struct GpuBackend:
 
 
 struct CompletedFrame:
-    var rgba: List[UInt8]
-    var preview_samples: Int
-    var preview_batches: Int
+    var rgba: List[UInt8] = {}
+    var preview_samples: Int = 0
+    var preview_batches: Int = 0
     var pixels: List[Color]
     var generation: UInt64
-    var presentation_revision: UInt64
+    var presentation_revision: UInt64 = 0
     var samples: Int
     var width: Int
     var height: Int
     var render_ms: Float64
     var preparation_ns: Int
     var batch_ns: Int
-    var postprocess_ns: Int
+    var postprocess_ns: Int = 0
     var work_ns: Int
 
     def __init__(
@@ -116,18 +113,13 @@ struct CompletedFrame:
         generation: UInt64,
         settings: RenderSettings,
     ):
-        self.rgba = {}
-        self.preview_samples = 0
-        self.preview_batches = 0
         self.render_ms = Float64(result.timings.render_ns) / 1_000_000
         self.preparation_ns = result.timings.init_ns
         self.batch_ns = result.timings.render_ns
-        self.postprocess_ns = 0
         self.work_ns = result.timings.total_ns
         self.pixels = result.pixels^
         result.pixels = List[Color]()
         self.generation = generation
-        self.presentation_revision = 0
         self.samples = settings.samples_per_pixel
         self.width = settings.image_width
         self.height = settings.image_height
@@ -177,72 +169,46 @@ def _render_cpu[
 
 
 struct _WorkerState[gpu_enabled: Bool]:
-    var cpu_path: CpuWavefrontWorkspace[16, .path]
-    var cpu_nee: CpuWavefrontWorkspace[16, .nee]
-    var cpu_mis: CpuWavefrontWorkspace[16, .mis]
-    var cpu_normals: CpuWavefrontWorkspace[16, .normals]
-    var cpu_ao: CpuWavefrontWorkspace[16, .ao]
+    var cpu_path: CpuWavefrontWorkspace[16, .path] = {}
+    var cpu_nee: CpuWavefrontWorkspace[16, .nee] = {}
+    var cpu_mis: CpuWavefrontWorkspace[16, .mis] = {}
+    var cpu_normals: CpuWavefrontWorkspace[16, .normals] = {}
+    var cpu_ao: CpuWavefrontWorkspace[16, .ao] = {}
     var scene: ViewerScene[]
-    var gpu: GpuBackend
+    var gpu: GpuBackend = {}
     var camera: Camera
     var settings: RenderSettings
-    var integrator: Int
-    var backend: Int
-    var generation: UInt64
-    var status: UInt32
-    var stop: UInt32
-    var notification: c_int
-    var result: Optional[CompletedFrame]
-    var error: String
-    var export_path: String
-    var exported_path: String
+    var integrator: Int = 0
+    var backend: Int = 0
+    var generation: UInt64 = 0
+    var status: UInt32 = 0
+    var stop: UInt32 = 0
+    var notification: c_int = -1
+    var result: Optional[CompletedFrame] = {}
+    var error: String = ""
+    var export_path: String = ""
+    var exported_path: String = ""
     var build_method: Int
     var traversal: Int
-    var debug_requested: Bool
-    var trace_requested: Bool
-    var boxes: List[DebugBox]
-    var cpu_preview: Optional[CpuPreviewAccumulator]
-    var preview_requested: Bool
-    var refresh_requested: Bool
-    var denoise_enabled: Bool
-    var presentation_revision: UInt64
-    var operation_preparation_ns: Int
-    var operation_ns: Int
+    var debug_requested: Bool = False
+    var trace_requested: Bool = True
+    var boxes: List[DebugBox] = {}
+    var cpu_preview: Optional[CpuPreviewAccumulator] = {}
+    var preview_requested: Bool = False
+    var refresh_requested: Bool = False
+    var denoise_enabled: Bool = False
+    var presentation_revision: UInt64 = 0
+    var operation_preparation_ns: Int = 0
+    var operation_ns: Int = 0
 
     def __init__(
         out self, var scene: ViewerScene[], build_method: Int, traversal: Int
     ):
-        self.cpu_path = {}
-        self.cpu_nee = {}
-        self.cpu_mis = {}
-        self.cpu_normals = {}
-        self.cpu_ao = {}
         self.build_method = build_method
         self.traversal = traversal
         self.camera = scene.state.camera
         self.settings = scene.state.settings.copy()
         self.scene = scene^
-        self.gpu = {}
-        self.integrator = 0
-        self.backend = 0
-        self.generation = 0
-        self.status = 0
-        self.stop = 0
-        self.notification = -1
-        self.result = {}
-        self.error = ""
-        self.export_path = ""
-        self.exported_path = ""
-        self.debug_requested = False
-        self.trace_requested = True
-        self.boxes = {}
-        self.cpu_preview = {}
-        self.preview_requested = False
-        self.refresh_requested = False
-        self.denoise_enabled = False
-        self.presentation_revision = 0
-        self.operation_preparation_ns = 0
-        self.operation_ns = 0
 
     def take_boxes(mut self) -> List[DebugBox]:
         var boxes = self.boxes^

@@ -126,6 +126,7 @@ def wavefront_rng_material_stage(bounce: UInt32) -> UInt32:
     return WaveRngDomain.material.stage(bounce)
 
 
+@fieldwise_init
 struct DeviceWavePath(
     DevicePassable, PathValues, TrivialRegisterPassable, Writable
 ):
@@ -147,41 +148,7 @@ struct DeviceWavePath(
     var tz: Float32
     var bsdf_pdf: Float32
     var delta: Bool
-    var medium_id: UInt32
-
-    def __init__(
-        out self,
-        path_id: UInt32,
-        ox: Float32,
-        oy: Float32,
-        oz: Float32,
-        t_min: Float32,
-        dx: Float32,
-        dy: Float32,
-        dz: Float32,
-        t_max: Float32,
-        tx: Float32,
-        ty: Float32,
-        tz: Float32,
-        bsdf_pdf: Float32,
-        delta: Bool,
-        medium_id: UInt32 = 0,
-    ):
-        self.path_id = path_id
-        self.ox = ox
-        self.oy = oy
-        self.oz = oz
-        self.t_min = t_min
-        self.dx = dx
-        self.dy = dy
-        self.dz = dz
-        self.t_max = t_max
-        self.tx = tx
-        self.ty = ty
-        self.tz = tz
-        self.bsdf_pdf = bsdf_pdf
-        self.delta = delta
-        self.medium_id = medium_id
+    var medium_id: UInt32 = 0
 
     def ids(self) -> SIMD[.uint32, Self.WIDTH]:
         return self.path_id

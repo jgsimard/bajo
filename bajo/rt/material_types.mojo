@@ -79,17 +79,11 @@ struct Environment(Copyable, Writable):
 
     @staticmethod
     def black() -> Self:
-        var result = Self()
-        result.kind = .black
-        result.scale = Color(0.0)
-        return result^
+        return Self(kind=.black, scale=Color(0.0))
 
     @staticmethod
     def uniform(radiance: Color) -> Self:
-        var result = Self()
-        result.kind = .uniform
-        result.scale = radiance
-        return result^
+        return Self(kind=.uniform, scale=radiance)
 
     @staticmethod
     def image(
@@ -98,13 +92,13 @@ struct Environment(Copyable, Writable):
         world_to_light: Affine3f32[.world, .local],
         light_to_world: Affine3f32[.local, .world],
     ) -> Self:
-        var result = Self()
-        result.kind = .image
-        result.texture_index = texture_index
-        result.scale = scale
-        result.world_to_light = world_to_light.copy()
-        result.light_to_world = light_to_world.copy()
-        return result^
+        return Self(
+            kind=.image,
+            texture_index=texture_index,
+            scale=scale,
+            world_to_light=world_to_light.copy(),
+            light_to_world=light_to_world.copy(),
+        )
 
 
 enum MaterialKind(Equatable, ImplicitlyCopyable, Writable):
@@ -327,14 +321,14 @@ struct CoatedDiffuse(Copyable, Writable):
     var conductor_eta: Color
     var conductor_k: Color
     var conductor_roughness: Float32
-    var roughness_texture_index: UInt32
-    var roughness_scale: Float32
-    var roughness_u_scale: Float32
-    var roughness_v_scale: Float32
-    var remap_roughness: Bool
-    var conductor_eta_spectrum: UInt32
-    var conductor_k_spectrum: UInt32
-    var conductor_reflectance: Bool
+    var roughness_texture_index: UInt32 = NO_TEXTURE
+    var roughness_scale: Float32 = 1.0
+    var roughness_u_scale: Float32 = 1.0
+    var roughness_v_scale: Float32 = 1.0
+    var remap_roughness: Bool = True
+    var conductor_eta_spectrum: UInt32 = NO_TEXTURE
+    var conductor_k_spectrum: UInt32 = NO_TEXTURE
+    var conductor_reflectance: Bool = False
 
     def __init__(
         out self,
@@ -371,14 +365,6 @@ struct CoatedDiffuse(Copyable, Writable):
         self.conductor_eta = conductor_eta
         self.conductor_k = conductor_k
         self.conductor_roughness = conductor_roughness
-        self.roughness_texture_index = NO_TEXTURE
-        self.roughness_scale = 1.0
-        self.roughness_u_scale = 1.0
-        self.roughness_v_scale = 1.0
-        self.remap_roughness = True
-        self.conductor_eta_spectrum = NO_TEXTURE
-        self.conductor_k_spectrum = NO_TEXTURE
-        self.conductor_reflectance = False
 
     def validate(self) raises:
         if (
@@ -426,7 +412,7 @@ struct CoatedDiffuse(Copyable, Writable):
 struct Dielectric(Copyable, Writable):
     var refraction_index: Float32
     var roughness: Float32
-    var eta_spectrum: UInt32
+    var eta_spectrum: UInt32 = NO_TEXTURE
     var displacement_texture_index: UInt32
     var displacement_scale: Float32
     var displacement_u_scale: Float32
@@ -443,7 +429,6 @@ struct Dielectric(Copyable, Writable):
     ):
         self.refraction_index = refraction_index
         self.roughness = roughness
-        self.eta_spectrum = NO_TEXTURE
         self.displacement_texture_index = displacement_texture_index
         self.displacement_scale = displacement_scale
         self.displacement_u_scale = displacement_u_scale

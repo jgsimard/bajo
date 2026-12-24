@@ -24,13 +24,10 @@ struct _CorpusRandom:
         return Int(py=self.generator.randrange(bound))
 
 
+@fieldwise_init
 struct _Bits:
-    var bytes: List[UInt8]
-    var count: Int
-
-    def __init__(out self):
-        self.bytes = {}
-        self.count = 0
+    var bytes: List[UInt8] = {}
+    var count: Int = 0
 
     def put(mut self, value: Int, count: Int):
         for bit in range(count):

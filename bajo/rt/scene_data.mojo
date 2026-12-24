@@ -50,11 +50,11 @@ struct SceneBuilder(
     var triangle_instance_surfaces: List[SurfaceId[1]]
     var surfaces: SurfaceStore
     var environment: Environment
-    var additional_environments: List[Environment]
-    var media: SceneMedia
-    var opacity: SceneOpacity
-    var emission: SceneEmission
-    var delta_lights: List[DeltaLight]
+    var additional_environments: List[Environment] = {}
+    var media: SceneMedia = {}
+    var opacity: SceneOpacity = {}
+    var emission: SceneEmission = {}
+    var delta_lights: List[DeltaLight] = {}
 
     def __init__(
         out self,
@@ -81,11 +81,6 @@ struct SceneBuilder(
         self.triangle_instance_surfaces = triangle_instance_surfaces^
         self.surfaces = surfaces^
         self.environment = environment.copy()
-        self.additional_environments = {}
-        self.media = {}
-        self.opacity = {}
-        self.emission = {}
-        self.delta_lights = {}
 
     def set_environment(mut self, environment: Environment):
         """Replace the scene's environment lights with one environment."""
@@ -322,15 +317,15 @@ struct SceneData:
     var _triangle_instances: List[Instance]
     var _triangle_instance_surfaces: List[SurfaceId[1]]
     var _surfaces: SurfaceStore
-    var _lights: LightStore
+    var _lights: LightStore = {}
     var _media: SceneMedia
     var _opacity: SceneOpacity
     var _emission: SceneEmission
-    var _environments: List[Environment]
-    var _environment_weight: Float32
-    var _environment_weights: List[Float32]
-    var _environment_alias_probabilities: List[List[Float32]]
-    var _environment_alias_indices: List[List[UInt32]]
+    var _environments: List[Environment] = {}
+    var _environment_weight: Float32 = 0.0
+    var _environment_weights: List[Float32] = {}
+    var _environment_alias_probabilities: List[List[Float32]] = {}
+    var _environment_alias_indices: List[List[UInt32]] = {}
 
     def __init__(
         out self,
@@ -361,19 +356,13 @@ struct SceneData:
         self._triangle_instances = triangle_instances^
         self._triangle_instance_surfaces = triangle_instance_surfaces^
         self._surfaces = surfaces^
-        self._lights = {}
         self._media = media^
         self._media.prepare_spectral_bindings()
         self._opacity = opacity^
         self._emission = emission^
-        self._environments = {}
         self._environments.append(environment.copy())
         for extra in additional_environments:
             self._environments.append(extra.copy())
-        self._environment_weight = 0.0
-        self._environment_weights = {}
-        self._environment_alias_probabilities = {}
-        self._environment_alias_indices = {}
         self._validate()
         self._build_environment_distribution()
         self._build_light_store()

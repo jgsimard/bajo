@@ -87,7 +87,7 @@ struct SpatialMesh[
     var winding: WindingLayout[Self.frame, Self.storage_width]
     var _host_storage: DeviceBuffer[.uint32]
     var _host_lengths: Array[Int, 4]
-    var _host_offsets: Array[Int, 5]
+    var _host_offsets = Array[Int, 5](fill=0)
     var packed_triangles: DeviceBuffer[.float32]
     var adjacency: DeviceBuffer[.uint32]
     var points: DeviceBuffer[.float32]
@@ -103,7 +103,7 @@ struct SpatialMesh[
     var rebuild_scratch: DeviceBuffer[.uint32]
     var rebuild_tiles: DeviceBuffer[.uint32]
     var update_status: DeviceBuffer[.uint32]
-    var device_winding: Optional[GpuWindingCache[Self.frame]]
+    var device_winding: Optional[GpuWindingCache[Self.frame]] = {}
 
     def __init__(
         out self,
@@ -151,7 +151,6 @@ struct SpatialMesh[
             len(points) * 3,
             len(adjacency),
         ]
-        self._host_offsets = Array[Int, 5](fill=0)
         for i in range(4):
             self._host_offsets[i + 1] = self._host_offsets[i] + Int(
                 align_up(self._host_lengths[i], 16)
@@ -293,7 +292,6 @@ struct SpatialMesh[
                     grid_dim=ceildiv(node_count, 256),
                     block_dim=256,
                 )
-        self.device_winding = {}
         if cache_winding or enable_winding:
             _device_span[mut=True](self.packed_triangles).fill(0)
             self._pack_triangles()

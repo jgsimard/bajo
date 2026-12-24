@@ -79,13 +79,13 @@ struct _Token[origin: ImmOrigin]:
 struct _Lexer[origin: ImmOrigin]:
     var source: PbrtSource
     var bytes: ImmSpan[UInt8, Self.origin]
-    var pos: Int
-    var line: Int
-    var _block_begin: Int
-    var _block_end: Int
-    var _delimiters: UInt64
-    var _quotes: UInt64
-    var _newlines: UInt64
+    var pos: Int = 0
+    var line: Int = 1
+    var _block_begin: Int = 0
+    var _block_end: Int = 0
+    var _delimiters: UInt64 = 0
+    var _quotes: UInt64 = 0
+    var _newlines: UInt64 = 0
 
     def __init__(
         out self,
@@ -94,13 +94,6 @@ struct _Lexer[origin: ImmOrigin]:
     ):
         self.source = source.copy()
         self.bytes = bytes
-        self.pos = 0
-        self.line = 1
-        self._block_begin = 0
-        self._block_end = 0
-        self._delimiters = 0
-        self._quotes = 0
-        self._newlines = 0
 
     def _refill(mut self) -> Bool:
         # Each byte block is classified once, then its masks serve several
@@ -283,13 +276,11 @@ struct _Parameter[origin: ImmOrigin](Copyable):
 struct _Parameters[origin: ImmOrigin]:
     var source: PbrtSource
     # One pool owns all value spans; token contents borrow the source text.
-    var entries: List[_Parameter[Self.origin]]
-    var tokens: List[StringSpan[Self.origin]]
+    var entries: List[_Parameter[Self.origin]] = {}
+    var tokens: List[StringSpan[Self.origin]] = {}
 
     def __init__(out self, source: PbrtSource):
         self.source = source.copy()
-        self.entries = {}
-        self.tokens = {}
 
     def require_supported(
         self, context: Some[Writable], allowed: ImmSpan[String, _]
@@ -430,35 +421,22 @@ struct _CameraOptions(Copyable):
     """Camera options shared by full-scene and camera-only parsing."""
 
     var source: PbrtSource
-    var origin: _PointW
-    var target: _PointW
-    var up: _VecW
-    var fov: Float32
-    var lens_radius: Float32
-    var focal_distance: Float32
-    var image_width: Int
-    var image_height: Int
-    var transform: _Transform
-    var camera_transform: _Transform
-    var has_camera_transform: Bool
-    var camera_declared: Bool
-    var coordinate_systems: Dict[String, _Transform]
+    var origin = _PointW(0.0, 0.0, 5.0)
+    var target = _PointW(0.0, 0.0, 0.0)
+    var up = _VecW(0.0, 1.0, 0.0)
+    var fov: Float32 = 45.0
+    var lens_radius: Float32 = 0.0
+    var focal_distance: Float32 = 1.0
+    var image_width: Int = 640
+    var image_height: Int = 480
+    var transform = _Transform.identity()
+    var camera_transform = _Transform.identity()
+    var has_camera_transform: Bool = False
+    var camera_declared: Bool = False
+    var coordinate_systems: Dict[String, _Transform] = {}
 
     def __init__(out self, source: PbrtSource):
         self.source = source.copy()
-        self.origin = _PointW(0.0, 0.0, 5.0)
-        self.target = _PointW(0.0, 0.0, 0.0)
-        self.up = _VecW(0.0, 1.0, 0.0)
-        self.fov = 45.0
-        self.lens_radius = 0.0
-        self.focal_distance = 1.0
-        self.image_width = 640
-        self.image_height = 480
-        self.transform = _Transform.identity()
-        self.camera_transform = _Transform.identity()
-        self.has_camera_transform = False
-        self.camera_declared = False
-        self.coordinate_systems = {}
 
     def parse_look_at(mut self, mut lexer: _Lexer) raises PbrtError:
         self.source = lexer.source.copy()
@@ -580,15 +558,11 @@ struct _Scope(Copyable):
     var source: PbrtSource
 
 
+@fieldwise_init
 struct _ImageOptions(Copyable):
-    var sampling: TextureSampling
-    var encoding: String
-    var gamma: Float32
-
-    def __init__(out self):
-        self.sampling = TextureSampling()
-        self.encoding = ""
-        self.gamma = 1
+    var sampling = TextureSampling()
+    var encoding: String = ""
+    var gamma: Float32 = 1
 
     def load(
         self, loader: Some[AssetLoader], path: String
@@ -660,20 +634,11 @@ def _imagemap_options(params: _Parameters) raises PbrtError -> _ImageOptions:
     return options^
 
 
+@fieldwise_init
 struct _ColorTexture(Copyable):
     var scale: Color
     var image_index: UInt32
-    var spectrum: UInt32
-
-    def __init__(
-        out self,
-        scale: Color,
-        image_index: UInt32,
-        spectrum: UInt32 = NO_SPECTRUM,
-    ):
-        self.scale = scale
-        self.image_index = image_index
-        self.spectrum = spectrum
+    var spectrum: UInt32 = NO_SPECTRUM
 
 
 @fieldwise_init
@@ -696,51 +661,42 @@ struct _Builder(
     not Deinitable else "call finish() or abort() to consume the parser"
 ):
     var source: PbrtSource
-    var scene: SceneBuilder
-    var named_materials: Dict[String, SurfaceId[1]]
-    var named_media: Dict[String, UInt32]
-    var color_textures: Dict[String, _ColorTexture]
-    var scalar_textures: Dict[String, _FloatTexture]
-    var image_paths: List[String]
-    var image_options: List[_ImageOptions]
-    var image_indices: Dict[String, UInt32]
-    var ply_assets: Dict[String, _PlyAsset]
-    var ply_paths: List[String]
-    var optical_indices: Dict[String, UInt32]
+    var scene: SceneBuilder = {}
+    var named_materials: Dict[String, SurfaceId[1]] = {}
+    var named_media: Dict[String, UInt32] = {}
+    var color_textures: Dict[String, _ColorTexture] = {}
+    var scalar_textures: Dict[String, _FloatTexture] = {}
+    var image_paths: List[String] = {}
+    var image_options: List[_ImageOptions] = {}
+    var image_indices: Dict[String, UInt32] = {}
+    var ply_assets: Dict[String, _PlyAsset] = {}
+    var ply_paths: List[String] = {}
+    var optical_indices: Dict[String, UInt32] = {}
     var state: _GraphicsState
-    var scopes: List[_Scope]
-    var object_definitions: Dict[String, _ObjectDefinition]
-    var object_uses: List[_ObjectUse]
-    var object_name: String
-    var object_definition: _ObjectDefinition
-    var in_world: Bool
+    var scopes: List[_Scope] = {}
+    var object_definitions: Dict[String, _ObjectDefinition] = {}
+    var object_uses: List[_ObjectUse] = {}
+    var object_name: String = ""
+    var object_definition: _ObjectDefinition = {}
+    var in_world: Bool = False
     var camera_options: _CameraOptions
-    var image_width: Int
-    var image_height: Int
-    var samples_per_pixel: Int
-    var sampler: Sampler
-    var rng_seed: UInt64
-    var max_depth: Int
-    var integrator: Integrator
-    var film: FilmResponse
-    var output_filename: String
-    var film_uses_cie1931: Bool
-    var filter: ReconstructionFilter
-    var has_environment: Bool
+    var image_width: Int = 640
+    var image_height: Int = 480
+    var samples_per_pixel: Int = 16
+    var sampler: Sampler = .independent
+    var rng_seed: UInt64 = 2026
+    var max_depth: Int = 5
+    # PBRT path/volpath combine light and BSDF sampling with MIS. Bistro
+    # has no participating media, so its default uses this surface path.
+    var integrator: Integrator = .mis
+    var film: FilmResponse = {}
+    var output_filename: String = ""
+    var film_uses_cie1931: Bool = True
+    var filter = ReconstructionFilter.gaussian()
+    var has_environment: Bool = False
 
     def __init__(out self, source: PbrtSource):
         self.source = source.copy()
-        self.scene = {}
-        self.named_materials = {}
-        self.named_media = {}
-        self.color_textures = {}
-        self.scalar_textures = {}
-        self.image_paths = {}
-        self.image_options = {}
-        self.image_indices = {}
-        self.ply_assets = {}
-        self.ply_paths = {}
-        self.optical_indices = {}
         var default_surface = self.scene.surfaces.add_lambertian(Color(0.5))
         self.state = _GraphicsState(
             _Transform.identity(),
@@ -752,28 +708,8 @@ struct _Builder(
             False,
             UInt32(0),
         )
-        self.scopes = {}
-        self.object_definitions = {}
-        self.object_uses = {}
-        self.object_name = ""
-        self.object_definition = {}
-        self.in_world = False
         self.camera_options = _CameraOptions(source)
-        self.image_width = 640
-        self.image_height = 480
-        self.samples_per_pixel = 16
-        self.sampler = .independent
-        self.rng_seed = 2026
-        self.max_depth = 5
-        # PBRT path/volpath combine light and BSDF sampling with MIS. Bistro
-        # has no participating media, so its default uses this surface path.
-        self.integrator = .mis
         self.scene.set_environment(Environment.black())
-        self.film = {}
-        self.output_filename = ""
-        self.film_uses_cie1931 = True
-        self.filter = ReconstructionFilter.gaussian()
-        self.has_environment = False
 
     def push_scope(mut self, kind: _ScopeKind):
         self.scopes.append(_Scope(kind, self.state.copy(), self.source.copy()))

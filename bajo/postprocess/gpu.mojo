@@ -134,8 +134,8 @@ def _accumulate_statistics(
 struct GpuDenoiseStatistics:
     var width: Int
     var height: Int
-    var samples: Int
-    var n_bins: Int
+    var samples: Int = 0
+    var n_bins: Int = 0
     var bins: DeviceBuffer[.float64]
     var meta: DeviceBuffer[.float64]
     var partial: DeviceBuffer[.float32]
@@ -146,8 +146,6 @@ struct GpuDenoiseStatistics:
             raise Error("denoising dimensions must be positive")
         self.width = width
         self.height = height
-        self.samples = 0
-        self.n_bins = 0
         self.bins = ctx.enqueue_create_buffer[.float64](1)
         self.meta = ctx.enqueue_create_buffer[.float64](
             width * height * CascadeLayout.META

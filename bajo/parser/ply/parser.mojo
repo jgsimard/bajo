@@ -58,34 +58,22 @@ comptime _V = UInt8(8)
 comptime _VERTEX_INDICES = UInt8(9)
 
 
+@fieldwise_init
 struct _Header:
-    var vertex_count: Int
-    var face_count: Int
-    var vertex_properties: List[_Property]
-    var face_properties: List[_Property]
-    var data_offset: Int
-    var has_normals: Bool
-    var has_texcoords: Bool
-
-    def __init__(out self):
-        self.vertex_count = -1
-        self.face_count = -1
-        self.vertex_properties = {}
-        self.face_properties = {}
-        self.data_offset = 0
-        self.has_normals = False
-        self.has_texcoords = False
+    var vertex_count: Int = -1
+    var face_count: Int = -1
+    var vertex_properties: List[_Property] = {}
+    var face_properties: List[_Property] = {}
+    var data_offset: Int = 0
+    var has_normals: Bool = False
+    var has_texcoords: Bool = False
 
 
+@fieldwise_init
 struct _HeaderCursor[origin: ImmOrigin]:
     var bytes: ImmSpan[UInt8, Self.origin]
-    var pos: Int
-    var line: Int
-
-    def __init__(out self, bytes: ImmSpan[UInt8, Self.origin]):
-        self.bytes = bytes
-        self.pos = 0
-        self.line = 1
+    var pos: Int = 0
+    var line: Int = 1
 
     @staticmethod
     def _is_space(c: UInt8) -> Bool:

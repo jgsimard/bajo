@@ -28,16 +28,12 @@ struct ObjIndexLimit(TrivialRegisterPassable):
         self.max_magnitude = count_with_dummy - 1
 
 
+@fieldwise_init
 struct ObjLineCursor[origin: ImmOrigin]:
     """Shared allocation-free line cursor for OBJ and MTL parsing."""
 
     var bytes: ImmSpan[UInt8, Self.origin]
-    var pos: Int
-
-    @inline(.always)
-    def __init__(out self, bytes: ImmSpan[UInt8, Self.origin]):
-        self.bytes = bytes
-        self.pos = 0
+    var pos: Int = 0
 
     @inline(.always)
     def skip_ws(mut self):

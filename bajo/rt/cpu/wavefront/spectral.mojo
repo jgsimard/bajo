@@ -48,17 +48,12 @@ from bajo.rt.cpu.lighting import _sample_direct_light_candidate
 from bajo.core.tensor_gather import gather_record_vec3
 
 
+@fieldwise_init
 struct SpectralSampleState:
-    var wavelengths: List[SampledWavelengths[1]]
-    var throughput: List[SampledSpectrum[1]]
-    var radiance: List[SampledSpectrum[1]]
-    var eta_scale: List[Float32]
-
-    def __init__(out self):
-        self.wavelengths = {}
-        self.throughput = {}
-        self.radiance = {}
-        self.eta_scale = {}
+    var wavelengths: List[SampledWavelengths[1]] = {}
+    var throughput: List[SampledSpectrum[1]] = {}
+    var radiance: List[SampledSpectrum[1]] = {}
+    var eta_scale: List[Float32] = {}
 
     def reset_for_batch[
         width: SIMDLength = 1

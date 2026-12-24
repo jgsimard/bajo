@@ -80,13 +80,13 @@ def build_adjacency(
 struct NormalSignFaces[origin: ImmOrigin, frame: Frame]:
     var data: ImmSpan[UInt32, Self.origin]
     var fallback: BoundsQuery[Self.origin, Self.frame]
-    var begin: Int
-    var end: Int
-    var locations: Int
+    var begin: Int = 0
+    var end: Int = 0
+    var locations: Int = 0
     var root: UInt32
     var escape: UInt32
-    var previous: UInt32
-    var indexed: Bool
+    var previous: UInt32 = EMPTY_LANE
+    var indexed: Bool = False
 
     def __init__(
         out self,
@@ -98,13 +98,8 @@ struct NormalSignFaces[origin: ImmOrigin, frame: Frame]:
     ):
         self.data = data
         self.fallback = fallback^
-        self.begin = 0
-        self.end = 0
-        self.locations = 0
         self.root = root
         self.escape = escape
-        self.previous = EMPTY_LANE
-        self.indexed = False
         if len(data) > 0:
             var vertices = Int(data[0])
             self.begin = 3 + vertices + Int(data[2 + Int(vertex)])

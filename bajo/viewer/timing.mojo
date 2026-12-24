@@ -16,6 +16,7 @@ def format_duration(ns: Int) -> String:
     return String(t"{whole // 3600}h {(whole % 3600) // 60}m")
 
 
+@fieldwise_init
 struct ViewerTimings:
     """Retain scene costs; reset rendering costs with the sample accumulation.
 
@@ -24,26 +25,15 @@ struct ViewerTimings:
     costs, remaining samples and one postprocess operation per remaining batch.
     """
 
-    var asset_ns: Int
-    var preparation_ns: Int
-    var render_work_ns: Int
-    var batch_ns: Int
-    var postprocess_ns: Int
-    var traced_ns: Int
-    var traced_samples: Int
-    var request_start_ns: Int
-    var pending: Bool
-
-    def __init__(out self, asset_ns: Int = 0, preparation_ns: Int = 0):
-        self.asset_ns = asset_ns
-        self.preparation_ns = preparation_ns
-        self.render_work_ns = 0
-        self.batch_ns = 0
-        self.postprocess_ns = 0
-        self.traced_ns = 0
-        self.traced_samples = 0
-        self.request_start_ns = 0
-        self.pending = False
+    var asset_ns: Int = 0
+    var preparation_ns: Int = 0
+    var render_work_ns: Int = 0
+    var batch_ns: Int = 0
+    var postprocess_ns: Int = 0
+    var traced_ns: Int = 0
+    var traced_samples: Int = 0
+    var request_start_ns: Int = 0
+    var pending: Bool = False
 
     def reset_render(mut self):
         self.render_work_ns = 0

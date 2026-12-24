@@ -12,15 +12,12 @@ def module_selected[name: StaticString]() -> Bool:
     )
 
 
+@fieldwise_init
 struct TestRunner(
     not Deinitable else "Call tests^.finish() to report all test results"
 ):
-    var modules: Int
-    var failures: Int
-
-    def __init__(out self):
-        self.modules = 0
-        self.failures = 0
+    var modules: Int = 0
+    var failures: Int = 0
 
     def run[Fn: def() raises -> None](mut self, name: String, test: Fn):
         self.modules += 1

@@ -21,13 +21,10 @@ comptime _HALF_PIXEL = Int32(1)
 comptime _FLOAT_PIXEL = Int32(2)
 
 
+@fieldwise_init
 struct _Cursor[origin: ImmOrigin]:
     var bytes: ImmSpan[UInt8, Self.origin]
-    var pos: Int
-
-    def __init__(out self, bytes: ImmSpan[UInt8, Self.origin]):
-        self.bytes = bytes
-        self.pos = 0
+    var pos: Int = 0
 
     def require(self, count: Int) raises:
         if count < 0 or self.pos > len(self.bytes) - count:
@@ -81,23 +78,15 @@ struct _Channel(Copyable):
     var byte_width: Int
 
 
+@fieldwise_init
 struct _Header:
-    var channels: List[_Channel]
-    var compression: UInt8
-    var min_x: Int
-    var min_y: Int
-    var max_x: Int
-    var max_y: Int
-    var data_offset: Int
-
-    def __init__(out self):
-        self.channels = {}
-        self.compression = UInt8(255)
-        self.min_x = 0
-        self.min_y = 0
-        self.max_x = -1
-        self.max_y = -1
-        self.data_offset = 0
+    var channels: List[_Channel] = {}
+    var compression = UInt8(255)
+    var min_x: Int = 0
+    var min_y: Int = 0
+    var max_x: Int = -1
+    var max_y: Int = -1
+    var data_offset: Int = 0
 
     def width(self) -> Int:
         return self.max_x - self.min_x + 1

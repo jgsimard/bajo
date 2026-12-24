@@ -16,21 +16,15 @@ def transmitted_medium(boundary: UInt32, front_face: Bool) -> UInt32:
     return (boundary & UInt32(65535)) if front_face else (boundary >> 16)
 
 
+@fieldwise_init
 struct SceneMedia:
     # ID zero denotes vacuum. Boundary words pack inside/outside UInt16 IDs.
     # Empty sidecars mean vacuum; allocate prefixes only when boundaries exist.
-    var absorption: List[Color]
-    var spectra: List[UInt32]
-    var spheres: List[UInt32]
-    var triangles: List[UInt32]
-    var instances: List[UInt32]
-
-    def __init__(out self):
-        self.absorption = [Color(0.0)]
-        self.spectra = [NO_SPECTRUM]
-        self.spheres = {}
-        self.triangles = {}
-        self.instances = {}
+    var absorption: List[Color] = [Color(0.0)]
+    var spectra: List[UInt32] = [NO_SPECTRUM]
+    var spheres: List[UInt32] = {}
+    var triangles: List[UInt32] = {}
+    var instances: List[UInt32] = {}
 
     def transmittance[
         length: SIMDLength

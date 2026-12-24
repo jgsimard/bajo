@@ -201,8 +201,8 @@ struct ImageTexture:
     var height: Int
     var pixels: List[Float32]
     var alpha: List[Float32]
-    var has_scalar_alpha: Bool
-    var mipmaps: ImageMipmaps
+    var has_scalar_alpha: Bool = False
+    var mipmaps: ImageMipmaps = {}
     var sampling: TextureSampling
 
     def __init__(
@@ -217,8 +217,6 @@ struct ImageTexture:
         self.height = height
         self.pixels = pixels^
         self.alpha = alpha^
-        self.has_scalar_alpha = False
-        self.mipmaps = {}
         self.sampling = sampling
         for value in self.alpha:
             if value != 1.0:

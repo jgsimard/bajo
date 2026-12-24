@@ -95,18 +95,14 @@ struct _PacketQueueArena[length: SIMDLength]:
         )
 
 
+@fieldwise_init
 struct CpuWavefrontWorkspace[length: SIMDLength, integrator: Integrator]:
     """Private worker queues retained between render calls; one owner per caller.
     """
 
-    var arenas: List[_PacketQueueArena[Self.length]]
-    var spectral: Optional[CpuSpectralResources]
-    var spectral_scene: Optional[ArcPointer[UInt8]]
-
-    def __init__(out self):
-        self.arenas = {}
-        self.spectral = {}
-        self.spectral_scene = {}
+    var arenas: List[_PacketQueueArena[Self.length]] = {}
+    var spectral: Optional[CpuSpectralResources] = {}
+    var spectral_scene: Optional[ArcPointer[UInt8]] = {}
 
     def prepare(mut self, workers: Int, capacity: Int, surfaces: SurfaceStore):
         _prepare_packet_arenas(

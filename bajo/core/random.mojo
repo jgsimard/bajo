@@ -544,18 +544,18 @@ struct Rng[length: SIMDLength = 1]:
     var _counter: Array[SIMD[.uint32, Self.length], 4]
     var _key: SIMD[.uint32, 2]
     var _buffer: Array[SIMD[.float32, Self.length], 4]
-    var _consumed: Int
+    var _consumed: Int = 0
     var _sampler: Sampler
     var _sample_index: SIMD[.uint64, Self.length]
-    var _dimension: Int
+    var _dimension: Int = 0
     var _scramble_seed: SIMD[.uint32, Self.length]
     var _global_seed: UInt32
     var _pixel_id: SIMD[.uint32, Self.length]
     var _image_width: UInt32
     var _stage: UInt32
-    var _z_morton_index: SIMD[.uint64, Self.length]
-    var _z_log2_samples: Int
-    var _z_base4_digits: Int
+    var _z_morton_index: SIMD[.uint64, Self.length] = 0
+    var _z_log2_samples: Int = 0
+    var _z_base4_digits: Int = 0
 
     def __init__(
         out self,
@@ -577,10 +577,8 @@ struct Rng[length: SIMDLength = 1]:
         ]
         self._key = SIMD[.uint32, 2](UInt32(seed), UInt32(seed >> UInt64(32)))
         self._buffer = Array[SIMD[.float32, Self.length], 4](uninitialized=True)
-        self._consumed = 0
         self._sampler = sampler
         self._sample_index = sample_index
-        self._dimension = 0
         self._scramble_seed = _mix32(
             UInt32(seed)
             ^ UInt32(seed >> UInt64(32))
@@ -591,9 +589,6 @@ struct Rng[length: SIMDLength = 1]:
         self._pixel_id = pixel_id
         self._image_width = image_width
         self._stage = stage
-        self._z_morton_index = 0
-        self._z_log2_samples = 0
-        self._z_base4_digits = 0
         if sampler == .z_sobol:
             self._z_log2_samples = zsobol_log2_samples(sequence_length)
             var resolution_bits = zsobol_log2_samples(

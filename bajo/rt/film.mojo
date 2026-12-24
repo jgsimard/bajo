@@ -38,15 +38,15 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
     var max_component_value: Float32
     # Convert linear input RGB to sensor coordinates for the clamp. These rows
     # are identity for programmatic RGB films and CIE XYZ for PBRT's default.
-    var sensor_red: Color
-    var sensor_green: Color
-    var sensor_blue: Color
-    var xyz_red: Color
-    var xyz_green: Color
-    var xyz_blue: Color
-    var cie_sensor: UInt32
-    var sensor_kind: FilmSensorKind
-    var white_balance_temperature: Float32
+    var sensor_red = Color(1, 0, 0)
+    var sensor_green = Color(0, 1, 0)
+    var sensor_blue = Color(0, 0, 1)
+    var xyz_red = Color(0)
+    var xyz_green = Color(0)
+    var xyz_blue = Color(0)
+    var cie_sensor: UInt32 = 0
+    var sensor_kind: FilmSensorKind = .cie1931
+    var white_balance_temperature: Float32 = 0
     # User output transforms are distinct from the parser's legacy Canon RGB fit.
     var output_red: Color
     var output_green: Color
@@ -65,15 +65,6 @@ struct FilmResponse(Copyable, DevicePassable, Writable):
         self.green = green
         self.blue = blue
         self.max_component_value = max_component_value
-        self.sensor_red = Color(1, 0, 0)
-        self.sensor_green = Color(0, 1, 0)
-        self.sensor_blue = Color(0, 0, 1)
-        self.xyz_red = Color(0)
-        self.xyz_green = Color(0)
-        self.xyz_blue = Color(0)
-        self.cie_sensor = 0
-        self.sensor_kind = .cie1931
-        self.white_balance_temperature = 0
         self.output_red = red
         self.output_green = green
         self.output_blue = blue

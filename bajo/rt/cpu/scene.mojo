@@ -361,16 +361,16 @@ struct CpuScene[
     public prepared-scene API.
     """
 
-    var sphere_bvh: Optional[CpuBlasSet[.sphere, Self.world_bvh_width]]
-    var triangle_bvh: Optional[CpuBlasSet[.triangle, Self.world_bvh_width]]
-    var triangle_tlas: Optional[CpuTlas[Self.instance_bvh_width, 1]]
+    var sphere_bvh: Optional[CpuBlasSet[.sphere, Self.world_bvh_width]] = {}
+    var triangle_bvh: Optional[CpuBlasSet[.triangle, Self.world_bvh_width]] = {}
+    var triangle_tlas: Optional[CpuTlas[Self.instance_bvh_width, 1]] = {}
     var triangle_mesh_blases: Optional[
         CpuBlasSet[.triangle, Self.instance_bvh_width]
-    ]
+    ] = {}
     var _scene: SceneData
     var _coated_materials: List[Float32]
-    var _has_instance_attributes: Bool
-    var _has_displacement: Bool
+    var _has_instance_attributes: Bool = False
+    var _has_displacement: Bool = False
     var _has_shading_normals: Bool
     var _identity: ArcPointer[UInt8]
 
@@ -379,8 +379,6 @@ struct CpuScene[
     ](out self, var scene: SceneData):
         self._identity = ArcPointer[UInt8](UInt8(0))
         self._scene = scene^
-        self._has_instance_attributes = False
-        self._has_displacement = False
         for material in self._scene.surfaces().coated_diffuses:
             self._has_displacement |= (
                 material.displacement_texture_index != NO_TEXTURE
@@ -405,10 +403,6 @@ struct CpuScene[
         self._coated_materials = pack_coated_materials[True](
             self._scene.surfaces()
         )
-        self.sphere_bvh = {}
-        self.triangle_bvh = {}
-        self.triangle_tlas = {}
-        self.triangle_mesh_blases = {}
         self._build_acceleration[build_method]()
 
     def scene_data(self) -> ref[self._scene] SceneData:

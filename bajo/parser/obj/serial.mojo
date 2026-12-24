@@ -8,19 +8,15 @@ from bajo.parser.text_loader import TextAssetLoader
 comptime _MAX_OBJ_INDEX = Int(0x7FFFFFFF)
 
 
+@fieldwise_init
 struct _ObjParserState(
     not Deinitable else "call finish() or abort() to consume OBJ parser state"
 ):
     """Pending object/group metadata that must be finalized or discarded."""
 
-    var current_material: Int
-    var current_object: ObjGroup
-    var current_group: ObjGroup
-
-    def __init__(out self):
-        self.current_material = 0
-        self.current_object = ObjGroup("", 0, 0, 0)
-        self.current_group = ObjGroup("", 0, 0, 0)
+    var current_material: Int = 0
+    var current_object = ObjGroup("", 0, 0, 0)
+    var current_group = ObjGroup("", 0, 0, 0)
 
     def _flush_object(mut self, mut mesh: ObjMesh):
         if self.current_object.face_count > 0:

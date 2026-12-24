@@ -16,28 +16,20 @@ from bajo.postprocess import denoise as denoise_frame
 struct CpuPreviewAccumulator:
     var width: Int
     var height: Int
-    var generation: UInt64
-    var samples: Int
-    var batches: Int
+    var generation: UInt64 = 0
+    var samples: Int = 0
+    var batches: Int = 0
     var sums: List[Color]
-    var guides: Optional[DenoiseGuides]
-    var workspace: AtrousWorkspace
-    var statistics: Optional[DenoiseStatistics]
-    var statistics_error: String
-    var guide_sequence_length: UInt32
+    var guides: Optional[DenoiseGuides] = {}
+    var workspace: AtrousWorkspace = {}
+    var statistics: Optional[DenoiseStatistics] = {}
+    var statistics_error: String = ""
+    var guide_sequence_length: UInt32 = 0
 
     def __init__(out self, width: Int, height: Int):
         self.width = width
         self.height = height
-        self.generation = 0
-        self.samples = 0
-        self.batches = 0
         self.sums = List[Color](length=width * height, fill=Color(0))
-        self.guides = {}
-        self.workspace = {}
-        self.statistics = {}
-        self.statistics_error = ""
-        self.guide_sequence_length = 0
 
     def add(
         mut self,

@@ -286,11 +286,11 @@ struct GpuBinaryBuildWorkspace:
     var bounds_scratch_b: DeviceBuffer[.float32]
     var sort: Optional[
         OneSweepWorkspace[.uint64, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=9]
-    ]
+    ] = {}
     var sort32: Optional[
         OneSweepWorkspace[.uint32, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=15]
-    ]
-    var topology: Optional[GpuBinaryTopologyWorkspace]
+    ] = {}
+    var topology: Optional[GpuBinaryTopologyWorkspace] = {}
 
     def __init__(
         out self,
@@ -327,8 +327,6 @@ struct GpuBinaryBuildWorkspace:
         self.bounds_scratch_b = bounds.create_sub_buffer[.float32](
             stride, count
         )
-        self.sort = {}
-        self.sort32 = {}
         if segments.segment_count() == 1:
             self.sort32 = Optional(
                 OneSweepWorkspace[
@@ -341,7 +339,6 @@ struct GpuBinaryBuildWorkspace:
                     .uint64, .uint32, BLOCK_SIZE=512, KEYS_PER_THREAD=9
                 ](ctx, leaf_capacity)
             )
-        self.topology = {}
 
     def ensure_topology(mut self, mut ctx: DeviceContext) raises:
         if not self.topology:

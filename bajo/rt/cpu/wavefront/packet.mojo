@@ -46,21 +46,16 @@ from ..lighting import (
 )
 
 
+@fieldwise_init
 struct _DirectLightBatch[length: SIMDLength]:
-    var sample: DirectLightCandidate[Self.length]
-    var point: ShadingPoint[Self.length]
-    var surface_kinds: SIMD[.uint32, Self.length]
-    var surface_indices: SIMD[.uint32, Self.length]
-
-    def __init__(out self):
-        self.sample = DirectLightCandidate[Self.length].make_empty()
-        self.point = ShadingPoint[Self.length](
-            Point3[.float32, .world, Self.length](0.0),
-            Vec3[.float32, .world, Self.length](0.0),
-            SIMD[.bool, Self.length](fill=False),
-        )
-        self.surface_kinds = 0
-        self.surface_indices = 0
+    var sample = DirectLightCandidate[Self.length].make_empty()
+    var point = ShadingPoint[Self.length](
+        Point3[.float32, .world, Self.length](0.0),
+        Vec3[.float32, .world, Self.length](0.0),
+        SIMD[.bool, Self.length](fill=False),
+    )
+    var surface_kinds: SIMD[.uint32, Self.length] = 0
+    var surface_indices: SIMD[.uint32, Self.length] = 0
 
 
 def _accumulate_direct_light_packet[

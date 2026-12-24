@@ -124,26 +124,22 @@ struct _GpuSpectralBuffers:
 struct GpuSpectralResources:
     var host: PackedSpectrumSources
     var lighting: SpectralLightDistribution
-    var bindings: List[UInt32]
-    var offsets: Array[Int, 9]
+    var bindings: List[UInt32] = {}
+    var offsets = Array[Int, 9](fill=0)
     var environment: UInt32
-    var device: Optional[_GpuSpectralBuffers]
+    var device: Optional[_GpuSpectralBuffers] = {}
     var curves: PiecewiseSpectrumTable
-    var rgb: Optional[RgbSpectrumTable]
+    var rgb: Optional[RgbSpectrumTable] = {}
 
     def __init__(out self, data: SceneData) raises:
         ref surfaces = data.surfaces()
         self.host = PackedSpectrumSources(surfaces.spectrum_sources)
         self.curves = PiecewiseSpectrumTable(surfaces.optical_spectra)
-        self.rgb = {}
         # RGB/product normalizers use CIE_Y_INTEGRAL without accessing RGB
         # reconstruction coefficients. The table remains unloaded in RGB mode.
         self.host.prepare_photometric(self.curves.view())
         self.lighting = SpectralLightDistribution(data, self.host)
-        self.bindings = {}
-        self.offsets = Array[Int, 9](fill=0)
         self.environment = data.environment().spectrum
-        self.device = {}
         comptime for group in range(3):
             self.offsets[group] = len(self.bindings)
             var count = (

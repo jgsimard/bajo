@@ -249,16 +249,14 @@ struct SpectrumSourcesView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
 
 struct PackedSpectrumSources:
     var sources: List[SpectrumSource]
-    var leaves: List[UInt32]
+    var leaves: List[UInt32] = {}
     # Half-open leaf spans: runtime evaluation needs no recursion or stack.
-    var ranges: List[UInt32]
+    var ranges: List[UInt32] = {}
     var count: UInt32
     var photometric: List[Float32]
 
     def __init__(out self, sources: ImmSpan[SpectrumSource, _]) raises:
         self.sources = List[SpectrumSource](sources)
-        self.leaves = {}
-        self.ranges = {}
         for source in sources:
             if source.kind > SpectrumSource.PRODUCT:
                 raise Error("unsupported spectrum source kind")

@@ -237,22 +237,13 @@ struct _GpuImageTextureView[origin: ImmOrigin, descriptor_origin: ImmOrigin](
         return self.environment_texel(y * self.width + x)
 
 
+@fieldwise_init
 struct _GpuPyramidView[origin: ImmOrigin, descriptor_origin: ImmOrigin](
     TexturePyramid, TrivialRegisterPassable
 ):
     var image: _GpuImageTextureView[Self.origin, Self.descriptor_origin]
     var environment: Bool
-    var scalar: Bool
-
-    def __init__(
-        out self,
-        image: _GpuImageTextureView[Self.origin, Self.descriptor_origin],
-        environment: Bool,
-        scalar: Bool = False,
-    ):
-        self.image = image
-        self.environment = environment
-        self.scalar = scalar
+    var scalar: Bool = False
 
     def level_count(self) -> Int:
         return self.image.mip_count

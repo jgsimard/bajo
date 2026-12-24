@@ -61,15 +61,12 @@ def _extract_bits(value: UInt64, entry: UInt32) -> UInt64:
 
 struct _Bits[origin: ImmOrigin]:
     var input: ImmSpan[UInt8, Self.origin]
-    var offset: Int
-    var buffer: UInt64
-    var count: Int
+    var offset: Int = 0
+    var buffer: UInt64 = 0
+    var count: Int = 0
 
     def __init__(out self, input: ImmSpan[UInt8, Self.origin]):
         self.input = input
-        self.offset = 0
-        self.buffer = 0
-        self.count = 0
 
     @inline(.always)
     def refill(mut self):
@@ -135,15 +132,11 @@ def _entry(symbol: Int, length: Int, alphabet: Int) -> UInt32:
     return (UInt32(symbol) << 16) | UInt32(length)
 
 
+@fieldwise_init
 struct _Huffman:
-    var root: Int
-    var paired: Bool
-    var entries: List[UInt32]
-
-    def __init__(out self):
-        self.root = 1
-        self.paired = False
-        self.entries = {}
+    var root: Int = 1
+    var paired: Bool = False
+    var entries: List[UInt32] = {}
 
     def build(
         mut self, lengths: ImmSpan[UInt8, _], alphabet: Int, root_bits: Int = 12

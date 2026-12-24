@@ -77,14 +77,8 @@ def _packet_lane_array[
 struct TlasLeafBlock[width: SIMDLength](Copyable):
     """SIMD instance bounds and indices consumed together during traversal."""
 
-    var bounds: AxisAlignedBoundingBox[.float32, .world, Self.width]
-    var inst_indices: SIMD[.uint32, Self.width]
-
-    def __init__(out self):
-        self.bounds = AxisAlignedBoundingBox[
-            .float32, .world, Self.width
-        ].invalid()
-        self.inst_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
+    var bounds = AxisAlignedBoundingBox[.float32, .world, Self.width].invalid()
+    var inst_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
 
 
 @fieldwise_init

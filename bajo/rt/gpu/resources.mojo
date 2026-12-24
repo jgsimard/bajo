@@ -69,9 +69,9 @@ struct GpuRtRenderTarget:
     var camera: DeviceBuffer[.float32]
     var pixels: DeviceBuffer[.float32]
     var filter: FilterSampler
-    var spectral: Optional[GpuSpectralState]
-    var denoise_samples: Optional[GpuDenoiseSampleBatch]
-    var texture_state: Optional[DeviceBuffer[.float32]]
+    var spectral: Optional[GpuSpectralState] = {}
+    var denoise_samples: Optional[GpuDenoiseSampleBatch] = {}
+    var texture_state: Optional[DeviceBuffer[.float32]] = {}
 
     def __init__(
         out self,
@@ -82,9 +82,6 @@ struct GpuRtRenderTarget:
     ) raises:
         settings.validate()
         self.filter = FilterSampler(ctx, settings.filter)
-        self.spectral = {}
-        self.denoise_samples = {}
-        self.texture_state = {}
         self.image_width = settings.image_width
         self.image_height = settings.image_height
         self.samples_per_pixel = settings.samples_per_pixel

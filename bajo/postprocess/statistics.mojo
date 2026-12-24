@@ -331,9 +331,9 @@ def reconstruct_component[
 struct DenoiseStatistics:
     var width: Int
     var height: Int
-    var samples: Int
-    var n_bins: Int
-    var bins: List[Float64]
+    var samples: Int = 0
+    var n_bins: Int = 0
+    var bins: List[Float64] = {}
     var meta: List[Float64]
 
     def __init__(out self, width: Int, height: Int) raises:
@@ -341,9 +341,6 @@ struct DenoiseStatistics:
             raise Error("denoising dimensions must be positive")
         self.width = width
         self.height = height
-        self.samples = 0
-        self.n_bins = 0
-        self.bins = {}
         self.meta = List[Float64](
             length=width * height * CascadeLayout.META, fill=0
         )

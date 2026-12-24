@@ -64,17 +64,17 @@ struct GpuRtPreviewAccumulator:
     var rgba: DeviceBuffer[.uint8]
     var host_rgba: HostBuffer[.uint8]
     var host_status: HostBuffer[.uint32]
-    var generation: UInt64
-    var samples: Int
-    var batches: Int
-    var guides: Optional[GpuDenoiseGuides]
-    var guide_generation: UInt64
-    var workspace: Optional[GpuAtrousWorkspace]
-    var statistics: Optional[GpuDenoiseStatistics]
-    var statistics_error: String
-    var pending_samples: Int
-    var pending_batches: Int
-    var pending_generation: UInt64
+    var generation: UInt64 = 0
+    var samples: Int = 0
+    var batches: Int = 0
+    var guides: Optional[GpuDenoiseGuides] = {}
+    var guide_generation: UInt64 = 0
+    var workspace: Optional[GpuAtrousWorkspace] = {}
+    var statistics: Optional[GpuDenoiseStatistics] = {}
+    var statistics_error: String = ""
+    var pending_samples: Int = 0
+    var pending_batches: Int = 0
+    var pending_generation: UInt64 = 0
 
     def __init__(out self, ctx: DeviceContext, pixel_count: Int) raises:
         self.pixel_count = pixel_count
@@ -84,17 +84,6 @@ struct GpuRtPreviewAccumulator:
         self.host_status = ctx.enqueue_create_host_buffer[.uint32](
             WAVE_COUNTER.COUNT
         )
-        self.generation = 0
-        self.samples = 0
-        self.batches = 0
-        self.guides = {}
-        self.guide_generation = 0
-        self.workspace = {}
-        self.statistics = {}
-        self.statistics_error = ""
-        self.pending_samples = 0
-        self.pending_batches = 0
-        self.pending_generation = 0
 
     def enqueue_add(
         mut self,

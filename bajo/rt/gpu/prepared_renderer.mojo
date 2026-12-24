@@ -156,15 +156,15 @@ struct GpuRtPreparedRenderer[
     var _sample_offset: DeviceBuffer[.uint32]
     var _sample_staging: HostBuffer[.uint32]
     var _sample_complete: DeviceEvent
-    var _sample_pending: Bool
-    var _last_offset: UInt32
-    var _readback: Optional[_GpuRtReadback]
-    var _preview: Optional[GpuRtPreviewAccumulator]
-    var _preview_sequence_length: UInt32
-    var _guide_sequence_length: UInt32
-    var _preview_color_mode: RenderColorMode
-    var _render_graph: Optional[DeviceGraph]
-    var _graph_arguments: Optional[_RenderGraphArguments]
+    var _sample_pending: Bool = False
+    var _last_offset: UInt32 = 0
+    var _readback: Optional[_GpuRtReadback] = {}
+    var _preview: Optional[GpuRtPreviewAccumulator] = {}
+    var _preview_sequence_length: UInt32 = 1
+    var _guide_sequence_length: UInt32 = 0
+    var _preview_color_mode: RenderColorMode = .rgb
+    var _render_graph: Optional[DeviceGraph] = {}
+    var _graph_arguments: Optional[_RenderGraphArguments] = {}
 
     def __init__[
         triangle_build_method: GpuBvhBuildMethod = .hploc,
@@ -178,13 +178,6 @@ struct GpuRtPreparedRenderer[
     ) raises:
         comptime if Self._rgb_only:
             _validate_rgb_settings(settings)
-        self._readback = {}
-        self._preview = {}
-        self._preview_sequence_length = 1
-        self._guide_sequence_length = 0
-        self._preview_color_mode = .rgb
-        self._render_graph = {}
-        self._graph_arguments = {}
         self.ctx = {}
         self.scene = prepare_gpu_scene[
             Self.kind,
@@ -200,8 +193,6 @@ struct GpuRtPreparedRenderer[
         self._sample_offset = self.ctx.enqueue_create_buffer[.uint32](1)
         self._sample_staging = self.ctx.enqueue_create_host_buffer[.uint32](1)
         self._sample_complete = self.ctx.create_event()
-        self._sample_pending = False
-        self._last_offset = 0
 
     def invalidate_graph(mut self):
         """Release the retained graph; the next frame uses direct submission."""

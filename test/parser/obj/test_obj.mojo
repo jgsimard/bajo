@@ -34,6 +34,22 @@ def test_parser_state_requires_explicit_consumption() raises:
     state^.abort()
 
 
+def test_default_mesh_storage_is_owned_by_each_instance() raises:
+    var first = ObjMesh()
+    var second = ObjMesh()
+    first.positions[0] = 7
+    first.texcoords.append(1)
+    first.normals[2] = 0
+    first.textures[0].path = "changed.png"
+    first.material_names["changed"] = 1
+
+    assert_true(second.positions[0] == 0)
+    assert_true(len(second.texcoords) == 2)
+    assert_true(second.normals[2] == 1)
+    assert_true(second.textures[0].path == "")
+    assert_true(len(second.material_names) == 0)
+
+
 def test_basic_triangle() raises:
     comptime obj = """v 0 0 0
 v 1 0 0

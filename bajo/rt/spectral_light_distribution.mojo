@@ -183,27 +183,27 @@ struct SpectralLightDistributionView[
 
 
 struct SpectralLightDistribution:
-    var weights: List[Float32]
-    var probabilities: List[Float32]
-    var aliases: List[UInt32]
-    var environment_probabilities: List[Float32]
-    var environment_aliases: List[UInt32]
+    var weights: List[Float32] = {}
+    var probabilities: List[Float32] = {}
+    var aliases: List[UInt32] = {}
+    var environment_probabilities: List[Float32] = {}
+    var environment_aliases: List[UInt32] = {}
     var source_power: List[Float32]
     var luminance: Color
-    var environment_count: UInt32
-    var environment_weight: Float32
-    var total_weight: Float32
-    var environment_floor: Float32
+    var environment_count: UInt32 = 0
+    var environment_weight: Float32 = 0
+    var total_weight: Float32 = 0
+    var environment_floor: Float32 = 0
     var environment_factors: List[Float32]
-    var light_sources: List[UInt32]
-    var light_rgb: List[Color]
-    var light_measure: List[Float32]
-    var environment_texels: List[Color]
-    var environments: List[Environment]
-    var environment_weights: List[Float32]
-    var environment_floors: List[Float32]
-    var environment_offsets: List[UInt32]
-    var environment_counts: List[UInt32]
+    var light_sources: List[UInt32] = {}
+    var light_rgb: List[Color] = {}
+    var light_measure: List[Float32] = {}
+    var environment_texels: List[Color] = {}
+    var environments: List[Environment] = {}
+    var environment_weights: List[Float32] = {}
+    var environment_floors: List[Float32] = {}
+    var environment_offsets: List[UInt32] = {}
+    var environment_counts: List[UInt32] = {}
 
     def __init__(
         out self, data: SceneData, sources: PackedSpectrumSources
@@ -224,30 +224,12 @@ struct SpectralLightDistribution:
         self.environment_factors = List[Float32](
             length=data.environment_count() * ENVIRONMENT_SPECTRAL_BINS, fill=0
         )
-        self.light_sources = {}
-        self.light_rgb = {}
-        self.light_measure = {}
-        self.environment_texels = {}
-        self.environments = {}
-        self.environment_weights = {}
-        self.environment_floors = {}
-        self.environment_offsets = {}
-        self.environment_counts = {}
         self.luminance = Color(
             Float32(matrix[1][0]), Float32(matrix[1][1]), Float32(matrix[1][2])
         )
         self.source_power = List[Float32](
             length=max(Int(sources.count), 1), fill=0
         )
-        self.weights = {}
-        self.probabilities = {}
-        self.aliases = {}
-        self.environment_probabilities = {}
-        self.environment_aliases = {}
-        self.environment_count = 0
-        self.environment_weight = 0
-        self.environment_floor = 0
-        self.total_weight = 0
         for index, light in enumerate(data.lights().records):
             self.weights.append(0)
             self.light_sources.append(data.lights().spectrum_ids[index])

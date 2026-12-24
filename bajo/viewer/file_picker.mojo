@@ -45,23 +45,15 @@ struct FileEntry(Copyable):
     var directory: Bool
 
 
+@fieldwise_init
 struct FilePicker:
-    var active: Bool
-    var directory: String
-    var entries: List[FileEntry]
-    var selected: Int
-    var offset: Int
-    var last_click: Float64
-    var error: String
-
-    def __init__(out self):
-        self.active = False
-        self.directory = "."
-        self.entries = {}
-        self.selected = -1
-        self.offset = 0
-        self.last_click = -1
-        self.error = ""
+    var active: Bool = False
+    var directory: String = "."
+    var entries: List[FileEntry] = {}
+    var selected: Int = -1
+    var offset: Int = 0
+    var last_click: Float64 = -1
+    var error: String = ""
 
     def navigate(mut self, window: Window, path: String) raises:
         var canonical = canonical_path(path)

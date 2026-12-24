@@ -203,13 +203,10 @@ def trace_packet_any_hit[
     return hits
 
 
+@fieldwise_init
 struct AdaptiveBenchmarkSink(AdaptiveStreamHitSink):
-    var checksum: Float64
-    var hits: Int
-
-    def __init__(out self):
-        self.checksum = 0.0
-        self.hits = 0
+    var checksum: Float64 = 0.0
+    var hits: Int = 0
 
     @inline(.always)
     def write[

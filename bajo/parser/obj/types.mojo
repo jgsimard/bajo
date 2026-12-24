@@ -7,52 +7,31 @@ struct ObjTexture(Copyable):
 struct ObjMaterial(Copyable):
     var name: String
 
-    var Ka: Tuple[Float32, Float32, Float32]
-    var Kd: Tuple[Float32, Float32, Float32]
-    var Ks: Tuple[Float32, Float32, Float32]
-    var Ke: Tuple[Float32, Float32, Float32]
-    var Kt: Tuple[Float32, Float32, Float32]
-    var Ns: Float32
-    var Ni: Float32
-    var Tf: Tuple[Float32, Float32, Float32]
-    var d: Float32
-    var illum: Int
+    var Ka: Tuple[Float32, Float32, Float32] = (0.0, 0.0, 0.0)
+    var Kd: Tuple[Float32, Float32, Float32] = (1.0, 1.0, 1.0)
+    var Ks: Tuple[Float32, Float32, Float32] = (0.0, 0.0, 0.0)
+    var Ke: Tuple[Float32, Float32, Float32] = (0.0, 0.0, 0.0)
+    var Kt: Tuple[Float32, Float32, Float32] = (0.0, 0.0, 0.0)
+    var Ns: Float32 = 1.0
+    var Ni: Float32 = 1.0
+    var Tf: Tuple[Float32, Float32, Float32] = (1.0, 1.0, 1.0)
+    var d: Float32 = 1.0
+    var illum: Int = 1
     var fallback: Bool
 
-    var map_Ka: Int
-    var map_Kd: Int
-    var map_Ks: Int
-    var map_Ke: Int
-    var map_Kt: Int
-    var map_Ns: Int
-    var map_Ni: Int
-    var map_d: Int
-    var map_bump: Int
+    var map_Ka: Int = 0
+    var map_Kd: Int = 0
+    var map_Ks: Int = 0
+    var map_Ke: Int = 0
+    var map_Kt: Int = 0
+    var map_Ns: Int = 0
+    var map_Ni: Int = 0
+    var map_d: Int = 0
+    var map_bump: Int = 0
 
     def __init__(out self, name: String = "", fallback: Bool = False):
         self.name = name
-
-        self.Ka = (0.0, 0.0, 0.0)
-        self.Kd = (1.0, 1.0, 1.0)
-        self.Ks = (0.0, 0.0, 0.0)
-        self.Ke = (0.0, 0.0, 0.0)
-        self.Kt = (0.0, 0.0, 0.0)
-        self.Ns = 1.0
-        self.Ni = 1.0
-        self.Tf = (1.0, 1.0, 1.0)
-        self.d = 1.0
-        self.illum = 1
         self.fallback = fallback
-
-        self.map_Ka = 0
-        self.map_Kd = 0
-        self.map_Ks = 0
-        self.map_Ke = 0
-        self.map_Kt = 0
-        self.map_Ns = 0
-        self.map_Ni = 0
-        self.map_d = 0
-        self.map_bump = 0
 
 
 struct ObjIndex(TrivialRegisterPassable):
@@ -96,42 +75,25 @@ struct ObjGroup(Copyable):
     var index_offset: Int
 
 
+@fieldwise_init
 struct ObjMesh:
     # arrays use OBJ-style dummy element at index 0 for p/t/n/texture
-    var positions: List[Float32]
-    var texcoords: List[Float32]
-    var normals: List[Float32]
-    var colors: List[Float32]
+    var positions: List[Float32] = [0.0, 0.0, 0.0]
+    var texcoords: List[Float32] = [0.0, 0.0]
+    var normals: List[Float32] = [0.0, 0.0, 1.0]
+    var colors: List[Float32] = {}
 
-    var face_vertices: List[Int]
-    var face_materials: List[Int]
-    var face_lines: List[UInt8]
-    var indices: List[ObjIndex]
+    var face_vertices: List[Int] = {}
+    var face_materials: List[Int] = {}
+    var face_lines: List[UInt8] = {}
+    var indices: List[ObjIndex] = {}
 
-    var materials: List[ObjMaterial]
-    var material_names: Dict[String, Int]
-    var textures: List[ObjTexture]
-    var texture_names: Dict[String, Int]
-    var objects: List[ObjGroup]
-    var groups: List[ObjGroup]
-
-    def __init__(out self):
-        self.positions = [0.0, 0.0, 0.0]
-        self.texcoords = [0.0, 0.0]
-        self.normals = [0.0, 0.0, 1.0]
-        self.colors = {}
-
-        self.face_vertices = {}
-        self.face_materials = {}
-        self.face_lines = {}
-        self.indices = {}
-
-        self.materials = {}
-        self.material_names = {}
-        self.textures = [ObjTexture("", "")]
-        self.texture_names = {}
-        self.objects = {}
-        self.groups = {}
+    var materials: List[ObjMaterial] = {}
+    var material_names: Dict[String, Int] = {}
+    var textures: List[ObjTexture] = [ObjTexture("", "")]
+    var texture_names: Dict[String, Int] = {}
+    var objects: List[ObjGroup] = {}
+    var groups: List[ObjGroup] = {}
 
     def position_count(self, include_dummy: Bool = True) -> Int:
         var n = len(self.positions) / 3

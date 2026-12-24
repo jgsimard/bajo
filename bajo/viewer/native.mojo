@@ -41,59 +41,36 @@ from .timing import ViewerTimings
 
 
 struct ViewerOptions(Copyable):
-    var scene: Int
-    var path: String
+    var scene: Int = 0
+    var path: String = ""
     var library: String
-    var width: Int
-    var height: Int
-    var max_samples: Int
-    var moving_samples: Int
-    var samples_per_batch: Int
-    var denoise: Bool
-    var max_depth: Int
-    var integrator: Int
-    var backend: Int
-    var sampler: Int
-    var color_mode: RenderColorMode
-    var build_method: Int
-    var traversal: Int
-    var traced: Bool
-    var hidden: Bool
-    var frame_limit: Int
-    var screenshot: String
-    var output: String
-    var bounds: Int
-    var bvh_depth: Int
-    var help: Bool
+    var width: Int = 0
+    var height: Int = 0
+    var max_samples: Int = 0
+    var moving_samples: Int = 1
+    var samples_per_batch: Int = 1
+    var denoise: Bool = False
+    var max_depth: Int = -1
+    var integrator: Int = 0
+    var backend: Int = 0
+    var sampler: Int = -1
+    var color_mode: RenderColorMode = .rgb
+    var build_method: Int = 0
+    var traversal: Int = 0
+    var traced: Bool = False
+    var hidden: Bool = False
+    var frame_limit: Int = 0
+    var screenshot: String = ""
+    var output: String = ""
+    var bounds: Int = 0
+    var bvh_depth: Int = 2
+    var help: Bool = False
 
     def __init__(out self):
-        self.scene = 0
-        self.path = ""
         var prefix = getenv("CONDA_PREFIX")
         self.library = (
             prefix + "/lib/libraylib.so" if prefix else "libraylib.so"
         )
-        self.width = 0
-        self.height = 0
-        self.max_samples = 0
-        self.moving_samples = 1
-        self.samples_per_batch = 1
-        self.denoise = False
-        self.max_depth = -1
-        self.integrator = 0
-        self.backend = 0
-        self.sampler = -1
-        self.color_mode = .rgb
-        self.build_method = 0
-        self.traversal = 0
-        self.traced = False
-        self.hidden = False
-        self.frame_limit = 0
-        self.screenshot = ""
-        self.output = ""
-        self.bounds = 0
-        self.bvh_depth = 2
-        self.help = False
 
 
 def _choice(value: String, choices: List[String]) raises -> Int:

@@ -29,17 +29,10 @@ struct BoundsSplitResult[frame: Frame]:
 @fieldwise_init
 struct BoundsPartitionResult[frame: Frame]:
     var split_idx: Int
-    var left_bounds: AABB[Self.frame]
-    var right_bounds: AABB[Self.frame]
-    var left_centroid_bounds: AABB[Self.frame]
-    var right_centroid_bounds: AABB[Self.frame]
-
-    def __init__(out self, split_idx: Int):
-        self.split_idx = split_idx
-        self.left_bounds = AABB[Self.frame].invalid()
-        self.right_bounds = AABB[Self.frame].invalid()
-        self.left_centroid_bounds = AABB[Self.frame].invalid()
-        self.right_centroid_bounds = AABB[Self.frame].invalid()
+    var left_bounds = AABB[Self.frame].invalid()
+    var right_bounds = AABB[Self.frame].invalid()
+    var left_centroid_bounds = AABB[Self.frame].invalid()
+    var right_centroid_bounds = AABB[Self.frame].invalid()
 
 
 @fieldwise_init

@@ -24,17 +24,12 @@ from bajo.rt.material_parameters import CoatedParameters
 from bajo.rt.spectrum_sources import SpectrumSourcesView, NO_SPECTRUM
 
 
+@fieldwise_init
 struct SpectralMaterialParameters[width: SIMDLength]:
-    var albedo: SampledSpectrum[Self.width]
-    var parameter: SIMD[.float32, Self.width]
-    var roughness: SIMD[.float32, Self.width]
-    var coated: SpectralCoatedParameters[Self.width]
-
-    def __init__(out self):
-        self.albedo = {}
-        self.parameter = 1
-        self.roughness = 0
-        self.coated = {}
+    var albedo: SampledSpectrum[Self.width] = {}
+    var parameter: SIMD[.float32, Self.width] = 1
+    var roughness: SIMD[.float32, Self.width] = 0
+    var coated: SpectralCoatedParameters[Self.width] = {}
 
     def sample[
         kind: MaterialKind

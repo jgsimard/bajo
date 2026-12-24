@@ -13,6 +13,7 @@ from bajo.rt.opacity import opacity_sphere_uv
 from bajo.rt.delta_lights import LightKind
 
 
+@fieldwise_init
 struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
     """Light candidate before visibility, BSDF evaluation and MIS weighting.
 
@@ -28,45 +29,13 @@ struct DirectLightCandidate[length: SIMDLength = 1](TrivialRegisterPassable):
     var surface_cosine: SIMD[.float32, Self.length]
     var light_pdf: SIMD[.float32, Self.length]
     var shadow_t_max: SIMD[.float32, Self.length]
-    var spectrum_ids: SIMD[.uint32, Self.length]
-    var is_environment: SIMD[.bool, Self.length]
+    var spectrum_ids: SIMD[.uint32, Self.length] = UInt32.max
+    var is_environment = SIMD[.bool, Self.length](fill=False)
 
-    var light_id: SIMD[.uint32, Self.length]
-    var primitive: SIMD[.uint32, Self.length]
-    var is_delta: SIMD[.bool, Self.length]
-    var radiance_scale: SIMD[.float32, Self.length]
-
-    def __init__(
-        out self,
-        valid: SIMD[.bool, Self.length],
-        direction: Vec3[.float32, .world, Self.length],
-        emission: Vec3[.float32, .world, Self.length],
-        surface_cosine: SIMD[.float32, Self.length],
-        light_pdf: SIMD[.float32, Self.length],
-        shadow_t_max: SIMD[.float32, Self.length],
-        spectrum_ids: SIMD[.uint32, Self.length] = UInt32.max,
-        is_environment: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
-            fill=False
-        ),
-        light_id: SIMD[.uint32, Self.length] = UInt32.max,
-        primitive: SIMD[.uint32, Self.length] = UInt32.max,
-        is_delta: SIMD[.bool, Self.length] = SIMD[.bool, Self.length](
-            fill=False
-        ),
-        radiance_scale: SIMD[.float32, Self.length] = 1,
-    ):
-        self.valid = valid
-        self.direction = direction
-        self.emission = emission
-        self.surface_cosine = surface_cosine
-        self.light_pdf = light_pdf
-        self.shadow_t_max = shadow_t_max
-        self.spectrum_ids = spectrum_ids
-        self.is_environment = is_environment
-        self.light_id = light_id
-        self.primitive = primitive
-        self.is_delta = is_delta
-        self.radiance_scale = radiance_scale
+    var light_id: SIMD[.uint32, Self.length] = UInt32.max
+    var primitive: SIMD[.uint32, Self.length] = UInt32.max
+    var is_delta = SIMD[.bool, Self.length](fill=False)
+    var radiance_scale: SIMD[.float32, Self.length] = 1
 
     @staticmethod
     def make_empty() -> Self:

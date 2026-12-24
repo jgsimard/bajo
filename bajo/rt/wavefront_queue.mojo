@@ -25,23 +25,12 @@ comptime FRONT_FACE_BIT = UInt32(0x80000000)
 comptime PATH_INDEX_MASK = UInt32(0x7FFFFFFF)
 
 
+@fieldwise_init
 struct WavePath(Copyable, Writable):
     var path_id: UInt32
     var ray: Rayf32[.world]
     var throughput: Color
-    var medium_id: UInt32
-
-    def __init__(
-        out self,
-        path_id: UInt32,
-        ray: Rayf32[.world],
-        throughput: Color,
-        medium_id: UInt32 = 0,
-    ):
-        self.path_id = path_id
-        self.ray = ray
-        self.throughput = throughput
-        self.medium_id = medium_id
+    var medium_id: UInt32 = 0
 
 
 @fieldwise_init

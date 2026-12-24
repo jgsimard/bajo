@@ -66,23 +66,16 @@ enum EnvironmentKind(DevicePassable, Writable):
         return "EnvironmentKind"
 
 
+@fieldwise_init
 struct Environment(Copyable, Writable):
     """Scene-owned radiance for rays that leave the world."""
 
-    var kind: EnvironmentKind
-    var texture_index: UInt32
-    var scale: Color
-    var spectrum: UInt32
-    var world_to_light: Affine3f32[.world, .local]
-    var light_to_world: Affine3f32[.local, .world]
-
-    def __init__(out self):
-        self.kind = .procedural
-        self.texture_index = NO_TEXTURE
-        self.scale = Color(1.0)
-        self.spectrum = NO_SPECTRUM
-        self.world_to_light = Affine3f32[.world, .local].identity()
-        self.light_to_world = Affine3f32[.local, .world].identity()
+    var kind: EnvironmentKind = .procedural
+    var texture_index: UInt32 = NO_TEXTURE
+    var scale = Color(1.0)
+    var spectrum: UInt32 = NO_SPECTRUM
+    var world_to_light = Affine3f32[.world, .local].identity()
+    var light_to_world = Affine3f32[.local, .world].identity()
 
     @staticmethod
     def black() -> Self:
@@ -288,32 +281,20 @@ def _validate_material_index[
         raise Error(message)
 
 
+@fieldwise_init
 struct Lambertian(Copyable, Writable):
     var albedo: Color
-    var texture_index: UInt32
-
-    def __init__(out self, albedo: Color, texture_index: UInt32 = NO_TEXTURE):
-        self.albedo = albedo
-        self.texture_index = texture_index
+    var texture_index: UInt32 = NO_TEXTURE
 
     def validate(self) raises:
         _validate_albedo["lambertian"](self.albedo, self.texture_index)
 
 
+@fieldwise_init
 struct Metal(Copyable, Writable):
     var albedo: Color
     var fuzz: Float32
-    var texture_index: UInt32
-
-    def __init__(
-        out self,
-        albedo: Color,
-        fuzz: Float32,
-        texture_index: UInt32 = NO_TEXTURE,
-    ):
-        self.albedo = albedo
-        self.fuzz = fuzz
-        self.texture_index = texture_index
+    var texture_index: UInt32 = NO_TEXTURE
 
     def validate(self) raises:
         _validate_albedo["metal"](self.albedo, self.texture_index)

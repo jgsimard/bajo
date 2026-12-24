@@ -27,18 +27,13 @@ from bajo.rt.material_types import (
 from bajo.rt.shading_types import BsdfEvaluation, BsdfSample, ShadingPoint
 
 
+@fieldwise_init
 struct _MaterialParameters[length: SIMDLength]:
-    var albedo: Vec3[.float32, .world, Self.length]
+    var albedo = Vec3[.float32, .world, Self.length](0.0)
     # Fuzz/roughness, or the dielectric refraction index.
-    var parameter: SIMD[.float32, Self.length]
-    var roughness: SIMD[.float32, Self.length]
-    var coated: CoatedParameters[Self.length]
-
-    def __init__(out self):
-        self.albedo = Vec3[.float32, .world, Self.length](0.0)
-        self.parameter = SIMD[.float32, Self.length](1.0)
-        self.roughness = 0.0
-        self.coated = {}
+    var parameter = SIMD[.float32, Self.length](1.0)
+    var roughness: SIMD[.float32, Self.length] = 0.0
+    var coated: CoatedParameters[Self.length] = {}
 
     def gather[
         kind: MaterialKind

@@ -44,20 +44,11 @@ enum TextureWrap(Writable):
                 self = Self.black
 
 
+@fieldwise_init
 struct TextureSampling(TrivialRegisterPassable):
-    var filter: TextureFilter
-    var wrap: TextureWrap
-    var max_anisotropy: Float32
-
-    def __init__(
-        out self,
-        filter: TextureFilter = .bilinear,
-        wrap: TextureWrap = .repeat,
-        max_anisotropy: Float32 = 8,
-    ):
-        self.filter = filter
-        self.wrap = wrap
-        self.max_anisotropy = max_anisotropy
+    var filter: TextureFilter = .bilinear
+    var wrap: TextureWrap = .repeat
+    var max_anisotropy: Float32 = 8
 
     def validate(self) raises:
         if not isfinite(self.max_anisotropy) or self.max_anisotropy < 1:

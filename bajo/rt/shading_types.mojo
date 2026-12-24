@@ -191,31 +191,14 @@ struct SurfaceHit[length: SIMDLength = 1](Copyable, Writable):
         self.emission_spectrum[lane] = value.emission_spectrum
 
 
+@fieldwise_init
 struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
     var p: Point3[.float32, .world, Self.length]
     var normal: Vec3[.float32, .world, Self.length]
     var front_face: SIMD[.bool, Self.length]
-    var uv_u: SIMD[.float32, Self.length]
-    var uv_v: SIMD[.float32, Self.length]
-    var footprint: TextureFootprint[Self.length]
-
-    def __init__(
-        out self,
-        p: Point3[.float32, .world, Self.length],
-        normal: Vec3[.float32, .world, Self.length],
-        front_face: SIMD[.bool, Self.length],
-        uv_u: SIMD[.float32, Self.length] = 0.0,
-        uv_v: SIMD[.float32, Self.length] = 0.0,
-        footprint: TextureFootprint[Self.length] = TextureFootprint[
-            Self.length
-        ].point(),
-    ):
-        self.p = p
-        self.normal = normal
-        self.front_face = front_face
-        self.uv_u = uv_u
-        self.uv_v = uv_v
-        self.footprint = footprint
+    var uv_u: SIMD[.float32, Self.length] = 0.0
+    var uv_v: SIMD[.float32, Self.length] = 0.0
+    var footprint = TextureFootprint[Self.length].point()
 
     @staticmethod
     def from_hit(
@@ -231,6 +214,7 @@ struct ShadingPoint[length: SIMDLength = 1](Copyable, Writable):
         )
 
 
+@fieldwise_init
 struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
     """Sampled direction and throughput/PDF metadata."""
 
@@ -239,23 +223,7 @@ struct BsdfSample[length: SIMDLength = 1](Copyable, Writable):
     var pdf: SIMD[.float32, Self.length]
     var delta: SIMD[.bool, Self.length]
     var ok: SIMD[.bool, Self.length]
-    var relative_eta: SIMD[.float32, Self.length]
-
-    def __init__(
-        out self,
-        direction: Vec3[.float32, .world, Self.length],
-        weight: Vec3[.float32, .world, Self.length],
-        pdf: SIMD[.float32, Self.length],
-        delta: SIMD[.bool, Self.length],
-        ok: SIMD[.bool, Self.length],
-        relative_eta: SIMD[.float32, Self.length] = 1,
-    ):
-        self.direction = direction
-        self.weight = weight
-        self.pdf = pdf
-        self.delta = delta
-        self.ok = ok
-        self.relative_eta = relative_eta
+    var relative_eta: SIMD[.float32, Self.length] = 1
 
 
 @fieldwise_init

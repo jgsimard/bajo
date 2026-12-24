@@ -13,28 +13,17 @@ from std.math import abs, exp, pi, sqrt
 from std.utils.numerics import isfinite
 
 
+@fieldwise_init
 struct ReconstructionFilter(
     Copyable, DevicePassable, TrivialRegisterPassable, Writable
 ):
     comptime BOX = UInt32(0)
     comptime GAUSSIAN = UInt32(1)
     comptime TRIANGLE = UInt32(2)
-    var kind: UInt32
-    var x_radius: Float32
-    var y_radius: Float32
-    var sigma: Float32
-
-    def __init__(
-        out self,
-        kind: UInt32 = 0,
-        x_radius: Float32 = 0.5,
-        y_radius: Float32 = 0.5,
-        sigma: Float32 = 0.5,
-    ):
-        self.kind = kind
-        self.x_radius = x_radius
-        self.y_radius = y_radius
-        self.sigma = sigma
+    var kind: UInt32 = 0
+    var x_radius: Float32 = 0.5
+    var y_radius: Float32 = 0.5
+    var sigma: Float32 = 0.5
 
     @staticmethod
     def gaussian(

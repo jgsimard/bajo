@@ -18,23 +18,12 @@ struct GuideLayout:
     comptime MISS = UInt32.max
 
 
+@fieldwise_init
 struct AtrousSettings(Copyable):
-    var passes: Int
-    var phi_color: Float32
-    var phi_normal: Float32
-    var firefly: Bool
-
-    def __init__(
-        out self,
-        passes: Int = 4,
-        phi_color: Float32 = 10,
-        phi_normal: Float32 = 128,
-        firefly: Bool = True,
-    ):
-        self.passes = passes
-        self.phi_color = phi_color
-        self.phi_normal = phi_normal
-        self.firefly = firefly
+    var passes: Int = 4
+    var phi_color: Float32 = 10
+    var phi_normal: Float32 = 128
+    var firefly: Bool = True
 
     def validate(self) raises:
         if self.passes < 0 or self.passes > 8:

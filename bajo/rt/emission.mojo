@@ -8,20 +8,11 @@ from bajo.rt.material_types import (
 )
 
 
+@fieldwise_init
 struct AreaEmitter(Copyable, Writable):
-    var radiance: Color
-    var two_sided: Bool
-    var spectrum: UInt32
-
-    def __init__(
-        out self,
-        radiance: Color = Color(0.0),
-        two_sided: Bool = False,
-        spectrum: UInt32 = NO_SPECTRUM,
-    ):
-        self.radiance = radiance
-        self.two_sided = two_sided
-        self.spectrum = spectrum
+    var radiance = Color(0.0)
+    var two_sided: Bool = False
+    var spectrum: UInt32 = NO_SPECTRUM
 
     def validate(self) raises:
         Emissive(self.radiance).validate()

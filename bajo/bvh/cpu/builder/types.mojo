@@ -39,14 +39,9 @@ struct BoundsBvhNode[frame: Frame](TrivialRegisterPassable):
         right child   = left child + 1
     """
 
-    var aabb: AABB[Self.frame]
-    var first_or_left: UInt32
-    var item_count: UInt32
-
-    def __init__(out self):
-        self.aabb = AABB[Self.frame].invalid()
-        self.first_or_left = 0
-        self.item_count = 0
+    var aabb = AABB[Self.frame].invalid()
+    var first_or_left: UInt32 = 0
+    var item_count: UInt32 = 0
 
     def is_leaf(self) -> Bool:
         return self.item_count > 0

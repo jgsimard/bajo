@@ -15,16 +15,10 @@ from bajo.core.texture_filter import TextureFootprint
 
 @fieldwise_init
 struct ShadingDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
-    var normal_dx: Vec3[.float32, .world, Self.width]
-    var normal_dy: Vec3[.float32, .world, Self.width]
-    var tangent_dx: Vec3[.float32, .world, Self.width]
-    var tangent_dy: Vec3[.float32, .world, Self.width]
-
-    def __init__(out self):
-        self.normal_dx = Vec3[.float32, .world, Self.width](0)
-        self.normal_dy = Vec3[.float32, .world, Self.width](0)
-        self.tangent_dx = Vec3[.float32, .world, Self.width](0)
-        self.tangent_dy = Vec3[.float32, .world, Self.width](0)
+    var normal_dx = Vec3[.float32, .world, Self.width](0)
+    var normal_dy = Vec3[.float32, .world, Self.width](0)
+    var tangent_dx = Vec3[.float32, .world, Self.width](0)
+    var tangent_dy = Vec3[.float32, .world, Self.width](0)
 
     def get(self, lane: Int) -> ShadingDifferentials[1]:
         return ShadingDifferentials[1](
@@ -135,18 +129,11 @@ struct SurfaceDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
 
 @fieldwise_init
 struct RayDifferentials[width: SIMDLength = 1](TrivialRegisterPassable):
-    var origin_dx: Vec3[.float32, .world, Self.width]
-    var origin_dy: Vec3[.float32, .world, Self.width]
-    var direction_dx: Vec3[.float32, .world, Self.width]
-    var direction_dy: Vec3[.float32, .world, Self.width]
-    var valid: SIMD[.bool, Self.width]
-
-    def __init__(out self):
-        self.origin_dx = Vec3[.float32, .world, Self.width](0)
-        self.origin_dy = Vec3[.float32, .world, Self.width](0)
-        self.direction_dx = Vec3[.float32, .world, Self.width](0)
-        self.direction_dy = Vec3[.float32, .world, Self.width](0)
-        self.valid = SIMD[.bool, Self.width](fill=False)
+    var origin_dx = Vec3[.float32, .world, Self.width](0)
+    var origin_dy = Vec3[.float32, .world, Self.width](0)
+    var direction_dx = Vec3[.float32, .world, Self.width](0)
+    var direction_dy = Vec3[.float32, .world, Self.width](0)
+    var valid = SIMD[.bool, Self.width](fill=False)
 
     @staticmethod
     def from_neighbors(

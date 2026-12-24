@@ -108,14 +108,9 @@ struct Hit[frame: Frame = .world, length: SIMDLength = 1](
 
 @fieldwise_init
 struct SphereLeafBlock[frame: Frame, width: SIMDLength](Copyable):
-    var center: Point3[.float32, Self.frame, Self.width]
-    var radius: SIMD[.float32, Self.width]
-    var prim_indices: SIMD[.uint32, Self.width]
-
-    def __init__(out self):
-        self.center = Point3[.float32, Self.frame, Self.width](0.0)
-        self.radius = SIMD[.float32, Self.width](0.0)
-        self.prim_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
+    var center = Point3[.float32, Self.frame, Self.width](0.0)
+    var radius = SIMD[.float32, Self.width](0.0)
+    var prim_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
 
     @staticmethod
     def load[
@@ -162,16 +157,10 @@ struct SphereLeafBlock[frame: Frame, width: SIMDLength](Copyable):
 
 @fieldwise_init
 struct TriangleLeafBlock[frame: Frame, width: SIMDLength](Copyable):
-    var v0: Point3[.float32, Self.frame, Self.width]
-    var e1: Vec3[.float32, Self.frame, Self.width]
-    var e2: Vec3[.float32, Self.frame, Self.width]
-    var prim_indices: SIMD[.uint32, Self.width]
-
-    def __init__(out self):
-        self.v0 = Point3[.float32, Self.frame, Self.width](0.0)
-        self.e1 = Vec3[.float32, Self.frame, Self.width](0.0)
-        self.e2 = Vec3[.float32, Self.frame, Self.width](0.0)
-        self.prim_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
+    var v0 = Point3[.float32, Self.frame, Self.width](0.0)
+    var e1 = Vec3[.float32, Self.frame, Self.width](0.0)
+    var e2 = Vec3[.float32, Self.frame, Self.width](0.0)
+    var prim_indices = SIMD[.uint32, Self.width](EMPTY_LANE)
 
 
 struct Instance(Copyable):

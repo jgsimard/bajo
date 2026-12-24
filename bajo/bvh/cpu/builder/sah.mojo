@@ -13,24 +13,14 @@ from .types import BoundsItem, BoundsBvhNode
 
 @fieldwise_init
 struct BoundsSplitResult[frame: Frame]:
-    var axis: Int
-    var bin: Int
-    var pos: Float32
-    var cost: Float32
-    var bin_min: Float32
-    var bin_scale: Float32
-    var left_bounds: AABB[Self.frame]
-    var right_bounds: AABB[Self.frame]
-
-    def __init__(out self):
-        self.axis = -1
-        self.bin = -1
-        self.pos = 0.0
-        self.cost = f32_max
-        self.bin_min = 0.0
-        self.bin_scale = 0.0
-        self.left_bounds = AABB[Self.frame].invalid()
-        self.right_bounds = AABB[Self.frame].invalid()
+    var axis: Int = -1
+    var bin: Int = -1
+    var pos: Float32 = 0.0
+    var cost: Float32 = f32_max
+    var bin_min: Float32 = 0.0
+    var bin_scale: Float32 = 0.0
+    var left_bounds = AABB[Self.frame].invalid()
+    var right_bounds = AABB[Self.frame].invalid()
 
     def valid(self) -> Bool:
         return self.axis >= 0 and self.bin >= 0
@@ -54,12 +44,8 @@ struct BoundsPartitionResult[frame: Frame]:
 
 @fieldwise_init
 struct BoundsBin[frame: Frame](TrivialRegisterPassable):
-    var bounds: AABB[Self.frame]
-    var item_count: UInt32
-
-    def __init__(out self):
-        self.bounds = AABB[Self.frame].invalid()
-        self.item_count = 0
+    var bounds = AABB[Self.frame].invalid()
+    var item_count: UInt32 = 0
 
 
 def _choose_sah_split[

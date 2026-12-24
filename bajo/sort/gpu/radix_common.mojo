@@ -24,11 +24,11 @@ def init_radix_workspace[
 ):
     var idx = block_idx.x * BLOCK_SIZE + thread_idx.x
     if idx < Int(pass_hist_size):
-        pass_hist[unsafe_offset=idx] = 0
+        pass_hist.unsafe_offset(idx)[] = 0
     if idx < NUM_PASSES * 256:
-        global_hist[unsafe_offset=idx] = 0
+        global_hist.unsafe_offset(idx)[] = 0
     if idx < NUM_PASSES:
-        index[unsafe_offset=idx] = 0
+        index.unsafe_offset(idx)[] = 0
 
 
 def global_histogram[
@@ -60,7 +60,7 @@ def global_histogram[
     ]()
 
     for i in range(tid, PADDED_RADIX * BYTES_PER_KEY, BLOCK_SIZE):
-        s_hists[unsafe_offset=i] = 0
+        s_hists.unsafe_offset(i)[] = 0
     barrier()
 
     # 64 threads : 1 histogram in shared memory
@@ -98,7 +98,7 @@ def global_histogram[
         comptime for b in range(BYTES_PER_KEY):
             var sum: UInt32 = 0
             comptime for p in range(NUM_PARTITIONS):
-                sum += s_hists[unsafe_offset=b * PADDED_RADIX + p * RADIX + i]
+                sum += s_hists.unsafe_offset(b * PADDED_RADIX + p * RADIX + i)[]
             var g_idx = (b * RADIX) + i
             _ = Atomic.fetch_add[ordering=ordering](
                 global_hist.unsafe_offset(g_idx), sum
@@ -116,16 +116,16 @@ def scan_local_histogram[
     var idx = tid << LANE_LOG
     var val: UInt32 = 0
     if tid < (RADIX >> LANE_LOG):
-        val = s_local_histogram[unsafe_offset=idx]
+        val = s_local_histogram.unsafe_offset(idx)[]
     var exc = warp.prefix_sum[exclusive=True](val)
     if tid < (RADIX >> LANE_LOG):
-        s_local_histogram[unsafe_offset=idx] = exc
+        s_local_histogram.unsafe_offset(idx)[] = exc
     barrier()
 
     if tid < RADIX and lid > 0:
-        s_local_histogram[unsafe_offset=tid] += s_local_histogram[
-            unsafe_offset=tid - lid
-        ]
+        s_local_histogram.unsafe_offset(
+            tid
+        )[] += s_local_histogram.unsafe_offset(tid - lid)[]
     barrier()
 
 
@@ -182,43 +182,41 @@ def scatter_radix_tile[
         comptime for i in range(KEYS_PER_THREAD):
             var t_idx = tid + i * BLOCK_SIZE
             if t_idx < part_size:
-                var key = s_keys[unsafe_offset=t_idx]
+                var key = s_keys.unsafe_offset(t_idx)[]
                 var d = (key >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK
                 digits[i] = d.cast[.uint8]()
-                keys_alternate[
-                    unsafe_offset=s_local_histogram[unsafe_offset=Int(d)]
-                    + UInt32(t_idx)
-                ] = key
+                keys_alternate.unsafe_offset(
+                    s_local_histogram.unsafe_offset(Int(d))[] + UInt32(t_idx)
+                )[] = key
         barrier()
 
         var t_payload = t_base
         comptime for i in range(KEYS_PER_THREAD):
             if t_payload < size_int:
-                vals[i] = vals_current[unsafe_offset=t_payload]
+                vals[i] = vals_current.unsafe_offset(t_payload)[]
             else:
                 vals[i] = Scalar[vals_dtype].max
             t_payload += WARP_SIZE
 
         comptime for i in range(KEYS_PER_THREAD):
-            s_values[unsafe_offset=Int(offsets[i])] = vals[i]
+            s_values.unsafe_offset(Int(offsets[i]))[] = vals[i]
         barrier()
 
         comptime for i in range(KEYS_PER_THREAD):
             var t_idx = tid + i * BLOCK_SIZE
             if t_idx < part_size:
                 var d = Int(digits[i])
-                vals_alternate[
-                    unsafe_offset=s_local_histogram[unsafe_offset=d]
-                    + UInt32(t_idx)
-                ] = s_values[unsafe_offset=t_idx]
+                vals_alternate.unsafe_offset(
+                    s_local_histogram.unsafe_offset(d)[] + UInt32(t_idx)
+                )[] = s_values.unsafe_offset(t_idx)[]
     else:
         for i in range(tid, part_size, BLOCK_SIZE):
-            var key = s_keys[unsafe_offset=i]
+            var key = s_keys.unsafe_offset(i)[]
             var digit = Int(
                 (key >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK
             )
-            var dst = s_local_histogram[unsafe_offset=digit] + UInt32(i)
-            keys_alternate[unsafe_offset=dst] = key
+            var dst = s_local_histogram.unsafe_offset(digit)[] + UInt32(i)
+            keys_alternate.unsafe_offset(dst)[] = key
 
 
 comptime RadixScanArgs = TypeList.Of[

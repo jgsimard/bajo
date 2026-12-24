@@ -122,9 +122,9 @@ struct Geo3[dtype: DType, kind: GeoKind, frame: Frame, width: SIMDLength = 1](
     ) where (Self.width == 1):
         """Load three consecutive scalars; the caller supplies a valid pointer.
         """
-        self.x = data[unsafe_offset=0]
-        self.y = data[unsafe_offset=1]
-        self.z = data[unsafe_offset=2]
+        self.x = data.unsafe_offset(0)[]
+        self.y = data.unsafe_offset(1)[]
+        self.z = data.unsafe_offset(2)[]
 
     def __init__(
         out self,

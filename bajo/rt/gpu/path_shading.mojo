@@ -169,9 +169,9 @@ def _append_direct_light_shadow(
         Int(queues.capacity),
     )
     if slot >= 0 and scene.light_count > 0:
-        GpuRtQueueOrderScratch.from_queues(queues).light_ids[
-            unsafe_offset=slot
-        ] = direct.light_id
+        GpuRtQueueOrderScratch.from_queues(queues).light_ids.unsafe_offset(
+            slot
+        )[] = direct.light_id
 
 
 def _continue_gpu_path[
@@ -595,11 +595,11 @@ def gpu_rt_shade_dispatch_kernel[
     bounce: UInt32,
 ):
     var sampling = sampling_arg.load()
-    var work_count = Int(counters[unsafe_offset=WAVE_COUNTER.SHADE])
+    var work_count = Int(counters.unsafe_offset(WAVE_COUNTER.SHADE)[])
     var idx = global_idx.x
     var stride = Int(grid_dim.x * block_dim.x)
     while idx < work_count:
-        var surface_value = shade_surfaces[unsafe_offset=idx]
+        var surface_value = shade_surfaces.unsafe_offset(idx)[]
         var kind = SurfaceId.kind_from_raw(surface_value)
         match kind:
             case .metal:

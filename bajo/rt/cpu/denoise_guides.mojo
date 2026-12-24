@@ -91,7 +91,7 @@ def make_cpu_denoise_guides[
         for lane in range(Int(packet_width)):
             if active[lane]:
                 var i = safe_indices[lane]
-                surfaces[unsafe_offset=i] = surface.value[lane]
+                surfaces.unsafe_offset(i)[] = surface.value[lane]
                 fields[i, GuideLayout.DIFFUSE] = diffuse[lane].cast[.float32]()
         store_denoise_guide(
             fields,

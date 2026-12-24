@@ -51,12 +51,12 @@ def _filter_kernel[
             u, v, footprint, filter
         )
         for channel in range(3):
-            output[unsafe_offset=index * 30 + kind * 6 + channel] = color[
+            output.unsafe_offset(index * 30 + kind * 6 + channel)[] = color[
                 channel
             ]
-            output[
-                unsafe_offset=index * 30 + kind * 6 + 3 + channel
-            ] = environment[channel]
+            output.unsafe_offset(
+                index * 30 + kind * 6 + 3 + channel
+            )[] = environment[channel]
 
 
 def test_device_mipmap_and_ewa_sampling_match_cpu() raises:
@@ -142,16 +142,16 @@ def _decode_kernel[
         var environment = view.sample_environment(u, v)
         var base = (image * 289 + index) * 12
         for channel in range(3):
-            output[unsafe_offset=base + channel] = bitcast[.uint32](
+            output.unsafe_offset(base + channel)[] = bitcast[.uint32](
                 texel[channel]
             )
-            output[unsafe_offset=base + 3 + channel] = bitcast[.uint32](
+            output.unsafe_offset(base + 3 + channel)[] = bitcast[.uint32](
                 nearest[channel]
             )
-            output[unsafe_offset=base + 6 + channel] = bitcast[.uint32](
+            output.unsafe_offset(base + 6 + channel)[] = bitcast[.uint32](
                 bilinear[channel]
             )
-            output[unsafe_offset=base + 9 + channel] = bitcast[.uint32](
+            output.unsafe_offset(base + 9 + channel)[] = bitcast[.uint32](
                 environment[channel]
             )
 
@@ -218,7 +218,7 @@ def _scalar_texture_kernel[
     var u = Float32(sample) / 7 - 0.3
     var v = Float32(sample % 5) / 3 - 0.2
     var footprint = TextureFootprint[1](Float32(sample) / 17, 0.04, -0.03, 0.07)
-    output[unsafe_offset=index] = _GpuImageTextureView.load(
+    output.unsafe_offset(index)[] = _GpuImageTextureView.load(
         UInt32(image), descriptors, words
     ).sample_scalar_filtered(u, v, footprint)
 

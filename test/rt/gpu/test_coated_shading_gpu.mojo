@@ -70,15 +70,15 @@ def _coated_sample() -> BsdfSample[1]:
 
 def _coated_sample_kernel(output: Pointer[Float32, MutUnsafeUntrackedOrigin]):
     var sampled = _coated_sample()
-    output[unsafe_offset=0] = sampled.direction.x[0]
-    output[unsafe_offset=1] = sampled.direction.y[0]
-    output[unsafe_offset=2] = sampled.direction.z[0]
-    output[unsafe_offset=3] = sampled.weight.x[0]
-    output[unsafe_offset=4] = sampled.weight.y[0]
-    output[unsafe_offset=5] = sampled.weight.z[0]
-    output[unsafe_offset=6] = sampled.pdf[0]
-    output[unsafe_offset=7] = Float32(sampled.delta[0])
-    output[unsafe_offset=8] = Float32(sampled.ok[0])
+    output.unsafe_offset(0)[] = sampled.direction.x[0]
+    output.unsafe_offset(1)[] = sampled.direction.y[0]
+    output.unsafe_offset(2)[] = sampled.direction.z[0]
+    output.unsafe_offset(3)[] = sampled.weight.x[0]
+    output.unsafe_offset(4)[] = sampled.weight.y[0]
+    output.unsafe_offset(5)[] = sampled.weight.z[0]
+    output.unsafe_offset(6)[] = sampled.pdf[0]
+    output.unsafe_offset(7)[] = Float32(sampled.delta[0])
+    output.unsafe_offset(8)[] = Float32(sampled.ok[0])
 
 
 def test_layered_coated_diffuse_matches_on_gpu() raises:

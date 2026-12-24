@@ -60,8 +60,8 @@ def traverse_ordered[
                     swap(left, right)
                     swap(ld, rd)
                 if accept(rd, cutoff):
-                    pending[unsafe_offset=count] = right
-                    distances[unsafe_offset=count] = rd
+                    pending.unsafe_offset(count)[] = right
+                    distances.unsafe_offset(count)[] = rd
                     count += 1
                 node = left
                 bound = ld
@@ -70,5 +70,5 @@ def traverse_ordered[
         if count == 0:
             break
         count -= 1
-        node = pending[unsafe_offset=count]
-        bound = distances[unsafe_offset=count]
+        node = pending.unsafe_offset(count)[]
+        bound = distances.unsafe_offset(count)[]

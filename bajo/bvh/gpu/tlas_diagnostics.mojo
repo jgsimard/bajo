@@ -155,7 +155,7 @@ def _trace_tlas2_leaf1_cwbvh8_with_stats(
         if count != 0:
             stats.tlas_leaves += 1
             var inst_idx = data
-            var blas_idx = inst_blas_indices[unsafe_offset=Int(inst_idx)]
+            var blas_idx = inst_blas_indices.unsafe_offset(Int(inst_idx))[]
             var blas_desc = BlasDesc.load(blas_descs, blas_idx)
             if blas_desc.prim_count != 0:
                 stats.blas_dispatches += 1

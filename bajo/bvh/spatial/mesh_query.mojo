@@ -815,7 +815,7 @@ struct MeshQueryView[
                         swap(left, right)
                         swap(ld, rd)
                     if rd != miss:
-                        pending[unsafe_offset=count] = right
+                        pending.unsafe_offset(count)[] = right
                         count += 1
                     node = left
                     entry = ld
@@ -838,7 +838,7 @@ struct MeshQueryView[
             if count == 0:
                 return False
             count -= 1
-            node = pending[unsafe_offset=count]
+            node = pending.unsafe_offset(count)[]
             entry = ray.t_min
 
     def _query_ray_hits_f32[
@@ -932,7 +932,7 @@ struct MeshQueryView[
             if count == 0:
                 return (hits, False)
             for lane in range(count):
-                var face = faces[unsafe_offset=lane]
+                var face = faces.unsafe_offset(lane)[]
                 var triangle = _load_mesh_triangle[Self.frame](
                     self.points, self.indices, face
                 )

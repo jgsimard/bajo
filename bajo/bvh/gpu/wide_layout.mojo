@@ -66,7 +66,7 @@ def compact_segmented_buffer_kernel[
         if thread_idx.x < item_count:
             var item = first_item + thread_idx.x
             var segment_idx = _segment_for_item(target_offsets, item)
-            source_items[unsafe_offset=thread_idx.x] = (
+            source_items.unsafe_offset(thread_idx.x)[] = (
                 Int(source_offsets.unsafe_get(segment_idx))
                 + item
                 - Int(target_offsets.unsafe_get(segment_idx))
@@ -74,11 +74,11 @@ def compact_segmented_buffer_kernel[
         barrier()
         if scalar_idx >= Int(scalar_count):
             return
-        source_item = source_items[unsafe_offset=target_item - first_item]
+        source_item = source_items.unsafe_offset(target_item - first_item)[]
     var field = scalar_idx % item_stride
-    target[unsafe_offset=scalar_idx] = source[
-        unsafe_offset=source_item * item_stride + field
-    ]
+    target.unsafe_offset(scalar_idx)[] = source.unsafe_offset(
+        source_item * item_stride + field
+    )[]
 
 
 def enqueue_compact_segmented_buffer[

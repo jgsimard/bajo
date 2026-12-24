@@ -57,11 +57,11 @@ def _node_right(node_meta: ImmSpan[UInt32, _], node_idx: UInt32) -> UInt32:
 # Raw-pointer overloads remain for GPU kernels that have not yet crossed a
 # length-carrying ABI boundary. They are removed as those kernels migrate.
 def _node_left(node_meta: ImmPointer[UInt32, _], node_idx: UInt32) -> UInt32:
-    return node_meta[unsafe_offset=_node_left_index(node_idx)]
+    return node_meta.unsafe_offset(_node_left_index(node_idx))[]
 
 
 def _node_right(node_meta: ImmPointer[UInt32, _], node_idx: UInt32) -> UInt32:
-    return node_meta[unsafe_offset=_node_right_index(node_idx)]
+    return node_meta.unsafe_offset(_node_right_index(node_idx))[]
 
 
 def _encoded_bounds(

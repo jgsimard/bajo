@@ -122,9 +122,9 @@ struct GpuRtLights:
                 comptime for column in range(3):
                     record[
                         GPU_RT_LIGHT.spot_inverse + row * 3 + column
-                    ] = Pointer(to=light.spot_inverse.m00)[
-                        unsafe_offset=row * 4 + column
-                    ]
+                    ] = Pointer(to=light.spot_inverse.m00).unsafe_offset(
+                        row * 4 + column
+                    )[]
         self.kinds = _upload_nonempty(ctx, kinds)
         self.fields = _upload_nonempty(ctx, fields)
         self.count = len(world.lights().records)
@@ -160,15 +160,15 @@ struct GpuRtLights:
             )
             comptime for field in range(12):
                 environment_fields.append(
-                    Pointer(to=environment.world_to_light.m00)[
-                        unsafe_offset=field
-                    ]
+                    Pointer(to=environment.world_to_light.m00).unsafe_offset(
+                        field
+                    )[]
                 )
             comptime for field in range(12):
                 environment_fields.append(
-                    Pointer(to=environment.light_to_world.m00)[
-                        unsafe_offset=field
-                    ]
+                    Pointer(to=environment.light_to_world.m00).unsafe_offset(
+                        field
+                    )[]
                 )
             probabilities.extend(
                 Span(world.environment_alias_probabilities(index))

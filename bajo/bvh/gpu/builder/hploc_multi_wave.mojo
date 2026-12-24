@@ -350,7 +350,7 @@ def build_hploc_multi_wave_kernel[
             var threshold = 1 if task_final else merging_threshold
 
             if lane < cluster_count:
-                node_indices_cache[unsafe_offset=shared_lane] = cluster_idx
+                node_indices_cache.unsafe_offset(shared_lane)[] = cluster_idx
                 store_cached_bounds(
                     shared_lane,
                     _hploc_cluster_bounds[cache_leaf_bounds](
@@ -361,7 +361,7 @@ def build_hploc_multi_wave_kernel[
                     ),
                 )
             else:
-                node_indices_cache[unsafe_offset=shared_lane] = LBVH_SENTINEL
+                node_indices_cache.unsafe_offset(shared_lane)[] = LBVH_SENTINEL
                 store_cached_bounds(shared_lane, AABB[.world].invalid())
             syncwarp()
 
@@ -369,7 +369,9 @@ def build_hploc_multi_wave_kernel[
                 var active = lane < cluster_count
                 var own_bounds = AABB[.world].invalid()
                 if active:
-                    cluster_idx = node_indices_cache[unsafe_offset=shared_lane]
+                    cluster_idx = node_indices_cache.unsafe_offset(
+                        shared_lane
+                    )[]
                     own_bounds = load_cached_bounds(shared_lane)
 
                 var nearest = WARP_SIZE
@@ -461,9 +463,9 @@ def build_hploc_multi_wave_kernel[
                 var output_idx = LBVH_SENTINEL
                 var output_bounds = own_bounds
                 if merge:
-                    var neighbor_idx = node_indices_cache[
-                        unsafe_offset=shared_wave_base + nearest
-                    ]
+                    var neighbor_idx = node_indices_cache.unsafe_offset(
+                        shared_wave_base + nearest
+                    )[]
                     var neighbor_bounds = load_cached_bounds(
                         shared_wave_base + nearest
                     )
@@ -531,15 +533,15 @@ def build_hploc_multi_wave_kernel[
                     var compacted_shared_lane = (
                         shared_wave_base + compacted_lane
                     )
-                    node_indices_cache[
-                        unsafe_offset=compacted_shared_lane
-                    ] = output_idx
+                    node_indices_cache.unsafe_offset(
+                        compacted_shared_lane
+                    )[] = output_idx
                     store_cached_bounds(compacted_shared_lane, output_bounds)
                 syncwarp()
 
                 cluster_count = Int(pop_count(keep_mask))
                 cluster_idx = (
-                    node_indices_cache[unsafe_offset=shared_lane] if lane
+                    node_indices_cache.unsafe_offset(shared_lane)[] if lane
                     < cluster_count else LBVH_SENTINEL
                 )
 

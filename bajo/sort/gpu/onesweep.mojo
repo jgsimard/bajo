@@ -59,13 +59,13 @@ def scan_global(
     var tid = thread_idx.x
     var bid = block_idx.x
 
-    var val = global_hist[unsafe_offset=tid + bid * RADIX]
+    var val = global_hist.unsafe_offset(tid + bid * RADIX)[]
     var out_val = block.prefix_sum[
         block_size=RADIX,
         exclusive=True,
     ](val)
     out_val = (out_val << 2) | FLAG_INCLUSIVE
-    pass_hist[unsafe_offset=tid + bid * RADIX * hist_blocks_int] = out_val
+    pass_hist.unsafe_offset(tid + bid * RADIX * hist_blocks_int)[] = out_val
 
 
 def digit_binning[
@@ -125,18 +125,18 @@ def digit_binning[
     var s_warp_hist_ptr = s_warp_histograms.unsafe_offset(wid << BITS_PER_PASS)
 
     for i in range(tid, TOTAL_WARP_HISTS_SIZE, BLOCK_SIZE):
-        s_warp_histograms[unsafe_offset=i] = 0
+        s_warp_histograms.unsafe_offset(i)[] = 0
 
     # atomically assign partition tiles
     if tid == 0:
         var idx_offset = Int(radix_shift >> 3)
-        s_warp_histograms[unsafe_offset=BIN_PART_SIZE - 1] = Atomic.fetch_add[
+        s_warp_histograms.unsafe_offset(BIN_PART_SIZE - 1)[] = Atomic.fetch_add[
             ordering=ordering
         ](index.unsafe_offset(idx_offset), 1)
     barrier()
 
     var partition_index = Int(
-        s_warp_histograms[unsafe_offset=BIN_PART_SIZE - 1]
+        s_warp_histograms.unsafe_offset(BIN_PART_SIZE - 1)[]
     )
 
     # load keys
@@ -147,7 +147,9 @@ def digit_binning[
     var keys = Array[Scalar[keys_dtype], KEYS_PER_THREAD](uninitialized=True)
     comptime for i in range(KEYS_PER_THREAD):
         keys[i] = (
-            keys_current[unsafe_offset=t_base + i * WARP_SIZE] if full_partition
+            keys_current.unsafe_offset(
+                t_base + i * WARP_SIZE
+            )[] if full_partition
             or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].max
         )
 
@@ -159,11 +161,11 @@ def digit_binning[
 
     # Exclusive prefix sum up the warp histograms
     if tid < RADIX:
-        var reduction = s_warp_histograms[unsafe_offset=tid]
+        var reduction = s_warp_histograms.unsafe_offset(tid)[]
         for i in range(tid + RADIX, TOTAL_WARP_HISTS_SIZE, RADIX):
-            reduction += s_warp_histograms[unsafe_offset=i]
-            s_warp_histograms[unsafe_offset=i] = (
-                reduction - s_warp_histograms[unsafe_offset=i]
+            reduction += s_warp_histograms.unsafe_offset(i)[]
+            s_warp_histograms.unsafe_offset(i)[] = (
+                reduction - s_warp_histograms.unsafe_offset(i)[]
             )
 
         _ = Atomic.fetch_add[ordering=ordering](
@@ -173,7 +175,7 @@ def digit_binning[
 
         var sum = warp.prefix_sum[exclusive=False](reduction)
         var shifted = circular_shift(sum)
-        s_local_histogram[unsafe_offset=tid] = shifted
+        s_local_histogram.unsafe_offset(tid)[] = shifted
     barrier()
 
     scan_local_histogram[BITS_PER_PASS](s_local_histogram)
@@ -210,14 +212,14 @@ def digit_binning[
         offsets[first + 3] = values[3]
     comptime for i in range(KEYS_PER_THREAD // 4 * 4, KEYS_PER_THREAD):
         var t2 = Int((keys[i] >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK)
-        offsets[i] += s_local_histogram[unsafe_offset=t2]
+        offsets[i] += s_local_histogram.unsafe_offset(t2)[]
         if wid > 0:
-            offsets[i] += s_warp_histograms[unsafe_offset=wid * RADIX + t2]
+            offsets[i] += s_warp_histograms.unsafe_offset(wid * RADIX + t2)[]
     barrier()
 
     # Scatter keys into shared memory
     comptime for i in range(KEYS_PER_THREAD):
-        s_keys[unsafe_offset=Int(offsets[i])] = keys[i]
+        s_keys.unsafe_offset(Int(offsets[i]))[] = keys[i]
 
     # Decoupled Look-back (Spin Loop)
     if tid < RADIX:
@@ -236,8 +238,8 @@ def digit_binning[
                     ),
                     FLAG_REDUCTION | (reduction << 2),
                 )
-                s_local_histogram[unsafe_offset=tid] = (
-                    reduction - s_local_histogram[unsafe_offset=tid]
+                s_local_histogram.unsafe_offset(tid)[] = (
+                    reduction - s_local_histogram.unsafe_offset(tid)[]
                 )
                 break
             if flag_mask == FLAG_REDUCTION:

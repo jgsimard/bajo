@@ -80,18 +80,18 @@ def _gpu_rt_coated_shade_shared_kernel[
     var counters = queues.counters
     var fields = queues.shade_fields.as_imm()
     var shade_tile = gpu_rt_shade_tile(fields, capacity)
-    var work_count = Int(counters[unsafe_offset=WAVE_COUNTER.SHADE])
+    var work_count = Int(counters.unsafe_offset(WAVE_COUNTER.SHADE)[])
     var slot = global_idx.x
     var stride = Int(grid_dim.x * block_dim.x)
     while slot < work_count:
         var idx = slot
         comptime if ordered:
             idx = Int(
-                GpuRtQueueOrderScratch.from_queues(queues).indices[
-                    unsafe_offset=slot
-                ]
+                GpuRtQueueOrderScratch.from_queues(
+                    queues
+                ).indices.unsafe_offset(slot)[]
             )
-        var surface_value = queues.shade_surfaces[unsafe_offset=idx]
+        var surface_value = queues.shade_surfaces.unsafe_offset(idx)[]
         if SurfaceId.kind_from_raw(surface_value) == .coated_diffuse:
             var work = load_device_wave_shade(
                 queues.shade_path_refs.as_imm(),

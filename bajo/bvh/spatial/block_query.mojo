@@ -86,35 +86,35 @@ struct BlockBoundsQuery[origin: ImmOrigin, frame: Frame, block_size: Int](
                     block_size=Self.block_size, broadcast=True
                 ](valid)
                 if valid != 0:
-                    scratch[unsafe_offset=Int(rank) + 1] = item
+                    scratch.unsafe_offset(Int(rank) + 1)[] = item
                 if lane == 0:
-                    scratch[unsafe_offset=0] = count
+                    scratch.unsafe_offset(0)[] = count
                 barrier()
             else:
                 var resumes = stack_allocation[
                     Self.block_size, UInt32, address_space=.shared
                 ]()
-                resumes[unsafe_offset=lane] = resume
-                scratch[unsafe_offset=lane + 1] = item
+                resumes.unsafe_offset(lane)[] = resume
+                scratch.unsafe_offset(lane + 1)[] = item
                 barrier()
                 if lane == 0:
                     var count = 0
                     for i in range(Self.block_size):
-                        resume = max(resume, resumes[unsafe_offset=i])
-                        var candidate = scratch[unsafe_offset=i + 1]
+                        resume = max(resume, resumes.unsafe_offset(i)[])
+                        var candidate = scratch.unsafe_offset(i + 1)[]
                         if candidate != EMPTY_LANE:
-                            scratch[unsafe_offset=count + 1] = candidate
+                            scratch.unsafe_offset(count + 1)[] = candidate
                             count += 1
-                    scratch[unsafe_offset=0] = UInt32(count)
-                    resumes[unsafe_offset=0] = resume
+                    scratch.unsafe_offset(0)[] = UInt32(count)
+                    resumes.unsafe_offset(0)[] = resume
                 barrier()
-                resume = resumes[unsafe_offset=0]
+                resume = resumes.unsafe_offset(0)[]
             self.query.cursor = min(resume, self.query.end)
-            var count = Int(scratch[unsafe_offset=0])
+            var count = Int(scratch.unsafe_offset(0)[])
             if count > 0:
                 self.batch_valid = True
                 if lane < count:
-                    index = scratch[unsafe_offset=lane + 1]
+                    index = scratch.unsafe_offset(lane + 1)[]
                     return True
                 return False
         self.batch_valid = False

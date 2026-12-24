@@ -37,8 +37,8 @@ def _ray_order_keys(
         | (UInt32(ray.d.y < 0) << 1)
         | (UInt32(ray.d.z < 0) << 2)
     )
-    keys[unsafe_offset=index] = (octant << 24) | origin_key
-    indices[unsafe_offset=index] = UInt32(index)
+    keys.unsafe_offset(index)[] = (octant << 24) | origin_key
+    indices.unsafe_offset(index)[] = UInt32(index)
 
 
 def _copy_ray_buffer(

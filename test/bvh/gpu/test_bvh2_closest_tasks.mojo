@@ -29,9 +29,9 @@ def _record_leaf_order(
     ray: Rayf32[.world],
     mut hit: Hit[.world],
 ) -> Bool:
-    var next = Int(visits[unsafe_offset=0])
-    visits[unsafe_offset=next + 1] = data
-    visits[unsafe_offset=0] += 1
+    var next = Int(visits.unsafe_offset(0)[])
+    visits.unsafe_offset(next + 1)[] = data
+    visits.unsafe_offset(0)[] += 1
     return False
 
 
@@ -43,7 +43,7 @@ def _record_order_kernel[
 ):
     if global_idx.x != 0:
         return
-    visits[unsafe_offset=0] = 0
+    visits.unsafe_offset(0)[] = 0
     _ = trace_ordered_bounds_bvh_state[
         .world,
         width,
@@ -116,7 +116,7 @@ def _trace_kernel[
             UInt32(0),
             _load_packed_ray[.world](rays, Int(count), idx),
         )
-        output[unsafe_offset=idx * 4] = bitcast[.float32](
+        output.unsafe_offset(idx * 4)[] = bitcast[.float32](
             UInt32(hit.is_occluded())
         )
     else:
@@ -137,10 +137,10 @@ def _trace_kernel[
             UInt32(0),
             _load_packed_ray[.world](rays, Int(count), idx),
         )
-        output[unsafe_offset=idx * 4] = bitcast[.float32](hit.prim)
-        output[unsafe_offset=idx * 4 + 1] = hit.t
-        output[unsafe_offset=idx * 4 + 2] = hit.u
-        output[unsafe_offset=idx * 4 + 3] = hit.v
+        output.unsafe_offset(idx * 4)[] = bitcast[.float32](hit.prim)
+        output.unsafe_offset(idx * 4 + 1)[] = hit.t
+        output.unsafe_offset(idx * 4 + 2)[] = hit.u
+        output.unsafe_offset(idx * 4 + 3)[] = hit.v
 
 
 def _assert_deep_tree[near_hit: Bool, far_hit: Bool = False]() raises:

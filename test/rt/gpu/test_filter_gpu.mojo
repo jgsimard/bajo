@@ -30,9 +30,9 @@ def _filter_kernel[
     var u = Float32(index) / 257
     var v = Float32(256 - index) / 257
     var sample = view.sample(SIMD[.float32, 1](u), SIMD[.float32, 1](v))
-    output[unsafe_offset=3 * index] = sample.pixel_u
-    output[unsafe_offset=3 * index + 1] = sample.pixel_v
-    output[unsafe_offset=3 * index + 2] = sample.weight
+    output.unsafe_offset(3 * index)[] = sample.pixel_u
+    output.unsafe_offset(3 * index + 1)[] = sample.pixel_v
+    output.unsafe_offset(3 * index + 2)[] = sample.weight
 
 
 def test_gpu_filter_tables_sample_default_rectangular_and_analytic_filters() raises:

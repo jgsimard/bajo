@@ -165,7 +165,7 @@ struct _SphereBuild[frame: Frame, width: SIMDLength](Copyable):
                 var item_ref = Int(builder.item_indices.unsafe_get(first + k))
                 # Typed items are created in primitive order.
                 var sphere_idx = UInt32(item_ref)
-                ref sphere = sphere_ptr[unsafe_offset=Int(sphere_idx)]
+                ref sphere = sphere_ptr.unsafe_offset(Int(sphere_idx))[]
 
                 block.center.x[k] = sphere.center.x
                 block.center.y[k] = sphere.center.y

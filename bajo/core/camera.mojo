@@ -43,8 +43,8 @@ struct Camera(TrivialRegisterPassable, Writable):
         )
         self.right = Vec3[.float32, .world](fields.unsafe_offset(Self.RIGHT))
         self.up = Vec3[.float32, .world](fields.unsafe_offset(Self.UP))
-        self.fov_scale = fields[unsafe_offset=Self.FOV]
-        self.focus_dist = fields[unsafe_offset=Self.FOCUS_DIST]
+        self.fov_scale = fields.unsafe_offset(Self.FOV)[]
+        self.focus_dist = fields.unsafe_offset(Self.FOCUS_DIST)[]
         self.defocus_disk_u = Vec3[.float32, .world](
             fields.unsafe_offset(Self.DEFOCUS_DISK_U)
         )

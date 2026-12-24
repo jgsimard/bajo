@@ -248,7 +248,9 @@ def _publish[
 ):
     var shared = stack_allocation[256, UInt32, address_space=.shared]()
     if thread_idx.x < 256:
-        shared[unsafe_offset=thread_idx.x] = counts[unsafe_offset=thread_idx.x]
+        shared.unsafe_offset(thread_idx.x)[] = counts.unsafe_offset(
+            thread_idx.x
+        )[]
     barrier()
     publish_split_histogram[512, STATE](spine, shared, 0)
 

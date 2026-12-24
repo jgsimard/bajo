@@ -205,11 +205,13 @@ def _environment_component_direction[
 ) -> Vec3[.float32, .world, length]:
     var alias_count = len(data.environment_alias_probabilities(component))
     if case .some(ref spectral) = lighting:
-        alias_count = Int(spectral.environment_counts[unsafe_offset=component])
+        alias_count = Int(
+            spectral.environment_counts.unsafe_offset(component)[]
+        )
     var alias_offset = 0
     if case .some(ref spectral) = lighting:
         alias_offset = Int(
-            spectral.environment_offsets[unsafe_offset=component]
+            spectral.environment_offsets.unsafe_offset(component)[]
         )
     var local_direction: Vec3[.float32, .local, length]
     if alias_count > 0:
@@ -299,7 +301,7 @@ def _sample_environment_candidate[
     for index in range(data.environment_count()):
         var weight = data.environment_component_weight(index)
         if case .some(ref spectral) = lighting:
-            weight = spectral.environment_weights[unsafe_offset=index]
+            weight = spectral.environment_weights.unsafe_offset(index)[]
         if weight > 0:
             selected = selector.ge(cumulative).select(index, selected)
             cumulative += weight

@@ -443,7 +443,7 @@ def pack_segmented_sphere_leaf_lanes_kernel[
     )
     var block_begin = Int(leaf_block_segment_offsets.unsafe_get(segment_idx))
     if physical_block - block_begin >= Int(
-        leaf_block_counts[unsafe_offset=segment_idx]
+        leaf_block_counts.unsafe_offset(segment_idx)[]
     ):
         return
 
@@ -460,7 +460,7 @@ def pack_segmented_sphere_leaf_lanes_kernel[
     var records = TileTensor(
         spheres, row_major(len(spheres) // Sphere.STRIDE, Sphere.STRIDE)
     )
-    var prim = leaf_block_indices[unsafe_offset=lane_idx]
+    var prim = leaf_block_indices.unsafe_offset(lane_idx)[]
     if prim == EMPTY_LANE:
         ids[physical_block, 4, lane] = prim
         return

@@ -84,18 +84,18 @@ def _store_cwbvh_header(
     child_base: UInt32,
     triangle_base: UInt32,
 ):
-    nodes[unsafe_offset=base + CWBVH_PX] = x
-    nodes[unsafe_offset=base + CWBVH_PY] = y
-    nodes[unsafe_offset=base + CWBVH_PZ] = z
+    nodes.unsafe_offset(base + CWBVH_PX)[] = x
+    nodes.unsafe_offset(base + CWBVH_PY)[] = y
+    nodes.unsafe_offset(base + CWBVH_PZ)[] = z
     var words = nodes.unsafe_bitcast[UInt32]()
-    words[unsafe_offset=base + CWBVH_EXP_IMASK] = (
+    words.unsafe_offset(base + CWBVH_EXP_IMASK)[] = (
         exponent_x
         | (exponent_y << UInt32(8))
         | (exponent_z << UInt32(16))
         | (internal_mask << UInt32(24))
     )
-    words[unsafe_offset=base + CWBVH_CHILD_BASE] = child_base
-    words[unsafe_offset=base + CWBVH_TRIANGLE_BASE] = triangle_base
+    words.unsafe_offset(base + CWBVH_CHILD_BASE)[] = child_base
+    words.unsafe_offset(base + CWBVH_TRIANGLE_BASE)[] = triangle_base
 
 
 def _inverse_scale_from_exponent(exponent: UInt32) -> Float32:
@@ -275,15 +275,15 @@ def _encode_cwbvh8_node[
             var leaf_block = child_data[lane]
             var leaf_offset = leaf_offsets[lane]
             for item in range(Int(count)):
-                compact_primitive_ids[
-                    unsafe_offset=Int(triangle_base + leaf_offset) + item
-                ] = leaf_block_indices[
-                    unsafe_offset=Int(leaf_block) * leaf_width + item
-                ]
+                compact_primitive_ids.unsafe_offset(
+                    Int(triangle_base + leaf_offset) + item
+                )[] = leaf_block_indices.unsafe_offset(
+                    Int(leaf_block) * leaf_width + item
+                )[]
 
     var packed_meta = bitcast[.uint32, 2](meta_bytes)
-    cwbvh_u32[unsafe_offset=base + CWBVH_META_BASE + 0] = packed_meta[0]
-    cwbvh_u32[unsafe_offset=base + CWBVH_META_BASE + 1] = packed_meta[1]
+    cwbvh_u32.unsafe_offset(base + CWBVH_META_BASE + 0)[] = packed_meta[0]
+    cwbvh_u32.unsafe_offset(base + CWBVH_META_BASE + 1)[] = packed_meta[1]
 
     var quantized_planes = TileTensor(
         ptr=cwbvh_u32.unsafe_offset(base + CWBVH_QUANTIZED_BASE),
@@ -334,7 +334,7 @@ def encode_segmented_cwbvh8_nodes_kernel[
     var segment_idx = _segment_for_item(node_segment_offsets, physical_node)
     var node_begin = Int(node_segment_offsets.unsafe_get(segment_idx))
     var local_node = physical_node - node_begin
-    if local_node >= Int(node_counts[unsafe_offset=segment_idx]):
+    if local_node >= Int(node_counts.unsafe_offset(segment_idx)[]):
         return
 
     var leaf_block_begin = Int(
@@ -372,7 +372,7 @@ def pack_segmented_cwbvh_triangles_kernel[
             primitive_segment_offsets, triangle_idx
         )
         primitive_begin = Int(primitive_segment_offsets.unsafe_get(segment_idx))
-    var prim = primitive_ids[unsafe_offset=triangle_idx]
+    var prim = primitive_ids.unsafe_offset(triangle_idx)[]
     comptime assert CWBVH_TRIANGLE_WORDS == 3 * 4
     var source = TileTensor(ptr=vertices, layout=row_major(Int(prim) + 1, 3, 3))
     var records = TileTensor(

@@ -158,19 +158,19 @@ struct _GpuImageTextureView[origin: ImmOrigin, descriptor_origin: ImmOrigin](
 
     def texel(self, index: Int) -> Color:
         if self.format == GpuTextureDescLayout.scalar_f32:
-            return Color(self.pixels[unsafe_offset=index])
+            return Color(self.pixels.unsafe_offset(index)[])
         if self.format == GpuTextureDescLayout.PALETTE_RGB8:
-            var indices = self.pixels.unsafe_bitcast[UInt32]()[
-                unsafe_offset=256 + index
-            ]
+            var indices = self.pixels.unsafe_bitcast[UInt32]().unsafe_offset(
+                256 + index
+            )[]
             return Color(
-                self.pixels[unsafe_offset=Int(indices & UInt32(255))],
-                self.pixels[
-                    unsafe_offset=Int((indices >> UInt32(8)) & UInt32(255))
-                ],
-                self.pixels[
-                    unsafe_offset=Int((indices >> UInt32(16)) & UInt32(255))
-                ],
+                self.pixels.unsafe_offset(Int(indices & UInt32(255)))[],
+                self.pixels.unsafe_offset(
+                    Int((indices >> UInt32(8)) & UInt32(255))
+                )[],
+                self.pixels.unsafe_offset(
+                    Int((indices >> UInt32(16)) & UInt32(255))
+                )[],
             )
         var texels = TileTensor(
             ptr=self.pixels, layout=row_major(self.width * self.height, 3)
@@ -376,7 +376,7 @@ def _sample_gpu_lambertian(
         layout=row_major(material_idx + 1, GpuRgbMaterialLayout.STRIDE),
     )
     var albedo = Color(records.ptr_at_offset((material_idx, 0)))
-    var texture_idx = texture_indices[unsafe_offset=material_idx]
+    var texture_idx = texture_indices.unsafe_offset(material_idx)[]
     if texture_idx == NO_TEXTURE:
         return albedo
     return albedo_from_texture(

@@ -83,7 +83,7 @@ def _visibility_kernel[
             hit, output.unsafe_bitcast[Float32](), Int(ray_count), idx
         )
     else:
-        output[unsafe_offset=idx] = UInt32(hit.is_occluded())
+        output.unsafe_offset(idx)[] = UInt32(hit.is_occluded())
 
 
 def _assert_visibility[

@@ -84,9 +84,9 @@ def sample_gpu_light[
             var component = _gpu_environment_component(scene, index)
             var weight = component.weight
             comptime if spectral:
-                weight = scene.spectral.value().lighting.environment_weights[
-                    unsafe_offset=index
-                ]
+                weight = scene.spectral.value().lighting.environment_weights.unsafe_offset(
+                    index
+                )[]
             if weight > 0:
                 if selector >= cumulative:
                     selected = index
@@ -99,10 +99,10 @@ def sample_gpu_light[
         comptime if spectral:
             var lighting = scene.spectral.value().lighting
             environment_count = Int(
-                lighting.environment_counts[unsafe_offset=selected]
+                lighting.environment_counts.unsafe_offset(selected)[]
             )
             alias_first = Int(
-                lighting.environment_offsets[unsafe_offset=selected]
+                lighting.environment_offsets.unsafe_offset(selected)[]
             )
             environment_probabilities = lighting.environment_probabilities
             environment_aliases = lighting.environment_aliases
@@ -119,12 +119,12 @@ def sample_gpu_light[
             var selected_pixel = Int(
                 resolve_alias_draw(
                     draw,
-                    environment_probabilities[
-                        unsafe_offset=alias_first + Int(draw.column)
-                    ],
-                    environment_aliases[
-                        unsafe_offset=alias_first + Int(draw.column)
-                    ],
+                    environment_probabilities.unsafe_offset(
+                        alias_first + Int(draw.column)
+                    )[],
+                    environment_aliases.unsafe_offset(
+                        alias_first + Int(draw.column)
+                    )[],
                 )
             )
             if environment_u >= 0.5:
@@ -188,15 +188,15 @@ def sample_gpu_light[
         var alias_index: UInt32
         comptime if spectral:
             var lighting = scene.spectral.value().lighting
-            alias_probability = lighting.probabilities[
-                unsafe_offset=draw.column
-            ]
-            alias_index = lighting.aliases[unsafe_offset=draw.column]
+            alias_probability = lighting.probabilities.unsafe_offset(
+                draw.column
+            )[]
+            alias_index = lighting.aliases.unsafe_offset(draw.column)[]
         else:
-            alias_probability = scene.light_fields[unsafe_offset=draw.column]
-            alias_index = scene.light_kinds[
-                unsafe_offset=draw.column
-            ] >> UInt32(4)
+            alias_probability = scene.light_fields.unsafe_offset(draw.column)[]
+            alias_index = scene.light_kinds.unsafe_offset(
+                draw.column
+            )[] >> UInt32(4)
         var selected_idx = resolve_alias_draw(
             draw, alias_probability, alias_index
         )
@@ -222,9 +222,12 @@ def sample_gpu_light[
                 Coord(GPU_RT_LIGHT.selection_weight)
             )
             comptime if spectral:
-                selection_weight = scene.spectral.value().lighting.weights[
-                    unsafe_offset=Int(light_id)
-                ] * record.load[invariant=False](Coord(GPU_RT_LIGHT.RADIUS))
+                selection_weight = (
+                    scene.spectral.value().lighting.weights.unsafe_offset(
+                        Int(light_id)
+                    )[]
+                    * record.load[invariant=False](Coord(GPU_RT_LIGHT.RADIUS))
+                )
             return sample_delta_light(
                 _DeltaLightParameters[1](
                     flags >> UInt32(1),
@@ -277,7 +280,8 @@ def sample_gpu_light[
                 )
             case _:
                 var kind = PrimitiveKind(
-                    scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
+                    scene.light_kinds.unsafe_offset(selected_idx)[]
+                    & UInt32(0xF)
                 )
                 if kind == PrimitiveKind.sphere:
                     var radius = record.load[invariant=False](
@@ -301,7 +305,7 @@ def sample_gpu_light[
             var texture_u = surface_sample.u
             var texture_v = surface_sample.v
             var kind = PrimitiveKind(
-                scene.light_kinds[unsafe_offset=selected_idx] & UInt32(0xF)
+                scene.light_kinds.unsafe_offset(selected_idx)[] & UInt32(0xF)
             )
             if kind != PrimitiveKind.sphere:
                 var uv = light_sample_uv(
@@ -328,9 +332,9 @@ def sample_gpu_light[
         var sampling_emission = emission
         comptime if spectral:
             sampling_emission = Color(
-                scene.spectral.value().lighting.weights[
-                    unsafe_offset=Int(light_id)
-                ]
+                scene.spectral.value().lighting.weights.unsafe_offset(
+                    Int(light_id)
+                )[]
             )
         geometry = _finish_direct_light_geometry(
             incoming_ray.at(hit_t),

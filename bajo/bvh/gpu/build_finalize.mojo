@@ -84,7 +84,7 @@ def finalize_wide_layout_kernel[
                 if error == 0 and validate_encoding:
                     if encoded_counts.unsafe_get(segment) != source_count:
                         error = 6
-        errors[unsafe_offset=lane] = error
+        errors.unsafe_offset(lane)[] = error
         var tile_errors = block.sum[block_size=block_size, broadcast=True](
             UInt32(error != 0)
         )
@@ -102,17 +102,17 @@ def finalize_wide_layout_kernel[
                 leaf_total + leaf_prefix - UInt64(leaves)
             )
         if lane == block_size - 1:
-            totals[unsafe_offset=0] = node_total + node_prefix
-            totals[unsafe_offset=1] = leaf_total + leaf_prefix
+            totals.unsafe_offset(0)[] = node_total + node_prefix
+            totals.unsafe_offset(1)[] = leaf_total + leaf_prefix
         barrier()
         if lane == 0 and first_error == 0 and tile_errors != 0:
             for index in range(min(block_size, count - begin)):
-                if errors[unsafe_offset=index] != 0:
-                    first_error = errors[unsafe_offset=index]
+                if errors.unsafe_offset(index)[] != 0:
+                    first_error = errors.unsafe_offset(index)[]
                     error_segment = begin + index
                     break
-        node_total = totals[unsafe_offset=0]
-        leaf_total = totals[unsafe_offset=1]
+        node_total = totals.unsafe_offset(0)[]
+        leaf_total = totals.unsafe_offset(1)[]
         barrier()
     if lane == 0:
         if first_error == 0 and (

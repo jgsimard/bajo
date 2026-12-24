@@ -51,12 +51,12 @@ def _insert_pending_task(
     var insert_idx = count
     while insert_idx > 0:
         var previous_idx = insert_idx - 1
-        var previous = storage[unsafe_offset=previous_idx]
+        var previous = storage.unsafe_offset(previous_idx)[]
         if previous >= task:
             break
-        storage[unsafe_offset=insert_idx] = previous
+        storage.unsafe_offset(insert_idx)[] = previous
         insert_idx = previous_idx
-    storage[unsafe_offset=insert_idx] = task
+    storage.unsafe_offset(insert_idx)[] = task
 
 
 def _pending_task_ref(task: UInt64) -> UInt32:
@@ -293,7 +293,7 @@ def _trace_bounds_bvh_impl[
                 def visit_closest_bvh16_lane(lane: Int) {imm}:
                     visit_closest_child(
                         _cpu_traversal_ref[packed_meta](
-                            node_data_ptr[unsafe_offset=lane]
+                            node_data_ptr.unsafe_offset(lane)[]
                         ),
                         _extract_f32_lane(aabb_hit.t, lane),
                     )
@@ -317,7 +317,7 @@ def _trace_bounds_bvh_impl[
                             var child_t = _extract_f32_lane(aabb_hit.t, lane)
                             if child_t <= hit.t:
                                 nearest_ref = _cpu_traversal_ref[packed_meta](
-                                    node_data_ptr[unsafe_offset=lane]
+                                    node_data_ptr.unsafe_offset(lane)[]
                                 )
                                 nearest_t = child_t
                                 has_nearest = True
@@ -453,7 +453,7 @@ def _trace_bounds_bvh_impl[
                 def visit_any_bvh16_lane(lane: Int) {imm} -> Bool:
                     return visit_any_child(
                         _cpu_traversal_ref[packed_meta](
-                            node_data_ptr[unsafe_offset=lane]
+                            node_data_ptr.unsafe_offset(lane)[]
                         )
                     )
 

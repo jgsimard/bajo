@@ -342,7 +342,7 @@ def _intersect_cwbvh_indexed_triangle[
     ray: Rayf32[frame],
     mut hit: Hit[frame],
 ) -> Bool:
-    var prim = primitive_ids[unsafe_offset=Int(triangle_idx)]
+    var prim = primitive_ids.unsafe_offset(Int(triangle_idx))[]
     comptime assert TRI_LEAF_VERTEX_STRIDE == 9
     var triangles = TileTensor(
         ptr=vertices,

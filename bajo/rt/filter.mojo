@@ -259,7 +259,7 @@ struct FilterView[origin: ImmOrigin](
         )
         var f = data.unsafe_gather(values + y * nx + x)
         var row = data.unsafe_gather(rows + y)
-        var total = SIMD[.float32, width](data[unsafe_offset=0])
+        var total = SIMD[.float32, width](data.unsafe_offset(0)[])
         var valid = row.gt(0) & total.gt(0)
         var safe_row = valid.select(row, 1)
         var safe_total = valid.select(total, 1)
@@ -307,7 +307,7 @@ struct FilterView[origin: ImmOrigin](
         var weights = TileTensor(
             ptr=data.unsafe_offset(values), layout=row_major(ny, nx)
         )
-        var total = data[unsafe_offset=0]
+        var total = data.unsafe_offset(0)[]
         for lane in range(Int(width)):
             var y = self._cell(marginal, ny, v[lane])
             var cdf = cdfs[y, :]
@@ -315,7 +315,7 @@ struct FilterView[origin: ImmOrigin](
             result.pixel_u[lane] = self._position(cdf, x, nx, u[lane], rx)
             result.pixel_v[lane] = self._position(marginal, y, ny, v[lane], ry)
             var f = weights[y, x]
-            var row = data[unsafe_offset=rows + y]
+            var row = data.unsafe_offset(rows + y)[]
             var pdf = (f / row) * (row / total) if row > 0 and total > 0 else 0
             result.weight[lane] = f / pdf if pdf > 0 else 0
         return result

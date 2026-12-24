@@ -172,7 +172,7 @@ def _sensor_transform(
             + Float64(d65[offset + 3]) * fraction
         )
         sensor_white_g += illumination[index] * Float64(
-            response[unsafe_offset=index].y
+            response.unsafe_offset(index)[].y
         )
         sensor_white_y += illumination[index] * Float64(observer[index].y)
         output_white_y += reference[index] * Float64(observer[index].y)
@@ -237,7 +237,7 @@ def _sensor_transform(
                 a[channel] += (
                     reflectance
                     * illumination[index]
-                    * Float64(response[unsafe_offset=index][channel])
+                    * Float64(response.unsafe_offset(index)[][channel])
                     / sensor_white_g
                 )
                 b[channel] += (

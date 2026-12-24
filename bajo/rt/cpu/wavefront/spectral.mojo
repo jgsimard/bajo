@@ -481,9 +481,9 @@ def _trace_spectral_packets[
             if bounce == 0 and components:
                 for lane in range(count):
                     if hit.hit[lane]:
-                        components.value()[
-                            unsafe_offset=Int(packet.path_ids[lane])
-                        ] = denoise_component(
+                        components.value().unsafe_offset(
+                            Int(packet.path_ids[lane])
+                        )[] = denoise_component(
                             hit.surface.get(lane).kind(),
                             hit.emission.max_component()[lane] > 0
                             or hit.emission_spectrum[lane] != UInt32.max,

@@ -36,19 +36,19 @@ def _compare_masks[
     var ray_case = index % 64
     var base = triangle * 12
     var e1 = Vec3f32[frame](
-        triangles[unsafe_offset=base],
-        triangles[unsafe_offset=base + 1],
-        triangles[unsafe_offset=base + 2],
+        triangles.unsafe_offset(base)[],
+        triangles.unsafe_offset(base + 1)[],
+        triangles.unsafe_offset(base + 2)[],
     )
     var e2 = Vec3f32[frame](
-        triangles[unsafe_offset=base + 4],
-        triangles[unsafe_offset=base + 5],
-        triangles[unsafe_offset=base + 6],
+        triangles.unsafe_offset(base + 4)[],
+        triangles.unsafe_offset(base + 5)[],
+        triangles.unsafe_offset(base + 6)[],
     )
     var v0 = Point3f32[frame](
-        triangles[unsafe_offset=base + 8],
-        triangles[unsafe_offset=base + 9],
-        triangles[unsafe_offset=base + 10],
+        triangles.unsafe_offset(base + 8)[],
+        triangles.unsafe_offset(base + 9)[],
+        triangles.unsafe_offset(base + 10)[],
     )
     var u = Float32(ray_case % 6 - 1) * 0.25
     var v = Float32((ray_case // 6) % 6 - 1) * 0.25
@@ -102,19 +102,19 @@ def _compare_masks[
     )
     var vertex_base = triangle * 9
     var indexed_v0 = Point3f32[frame](
-        vertices[unsafe_offset=vertex_base],
-        vertices[unsafe_offset=vertex_base + 1],
-        vertices[unsafe_offset=vertex_base + 2],
+        vertices.unsafe_offset(vertex_base)[],
+        vertices.unsafe_offset(vertex_base + 1)[],
+        vertices.unsafe_offset(vertex_base + 2)[],
     )
     var indexed_e1 = Vec3f32[frame](
-        vertices[unsafe_offset=vertex_base + 3] - indexed_v0.x,
-        vertices[unsafe_offset=vertex_base + 4] - indexed_v0.y,
-        vertices[unsafe_offset=vertex_base + 5] - indexed_v0.z,
+        vertices.unsafe_offset(vertex_base + 3)[] - indexed_v0.x,
+        vertices.unsafe_offset(vertex_base + 4)[] - indexed_v0.y,
+        vertices.unsafe_offset(vertex_base + 5)[] - indexed_v0.z,
     )
     var indexed_e2 = Vec3f32[frame](
-        vertices[unsafe_offset=vertex_base + 6] - indexed_v0.x,
-        vertices[unsafe_offset=vertex_base + 7] - indexed_v0.y,
-        vertices[unsafe_offset=vertex_base + 8] - indexed_v0.z,
+        vertices.unsafe_offset(vertex_base + 6)[] - indexed_v0.x,
+        vertices.unsafe_offset(vertex_base + 7)[] - indexed_v0.y,
+        vertices.unsafe_offset(vertex_base + 8)[] - indexed_v0.z,
     )
     var indexed_reference = intersect_ray_tri_edges_scaled(
         origin, direction, indexed_v0, indexed_e1, indexed_e2, t_max, t_min
@@ -122,11 +122,11 @@ def _compare_masks[
     var indexed_candidate = _intersect_cwbvh_indexed_triangle[frame, .any_hit](
         primitive_ids, vertices, UInt32(triangle), ray, hit
     )
-    results[unsafe_offset=index * 5] = UInt32(reference.mask)
-    results[unsafe_offset=index * 5 + 1] = UInt32(candidate)
-    results[unsafe_offset=index * 5 + 2] = UInt32(wide_candidate)
-    results[unsafe_offset=index * 5 + 3] = UInt32(indexed_reference.mask)
-    results[unsafe_offset=index * 5 + 4] = UInt32(indexed_candidate)
+    results.unsafe_offset(index * 5)[] = UInt32(reference.mask)
+    results.unsafe_offset(index * 5 + 1)[] = UInt32(candidate)
+    results.unsafe_offset(index * 5 + 2)[] = UInt32(wide_candidate)
+    results.unsafe_offset(index * 5 + 3)[] = UInt32(indexed_reference.mask)
+    results.unsafe_offset(index * 5 + 4)[] = UInt32(indexed_candidate)
 
 
 def test_shadow_masks_match_reference() raises:

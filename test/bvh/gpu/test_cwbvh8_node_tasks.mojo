@@ -95,14 +95,14 @@ def _compare_tasks[
         nodes, node, ray, rcp.x, rcp.y, rcp.z, ray.t_max, UInt32(7) - octant
     )
     var expected = _reference_tasks[max_leaf_size](Int(node), ray)
-    results[unsafe_offset=index * 8] = packed.child_base
-    results[unsafe_offset=index * 8 + 1] = packed.triangle_base
-    results[unsafe_offset=index * 8 + 2] = packed.node_group_mask
-    results[unsafe_offset=index * 8 + 3] = packed.triangle_group_mask
-    results[unsafe_offset=index * 8 + 4] = expected.child_base
-    results[unsafe_offset=index * 8 + 5] = expected.triangle_base
-    results[unsafe_offset=index * 8 + 6] = expected.node_group_mask
-    results[unsafe_offset=index * 8 + 7] = expected.triangle_group_mask
+    results.unsafe_offset(index * 8)[] = packed.child_base
+    results.unsafe_offset(index * 8 + 1)[] = packed.triangle_base
+    results.unsafe_offset(index * 8 + 2)[] = packed.node_group_mask
+    results.unsafe_offset(index * 8 + 3)[] = packed.triangle_group_mask
+    results.unsafe_offset(index * 8 + 4)[] = expected.child_base
+    results.unsafe_offset(index * 8 + 5)[] = expected.triangle_base
+    results.unsafe_offset(index * 8 + 6)[] = expected.node_group_mask
+    results.unsafe_offset(index * 8 + 7)[] = expected.triangle_group_mask
 
 
 def _assert_tasks_match_reference[max_leaf_size: Int]() raises:

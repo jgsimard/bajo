@@ -256,7 +256,7 @@ struct GpuWindingCache[frame: Frame = .world]:
         _copy_staging_slice(staging_span, starts[2], tree.bounds)
         _copy_staging_slice(staging_span, starts[3], tree.nodes)
         _copy_staging_slice(staging_span, starts[4], parents)
-        staging[starts[5]] = 0
+        staging_span[starts[5]] = 0
         comptime for i in range(6):
             staging_span[starts[i] + lengths[i] : starts[i + 1]].fill(0)
         staging.enqueue_copy_to(

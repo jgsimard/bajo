@@ -55,10 +55,10 @@ def _reference_kernel[
     )
     for _ in range(Int(reference.dimension)):
         _ = rng.f32()
-    output[unsafe_offset=4 * index] = UInt32(permuted)
-    output[unsafe_offset=4 * index + 1] = UInt32(permuted >> UInt64(32))
-    output[unsafe_offset=4 * index + 2] = bitcast[.uint32](rng.f32())
-    output[unsafe_offset=4 * index + 3] = bitcast[.uint32](rng.f32())
+    output.unsafe_offset(4 * index)[] = UInt32(permuted)
+    output.unsafe_offset(4 * index + 1)[] = UInt32(permuted >> UInt64(32))
+    output.unsafe_offset(4 * index + 2)[] = bitcast[.uint32](rng.f32())
+    output.unsafe_offset(4 * index + 3)[] = bitcast[.uint32](rng.f32())
 
 
 def _stream_kernel[

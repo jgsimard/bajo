@@ -75,9 +75,9 @@ def _minified_opacity_kernel[
     var point = trace_gpu_opacity_instances[
         GPU_RT_BVH_TLAS4, format, .closest_hit
     ](scene, ray, texture_context=TextureRayContext[1, _]())
-    output[unsafe_offset=3 * index] = UInt32(hit.is_hit())
-    output[unsafe_offset=3 * index + 1] = UInt32(shadow.is_occluded())
-    output[unsafe_offset=3 * index + 2] = UInt32(point.is_hit())
+    output.unsafe_offset(3 * index)[] = UInt32(hit.is_hit())
+    output.unsafe_offset(3 * index + 1)[] = UInt32(shadow.is_occluded())
+    output.unsafe_offset(3 * index + 2)[] = UInt32(point.is_hit())
 
 
 def test_minified_opacity_candidates_match_cpu_and_share_texture_storage() raises:
@@ -172,12 +172,12 @@ def _opacity_trace_kernel[
         shadow = trace_gpu_opacity_spheres[format, .any_hit](
             scene, ray, texture_context=TextureRayContext[1, _]()
         )
-    output[unsafe_offset=6 * index] = Float32(hit.is_hit())
-    output[unsafe_offset=6 * index + 1] = hit.t
-    output[unsafe_offset=6 * index + 2] = hit.u
-    output[unsafe_offset=6 * index + 3] = hit.v
-    output[unsafe_offset=6 * index + 4] = Float32(shadow.is_occluded())
-    output[unsafe_offset=6 * index + 5] = Float32(hit.inst)
+    output.unsafe_offset(6 * index)[] = Float32(hit.is_hit())
+    output.unsafe_offset(6 * index + 1)[] = hit.t
+    output.unsafe_offset(6 * index + 2)[] = hit.u
+    output.unsafe_offset(6 * index + 3)[] = hit.v
+    output.unsafe_offset(6 * index + 4)[] = Float32(shadow.is_occluded())
+    output.unsafe_offset(6 * index + 5)[] = Float32(hit.inst)
 
 
 def _check_device[
@@ -380,7 +380,7 @@ def _filtered_alpha_kernel[
     var u = Float32(sample) / 7 - 0.3
     var v = Float32(sample % 5) / 3 - 0.2
     var footprint = TextureFootprint[1](Float32(sample) / 17, 0.04, -0.03, 0.07)
-    output[unsafe_offset=index] = gpu_opacity_value(
+    output.unsafe_offset(index)[] = gpu_opacity_value(
         view, PrimitiveId(.sphere, UInt32(shape)).value, u, v, footprint
     )
 

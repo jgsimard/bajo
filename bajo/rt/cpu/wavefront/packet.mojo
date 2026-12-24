@@ -528,9 +528,9 @@ def _trace_packets_impl[
             ):
                 for lane in range(lane_count):
                     if surface_hits.hit[lane]:
-                        components.value()[
-                            unsafe_offset=Int(packet.path_ids[lane])
-                        ] = denoise_component(
+                        components.value().unsafe_offset(
+                            Int(packet.path_ids[lane])
+                        )[] = denoise_component(
                             surface_hits.surface.get(lane).kind(),
                             surface_hits.emission.max_component()[lane] > 0,
                         ).value()

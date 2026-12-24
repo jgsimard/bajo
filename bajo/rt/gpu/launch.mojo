@@ -42,6 +42,10 @@ from max.gpu.host._legacy.device_context import (
 from max._driver.max_license.device_context_dispatch.device_context import (
     use_legacy_backend,
 )
+from max._driver.max_license.hal.plugins import (
+    M_driver_dim,
+    M_driver_queue_execute_config_gpu,
+)
 from max._plugin import MaxPluginForTarget
 
 
@@ -88,9 +92,9 @@ def _enqueue_arguments[
                 NoneType
             ]()
             args[i]._to_device_type(encoder, pointer)
-            pointers[
-                unsafe_offset=slot
-            ] = pointer.as_imm().as_unsafe_any_origin()
+            pointers.unsafe_offset(
+                slot
+            )[] = pointer.as_imm().as_unsafe_any_origin()
             slot += 1
 
     var attributes = List[LaunchAttribute]()
@@ -102,13 +106,20 @@ def _enqueue_arguments[
         dense_args_addrs=pointers,
         dense_args_sizes=Optional[Pointer[UInt64, MutUnsafeUntrackedOrigin]](),
         num_args=validated[0],
-        grid_dim=grid_dim,
-        block_dim=block_dim,
-        shared_mem_bytes=shared_mem_bytes,
-        attributes_ptr=attributes.unsafe_ptr().unsafe_origin_cast[
-            MutAnyOrigin
-        ](),
-        num_attributes=0,
+        config=M_driver_queue_execute_config_gpu(
+            grid=M_driver_dim(
+                x=UInt32(grid_dim.x()),
+                y=UInt32(grid_dim.y()),
+                z=UInt32(grid_dim.z()),
+            ),
+            block=M_driver_dim(
+                x=UInt32(block_dim.x()),
+                y=UInt32(block_dim.y()),
+                z=UInt32(block_dim.z()),
+            ),
+            shared_mem_bytes=UInt32(shared_mem_bytes),
+            attributes_list=attributes,
+        ),
         location=location,
     )
 

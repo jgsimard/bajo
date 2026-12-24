@@ -241,22 +241,22 @@ def gpu_trace_surface[
                 new_kind=GeoKind.vector
             ]()
             var sphere_idx = Int(sphere_hit.prim)
-            if signed_radii[unsafe_offset=sphere_idx] < 0.0:
+            if signed_radii.unsafe_offset(sphere_idx)[] < 0.0:
                 outward = -outward
             geometric_outward = outward
-            sphere_radius = signed_radii[unsafe_offset=sphere_idx]
+            sphere_radius = signed_radii.unsafe_offset(sphere_idx)[]
             if need_chart:
                 dpdu, dpdv = sphere_uv_derivatives(
-                    outward, signed_radii[unsafe_offset=sphere_idx]
+                    outward, signed_radii.unsafe_offset(sphere_idx)[]
                 )
             primitive_value = PrimitiveId(.sphere, sphere_hit.prim).value
             var sphere_uv = opacity_sphere_uv(outward)
             uv_u = sphere_uv[0]
             uv_v = sphere_uv[1]
-            medium_boundary = scene.sphere_media[
-                unsafe_offset=sphere_idx
-            ] if sphere_idx < Int(scene.sphere_media_count) else UInt32(0)
-            surface_value = sphere_surfaces[unsafe_offset=sphere_idx]
+            medium_boundary = scene.sphere_media.unsafe_offset(
+                sphere_idx
+            )[] if sphere_idx < Int(scene.sphere_media_count) else UInt32(0)
+            surface_value = sphere_surfaces.unsafe_offset(sphere_idx)[]
 
     comptime if scene_kind.has_triangles():
         debug_assert["safe", _use_compiler_assume=True](Bool(scene.triangles))
@@ -317,12 +317,12 @@ def gpu_trace_surface[
                 u_gradient = chart.u_gradient
                 v_gradient = chart.v_gradient
                 mapped_chart = True
-            medium_boundary = scene.triangle_media[
-                unsafe_offset=triangle_idx
-            ] if triangle_idx < Int(scene.triangle_media_count) else UInt32(0)
-            surface_value = triangle_surfaces[
-                unsafe_offset=Int(triangle_hit.prim)
-            ]
+            medium_boundary = scene.triangle_media.unsafe_offset(
+                triangle_idx
+            )[] if triangle_idx < Int(scene.triangle_media_count) else UInt32(0)
+            surface_value = triangle_surfaces.unsafe_offset(
+                Int(triangle_hit.prim)
+            )[]
 
     comptime if scene_kind.has_instances():
         debug_assert["safe", _use_compiler_assume=True](Bool(scene.instances))
@@ -391,10 +391,10 @@ def gpu_trace_surface[
             ).value
             uv_u = instance_hit.u + instance_hit.v
             uv_v = instance_hit.v
-            medium_boundary = scene.instance_media[
-                unsafe_offset=instance_idx
-            ] if instance_idx < Int(scene.instance_media_count) else UInt32(0)
-            var mesh_idx = Int(inst_blas_indices[unsafe_offset=instance_idx])
+            medium_boundary = scene.instance_media.unsafe_offset(
+                instance_idx
+            )[] if instance_idx < Int(scene.instance_media_count) else UInt32(0)
+            var mesh_idx = Int(inst_blas_indices.unsafe_offset(instance_idx)[])
             var triangle_idx = Int(instance_hit.prim)
             var inverse_span = Span(
                 unsafe_ptr=inst_inv_transform,
@@ -405,7 +405,7 @@ def gpu_trace_surface[
             )
             if need_chart:
                 var chart_index = (
-                    instances.chart_offsets[unsafe_offset=mesh_idx]
+                    instances.chart_offsets.unsafe_offset(mesh_idx)[]
                     + instance_hit.prim
                 )
                 var chart = (
@@ -420,7 +420,7 @@ def gpu_trace_surface[
                 mapped_chart = True
                 b1_gradient = chart.b1_gradient
                 b2_gradient = chart.b2_gradient
-            var texcoord_offset = texcoord_offsets[unsafe_offset=mesh_idx]
+            var texcoord_offset = texcoord_offsets.unsafe_offset(mesh_idx)[]
             if texcoord_offset != UInt32.max:
                 var records = TileTensor(
                     ptr=vertex_texcoords.unsafe_offset(Int(texcoord_offset)),
@@ -438,7 +438,7 @@ def gpu_trace_surface[
                     instance_hit.u,
                     instance_hit.v,
                 )
-            var normal_offset = normal_offsets[unsafe_offset=mesh_idx]
+            var normal_offset = normal_offsets.unsafe_offset(mesh_idx)[]
             if normal_offset != UInt32.max:
                 var records = TileTensor(
                     ptr=vertex_normals.unsafe_offset(Int(normal_offset)),
@@ -500,7 +500,7 @@ def gpu_trace_surface[
                     normal_b1 = -normal_b1
                     normal_b2 = -normal_b2
                 outward = shading_normal
-            surface_value = instance_surfaces[unsafe_offset=instance_idx]
+            surface_value = instance_surfaces.unsafe_offset(instance_idx)[]
 
     if not found:
         return SurfaceHit[1](ray.t_max), UInt32.max
@@ -534,8 +534,8 @@ def gpu_trace_surface[
                 ptr=scene.mix_surfaces,
                 layout=row_major(Coord(index + 1, Idx[2])),
             )
-            var amount = scene.mix_amounts[unsafe_offset=index]
-            var texture_index = scene.mix_texture_indices[unsafe_offset=index]
+            var amount = scene.mix_amounts.unsafe_offset(index)[]
+            var texture_index = scene.mix_texture_indices.unsafe_offset(index)[]
             if texture_index != NO_TEXTURE:
                 var value = _GpuImageTextureView.load(
                     texture_index, texture_descs, texture_pixels

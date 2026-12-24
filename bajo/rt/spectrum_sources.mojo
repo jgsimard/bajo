@@ -135,9 +135,9 @@ struct SpectrumSourcesView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
         var end = Int(ranges.load[invariant=False]((Int(index), 1)))
         var result = SampledSpectrum[width](1)
         for offset in range(begin, end):
-            var leaf = self.sources[
-                unsafe_offset=Int(self.leaves[unsafe_offset=offset])
-            ].copy()
+            var leaf = self.sources.unsafe_offset(
+                Int(self.leaves.unsafe_offset(offset)[])
+            )[].copy()
             var value: SampledSpectrum[width]
             if leaf.kind == SpectrumSource.RGB:
                 var rgb = leaf.value.broadcast[width]()
@@ -162,14 +162,14 @@ struct SpectrumSourcesView[origin: ImmOrigin = ImmUnsafeUntrackedOrigin](
     ](
         self, index: UInt32, wavelengths: SampledWavelengths[width]
     ) -> SampledSpectrum[width]:
-        var source = self.sources[unsafe_offset=Int(index)].copy()
+        var source = self.sources.unsafe_offset(Int(index))[].copy()
         # PBRT source roots keep the authored light scale outside normalization.
         var normalized = (
             source.first if source.kind == SpectrumSource.PRODUCT else index
         )
         return (
             self.sample(index, wavelengths, RgbSpectrumView.ILLUMINANT)
-            * self.photometric[unsafe_offset=Int(normalized)]
+            * self.photometric.unsafe_offset(Int(normalized))[]
         )
 
     def sample_packet[

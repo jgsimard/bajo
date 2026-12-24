@@ -56,7 +56,7 @@ def upsweep[
     ]()
 
     for i in range(tid, NUM_WARPS * PADDED_RADIX, BLOCK_SIZE):
-        s_global_hist[unsafe_offset=i] = 0
+        s_global_hist.unsafe_offset(i)[] = 0
     barrier()
 
     # Histogram Binning
@@ -90,14 +90,14 @@ def upsweep[
     for i in range(tid, RADIX, BLOCK_SIZE):
         var total_val: UInt32 = 0
         comptime for w in range(NUM_WARPS):
-            total_val += s_global_hist[unsafe_offset=w * PADDED_RADIX + i]
+            total_val += s_global_hist.unsafe_offset(w * PADDED_RADIX + i)[]
 
         # Store for the Scan pass
-        pass_hist[unsafe_offset=i * gdim + bid] = total_val
+        pass_hist.unsafe_offset(i * gdim + bid)[] = total_val
 
         var scan_val = warp.prefix_sum[exclusive=False](total_val)
         var shifted = circular_shift(scan_val)
-        s_global_hist[unsafe_offset=i] = shifted
+        s_global_hist.unsafe_offset(i)[] = shifted
 
     barrier()
 
@@ -106,18 +106,18 @@ def upsweep[
         var idx = tid << LANE_LOG
         var val: UInt32 = 0
         if tid < (RADIX >> LANE_LOG):
-            val = s_global_hist[unsafe_offset=idx]
+            val = s_global_hist.unsafe_offset(idx)[]
         var exclusive_val = warp.prefix_sum[exclusive=True](val)
         if tid < (RADIX >> LANE_LOG):
-            s_global_hist[unsafe_offset=idx] = exclusive_val
+            s_global_hist.unsafe_offset(idx)[] = exclusive_val
     barrier()
 
     for i in range(tid, RADIX, BLOCK_SIZE):
         var prev_sum: UInt32 = 0
         if lid > 0:
-            prev_sum = s_global_hist[unsafe_offset=i - lid]
+            prev_sum = s_global_hist.unsafe_offset(i - lid)[]
 
-        var val_to_add = s_global_hist[unsafe_offset=i] + prev_sum
+        var val_to_add = s_global_hist.unsafe_offset(i)[] + prev_sum
         var global_idx = i + Int(radix_shift << Scalar[keys_dtype](LANE_LOG))
         _ = Atomic.fetch_add[ordering=ordering](
             global_hist.unsafe_offset(global_idx), val_to_add
@@ -137,12 +137,12 @@ def scan[
 
     var i = tid
     while i < partitions_end:
-        var val = pass_hist[unsafe_offset=i + digit_offset]
+        var val = pass_hist.unsafe_offset(i + digit_offset)[]
         var exclusive = block.prefix_sum[block_size=BLOCK_SIZE, exclusive=True](
             val
         )
         var tile_total = block.sum[block_size=BLOCK_SIZE, broadcast=True](val)
-        pass_hist[unsafe_offset=i + digit_offset] = exclusive + reduction
+        pass_hist.unsafe_offset(i + digit_offset)[] = exclusive + reduction
         reduction += tile_total
         i += BLOCK_SIZE
 
@@ -153,14 +153,14 @@ def scan[
     var val_tail: UInt32 = 0
     var has_data = i < thread_blocks_int
     if has_data:
-        val_tail = pass_hist[unsafe_offset=i + digit_offset]
+        val_tail = pass_hist.unsafe_offset(i + digit_offset)[]
 
     var exclusive_tail = block.prefix_sum[
         block_size=BLOCK_SIZE, exclusive=True
     ](val_tail)
 
     if has_data:
-        pass_hist[unsafe_offset=i + digit_offset] = exclusive_tail + reduction
+        pass_hist.unsafe_offset(i + digit_offset)[] = exclusive_tail + reduction
 
 
 def downsweep[
@@ -220,7 +220,7 @@ def downsweep[
     var s_warp_hist_ptr = s_warp_histograms.unsafe_offset(wid << BITS_PER_PASS)
 
     for i in range(tid, TOTAL_WARP_HISTS_SIZE, BLOCK_SIZE):
-        s_warp_histograms[unsafe_offset=i] = 0
+        s_warp_histograms.unsafe_offset(i)[] = 0
     barrier()
 
     # Load keys
@@ -231,7 +231,9 @@ def downsweep[
     var keys = Array[Scalar[keys_dtype], KEYS_PER_THREAD](uninitialized=True)
     comptime for i in range(KEYS_PER_THREAD):
         keys[i] = (
-            keys_current[unsafe_offset=t_base + i * WARP_SIZE] if full_partition
+            keys_current.unsafe_offset(
+                t_base + i * WARP_SIZE
+            )[] if full_partition
             or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].max
         )
     barrier()
@@ -244,33 +246,33 @@ def downsweep[
 
     # Exclusive prefix sum up the warp histograms
     if tid < RADIX:
-        var reduction = s_warp_histograms[unsafe_offset=tid]
+        var reduction = s_warp_histograms.unsafe_offset(tid)[]
         for i in range(tid + RADIX, TOTAL_WARP_HISTS_SIZE, RADIX):
-            reduction += s_warp_histograms[unsafe_offset=i]
-            s_warp_histograms[unsafe_offset=i] = (
-                reduction - s_warp_histograms[unsafe_offset=i]
+            reduction += s_warp_histograms.unsafe_offset(i)[]
+            s_warp_histograms.unsafe_offset(i)[] = (
+                reduction - s_warp_histograms.unsafe_offset(i)[]
             )
 
         var sum = warp.prefix_sum[exclusive=False](reduction)
         var shifted = circular_shift(sum)
-        s_warp_histograms[unsafe_offset=tid] = shifted
+        s_warp_histograms.unsafe_offset(tid)[] = shifted
     barrier()
 
     if tid < WARP_SIZE:
         var idx = tid << LANE_LOG
         var val: UInt32 = 0
         if tid < (RADIX >> LANE_LOG):
-            val = s_warp_histograms[unsafe_offset=idx]
+            val = s_warp_histograms.unsafe_offset(idx)[]
         val = warp.prefix_sum[exclusive=True](val)
         if tid < (RADIX >> LANE_LOG):
-            s_warp_histograms[unsafe_offset=idx] = val
+            s_warp_histograms.unsafe_offset(idx)[] = val
     barrier()
 
     if tid < RADIX:
         var prev_sum: UInt32 = 0
         if lid > 0:
-            prev_sum = s_warp_histograms[unsafe_offset=tid - lid]
-        s_warp_histograms[unsafe_offset=tid] += prev_sum
+            prev_sum = s_warp_histograms.unsafe_offset(tid - lid)[]
+        s_warp_histograms.unsafe_offset(tid)[] += prev_sum
     barrier()
 
     # Update offsets
@@ -278,26 +280,26 @@ def downsweep[
         var t2 = Int((keys[i] >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK)
         if wid > 0:
             offsets[i] += (
-                s_warp_histograms[unsafe_offset=wid * RADIX + t2]
-                + s_warp_histograms[unsafe_offset=t2]
+                s_warp_histograms.unsafe_offset(wid * RADIX + t2)[]
+                + s_warp_histograms.unsafe_offset(t2)[]
             )
         else:
-            offsets[i] += s_warp_histograms[unsafe_offset=t2]
+            offsets[i] += s_warp_histograms.unsafe_offset(t2)[]
 
     # Load threadblock reductions
     if tid < RADIX:
-        var global_offset = global_hist[
-            unsafe_offset=tid + Int(radix_shift << UInt32(LANE_LOG))
-        ]
-        var pass_offset = pass_hist[unsafe_offset=tid * gdim + bid]
-        s_local_histogram[unsafe_offset=tid] = (
-            global_offset + pass_offset - s_warp_histograms[unsafe_offset=tid]
+        var global_offset = global_hist.unsafe_offset(
+            tid + Int(radix_shift << UInt32(LANE_LOG))
+        )[]
+        var pass_offset = pass_hist.unsafe_offset(tid * gdim + bid)[]
+        s_local_histogram.unsafe_offset(tid)[] = (
+            global_offset + pass_offset - s_warp_histograms.unsafe_offset(tid)[]
         )
     barrier()
 
     # Scatter keys into shared memory then to device
     comptime for i in range(KEYS_PER_THREAD):
-        s_keys[unsafe_offset=Int(offsets[i])] = keys[i]
+        s_keys.unsafe_offset(Int(offsets[i]))[] = keys[i]
     barrier()
 
     comptime if HAVE_PAYLOAD:
@@ -314,35 +316,34 @@ def downsweep[
         if full_partition:
             comptime for i in range(KEYS_PER_THREAD):
                 var t = tid + (i * BLOCK_SIZE)
-                var key = s_keys[unsafe_offset=t]
+                var key = s_keys.unsafe_offset(t)[]
                 var d = (key >> Scalar[keys_dtype](radix_shift)) & Scalar[
                     keys_dtype
                 ](RADIX_MASK)
                 digits[i] = d.cast[.uint8]()
-                keys_alternate[
-                    unsafe_offset=s_local_histogram[unsafe_offset=Int(d)]
-                    + UInt32(t)
-                ] = key
+                keys_alternate.unsafe_offset(
+                    s_local_histogram.unsafe_offset(Int(d))[] + UInt32(t)
+                )[] = key
             barrier()
 
             # Load payloads into registers
             var t_payload = t_base
             comptime for i in range(KEYS_PER_THREAD):
-                vals[i] = vals_current[unsafe_offset=t_payload]
+                vals[i] = vals_current.unsafe_offset(t_payload)[]
                 t_payload += WARP_SIZE
 
             # Scatter payloads into shared memory
             comptime for i in range(KEYS_PER_THREAD):
-                s_values[unsafe_offset=Int(offsets[i])] = vals[i]
+                s_values.unsafe_offset(Int(offsets[i]))[] = vals[i]
             barrier()
 
             # Scatter payloads into device memory
             comptime for i in range(KEYS_PER_THREAD):
                 var t = tid + (i * BLOCK_SIZE)
                 var d = Int(digits[i])
-                vals_alternate[
-                    unsafe_offset=s_local_histogram[unsafe_offset=d] + UInt32(t)
-                ] = s_values[unsafe_offset=t]
+                vals_alternate.unsafe_offset(
+                    s_local_histogram.unsafe_offset(d)[] + UInt32(t)
+                )[] = s_values.unsafe_offset(t)[]
 
         # tail
         else:
@@ -350,27 +351,26 @@ def downsweep[
             comptime for i in range(KEYS_PER_THREAD):
                 var t = tid + (i * BLOCK_SIZE)
                 if t < final_part_size:
-                    var key = s_keys[unsafe_offset=t]
+                    var key = s_keys.unsafe_offset(t)[]
                     var d = (key >> Scalar[keys_dtype](radix_shift)) & Scalar[
                         keys_dtype
                     ](RADIX_MASK)
                     digits[i] = d.cast[.uint8]()
-                    keys_alternate[
-                        unsafe_offset=s_local_histogram[unsafe_offset=Int(d)]
-                        + UInt32(t)
-                    ] = key
+                    keys_alternate.unsafe_offset(
+                        s_local_histogram.unsafe_offset(Int(d))[] + UInt32(t)
+                    )[] = key
             barrier()
 
             # Load payloads into registers
             var t_payload = t_base
             comptime for i in range(KEYS_PER_THREAD):
                 if t_payload < size_int:
-                    vals[i] = vals_current[unsafe_offset=t_payload]
+                    vals[i] = vals_current.unsafe_offset(t_payload)[]
                 t_payload += WARP_SIZE
 
             # Scatter payloads into shared memory
             comptime for i in range(KEYS_PER_THREAD):
-                s_values[unsafe_offset=Int(offsets[i])] = vals[i]
+                s_values.unsafe_offset(Int(offsets[i]))[] = vals[i]
             barrier()
 
             # Scatter payloads into device memory
@@ -378,10 +378,9 @@ def downsweep[
                 var t = tid + (i * BLOCK_SIZE)
                 if t < final_part_size:
                     var d = Int(digits[i])
-                    vals_alternate[
-                        unsafe_offset=s_local_histogram[unsafe_offset=d]
-                        + UInt32(t)
-                    ] = s_values[unsafe_offset=t]
+                    vals_alternate.unsafe_offset(
+                        s_local_histogram.unsafe_offset(d)[] + UInt32(t)
+                    )[] = s_values.unsafe_offset(t)[]
 
     else:
         # Scatter runs of keys into device memory (alt buffer)
@@ -389,13 +388,13 @@ def downsweep[
             PART_SIZE if bid < gdim - 1 else size_int - BIN_PART_START
         )
         for i in range(tid, upper_bound, BLOCK_SIZE):
-            var key = s_keys[unsafe_offset=i]
+            var key = s_keys.unsafe_offset(i)[]
             var digit = Int(
                 (key >> Scalar[keys_dtype](radix_shift))
                 & Scalar[keys_dtype](RADIX_MASK)
             )
-            var dst = s_local_histogram[unsafe_offset=digit] + UInt32(i)
-            keys_alternate[unsafe_offset=dst] = key
+            var dst = s_local_histogram.unsafe_offset(digit)[] + UInt32(i)
+            keys_alternate.unsafe_offset(dst)[] = key
 
 
 struct RadixSortWorkspace[

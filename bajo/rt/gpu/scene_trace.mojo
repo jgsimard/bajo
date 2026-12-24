@@ -225,7 +225,7 @@ def _gpu_rt_scene_trace_path[
         var primary_emitter = gpu_emitter(scene, primitive_value, surface_value)
         Pointer[UInt32, MutUnsafeUntrackedOrigin](
             unsafe_from_address=queues.denoise_components
-        )[unsafe_offset=Int(path.path_id)] = denoise_component(
+        ).unsafe_offset(Int(path.path_id))[] = denoise_component(
             SurfaceId.kind_from_raw(surface_value),
             primary_emitter.radiance.max_component() > 0,
         ).value()
@@ -414,7 +414,7 @@ def gpu_rt_primary_scene_trace_kernel[
 ):
     var sampling = sampling_arg.load()
     var counters = queues.counters
-    var active_count = Int(counters[unsafe_offset=WAVE_COUNTER.ACTIVE])
+    var active_count = Int(counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[])
     var idx = global_idx.x
     if idx >= active_count:
         return
@@ -474,7 +474,7 @@ def gpu_rt_scene_trace_kernel[
 ):
     var sampling = sampling_arg.load()
     var counters = queues.counters
-    var active_count = Int(counters[unsafe_offset=WAVE_COUNTER.ACTIVE])
+    var active_count = Int(counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[])
     var idx = global_idx.x
     var stride = Int(grid_dim.x * block_dim.x)
     while idx < active_count:
@@ -482,9 +482,9 @@ def gpu_rt_scene_trace_kernel[
         comptime if Integrator.uses_direct_lighting[integrator]:
             if gpu_rt_spatial_order_enabled(Int(queues.capacity), bounce):
                 path_idx = Int(
-                    GpuRtQueueOrderScratch.from_queues(queues).indices[
-                        unsafe_offset=idx
-                    ]
+                    GpuRtQueueOrderScratch.from_queues(
+                        queues
+                    ).indices.unsafe_offset(idx)[]
                 )
         _gpu_rt_scene_trace_one[
             integrator,
@@ -676,16 +676,16 @@ def gpu_rt_shadow_kernel[
 ):
     var sampling = sampling_arg.load()
     var counters = queues.counters
-    var count = Int(counters[unsafe_offset=WAVE_COUNTER.SHADOW])
+    var count = Int(counters.unsafe_offset(WAVE_COUNTER.SHADOW)[])
     var slot = global_idx.x
     var stride = Int(grid_dim.x * block_dim.x)
     while slot < count:
         var idx = slot
         comptime if ordered:
             idx = Int(
-                GpuRtQueueOrderScratch.from_queues(queues).indices[
-                    unsafe_offset=slot
-                ]
+                GpuRtQueueOrderScratch.from_queues(
+                    queues
+                ).indices.unsafe_offset(slot)[]
             )
         _gpu_rt_shadow_one[
             integrator,

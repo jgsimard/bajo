@@ -31,18 +31,18 @@ def _environment_transform[
     From: Frame, To: Frame
 ](fields: ImmPointer[Float32, _]) -> Affine3f32[From, To]:
     return Affine3f32[From, To](
-        fields[unsafe_offset=0],
-        fields[unsafe_offset=1],
-        fields[unsafe_offset=2],
-        fields[unsafe_offset=3],
-        fields[unsafe_offset=4],
-        fields[unsafe_offset=5],
-        fields[unsafe_offset=6],
-        fields[unsafe_offset=7],
-        fields[unsafe_offset=8],
-        fields[unsafe_offset=9],
-        fields[unsafe_offset=10],
-        fields[unsafe_offset=11],
+        fields.unsafe_offset(0)[],
+        fields.unsafe_offset(1)[],
+        fields.unsafe_offset(2)[],
+        fields.unsafe_offset(3)[],
+        fields.unsafe_offset(4)[],
+        fields.unsafe_offset(5)[],
+        fields.unsafe_offset(6)[],
+        fields.unsafe_offset(7)[],
+        fields.unsafe_offset(8)[],
+        fields.unsafe_offset(9)[],
+        fields.unsafe_offset(10)[],
+        fields.unsafe_offset(11)[],
     )
 
 
@@ -60,26 +60,26 @@ def _gpu_environment_component(
         return _GpuEnvironmentComponent(
             scene.environment_kind,
             scene.environment_texture_index,
-            metadata[unsafe_offset=GpuEnvironmentLayout.spectrum],
+            metadata.unsafe_offset(GpuEnvironmentLayout.spectrum)[],
             Color(
                 scene.environment_scale_x,
                 scene.environment_scale_y,
                 scene.environment_scale_z,
             ),
-            fields[unsafe_offset=GpuEnvironmentLayout.weight],
-            Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_first]),
-            Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_count]),
+            fields.unsafe_offset(GpuEnvironmentLayout.weight)[],
+            Int(metadata.unsafe_offset(GpuEnvironmentLayout.alias_first)[]),
+            Int(metadata.unsafe_offset(GpuEnvironmentLayout.alias_count)[]),
             scene.environment_world_to_light.copy(),
             scene.environment_light_to_world.copy(),
         )
     return _GpuEnvironmentComponent(
-        EnvironmentKind(metadata[unsafe_offset=GpuEnvironmentLayout.kind]),
-        metadata[unsafe_offset=GpuEnvironmentLayout.texture],
-        metadata[unsafe_offset=GpuEnvironmentLayout.spectrum],
+        EnvironmentKind(metadata.unsafe_offset(GpuEnvironmentLayout.kind)[]),
+        metadata.unsafe_offset(GpuEnvironmentLayout.texture)[],
+        metadata.unsafe_offset(GpuEnvironmentLayout.spectrum)[],
         Color(fields.unsafe_offset(GpuEnvironmentLayout.scale)),
-        fields[unsafe_offset=GpuEnvironmentLayout.weight],
-        Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_first]),
-        Int(metadata[unsafe_offset=GpuEnvironmentLayout.alias_count]),
+        fields.unsafe_offset(GpuEnvironmentLayout.weight)[],
+        Int(metadata.unsafe_offset(GpuEnvironmentLayout.alias_first)[]),
+        Int(metadata.unsafe_offset(GpuEnvironmentLayout.alias_count)[]),
         _environment_transform[.world, .local](
             fields.unsafe_offset(GpuEnvironmentLayout.world_to_light)
         ),

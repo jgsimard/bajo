@@ -75,17 +75,17 @@ def bitonic_sort_shared[
             var global_idx_a = block_start + idx_a
             var sort_dir = (global_idx_a & k) == 0
 
-            var key_a = shared_keys[unsafe_offset=idx_a]
-            var key_b = shared_keys[unsafe_offset=idx_b]
-            var val_a = shared_vals[unsafe_offset=idx_a]
-            var val_b = shared_vals[unsafe_offset=idx_b]
+            var key_a = shared_keys.unsafe_offset(idx_a)[]
+            var key_b = shared_keys.unsafe_offset(idx_b)[]
+            var val_a = shared_vals.unsafe_offset(idx_a)[]
+            var val_b = shared_vals.unsafe_offset(idx_b)[]
 
             var should_swap = (key_a > key_b) if sort_dir else (key_a < key_b)
 
-            shared_keys[unsafe_offset=idx_a] = key_b if should_swap else key_a
-            shared_keys[unsafe_offset=idx_b] = key_a if should_swap else key_b
-            shared_vals[unsafe_offset=idx_a] = val_b if should_swap else val_a
-            shared_vals[unsafe_offset=idx_b] = val_a if should_swap else val_b
+            shared_keys.unsafe_offset(idx_a)[] = key_b if should_swap else key_a
+            shared_keys.unsafe_offset(idx_b)[] = key_a if should_swap else key_b
+            shared_vals.unsafe_offset(idx_a)[] = val_b if should_swap else val_a
+            shared_vals.unsafe_offset(idx_b)[] = val_a if should_swap else val_b
 
         barrier()
 
@@ -224,17 +224,17 @@ def bitonic_sort_step[
 
     var sort_dir = (idx_a & k_int) == 0
 
-    var key_a = keys[unsafe_offset=idx_a]
-    var key_b = keys[unsafe_offset=idx_b]
-    var val_a = values[unsafe_offset=idx_a]
-    var val_b = values[unsafe_offset=idx_b]
+    var key_a = keys.unsafe_offset(idx_a)[]
+    var key_b = keys.unsafe_offset(idx_b)[]
+    var val_a = values.unsafe_offset(idx_a)[]
+    var val_b = values.unsafe_offset(idx_b)[]
 
     var should_swap = (key_a > key_b) if sort_dir else (key_a < key_b)
 
-    keys[unsafe_offset=idx_a] = key_b if should_swap else key_a
-    keys[unsafe_offset=idx_b] = key_a if should_swap else key_b
-    values[unsafe_offset=idx_a] = val_b if should_swap else val_a
-    values[unsafe_offset=idx_b] = val_a if should_swap else val_b
+    keys.unsafe_offset(idx_a)[] = key_b if should_swap else key_a
+    keys.unsafe_offset(idx_b)[] = key_a if should_swap else key_b
+    values.unsafe_offset(idx_a)[] = val_b if should_swap else val_a
+    values.unsafe_offset(idx_b)[] = val_a if should_swap else val_b
 
 
 def bitonic_sort_pairs[

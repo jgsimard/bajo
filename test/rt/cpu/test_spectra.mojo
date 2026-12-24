@@ -577,10 +577,9 @@ def _check_dense_lookup_packets[
                 var index = Int(floor(nm[lane] + 0.5)) - 360
                 if index >= 0 and index < len(observer):
                     expected_cie = observer[index]
-                expected_d65 = table.data[
-                    unsafe_offset=RGB_SPECTRUM_D65_OFFSET
-                    + min(max(index, 0), 470)
-                ]
+                expected_d65 = table.data.unsafe_offset(
+                    RGB_SPECTRUM_D65_OFFSET + min(max(index, 0), 470)
+                )[]
             if nm[lane] >= 360 and nm[lane] <= 830:
                 expected_canon = sensor[Int(floor(nm[lane] + 0.5)) - 360]
             for channel in range(3):

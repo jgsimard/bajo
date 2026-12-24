@@ -48,10 +48,10 @@ def _footprint_kernel[
     )
     state.store_surface(id, surface, normal, True)
     var fp = state.footprint(id, True)
-    output[unsafe_offset=4 * index] = fp.dudx
-    output[unsafe_offset=4 * index + 1] = fp.dvdx
-    output[unsafe_offset=4 * index + 2] = fp.dudy
-    output[unsafe_offset=4 * index + 3] = fp.dvdy
+    output.unsafe_offset(4 * index)[] = fp.dudx
+    output.unsafe_offset(4 * index + 1)[] = fp.dvdx
+    output.unsafe_offset(4 * index + 2)[] = fp.dudy
+    output.unsafe_offset(4 * index + 3)[] = fp.dvdy
 
 
 def test_device_differentials_and_path_storage_match_analytic_plane() raises:

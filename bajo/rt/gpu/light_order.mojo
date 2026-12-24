@@ -13,13 +13,13 @@ from bajo.rt.gpu.views import GpuRtTraceQueueView
 
 
 def gpu_rt_light_order_rays_kernel[scatter: Bool](queues: GpuRtTraceQueueView):
-    var active = Int(queues.counters[unsafe_offset=WAVE_COUNTER.SHADOW])
+    var active = Int(queues.counters.unsafe_offset(WAVE_COUNTER.SHADOW)[])
     if active == 0:
         return
     var scratch = GpuRtQueueOrderScratch.from_queues(queues)
 
     def key(idx: Int) {imm} -> UInt32:
-        return scratch.light_ids[unsafe_offset=idx]
+        return scratch.light_ids.unsafe_offset(idx)[]
 
     gpu_rt_queue_order_rays[scatter](scratch, active, key)
 

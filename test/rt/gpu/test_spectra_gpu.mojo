@@ -64,21 +64,23 @@ def _spectra_kernel[
         if index >= 257:
             continue
         for i in range(4):
-            output[unsafe_offset=index * 32 + i] = wavelengths.lambda_nm[i][
+            output.unsafe_offset(index * 32 + i)[] = wavelengths.lambda_nm[i][
                 lane
             ]
-            output[unsafe_offset=index * 32 + 4 + i] = wavelengths.pdf[i][lane]
-            output[unsafe_offset=index * 32 + 8 + i] = illuminant[i][lane]
-            output[unsafe_offset=index * 32 + 12 + i] = albedo[i][lane]
-            output[unsafe_offset=index * 32 + 16 + i] = unbounded[i][lane]
-            output[unsafe_offset=index * 32 + 26 + i] = table.illuminant(
+            output.unsafe_offset(index * 32 + 4 + i)[] = wavelengths.pdf[i][
+                lane
+            ]
+            output.unsafe_offset(index * 32 + 8 + i)[] = illuminant[i][lane]
+            output.unsafe_offset(index * 32 + 12 + i)[] = albedo[i][lane]
+            output.unsafe_offset(index * 32 + 16 + i)[] = unbounded[i][lane]
+            output.unsafe_offset(index * 32 + 26 + i)[] = table.illuminant(
                 wavelengths.lambda_nm[i]
             )[lane]
         for c in range(3):
-            output[unsafe_offset=index * 32 + 20 + c] = xyz[c][lane]
-            output[unsafe_offset=index * 32 + 23 + c] = pixel[c][lane]
-        output[unsafe_offset=index * 32 + 30] = uniform.pdf.s0[lane]
-        output[unsafe_offset=index * 32 + 31] = compensated[lane]
+            output.unsafe_offset(index * 32 + 20 + c)[] = xyz[c][lane]
+            output.unsafe_offset(index * 32 + 23 + c)[] = pixel[c][lane]
+        output.unsafe_offset(index * 32 + 30)[] = uniform.pdf.s0[lane]
+        output.unsafe_offset(index * 32 + 31)[] = compensated[lane]
 
 
 def _reference_kernel[
@@ -93,7 +95,7 @@ def _reference_kernel[
             colors[index], reference_wavelengths(), UInt32(kind)
         )
         for i in range(4):
-            output[unsafe_offset=index * 12 + kind * 4 + i] = values[i]
+            output.unsafe_offset(index * 12 + kind * 4 + i)[] = values[i]
 
 
 def test_gpu_original_table_bits_and_independent_reference_spectra() raises:
@@ -114,7 +116,8 @@ def test_gpu_original_table_bits_and_independent_reference_spectra() raises:
                 )
             for index in range(end, len(owner.values)):
                 different |= (
-                    actual[unsafe_offset=index] != expected[unsafe_offset=index]
+                    actual.unsafe_offset(index)[]
+                    != expected.unsafe_offset(index)[]
                 )
             assert_equal(different, False)
         var output = ctx.enqueue_create_buffer[.float32](12 * 12)
@@ -233,10 +236,10 @@ def _optical_scene_kernel[
     var base = Int(global_idx.x) * Int(width)
     if base >= 256:
         return
-    var eta_id = scene.spectra.coated_eta_k[unsafe_offset=0]
-    var k_id = scene.spectra.coated_eta_k[unsafe_offset=1]
-    var glass_id = scene.spectra.dielectric_eta[unsafe_offset=0]
-    var constant_id = scene.spectra.dielectric_eta[unsafe_offset=1]
+    var eta_id = scene.spectra.coated_eta_k.unsafe_offset(0)[]
+    var k_id = scene.spectra.coated_eta_k.unsafe_offset(1)[]
+    var glass_id = scene.spectra.dielectric_eta.unsafe_offset(0)[]
+    var constant_id = scene.spectra.dielectric_eta.unsafe_offset(1)[]
     var nm = SIMD[.float32, width](0)
     for lane in range(Int(width)):
         nm[lane] = Float32(360) + Float32(base + lane) * (Float32(470) / 255)
@@ -255,7 +258,7 @@ def _optical_scene_kernel[
             )
         var sampled = scene.spectra.curves.sample(ids, wavelengths, 1.4).s0
         for lane in range(Int(width)):
-            output[unsafe_offset=(base + lane) * 4 + channel] = sampled[lane]
+            output.unsafe_offset((base + lane) * 4 + channel)[] = sampled[lane]
 
 
 def test_gpu_scene_preparation_binds_original_optical_curves_and_material_ids() raises:

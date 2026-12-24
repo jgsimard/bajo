@@ -64,7 +64,7 @@ def _collapse_node_left[
     node_idx: UInt32,
 ) -> UInt32:
     comptime if compact_hploc:
-        return compact_children[unsafe_offset=Int(node_idx) * 2]
+        return compact_children.unsafe_offset(Int(node_idx) * 2)[]
     return _node_left(node_meta, node_idx)
 
 
@@ -76,7 +76,7 @@ def _collapse_node_right[
     node_idx: UInt32,
 ) -> UInt32:
     comptime if compact_hploc:
-        return compact_children[unsafe_offset=Int(node_idx) * 2 + 1]
+        return compact_children.unsafe_offset(Int(node_idx) * 2 + 1)[]
     return _node_right(node_meta, node_idx)
 
 
@@ -138,9 +138,9 @@ def _write_hploc_terminal_primitive_ids[
         var current = stack[stack_size]
         if is_leaf_ref(current):
             var sorted_leaf_idx = decode_ref_index(current)
-            var item_idx = leaf_ids[unsafe_offset=Int(sorted_leaf_idx)]
-            var prim = leaf_payloads[unsafe_offset=Int(item_idx)]
-            output[unsafe_offset=out_count] = prim
+            var item_idx = leaf_ids.unsafe_offset(Int(sorted_leaf_idx))[]
+            var prim = leaf_payloads.unsafe_offset(Int(item_idx))[]
+            output.unsafe_offset(out_count)[] = prim
             out_count += 1
         else:
             var node_idx = decode_ref_index(current)
@@ -248,10 +248,10 @@ def _write_direct_cwbvh8_node[
             byte = _unary_triangle_count(count) | leaf_offset
             comptime if max_leaf_size == 1:
                 var sorted_leaf_idx = decode_ref_index(child_encoded[lane])
-                var item_idx = leaf_ids[unsafe_offset=Int(sorted_leaf_idx)]
-                compact_primitive_ids[
-                    unsafe_offset=Int(triangle_base + leaf_offset)
-                ] = leaf_payloads[unsafe_offset=Int(item_idx)]
+                var item_idx = leaf_ids.unsafe_offset(Int(sorted_leaf_idx))[]
+                compact_primitive_ids.unsafe_offset(
+                    Int(triangle_base + leaf_offset)
+                )[] = leaf_payloads.unsafe_offset(Int(item_idx))[]
             else:
                 _write_hploc_terminal_primitive_ids[compact_hploc](
                     child_encoded[lane],
@@ -266,8 +266,8 @@ def _write_direct_cwbvh8_node[
             leaf_offset += count
         meta_bytes[lane] = UInt8(byte)
     var packed_meta = bitcast[.uint32, 2](meta_bytes)
-    words[unsafe_offset=base + CWBVH_META_BASE] = packed_meta[0]
-    words[unsafe_offset=base + CWBVH_META_BASE + 1] = packed_meta[1]
+    words.unsafe_offset(base + CWBVH_META_BASE)[] = packed_meta[0]
+    words.unsafe_offset(base + CWBVH_META_BASE + 1)[] = packed_meta[1]
 
     # Power-of-two reciprocals are exact. Reuse them across all eight lanes;
     # quantization retains the decoded-bound checks for conservative rounding.
@@ -352,7 +352,7 @@ def _hploc_encoded_leaf_count(
 ) -> UInt32:
     if is_leaf_ref(encoded):
         return UInt32(1)
-    return node_leaf_counts[unsafe_offset=Int(decode_ref_index(encoded))]
+    return node_leaf_counts.unsafe_offset(Int(decode_ref_index(encoded)))[]
 
 
 comptime HplocWideLeafDataFn = def(
@@ -379,8 +379,8 @@ def _hploc_embedded_leaf_payload(
     leaf_ids: ImmPointer[UInt32, _],
 ) -> UInt32:
     var sorted_leaf_idx = decode_ref_index(encoded)
-    var item_idx = leaf_ids[unsafe_offset=Int(sorted_leaf_idx)]
-    return leaf_payloads[unsafe_offset=Int(item_idx)]
+    var item_idx = leaf_ids.unsafe_offset(Int(sorted_leaf_idx))[]
+    return leaf_payloads.unsafe_offset(Int(item_idx))[]
 
 
 def _write_hploc_terminal_leaf_block[
@@ -409,10 +409,10 @@ def _write_hploc_terminal_leaf_block[
         var current = stack[stack_size]
         if is_leaf_ref(current):
             var sorted_leaf_idx = decode_ref_index(current)
-            var item_idx = leaf_ids[unsafe_offset=Int(sorted_leaf_idx)]
-            leaf_block_indices[
-                unsafe_offset=block_base + out_count
-            ] = leaf_payloads[unsafe_offset=Int(item_idx)]
+            var item_idx = leaf_ids.unsafe_offset(Int(sorted_leaf_idx))[]
+            leaf_block_indices.unsafe_offset(
+                block_base + out_count
+            )[] = leaf_payloads.unsafe_offset(Int(item_idx))[]
             out_count += 1
         else:
             var node_idx = decode_ref_index(current)
@@ -568,13 +568,13 @@ def hploc_literature_to_wide_kernel[
     var triangle_counter = all_triangle_counters.unsafe_offset(segment_idx)
     var logical_block = stack_allocation[1, UInt32, address_space=.shared]()
     if thread_idx.x == 0:
-        logical_block[unsafe_offset=0] = AtomicU32.fetch_add[
+        logical_block.unsafe_offset(0)[] = AtomicU32.fetch_add[
             ordering=Ordering.relaxed
         ](work_group_counter, UInt32(1))
     barrier()
 
     var work_id = (
-        Int(logical_block[unsafe_offset=0]) * block_size + thread_idx.x
+        Int(logical_block.unsafe_offset(0)[]) * block_size + thread_idx.x
     )
     if work_id >= leaf_count_int:
         return

@@ -49,7 +49,7 @@ def _undo_up(raw: MutSpan[UInt8, _], first: Int, row_bytes: Int):
             + above.unsafe_offset(x).unsafe_load[width=lanes]()
         )
     for x in range(end, len(row)):
-        row[x] += above[unsafe_offset=x]
+        row[x] += above.unsafe_offset(x)[]
 
 
 def _undo_predictive[

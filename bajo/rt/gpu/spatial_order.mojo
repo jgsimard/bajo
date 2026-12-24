@@ -33,7 +33,7 @@ def gpu_rt_spatial_order_rays_kernel[
     scatter: Bool,
 ](queues: GpuRtTraceQueueView, scene: GpuRtSceneView):
     var capacity = Int(queues.capacity)
-    var active = Int(queues.counters[unsafe_offset=WAVE_COUNTER.ACTIVE])
+    var active = Int(queues.counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[])
     if active == 0:
         return
     var paths = gpu_rt_path_tile(queues.src_path_fields, capacity)

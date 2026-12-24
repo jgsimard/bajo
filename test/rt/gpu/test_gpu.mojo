@@ -641,7 +641,7 @@ def _geometry_visibility_kernel[
     var index = global_idx.x
     if index >= 24:
         return
-    output[unsafe_offset=index] = UInt32(
+    output.unsafe_offset(index)[] = UInt32(
         _trace_scene_any[
             kind,
             Formats,

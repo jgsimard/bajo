@@ -557,8 +557,8 @@ def rebuild_tile_sort_kernel[
     if begin + lane < count:
         item = node_fields[_rebuild_leaf(nodes, root, count, begin + lane), 1]
         key = _rebuild_key[cached_keys](items, item)
-    ids[unsafe_offset=lane] = item
-    keys[unsafe_offset=lane] = key
+    ids.unsafe_offset(lane)[] = item
+    keys.unsafe_offset(lane)[] = key
     barrier()
     var size = 2
     while size <= 256:
@@ -566,24 +566,24 @@ def rebuild_tile_sort_kernel[
         while stride > 0:
             var partner = lane ^ stride
             if partner > lane:
-                var a = ids[unsafe_offset=lane]
-                var b = ids[unsafe_offset=partner]
-                var ka = keys[unsafe_offset=lane]
-                var kb = keys[unsafe_offset=partner]
+                var a = ids.unsafe_offset(lane)[]
+                var b = ids.unsafe_offset(partner)[]
+                var ka = keys.unsafe_offset(lane)[]
+                var kb = keys.unsafe_offset(partner)[]
                 var ascending = (lane & size) == 0
                 var swap = (kb < ka or (kb == ka and b < a)) if ascending else (
                     ka < kb or (ka == kb and a < b)
                 )
                 if swap:
-                    ids[unsafe_offset=lane] = b
-                    ids[unsafe_offset=partner] = a
-                    keys[unsafe_offset=lane] = kb
-                    keys[unsafe_offset=partner] = ka
+                    ids.unsafe_offset(lane)[] = b
+                    ids.unsafe_offset(partner)[] = a
+                    keys.unsafe_offset(lane)[] = kb
+                    keys.unsafe_offset(partner)[] = ka
             barrier()
             stride //= 2
         size *= 2
     if begin + lane < count:
-        output[root + begin + lane] = ids[unsafe_offset=lane]
+        output[root + begin + lane] = ids.unsafe_offset(lane)[]
 
 
 def rebuild_merge_order_kernel[

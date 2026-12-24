@@ -173,10 +173,10 @@ def _shadow_kernel[
     )
     comptime Formats = _gpu_rt_kernel_formats[.spheres]
     var shadow = spawn_surface_ray(ray.o, sample.direction, sample.shadow_t_max)
-    output[unsafe_offset=0] = UInt32(
+    output.unsafe_offset(0)[] = UInt32(
         sample.valid[0] and sample.is_delta[0] and not sample.is_environment[0]
     )
-    output[unsafe_offset=1] = UInt32(
+    output.unsafe_offset(1)[] = UInt32(
         _trace_scene_any[.spheres, Formats](
             scene, shadow, texture_context=TextureRayContext[1, _]()
         )
@@ -272,8 +272,8 @@ def _spot_probe[
         ),
         0,
     )
-    output[unsafe_offset=0] = Float32(sample.valid[0] and sample.is_delta[0])
-    output[unsafe_offset=1] = sample.emission.x * (x * x + y * y + z * z)
+    output.unsafe_offset(0)[] = Float32(sample.valid[0] and sample.is_delta[0])
+    output.unsafe_offset(1)[] = sample.emission.x * (x * x + y * y + z * z)
 
 
 def test_device_spot_falloff_preserves_nonuniform_scale_and_shear() raises:

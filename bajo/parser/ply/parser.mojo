@@ -559,14 +559,14 @@ def _decode_common_vertices[
         vertex += batch
     for index in range(vertex, end):
         comptime for lane in range(3):
-            position_records[
-                unsafe_offset=3 * index + lane
-            ] = source.unsafe_offset(index * record_width + lane).unsafe_load[
+            position_records.unsafe_offset(
+                3 * index + lane
+            )[] = source.unsafe_offset(index * record_width + lane).unsafe_load[
                 alignment=1
             ]()
-            normal_records[
-                unsafe_offset=3 * index + lane
-            ] = source.unsafe_offset(
+            normal_records.unsafe_offset(
+                3 * index + lane
+            )[] = source.unsafe_offset(
                 index * record_width + 3 + lane
             ).unsafe_load[
                 alignment=1
@@ -818,7 +818,7 @@ def _emit_triangles[
             )
             if index >= limit:
                 raise Error("PLY face index is out of range")
-            output.unsafe_ptr()[unsafe_offset=write + corner] = index
+            output.unsafe_ptr().unsafe_offset(write + corner)[] = index
         pos += 13
         write += 3
 

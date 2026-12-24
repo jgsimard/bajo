@@ -79,16 +79,16 @@ def _maximum_kernel(
         if (
             not color.is_finite()[0]
             or not isfinite(y)
-            or not isfinite(weights[unsafe_offset=i])
-            or weights[unsafe_offset=i] < 0
-            or components[unsafe_offset=i] > DenoiseComponent.glossy.value()
+            or not isfinite(weights.unsafe_offset(i)[])
+            or weights.unsafe_offset(i)[] < 0
+            or components.unsafe_offset(i)[] > DenoiseComponent.glossy.value()
         ):
             largest = bitcast[.float32](UInt32(0x7F800000))
         largest = max(largest, y)
         i += Int(grid_dim.x * block_dim.x)
     largest = block.max[block_size=128, broadcast=True](largest)
     if thread_idx.x == 0:
-        partial[unsafe_offset=Int(block_idx.x)] = largest
+        partial.unsafe_offset(Int(block_idx.x))[] = largest
 
 
 def _maximum_finish(
@@ -99,8 +99,8 @@ def _maximum_finish(
     if global_idx.x == 0:
         var largest = Float32(0)
         for i in range(Int(count)):
-            largest = max(largest, partial[unsafe_offset=i])
-        result[unsafe_offset=0] = largest
+            largest = max(largest, partial.unsafe_offset(i)[])
+        result.unsafe_offset(0)[] = largest
 
 
 def _accumulate_statistics(
@@ -126,8 +126,8 @@ def _accumulate_statistics(
             pixel,
             Int(count),
             _color(records, i),
-            weights[unsafe_offset=i],
-            DenoiseComponent(components[unsafe_offset=i]),
+            weights.unsafe_offset(i)[],
+            DenoiseComponent(components.unsafe_offset(i)[]),
         )
 
 
@@ -282,7 +282,7 @@ def _reconstruct_kernel(
         ping_records[i, c] = d[c] / albedo[c]
         diffuse_records[i, c] = d[c]
         residual_records[i, c] = g[c] + p[c]
-    variance[unsafe_offset=i] = v
+    variance.unsafe_offset(i)[] = v
 
 
 def _filter_kernel(
@@ -328,7 +328,7 @@ def _filter_kernel(
     )
     comptime for c in range(3):
         output_records[i, c] = color[c]
-    next_variance[unsafe_offset=i] = v
+    next_variance.unsafe_offset(i)[] = v
 
 
 def _compose_kernel(
@@ -352,10 +352,10 @@ def _compose_kernel(
     comptime for c in range(3):
         var at = i * 3 + c
         var d = (
-            diffuse[unsafe_offset=at] if passes
-            == 0 else pixels[unsafe_offset=at] * albedo[c]
+            diffuse.unsafe_offset(at)[] if passes
+            == 0 else pixels.unsafe_offset(at)[] * albedo[c]
         )
-        pixels[unsafe_offset=at] = d + residual[unsafe_offset=at]
+        pixels.unsafe_offset(at)[] = d + residual.unsafe_offset(at)[]
 
 
 def enqueue_atrous_denoise(

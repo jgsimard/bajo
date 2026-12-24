@@ -198,7 +198,7 @@ struct _CpuOpacityFilter[
     var context: TextureRayContext[Self.length, Self.camera_origin]
 
     def accept(self, primitive: UInt32, u: Float32, v: Float32) -> Bool:
-        ref data = self.data[unsafe_offset=0]
+        ref data = self.data.unsafe_offset(0)[]
         var key = self.shape_key
         if key == UInt32.max:
             key = PrimitiveId(.triangle, primitive).value
@@ -251,7 +251,7 @@ struct _CpuOpacityFilter[
         active: SIMD[.bool, width],
     ) -> SIMD[.bool, width]:
         comptime assert width == Self.length
-        ref data = self.data[unsafe_offset=0]
+        ref data = self.data.unsafe_offset(0)[]
         var key = self.shape_key
         if key == UInt32.max:
             key = PrimitiveId(.triangle, primitive).value

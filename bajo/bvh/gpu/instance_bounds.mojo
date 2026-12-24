@@ -48,17 +48,17 @@ def _extract_blas_root_children[
                 layout=CWBVH_QUANTIZED_LAYOUT,
             )
             var byte = (
-                words[unsafe_offset=base + CWBVH_META_BASE + lane // 4]
+                words.unsafe_offset(base + CWBVH_META_BASE + lane // 4)[]
                 >> UInt32((lane % 4) * 8)
             ) & UInt32(255)
             if byte != 0:
                 active = True
-                var exponents = words[unsafe_offset=base + CWBVH_EXP_IMASK]
+                var exponents = words.unsafe_offset(base + CWBVH_EXP_IMASK)[]
                 for axis in range(3):
                     var scale = _scale_from_exponent(
                         (exponents >> UInt32(axis * 8)) & UInt32(255)
                     )
-                    var origin = nodes[unsafe_offset=base + axis]
+                    var origin = nodes.unsafe_offset(base + axis)[]
                     var lower = quantized.load[invariant=False](
                         Coord(axis, lane // 4)
                     )

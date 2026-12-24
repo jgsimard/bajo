@@ -477,7 +477,7 @@ struct SpatialMesh[
         )
         comptime if update_bounds:
             for component in range(len(self.winding.bvh.item_bounds)):
-                winding_boxes[unsafe_offset=component] = AABB[
+                winding_boxes.unsafe_offset(component)[] = AABB[
                     Self.frame
                 ].invalid()
         for face in range(begin, end):
@@ -504,10 +504,10 @@ struct SpatialMesh[
                 if has_cache:
                     var component = components.unsafe_load(face)
                     if component != EMPTY_LANE:
-                        winding_boxes[unsafe_offset=Int(component)] = AABB[
+                        winding_boxes.unsafe_offset(Int(component))[] = AABB[
                             Self.frame
                         ].merge(
-                            winding_boxes[unsafe_offset=Int(component)], box
+                            winding_boxes.unsafe_offset(Int(component))[], box
                         )
 
     @staticmethod

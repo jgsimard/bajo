@@ -344,8 +344,8 @@ def _reduce_pixels[
             weight += weights[index]
             if sample_colors:
                 var id = path_begin + index
-                sample_colors.value()[unsafe_offset=id] = sample
-                sample_weights.value()[unsafe_offset=id] = weights[index]
+                sample_colors.value().unsafe_offset(id)[] = sample
+                sample_weights.value().unsafe_offset(id)[] = weights[index]
         pixels[
             (path_begin + first) // spp
         ] = total / weight if weight != 0 else Color(0)

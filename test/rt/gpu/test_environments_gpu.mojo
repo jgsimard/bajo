@@ -69,11 +69,11 @@ def _probe[
         context=context,
     )
     for channel in range(3):
-        output[unsafe_offset=index * 19 + channel] = rgb[channel]
-    output[unsafe_offset=index * 19 + 3] = _gpu_environment_pdf(
+        output.unsafe_offset(index * 19 + channel)[] = rgb[channel]
+    output.unsafe_offset(index * 19 + 3)[] = _gpu_environment_pdf(
         scene, direction
     )
-    output[unsafe_offset=index * 19 + 4] = _gpu_environment_pdf[True](
+    output.unsafe_offset(index * 19 + 4)[] = _gpu_environment_pdf[True](
         scene, direction
     )
     var ray = Rayf32[.world](
@@ -104,13 +104,13 @@ def _probe[
         )
         comptime first = 12 if spectral else 5
         for channel in range(3):
-            output[
-                unsafe_offset=index * 19 + first + channel
-            ] = sample.direction[channel]
-            output[
-                unsafe_offset=index * 19 + first + 3 + channel
-            ] = sample.emission[channel]
-        output[unsafe_offset=index * 19 + first + 6] = sample.light_pdf
+            output.unsafe_offset(
+                index * 19 + first + channel
+            )[] = sample.direction[channel]
+            output.unsafe_offset(
+                index * 19 + first + 3 + channel
+            )[] = sample.emission[channel]
+        output.unsafe_offset(index * 19 + first + 6)[] = sample.light_pdf
 
 
 def test_device_rotated_environment_radiance_pdfs_and_samples_match_cpu() raises:
@@ -271,7 +271,7 @@ def _spectral_probe[
         context=TextureRayContext[1, _](),
     )
     for index in range(4):
-        output[unsafe_offset=index] = result.packed()[index]
+        output.unsafe_offset(index)[] = result.packed()[index]
 
 
 def test_device_authored_environment_spectra_match_independent_planck_reference() raises:

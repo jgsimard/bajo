@@ -86,7 +86,7 @@ def store_gpu_rt_path_values[
     comptime if Integrator.uses_direct_lighting[integrator]:
         if path.delta_events()[0]:
             packed_id |= WAVE_PATH_DELTA_BIT
-    path_ids[unsafe_offset=idx] = packed_id
+    path_ids.unsafe_offset(idx)[] = packed_id
     tile[(WavePathFloatAbi.MEDIUM, idx)] = bitcast[.float32](path.media()[0])
     store_path_values[False, integrator == .mis](tile, path, idx)
 
@@ -109,7 +109,7 @@ def load_gpu_rt_shadow[
         g = shadow_tile[(WaveShadowFloatAbi.G, idx)]
         b = shadow_tile[(WaveShadowFloatAbi.B, idx)]
     return DeviceWaveShadow(
-        path_ids[unsafe_offset=idx],
+        path_ids.unsafe_offset(idx)[],
         shadow_tile[(WaveShadowFloatAbi.OX, idx)],
         shadow_tile[(WaveShadowFloatAbi.OY, idx)],
         shadow_tile[(WaveShadowFloatAbi.OZ, idx)],
@@ -135,7 +135,7 @@ def store_gpu_rt_shadow[
 ):
     """Store an RT shadow ray without writing its invariant lower bound."""
     var shadow_tile = gpu_rt_shadow_tile(fields, capacity)
-    path_ids[unsafe_offset=idx] = work.path_id
+    path_ids.unsafe_offset(idx)[] = work.path_id
     shadow_tile[(WaveShadowFloatAbi.OX, idx)] = work.ox
     shadow_tile[(WaveShadowFloatAbi.OY, idx)] = work.oy
     shadow_tile[(WaveShadowFloatAbi.OZ, idx)] = work.oz
@@ -254,26 +254,26 @@ struct GpuWavefrontArena:
 def _reset_wavefront_output_counters(
     counters: MutPointer[UInt32, _],
 ):
-    counters[unsafe_offset=WAVE_COUNTER.NEXT] = UInt32(0)
-    counters[unsafe_offset=WAVE_COUNTER.SHADE] = UInt32(0)
-    counters[unsafe_offset=WAVE_COUNTER.SHADOW] = UInt32(0)
+    counters.unsafe_offset(WAVE_COUNTER.NEXT)[] = UInt32(0)
+    counters.unsafe_offset(WAVE_COUNTER.SHADE)[] = UInt32(0)
+    counters.unsafe_offset(WAVE_COUNTER.SHADOW)[] = UInt32(0)
 
 
 def _init_wavefront_contract_counters_kernel(
     counters: Pointer[UInt32, MutUnsafeUntrackedOrigin], active_count: UInt32
 ):
-    counters[unsafe_offset=WAVE_COUNTER.ACTIVE] = active_count
+    counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[] = active_count
     _reset_wavefront_output_counters(counters)
-    counters[unsafe_offset=WAVE_COUNTER.STATUS] = WAVE_STATUS.OK
+    counters.unsafe_offset(WAVE_COUNTER.STATUS)[] = WAVE_STATUS.OK
 
 
 def _advance_wavefront_contract_counters_kernel(
     counters: Pointer[UInt32, MutUnsafeUntrackedOrigin],
 ):
     """Promote the compacted queue without a device-to-host synchronization."""
-    counters[unsafe_offset=WAVE_COUNTER.ACTIVE] = counters[
-        unsafe_offset=WAVE_COUNTER.NEXT
-    ]
+    counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[] = counters.unsafe_offset(
+        WAVE_COUNTER.NEXT
+    )[]
     _reset_wavefront_output_counters(counters)
 
 
@@ -323,7 +323,7 @@ def wavefront_contract_probe_kernel(
     store_device_wave_path(
         path, dst_path_ids, dst_path_fields, capacity, next_slot
     )
-    subsequences[unsafe_offset=next_slot] = wavefront_rng_subsequence(
+    subsequences.unsafe_offset(next_slot)[] = wavefront_rng_subsequence(
         path.path_id, rng_stage
     )
 

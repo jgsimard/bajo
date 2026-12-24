@@ -465,9 +465,9 @@ def _partition_items_by_bin_parallel[
         var left_out = first + left_offsets[task_idx]
         var right_out = first + total_left + right_offsets[task_idx]
         for i in range(left_counts[task_idx]):
-            indices_ptr[unsafe_offset=left_out + i] = scratch[chunk_first + i]
+            indices_ptr.unsafe_offset(left_out + i)[] = scratch[chunk_first + i]
         for i in range(right_counts[task_idx]):
-            indices_ptr[unsafe_offset=right_out + i] = scratch[
+            indices_ptr.unsafe_offset(right_out + i)[] = scratch[
                 chunk_end - 1 - i
             ]
 

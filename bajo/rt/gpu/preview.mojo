@@ -28,12 +28,12 @@ def gpu_rt_accumulate_preview_kernel(
     var channel = global_idx.x
     if (
         channel >= Int(count) * 3
-        or counters[unsafe_offset=WAVE_COUNTER.STATUS] != WAVE_STATUS.OK
+        or counters.unsafe_offset(WAVE_COUNTER.STATUS)[] != WAVE_STATUS.OK
     ):
         return
-    var prior = 0.0 if reset != 0 else summed[unsafe_offset=channel]
-    summed[unsafe_offset=channel] = fma(
-        incoming[unsafe_offset=channel], batch, prior
+    var prior = 0.0 if reset != 0 else summed.unsafe_offset(channel)[]
+    summed.unsafe_offset(channel)[] = fma(
+        incoming.unsafe_offset(channel)[], batch, prior
     )
 
 
@@ -46,7 +46,7 @@ def _encode_preview_kernel(
     var i = global_idx.x
     if i >= Int(count) * 3:
         return
-    var linear = source[unsafe_offset=i] / divisor
+    var linear = source.unsafe_offset(i)[] / divisor
     var pixels = TileTensor(ptr=rgba, layout=row_major(Int(count), 4))
     var pixel = i // 3
     var channel = i % 3

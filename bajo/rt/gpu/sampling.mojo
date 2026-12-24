@@ -31,5 +31,5 @@ struct GpuRtSamplingConfig(Copyable, DevicePassable):
     def load(self) -> DeviceSamplingConfig:
         var value = self.fixed.copy()
         if self.offset:
-            value.sample_offset = self.offset.value()[unsafe_offset=0]
+            value.sample_offset = self.offset.value().unsafe_offset(0)[]
         return value

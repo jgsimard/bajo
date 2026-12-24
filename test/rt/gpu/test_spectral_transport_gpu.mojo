@@ -45,16 +45,16 @@ def _reflectance_material_kernel[
         scene, 0, u, 0.37, wavelengths
     )
     for channel in range(4):
-        output[unsafe_offset=index * 16 + channel] = value.albedo[channel]
-        output[
-            unsafe_offset=index * 16 + 4 + channel
-        ] = value.coated.conductor_eta[channel]
-        output[
-            unsafe_offset=index * 16 + 8 + channel
-        ] = value.coated.conductor_k[channel]
-        output[
-            unsafe_offset=index * 16 + 12 + channel
-        ] = value.coated.layer_albedo[channel]
+        output.unsafe_offset(index * 16 + channel)[] = value.albedo[channel]
+        output.unsafe_offset(
+            index * 16 + 4 + channel
+        )[] = value.coated.conductor_eta[channel]
+        output.unsafe_offset(
+            index * 16 + 8 + channel
+        )[] = value.coated.conductor_k[channel]
+        output.unsafe_offset(
+            index * 16 + 12 + channel
+        )[] = value.coated.layer_albedo[channel]
 
 
 def test_gpu_spectral_reflectance_channels_match_cpu_material_parameters() raises:
@@ -126,7 +126,7 @@ def _canon_kernel[
         SampledSpectrum[1](2, 3, 5, 7), wavelengths
     )
     for channel in range(3):
-        output[unsafe_offset=channel] = value[channel]
+        output.unsafe_offset(channel)[] = value[channel]
 
 
 def test_gpu_canon_measured_response_and_complete_sample_clamp() raises:

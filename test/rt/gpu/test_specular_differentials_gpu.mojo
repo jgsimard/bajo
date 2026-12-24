@@ -94,16 +94,16 @@ def _geometry_kernel[
     )
     var continued = storage.context(id, SIMD[.bool, 1](True)).rays
     for c in range(3):
-        output[unsafe_offset=16 * index + c] = hit.normal[c]
-        output[
-            unsafe_offset=16 * index + 3 + c
-        ] = hit.shading_differentials.normal_dx[c]
-        output[
-            unsafe_offset=16 * index + 6 + c
-        ] = hit.shading_differentials.normal_dy[c]
-        output[unsafe_offset=16 * index + 9 + c] = continued.direction_dx[c]
-        output[unsafe_offset=16 * index + 12 + c] = continued.direction_dy[c]
-    output[unsafe_offset=16 * index + 15] = Float32(
+        output.unsafe_offset(16 * index + c)[] = hit.normal[c]
+        output.unsafe_offset(
+            16 * index + 3 + c
+        )[] = hit.shading_differentials.normal_dx[c]
+        output.unsafe_offset(
+            16 * index + 6 + c
+        )[] = hit.shading_differentials.normal_dy[c]
+        output.unsafe_offset(16 * index + 9 + c)[] = continued.direction_dx[c]
+        output.unsafe_offset(16 * index + 12 + c)[] = continued.direction_dy[c]
+    output.unsafe_offset(16 * index + 15)[] = Float32(
         continued.valid[0] and finished.active[0]
     )
 

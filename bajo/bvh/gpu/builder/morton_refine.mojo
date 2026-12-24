@@ -44,18 +44,18 @@ def refine_morton_tiles_kernel[
                 UInt64(_segment_for_item(segment_offsets, first + lane)) << 32
             )
         item = leaf_ids.unsafe_get(first + lane)
-    coarse[unsafe_offset=lane] = code
-    keys[unsafe_offset=lane] = (UInt64(lane) << 40) | UInt64(
+    coarse.unsafe_offset(lane)[] = code
+    keys.unsafe_offset(lane)[] = (UInt64(lane) << 40) | UInt64(
         lane
     ) if lane < count else UInt64.max
-    ids[unsafe_offset=lane] = item
+    ids.unsafe_offset(lane)[] = item
     barrier()
     var head = lane < count
     if lane > 0 and head:
-        head = code != coarse[unsafe_offset=lane - 1]
+        head = code != coarse.unsafe_offset(lane - 1)[]
     var end = lane + 1
     if head:
-        while end < count and coarse[unsafe_offset=end] == code:
+        while end < count and coarse.unsafe_offset(end)[] == code:
             end += 1
     var eligible = head and end - lane >= MORTON_REFINEMENT_MIN_RUN
     if block.sum[block_size=tile_size, broadcast=True](UInt32(eligible)) == 0:
@@ -64,28 +64,28 @@ def refine_morton_tiles_kernel[
         var box = AABB[.world].load6(leaf_bounds, Int(item) * AABB.STRIDE)
         var center = box.centroid()
         comptime for axis in range(3):
-            centers[unsafe_offset=axis * tile_size + lane] = center[axis]
+            centers.unsafe_offset(axis * tile_size + lane)[] = center[axis]
     barrier()
     if eligible:
         var bounds = AABB[.world].invalid()
         for i in range(lane, end):
             bounds.grow(
                 Point3f32[.world](
-                    centers[unsafe_offset=i],
-                    centers[unsafe_offset=tile_size + i],
-                    centers[unsafe_offset=2 * tile_size + i],
+                    centers.unsafe_offset(i)[],
+                    centers.unsafe_offset(tile_size + i)[],
+                    centers.unsafe_offset(2 * tile_size + i)[],
                 )
             )
         var inverse = bounds.extent().safe_inv()
         for i in range(lane, end):
             var center = Point3f32[.world](
-                centers[unsafe_offset=i],
-                centers[unsafe_offset=tile_size + i],
-                centers[unsafe_offset=2 * tile_size + i],
+                centers.unsafe_offset(i)[],
+                centers.unsafe_offset(tile_size + i)[],
+                centers.unsafe_offset(2 * tile_size + i)[],
             )
             var c = (center - bounds._min) * inverse
             var local = morton3(c.x, c.y, c.z)
-            keys[unsafe_offset=i] = (
+            keys.unsafe_offset(i)[] = (
                 (UInt64(lane) << 40) | (UInt64(local) << 8) | UInt64(i)
             )
     barrier()
@@ -95,19 +95,19 @@ def refine_morton_tiles_kernel[
         var stride = size >> 1
         while stride > 0:
             var other = lane ^ stride
-            var own_key = keys[unsafe_offset=lane]
-            var other_key = keys[unsafe_offset=other]
-            var own_id = ids[unsafe_offset=lane]
-            var other_id = ids[unsafe_offset=other]
+            var own_key = keys.unsafe_offset(lane)[]
+            var other_key = keys.unsafe_offset(other)[]
+            var own_id = ids.unsafe_offset(lane)[]
+            var other_id = ids.unsafe_offset(other)[]
             var ascending = (lane & size) == 0
             var take_other = (other_key < own_key) if (
                 (lane & stride) == 0
             ) == ascending else (other_key > own_key)
             barrier()
-            keys[unsafe_offset=lane] = other_key if take_other else own_key
-            ids[unsafe_offset=lane] = other_id if take_other else own_id
+            keys.unsafe_offset(lane)[] = other_key if take_other else own_key
+            ids.unsafe_offset(lane)[] = other_id if take_other else own_id
             barrier()
             stride >>= 1
         size <<= 1
     if lane < count:
-        leaf_ids.unsafe_get(first + lane) = ids[unsafe_offset=lane]
+        leaf_ids.unsafe_get(first + lane) = ids.unsafe_offset(lane)[]

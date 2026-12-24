@@ -690,7 +690,7 @@ struct _TriangleBuild[
                     fields[axis, k] = p0[axis]
                     fields[4 + axis, k] = p1[axis] - p0[axis]
                     fields[7 + axis, k] = p2[axis] - p0[axis]
-            packed_counts[unsafe_offset=block_idx] = UInt32(count)
+            packed_counts.unsafe_offset(block_idx)[] = UInt32(count)
 
         var leaf_ranges = List[WideLeafRange]()
 

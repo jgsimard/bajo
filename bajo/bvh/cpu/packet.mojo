@@ -597,7 +597,7 @@ def _trace_packet_stack_bounds_bvh_runtime[
                         count_trailing_zeros(child_bits)
                     )
                     child_bits &= child_bits - 1
-                    var data = refs[unsafe_offset=child_lane]
+                    var data = refs.unsafe_offset(child_lane)[]
                     var next_ref = _cpu_traversal_ref[packed_meta](data)
                     var bounds_mask: SIMD[.bool, length]
                     var bounds_t: SIMD[.float32, length]
@@ -606,14 +606,14 @@ def _trace_packet_stack_bounds_bvh_runtime[
                             frame, length
                         ](
                             Point3[.float32, frame](
-                                min_x[unsafe_offset=child_lane],
-                                min_y[unsafe_offset=child_lane],
-                                min_z[unsafe_offset=child_lane],
+                                min_x.unsafe_offset(child_lane)[],
+                                min_y.unsafe_offset(child_lane)[],
+                                min_z.unsafe_offset(child_lane)[],
                             ),
                             Point3[.float32, frame](
-                                max_x[unsafe_offset=child_lane],
-                                max_y[unsafe_offset=child_lane],
-                                max_z[unsafe_offset=child_lane],
+                                max_x.unsafe_offset(child_lane)[],
+                                max_y.unsafe_offset(child_lane)[],
+                                max_z.unsafe_offset(child_lane)[],
                             ),
                             reciprocal_direction,
                             origin_rcp_direction,
@@ -626,14 +626,14 @@ def _trace_packet_stack_bounds_bvh_runtime[
                         bounds_mask = bounds_hit.mask
                     else:
                         var bmin = Point3[.float32, frame, length](
-                            min_x[unsafe_offset=child_lane],
-                            min_y[unsafe_offset=child_lane],
-                            min_z[unsafe_offset=child_lane],
+                            min_x.unsafe_offset(child_lane)[],
+                            min_y.unsafe_offset(child_lane)[],
+                            min_z.unsafe_offset(child_lane)[],
                         )
                         var bmax = Point3[.float32, frame, length](
-                            max_x[unsafe_offset=child_lane],
-                            max_y[unsafe_offset=child_lane],
-                            max_z[unsafe_offset=child_lane],
+                            max_x.unsafe_offset(child_lane)[],
+                            max_y.unsafe_offset(child_lane)[],
+                            max_z.unsafe_offset(child_lane)[],
                         )
                         var bounds_hit = intersect_ray_aabb_rcp(
                             rays.o, reciprocal_direction, bmin, bmax, hit.t

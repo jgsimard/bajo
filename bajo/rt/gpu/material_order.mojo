@@ -16,13 +16,13 @@ from bajo.rt.material_types import SurfaceId
 def gpu_rt_material_order_rays_kernel[
     scatter: Bool
 ](queues: GpuRtTraceQueueView, coated_count: Int32):
-    var active = Int(queues.counters[unsafe_offset=WAVE_COUNTER.SHADE])
+    var active = Int(queues.counters.unsafe_offset(WAVE_COUNTER.SHADE)[])
     if active == 0:
         return
     var scratch = GpuRtQueueOrderScratch.from_queues(queues)
 
     def key(idx: Int) {imm} -> UInt32:
-        var surface = queues.shade_surfaces[unsafe_offset=idx]
+        var surface = queues.shade_surfaces.unsafe_offset(idx)[]
         return SurfaceId.index_from_raw(surface) if SurfaceId.kind_from_raw(
             surface
         ) == .coated_diffuse else UInt32(coated_count)

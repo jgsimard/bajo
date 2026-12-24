@@ -26,9 +26,9 @@ def _record_leaf(
     ray: Rayf32[.world],
     mut hit: Hit[.world],
 ) -> Bool:
-    var slot = Int(state.output[unsafe_offset=0]) + 1
-    state.output[unsafe_offset=slot] = data
-    state.output[unsafe_offset=0] += 1
+    var slot = Int(state.output.unsafe_offset(0)[]) + 1
+    state.output.unsafe_offset(slot)[] = data
+    state.output.unsafe_offset(0)[] += 1
     return False
 
 
@@ -43,7 +43,7 @@ def _walk[
     if index >= Int(cases):
         return
     var result = output.unsafe_offset(index * (Int(width) + 1))
-    result[unsafe_offset=0] = 0
+    result.unsafe_offset(0)[] = 0
     var ray = Rayf32[.world](
         Point3f32[.world](0), Vec3f32[.world](0, 0, 1), 0, 32
     )

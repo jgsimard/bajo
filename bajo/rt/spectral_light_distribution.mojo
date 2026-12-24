@@ -136,7 +136,7 @@ struct SpectralLightDistributionView[
     def emission(self, source: UInt32, rgb: Color) -> Float32:
         return (
             self.importance(rgb) if source
-            == NO_SPECTRUM else self.source_power[unsafe_offset=Int(source)]
+            == NO_SPECTRUM else self.source_power.unsafe_offset(Int(source))[]
         )
 
     def emission_packet[
@@ -161,7 +161,7 @@ struct SpectralLightDistributionView[
         emission: Vec3[.float32, .world, width],
         component: Int = 0,
     ) -> SIMD[.float32, width]:
-        var weight = self.environment_weights[unsafe_offset=component]
+        var weight = self.environment_weights.unsafe_offset(component)[]
         if self.total_weight <= 0 or weight <= 0:
             return 0
         if kind == .image:
@@ -174,7 +174,7 @@ struct SpectralLightDistributionView[
                             component * ENVIRONMENT_SPECTRAL_BINS
                         ),
                     ),
-                    self.environment_floors[unsafe_offset=component],
+                    self.environment_floors.unsafe_offset(component)[],
                 )
                 / self.total_weight
                 + weight / ((4 * pi) * self.total_weight)

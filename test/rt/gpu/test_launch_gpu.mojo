@@ -50,9 +50,9 @@ def _encoded_launch_kernel[
         return
     var value = UInt32(packed) ^ UInt32(packed >> 32) ^ seed ^ UInt32(index)
     comptime if add:
-        output[unsafe_offset=index] += value
+        output.unsafe_offset(index)[] += value
     else:
-        output[unsafe_offset=index] = value
+        output.unsafe_offset(index)[] = value
 
 
 def test_shared_gpu_launch_preserves_encoded_layout_and_zero_size_slots() raises:

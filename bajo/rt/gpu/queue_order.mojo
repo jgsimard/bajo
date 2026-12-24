@@ -61,11 +61,11 @@ def gpu_rt_queue_order_init_kernel[
     bin_count: Int, counter: Int = -1
 ](queues: GpuRtTraceQueueView):
     comptime if counter >= 0:
-        if queues.counters[unsafe_offset=counter] == 0:
+        if queues.counters.unsafe_offset(counter)[] == 0:
             return
     var idx = global_idx.x
     if idx < bin_count:
-        GpuRtQueueOrderScratch.from_queues(queues).bins[unsafe_offset=idx] = 0
+        GpuRtQueueOrderScratch.from_queues(queues).bins.unsafe_offset(idx)[] = 0
 
 
 def gpu_rt_queue_order_scan_kernel[
@@ -73,16 +73,16 @@ def gpu_rt_queue_order_scan_kernel[
 ](queues: GpuRtTraceQueueView):
     comptime if counter >= 0:
         # Uniform across the whole block, before its prefix-sum barriers.
-        if queues.counters[unsafe_offset=counter] == 0:
+        if queues.counters.unsafe_offset(counter)[] == 0:
             return
     var idx = global_idx.x
     var scratch = GpuRtQueueOrderScratch.from_queues(queues)
     var count = UInt32(0)
     if idx < bin_count:
-        count = scratch.bins[unsafe_offset=idx]
+        count = scratch.bins.unsafe_offset(idx)[]
     var offset = block.prefix_sum[block_size=bin_count, exclusive=True](count)
     if idx < bin_count:
-        scratch.bins[unsafe_offset=idx] = offset
+        scratch.bins.unsafe_offset(idx)[] = offset
 
 
 def gpu_rt_queue_order_group[
@@ -106,7 +106,7 @@ def gpu_rt_queue_order_group[
         offset = warp.shuffle_idx(offset, leader)
         var rank = UInt32(pop_count(peers & ((Mask(1) << Mask(lane)) - 1)))
         if valid:
-            scratch.indices[unsafe_offset=Int(offset + rank)] = UInt32(idx)
+            scratch.indices.unsafe_offset(Int(offset + rank))[] = UInt32(idx)
 
 
 def gpu_rt_queue_order_rays[

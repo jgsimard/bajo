@@ -125,7 +125,7 @@ def _intersect_tlas_instance_block[
         var inst_idx = first_inst_idx
         comptime if tlas_leaf_width != 1:
             var idx = Int(leaf_block_idx) * tlas_leaf_width + lane
-            inst_idx = UInt32(tlas_leaf_instances[unsafe_offset=idx])
+            inst_idx = UInt32(tlas_leaf_instances.unsafe_offset(idx)[])
 
         if inst_idx != EMPTY_LANE:
             debug_assert["safe", _use_compiler_assume=True](
@@ -133,7 +133,7 @@ def _intersect_tlas_instance_block[
                 "GPU TLAS instance index is out of range",
             )
             var blas_idx = UInt32(
-                inst_blas_indices[unsafe_offset=Int(inst_idx)]
+                inst_blas_indices.unsafe_offset(Int(inst_idx))[]
             )
             debug_assert["safe", _use_compiler_assume=True](
                 Int(blas_idx) < blas_count,
@@ -404,7 +404,7 @@ def _trace_tlas_rays_kernel[
         return
     var input_index = index
     comptime if ordered_output:
-        input_index = Int(output_indices[unsafe_offset=index])
+        input_index = Int(output_indices.unsafe_offset(index)[])
     var ray = _load_packed_ray[.world](rays, Int(count), input_index)
     comptime assert kind == .triangle or kind == .sphere
     comptime if kind == .sphere:
@@ -457,7 +457,7 @@ def _trace_tlas_rays_kernel[
                 )
             )
         else:
-            output_index = Int(output_indices[unsafe_offset=index])
+            output_index = Int(output_indices.unsafe_offset(index)[])
     _store_packed_hit_vectorized(hit, hits, Int(count), output_index)
 
 

@@ -29,7 +29,7 @@ def _store_color_packet[
     comptime assert size_of[Color]() == 3 * size_of[Float32]()
     comptime if length == 1:
         if valid_count > 0:
-            target[unsafe_offset=first] = Color(
+            target.unsafe_offset(first)[] = Color(
                 color.x[0], color.y[0], color.z[0]
             )
     else:

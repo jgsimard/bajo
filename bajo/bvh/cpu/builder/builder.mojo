@@ -341,14 +341,14 @@ struct BinaryBoundsBvh[
                 local_bounds = child_centroid_bounds[0]
 
             _acquire_top_down_queue_lock(queue_lock)
-            var slot = queue_size[unsafe_offset=0]
+            var slot = queue_size.unsafe_offset(0)[]
             debug_assert["safe", _use_compiler_assume=True](
                 Int(slot) < len(work_nodes), "top-down work queue overflow"
             )
             work_nodes[Int(slot)] = donated_node
             work_centroid_bounds[Int(slot)] = donated_bounds
-            queue_size[unsafe_offset=0] = slot + 1
-            outstanding[unsafe_offset=0] += 1
+            queue_size.unsafe_offset(0)[] = slot + 1
+            outstanding.unsafe_offset(0)[] += 1
             _release_top_down_queue_lock(queue_lock)
 
             self._subdivide_queued_top_down(

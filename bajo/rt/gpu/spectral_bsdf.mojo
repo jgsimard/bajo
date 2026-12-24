@@ -53,8 +53,8 @@ def load_spectral_material[
                 layout=row_major(Coord(index + 1, Idx[3])),
             )
             rgb = Color(records.ptr_at_offset((index, 0)))
-            texture = scene.lambertian_texture_indices[unsafe_offset=index]
-            source = spectral.lambertians[unsafe_offset=index]
+            texture = scene.lambertian_texture_indices.unsafe_offset(index)[]
+            source = spectral.lambertians.unsafe_offset(index)[]
         case .metal:
             var records = TileTensor(
                 ptr=scene.metals,
@@ -65,7 +65,7 @@ def load_spectral_material[
                 (index, MetalLayout.FUZZ)
             )
             texture = bitcast[.uint32](records[index, MetalLayout.texture])
-            source = spectral.metals[unsafe_offset=index]
+            source = spectral.metals.unsafe_offset(index)[]
         case .dielectric:
             var records = TileTensor(
                 ptr=scene.dielectrics,
@@ -79,13 +79,13 @@ def load_spectral_material[
             result.roughness = records.load[invariant=False](
                 (index, DielectricLayout.ROUGHNESS)
             )
-            var source = spectral.dielectrics[unsafe_offset=index]
-            var eta = scene.spectra.dielectric_eta[unsafe_offset=index]
+            var source = spectral.dielectrics.unsafe_offset(index)[]
+            var eta = scene.spectra.dielectric_eta.unsafe_offset(index)[]
             if source != NO_SPECTRUM:
                 result.parameter = spectra.sample(
                     source, wavelengths, RgbSpectrumView.UNBOUNDED
                 ).s0
-                if spectral.dielectric_dispersive[unsafe_offset=index] != 0:
+                if spectral.dielectric_dispersive.unsafe_offset(index)[] != 0:
                     wavelengths.terminate_secondary(True)
             elif eta != NO_SPECTRUM:
                 result.parameter = spectra.curves.sample(
@@ -118,7 +118,7 @@ def load_spectral_material[
                 layout=row_major(Coord(index + 1, Idx[3])),
             )
             texture = textures.load[invariant=False]((index, 0))
-            source = spectral.coated[unsafe_offset=index]
+            source = spectral.coated.unsafe_offset(index)[]
         case .emissive | .mix:
             comptime assert False, "unsupported GPU spectral material kind"
     result.albedo = sample_bound_spectrum(
@@ -144,10 +144,10 @@ def load_spectral_material[
         result.coated = reconstruct_spectral_coating(
             base,
             spectra,
-            SIMD[.uint32, 1](spectral.layers[unsafe_offset=index]),
+            SIMD[.uint32, 1](spectral.layers.unsafe_offset(index)[]),
             SIMD[.uint32, 1](optics.load[invariant=False]((index, 0))),
             SIMD[.uint32, 1](optics.load[invariant=False]((index, 1))),
-            SIMD[.bool, 1](spectral.reflectance[unsafe_offset=index] != 0),
+            SIMD[.bool, 1](spectral.reflectance.unsafe_offset(index)[] != 0),
             result.albedo,
             wavelengths,
         )

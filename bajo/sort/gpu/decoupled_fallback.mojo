@@ -53,7 +53,7 @@ def publish_split_histogram[
     # seeing a partial inclusive update must wait for the matching half.
     comptime assert WARP_SIZE >= 2 and WARP_SIZE % 2 == 0
     for word in range(thread_idx.x, 512, BLOCK_SIZE):
-        var count = histogram[unsafe_offset=word >> 1]
+        var count = histogram.unsafe_offset(word >> 1)[]
         var encoded = (
             (count >> UInt32(16 * (word & 1))) & SPLIT_VALUE_MASK
         ) | STATE
@@ -131,7 +131,7 @@ def fallback_lookback[
             break
         debug_assert["safe", _use_compiler_assume=True](chosen > 0)
         for digit in range(tid, RADIX, BLOCK_SIZE):
-            scratch[unsafe_offset=digit] = 0
+            scratch.unsafe_offset(digit)[] = 0
         barrier()
 
         # A predecessor is always a full tile: the partial tail can never be
@@ -143,7 +143,7 @@ def fallback_lookback[
             uninitialized=True
         )
         comptime for i in range(KEYS_PER_THREAD):
-            fallback_keys[i] = keys[unsafe_offset=source + i * WARP_SIZE]
+            fallback_keys[i] = keys.unsafe_offset(source + i * WARP_SIZE)[]
         # Share the existing portable ballot-based histogram reduction. The
         # returned ranks are unused; equal digits need one atomic per warp.
         _ = warp_level_multi_split[keys_dtype, 8, KEYS_PER_THREAD](
@@ -158,9 +158,9 @@ def fallback_lookback[
         # must be consumed as a prefix, not counted as a local reduction.
 
     if tid < RADIX:
-        scratch[unsafe_offset=tid] = previous + local_reduction
-        local_offsets[unsafe_offset=tid] = (
-            previous - local_offsets[unsafe_offset=tid]
+        scratch.unsafe_offset(tid)[] = previous + local_reduction
+        local_offsets.unsafe_offset(tid)[] = (
+            previous - local_offsets.unsafe_offset(tid)[]
         )
     barrier()
     comptime if not SUPPRESS_PUBLICATION:
@@ -196,13 +196,13 @@ def scan_global_fallback(
     hist_blocks: Int32,
 ):
     var tid = thread_idx.x
-    var value = global_hist[unsafe_offset=tid + block_idx.x * 256]
+    var value = global_hist.unsafe_offset(tid + block_idx.x * 256)[]
     var prefix = block.prefix_sum[block_size=256, exclusive=True](value)
     var offset = 2 * (tid + block_idx.x * 256 * Int(hist_blocks))
-    pass_hist[unsafe_offset=offset] = (
+    pass_hist.unsafe_offset(offset)[] = (
         prefix & SPLIT_VALUE_MASK
     ) | SPLIT_INCLUSIVE
-    pass_hist[unsafe_offset=offset + 1] = (prefix >> 16) | SPLIT_INCLUSIVE
+    pass_hist.unsafe_offset(offset + 1)[] = (prefix >> 16) | SPLIT_INCLUSIVE
 
 
 def digit_binning[
@@ -269,19 +269,19 @@ def digit_binning[
     var s_warp_hist_ptr = s_warp_histograms.unsafe_offset(wid << BITS_PER_PASS)
 
     for i in range(tid, TOTAL_WARP_HISTS_SIZE, BLOCK_SIZE):
-        s_warp_histograms[unsafe_offset=i] = 0
+        s_warp_histograms.unsafe_offset(i)[] = 0
 
     # atomically assign partition tiles
     if tid == 0:
         var idx_offset = Int(radix_shift >> 3)
         # Offset scratch is unused until the ranked histogram is reduced.
         # A key-staging slot may still belong to the histogram for small tiles.
-        s_local_histogram[unsafe_offset=0] = Atomic.fetch_add[
+        s_local_histogram.unsafe_offset(0)[] = Atomic.fetch_add[
             ordering=ordering
         ](index.unsafe_offset(idx_offset), 1)
     barrier()
 
-    var partition_index = Int(s_local_histogram[unsafe_offset=0])
+    var partition_index = Int(s_local_histogram.unsafe_offset(0)[])
 
     # load keys
     var BIN_SUB_PART_START = wid * WARP_PART_SIZE
@@ -291,7 +291,9 @@ def digit_binning[
     var keys = Array[Scalar[keys_dtype], KEYS_PER_THREAD](uninitialized=True)
     comptime for i in range(KEYS_PER_THREAD):
         keys[i] = (
-            keys_current[unsafe_offset=t_base + i * WARP_SIZE] if full_partition
+            keys_current.unsafe_offset(
+                t_base + i * WARP_SIZE
+            )[] if full_partition
             or t_base + i * WARP_SIZE < size_int else Scalar[keys_dtype].max
         )
 
@@ -303,19 +305,19 @@ def digit_binning[
 
     # Exclusive prefix sum up the warp histograms
     if tid < RADIX:
-        var reduction = s_warp_histograms[unsafe_offset=tid]
+        var reduction = s_warp_histograms.unsafe_offset(tid)[]
         for i in range(tid + RADIX, TOTAL_WARP_HISTS_SIZE, RADIX):
-            reduction += s_warp_histograms[unsafe_offset=i]
-            s_warp_histograms[unsafe_offset=i] = (
-                reduction - s_warp_histograms[unsafe_offset=i]
+            reduction += s_warp_histograms.unsafe_offset(i)[]
+            s_warp_histograms.unsafe_offset(i)[] = (
+                reduction - s_warp_histograms.unsafe_offset(i)[]
             )
 
         tile_reduction = reduction
-        s_fallback_histogram[unsafe_offset=tid] = reduction
+        s_fallback_histogram.unsafe_offset(tid)[] = reduction
 
         var sum = warp.prefix_sum[exclusive=False](reduction)
         var shifted = circular_shift(sum)
-        s_local_histogram[unsafe_offset=tid] = shifted
+        s_local_histogram.unsafe_offset(tid)[] = shifted
     barrier()
 
     comptime if not _TEST_SUPPRESS_PUBLICATION:
@@ -329,14 +331,14 @@ def digit_binning[
     # Update offsets
     comptime for i in range(KEYS_PER_THREAD):
         var t2 = Int((keys[i] >> Scalar[keys_dtype](radix_shift)) & RADIX_MASK)
-        offsets[i] += s_local_histogram[unsafe_offset=t2]
+        offsets[i] += s_local_histogram.unsafe_offset(t2)[]
         if wid > 0:
-            offsets[i] += s_warp_histograms[unsafe_offset=wid * RADIX + t2]
+            offsets[i] += s_warp_histograms.unsafe_offset(wid * RADIX + t2)[]
     barrier()
 
     # Scatter keys into shared memory
     comptime for i in range(KEYS_PER_THREAD):
-        s_keys[unsafe_offset=Int(offsets[i])] = keys[i]
+        s_keys.unsafe_offset(Int(offsets[i]))[] = keys[i]
 
     # Cooperatively recover missing predecessor histograms before scattering.
     fallback_lookback[

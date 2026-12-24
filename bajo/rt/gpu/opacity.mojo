@@ -45,18 +45,18 @@ def gpu_opacity_value(
     var end = Int(view.count)
     while begin < end:
         var middle = (begin + end) // 2
-        if view.keys[unsafe_offset=middle] < key:
+        if view.keys.unsafe_offset(middle)[] < key:
             begin = middle + 1
         else:
             end = middle
-    if begin == Int(view.count) or view.keys[unsafe_offset=begin] != key:
+    if begin == Int(view.count) or view.keys.unsafe_offset(begin)[] != key:
         return 1.0
     var parameters = TileTensor(
         ptr=view.parameters, layout=row_major(Int(view.count), 3)
     )
     if view.shared:
         var value = parameters[begin, 0]
-        var texture_index = view.descriptors[unsafe_offset=begin]
+        var texture_index = view.descriptors.unsafe_offset(begin)[]
         if texture_index != NO_TEXTURE:
             var us = parameters[begin, 1]
             var vs = parameters[begin, 2]
@@ -208,12 +208,12 @@ def _opacity_instance_leaf[
     for lane in range(min(Int(tlas_width), Int(count))):
         var index = block
         comptime if tlas_width != 1:
-            index = state.instances.tlas_leaf_instances[
-                unsafe_offset=Int(block) * tlas_width + lane
-            ]
+            index = state.instances.tlas_leaf_instances.unsafe_offset(
+                Int(block) * tlas_width + lane
+            )[]
         if index == EMPTY_LANE:
             continue
-        var mesh = state.instances.blas_indices[unsafe_offset=Int(index)]
+        var mesh = state.instances.blas_indices.unsafe_offset(Int(index))[]
         var desc = BlasDesc.load(state.instances.blas_descs, mesh)
         if desc.prim_count == 0:
             continue
@@ -223,13 +223,13 @@ def _opacity_instance_leaf[
         var filter = _GpuOpacityFilter(
             state.opacity,
             PrimitiveId(.triangle_instance, index).value,
-            state.instances.texcoord_offsets[unsafe_offset=Int(mesh)],
+            state.instances.texcoord_offsets.unsafe_offset(Int(mesh))[],
             state.instances.texcoords,
             state.sample,
             ray,
             state.context,
             state.instances.charts,
-            state.instances.chart_offsets[unsafe_offset=Int(mesh)],
+            state.instances.chart_offsets.unsafe_offset(Int(mesh))[],
             inverse.copy(),
         )
         var local = trace_gpu_blas_filtered[
@@ -339,15 +339,15 @@ def _opacity_sphere_leaf[
                 continue
             var normal = (ray.at(t) - center) / radius
             var signed_normal = (
-                normal if state.spheres.signed_radii[
-                    unsafe_offset=Int(primitive)
-                ]
+                normal if state.spheres.signed_radii.unsafe_offset(
+                    Int(primitive)
+                )[]
                 > 0.0 else -normal
             )
             var uv = opacity_sphere_uv(signed_normal)
             var du, dv = sphere_uv_derivatives(
                 signed_normal,
-                state.spheres.signed_radii[unsafe_offset=Int(primitive)],
+                state.spheres.signed_radii.unsafe_offset(Int(primitive))[],
             )
             var footprint = state.context.surface(
                 ray, t, signed_normal, du, dv

@@ -317,4 +317,6 @@ def gpu_rt_capture_samples_kernel(
     )
     comptime for c in range(3):
         output[id, c] = color[c]
-    weights[unsafe_offset=id] = radiance[(WaveSampleFloatAbi.FILTER_WEIGHT, i)]
+    weights.unsafe_offset(id)[] = radiance[
+        (WaveSampleFloatAbi.FILTER_WEIGHT, i)
+    ]

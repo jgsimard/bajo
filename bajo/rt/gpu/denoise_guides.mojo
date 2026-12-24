@@ -74,7 +74,7 @@ def _guide_kernel[
     var hit, primitive = gpu_trace_surface[.normals, kind, Formats](
         scene, ray, sampling, UInt32(i), 0, 1, 0.5, guide_context=context
     )
-    surfaces[unsafe_offset=i] = GuideLayout.MISS
+    surfaces.unsafe_offset(i)[] = GuideLayout.MISS
     # Initialize misses too: guide buffers are reused and publicly inspectable.
     for field in range(GuideLayout.STRIDE):
         records[i, field] = 0
@@ -116,7 +116,7 @@ def _guide_kernel[
             texture_pixels,
             hit.footprint,
         )
-    surfaces[unsafe_offset=i] = surface
+    surfaces.unsafe_offset(i)[] = surface
     var emitter = gpu_emitter(scene, primitive, surface)
     records[i, GuideLayout.DIFFUSE] = Float32(
         UInt32(

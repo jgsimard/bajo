@@ -48,7 +48,7 @@ def _linearize_png_rows(
                     table.unsafe_ptr().unsafe_gather(indices)
                 )
             for x in range(end, row_bytes):
-                output[unsafe_offset=x] = table[Int(row[unsafe_offset=x])]
+                output.unsafe_offset(x)[] = table[Int(row.unsafe_offset(x)[])]
 
     if tasks > 1:
         parallelize(convert, tasks, min(num_logical_cores(), tasks))
@@ -161,7 +161,7 @@ def _parse_png_libpng(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
     # version, width, height, format, flags, and colormap_entries.
     var image = List[UInt8](length=104, fill=0)
     var words = image.unsafe_ptr().unsafe_bitcast[UInt32]()
-    words[unsafe_offset=2] = UInt32(1)  # PNG_IMAGE_VERSION
+    words.unsafe_offset(2)[] = UInt32(1)  # PNG_IMAGE_VERSION
     var lib = OwnedDLHandle("libpng16.so.16")
     var ok = lib.call["png_image_begin_read_from_memory", Int32](
         image.unsafe_ptr(), bytes.unsafe_ptr(), UInt(len(bytes))
@@ -170,13 +170,13 @@ def _parse_png_libpng(bytes: ImmSpan[UInt8, _]) raises -> ImageTexture:
         lib.call["png_image_free"](image.unsafe_ptr())
         raise Error("libpng could not read image header")
 
-    var width = Int(words[unsafe_offset=3])
-    var height = Int(words[unsafe_offset=4])
+    var width = Int(words.unsafe_offset(3)[])
+    var height = Int(words.unsafe_offset(4)[])
     if width <= 0 or height <= 0:
         lib.call["png_image_free"](image.unsafe_ptr())
         raise Error("PNG dimensions must be positive")
 
-    words[unsafe_offset=5] = UInt32(2)  # PNG_FORMAT_RGB
+    words.unsafe_offset(5)[] = UInt32(2)  # PNG_FORMAT_RGB
     var encoded = List[UInt8](unsafe_uninit_length=width * height * 3)
     # With a null background libpng composites alpha onto the existing output
     # buffer. Supply black explicitly instead of reading uninitialized bytes.

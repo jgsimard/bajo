@@ -60,9 +60,9 @@ def load_spectral_material[
                 surface.value[0]
             ).or_else(NO_SPECTRUM)
             if source_ids[lane] != NO_SPECTRUM:
-                var descriptor = spectra.sources[
-                    unsafe_offset=Int(source_ids[lane])
-                ].copy()
+                var descriptor = spectra.sources.unsafe_offset(
+                    Int(source_ids[lane])
+                )[].copy()
                 dispersive[lane] = descriptor.is_dispersive_eta()
             else:
                 curve_ids[lane] = surfaces.dielectrics[

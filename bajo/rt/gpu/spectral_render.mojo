@@ -82,7 +82,7 @@ def _emitter_source(scene: GpuRtSceneView, primitive: UInt32) -> UInt32:
         else:
             end = middle
     if begin < Int(scene.emission.count) and records[begin, 0] == primitive:
-        return scene.spectral.value().emitters[unsafe_offset=begin]
+        return scene.spectral.value().emitters.unsafe_offset(begin)[]
     return NO_SPECTRUM
 
 
@@ -139,7 +139,7 @@ def _absorption(
     var absorption = TileTensor(
         ptr=scene.medium_absorption, layout=row_major(Int(medium) + 1, 3)
     )
-    var source = spectral.media[unsafe_offset=Int(medium)]
+    var source = spectral.media.unsafe_offset(Int(medium))[]
     var sigma = sample_bound_spectrum(
         spectral.sources,
         SIMD[.uint32, 1](source),
@@ -373,7 +373,7 @@ def spectral_bounce_kernel[
     bounce: UInt32,
     max_depth: UInt32,
 ):
-    var count = Int(queues.counters[unsafe_offset=WAVE_COUNTER.ACTIVE])
+    var count = Int(queues.counters.unsafe_offset(WAVE_COUNTER.ACTIVE)[])
     var slot = global_idx.x
     var sampling = sampling_arg.load()
     while slot < count:
@@ -431,7 +431,7 @@ def spectral_bounce_kernel[
             if bounce == 0 and Int(queues.denoise_components) != 0:
                 Pointer[UInt32, MutUnsafeUntrackedOrigin](
                     unsafe_from_address=queues.denoise_components
-                )[unsafe_offset=Int(path.path_id)] = denoise_component(
+                ).unsafe_offset(Int(path.path_id))[] = denoise_component(
                     hit.surface.kind(),
                     emitter.radiance.max_component() > 0
                     or source != NO_SPECTRUM,
@@ -559,4 +559,4 @@ def spectral_capture_samples_kernel(
     var radiance = TileTensor(
         ptr=weights, layout=row_major(4, Int(state.capacity))
     )
-    output_weights[unsafe_offset=id] = radiance[3, i]
+    output_weights.unsafe_offset(id)[] = radiance[3, i]

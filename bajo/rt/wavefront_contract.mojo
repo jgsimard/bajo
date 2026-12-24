@@ -339,7 +339,7 @@ def load_device_wave_path[
         ptr=fields,
         layout=row_major(Coord(Idx[WavePathFloatAbi.PLANES], capacity)),
     )
-    var packed_id = path_ids[unsafe_offset=idx]
+    var packed_id = path_ids.unsafe_offset(idx)[]
     var t_min = RT_RAY_T_MIN
     var t_max = max_finite[.float32]()
     comptime if LOAD_BOUNDS:
@@ -391,7 +391,7 @@ def store_device_wave_path(
         ptr=fields,
         layout=row_major(Coord(Idx[WavePathFloatAbi.PLANES], capacity)),
     )
-    path_ids[unsafe_offset=idx] = (path.path_id & WAVE_PATH_ID_MASK) | (
+    path_ids.unsafe_offset(idx)[] = (path.path_id & WAVE_PATH_ID_MASK) | (
         WAVE_PATH_DELTA_BIT if path.delta else UInt32(0)
     )
     store_path_values(tile, path, idx)
@@ -405,7 +405,7 @@ def load_device_wave_shade(
     capacity: Int,
     idx: Int,
 ) -> DeviceWaveShade:
-    var path_ref = path_refs[unsafe_offset=idx]
+    var path_ref = path_refs.unsafe_offset(idx)[]
     var tile = TileTensor(
         ptr=fields,
         layout=row_major(Coord(Idx[WaveShadeFloatAbi.PLANES], capacity)),
@@ -415,7 +415,7 @@ def load_device_wave_shade(
         tile[WaveShadeFloatAbi.NX, idx],
         tile[WaveShadeFloatAbi.NY, idx],
         tile[WaveShadeFloatAbi.NZ, idx],
-        surface_values[unsafe_offset=idx],
+        surface_values.unsafe_offset(idx)[],
         tile[WaveShadeFloatAbi.T, idx],
         (path_ref & FRONT_FACE_BIT) != 0,
     )
@@ -432,8 +432,8 @@ def store_device_wave_shade(
     var path_ref = work.path_idx
     if work.front_face:
         path_ref |= FRONT_FACE_BIT
-    path_refs[unsafe_offset=idx] = path_ref
-    surface_values[unsafe_offset=idx] = work.surface_value
+    path_refs.unsafe_offset(idx)[] = path_ref
+    surface_values.unsafe_offset(idx)[] = work.surface_value
     var tile = TileTensor(
         ptr=fields,
         layout=row_major(Coord(Idx[WaveShadeFloatAbi.PLANES], capacity)),

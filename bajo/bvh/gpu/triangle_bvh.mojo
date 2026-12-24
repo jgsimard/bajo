@@ -98,10 +98,10 @@ def pack_segmented_triangle_leaf_lanes_kernel[
         leaf_block_segment_offsets.unsafe_get(segment_idx)
     )
     var local_block = physical_block - segment_block_begin
-    if local_block >= Int(leaf_block_counts[unsafe_offset=segment_idx]):
+    if local_block >= Int(leaf_block_counts.unsafe_offset(segment_idx)[]):
         return
 
-    var prim = leaf_block_indices[unsafe_offset=lane_idx]
+    var prim = leaf_block_indices.unsafe_offset(lane_idx)[]
     var lane = lane_idx % width
     var out_base = physical_block * TRI_LEAF_PACKED_STRIDE * width
     var fields = TileTensor(

@@ -304,10 +304,10 @@ struct _Huffman:
             buffer >>= UInt64(self.root)
             available -= UInt32(self.root)
             var sub_bits = Int((entry >> 8) & 15)
-            entry = table[
-                unsafe_offset=Int(entry >> 16)
+            entry = table.unsafe_offset(
+                Int(entry >> 16)
                 + Int(buffer & ((UInt64(1) << UInt64(sub_bits)) - 1))
-            ]
+            )[]
         var value = entry >> 16
         # Literal and EOB callers ignore this value. Length/distance entries
         # always encode their codeword length, including zero-extra-bit codes.
@@ -380,9 +380,9 @@ def _copy_match(
             # Seed one vector, then extend from a whole number of periods.
             # This makes vector loads nonoverlapping even for RGB strides.
             for j in range(min(16, length)):
-                ptr[unsafe_offset=offset + j] = ptr[
-                    unsafe_offset=offset + j - distance
-                ]
+                ptr.unsafe_offset(offset + j)[] = ptr.unsafe_offset(
+                    offset + j - distance
+                )[]
                 i += 1
             copy_distance = (16 + distance - 1) // distance * distance
         while i + 16 <= length:
@@ -393,12 +393,14 @@ def _copy_match(
             )
             i += 16
     elif distance == 1:
-        var value = SIMD[.uint8, 16](ptr[unsafe_offset=offset - 1])
+        var value = SIMD[.uint8, 16](ptr.unsafe_offset(offset - 1)[])
         while i + 16 <= length:
             ptr.unsafe_offset(offset + i).unsafe_store[width=16](value)
             i += 16
     for j in range(i, length):
-        ptr[unsafe_offset=offset + j] = ptr[unsafe_offset=offset + j - distance]
+        ptr.unsafe_offset(offset + j)[] = ptr.unsafe_offset(
+            offset + j - distance
+        )[]
 
 
 @inline(.always)
@@ -444,15 +446,15 @@ def _copy_match_bulk(
             )
             i += 8
     elif distance == 1:
-        var repeated = SIMD[.uint8, 16](ptr[unsafe_offset=offset - 1])
+        var repeated = SIMD[.uint8, 16](ptr.unsafe_offset(offset - 1)[])
         while i < length:
             ptr.unsafe_offset(offset + i).unsafe_store[width=16](repeated)
             i += 16
     else:
         for j in range(min(16, length)):
-            ptr[unsafe_offset=offset + j] = ptr[
-                unsafe_offset=offset + j - distance
-            ]
+            ptr.unsafe_offset(offset + j)[] = ptr.unsafe_offset(
+                offset + j - distance
+            )[]
             i += 1
         var period = Int(
             (UInt64(0x1512141012101000) >> UInt64(8 * distance)) & 255
@@ -474,7 +476,7 @@ def _store_literals[
         ]().unsafe_store[alignment=1](UInt16(entry >> 16))
         return 1 + Int((entry >> 14) & 1)
     else:
-        output.unsafe_ptr()[unsafe_offset=offset] = UInt8(entry >> 16)
+        output.unsafe_ptr().unsafe_offset(offset)[] = UInt8(entry >> 16)
         return 1
 
 
@@ -509,7 +511,7 @@ def _inflate_bulk[
     var entry = UInt32(0)
     if offset <= len(bits.input) - 16 and position <= len(output) - 288:
         _refill_bulk(bits.input, offset, buffer, available)
-        entry = literal_table[unsafe_offset=Int(buffer & literal_mask)]
+        entry = literal_table.unsafe_offset(Int(buffer & literal_mask))[]
     # Two word refills read at most 16 bytes. Three literal pairs plus a
     # 258-byte match and 15-byte rounding fit in the reserved 288 output bytes.
     # A single literal may also store its unused second byte within this guard.
@@ -518,28 +520,30 @@ def _inflate_bulk[
             position += _store_literals[paired](output, position, entry)
             buffer = _shift_right(buffer, UInt64(entry))
             available -= entry
-            entry = literal_table[unsafe_offset=Int(buffer & literal_mask)]
+            entry = literal_table.unsafe_offset(Int(buffer & literal_mask))[]
             if entry & 0x8000:
                 position += _store_literals[paired](output, position, entry)
                 buffer = _shift_right(buffer, UInt64(entry))
                 available -= entry
-                entry = literal_table[unsafe_offset=Int(buffer & literal_mask)]
+                entry = literal_table.unsafe_offset(
+                    Int(buffer & literal_mask)
+                )[]
                 if entry & 0x8000:
                     position += _store_literals[paired](output, position, entry)
                     buffer = _shift_right(buffer, UInt64(entry))
                     available -= entry
-                    entry = literal_table[
-                        unsafe_offset=Int(buffer & literal_mask)
-                    ]
+                    entry = literal_table.unsafe_offset(
+                        Int(buffer & literal_mask)
+                    )[]
                     if entry & 0x8000:
                         position += _store_literals[paired](
                             output, position, entry
                         )
                         buffer = _shift_right(buffer, UInt64(entry))
                         available -= entry
-                        entry = literal_table[
-                            unsafe_offset=Int(buffer & literal_mask)
-                        ]
+                        entry = literal_table.unsafe_offset(
+                            Int(buffer & literal_mask)
+                        )[]
                         _refill_bulk(bits.input, offset, buffer, available)
                         continue
         var decoded = literals.decode_bulk(buffer, available, entry)
@@ -548,7 +552,7 @@ def _inflate_bulk[
             return -1
         if entry & 0x8000:
             position += _store_literals[paired](output, position, entry)
-            entry = literal_table[unsafe_offset=Int(buffer & literal_mask)]
+            entry = literal_table.unsafe_offset(Int(buffer & literal_mask))[]
             _refill_bulk(bits.input, offset, buffer, available)
             continue
         if entry & 0x2000:
@@ -558,9 +562,9 @@ def _inflate_bulk[
         # At most 3*12 + 20 bits have been consumed from the 64 physically
         # prefetched bits, leaving the eight-bit distance prefix available.
         # Refill before consuming it if fewer than 28+12 counted bits remain.
-        var distance_entry = distance_table[
-            unsafe_offset=Int(buffer & distance_mask)
-        ]
+        var distance_entry = distance_table.unsafe_offset(
+            Int(buffer & distance_mask)
+        )[]
         if (available & 255) < 40:
             _refill_bulk(bits.input, offset, buffer, available)
         var decoded_distance = distances.decode_bulk(
@@ -572,7 +576,7 @@ def _inflate_bulk[
         var distance = Int(decoded_distance[1])
         if distance > position or distance > window_size:
             return -2
-        entry = literal_table[unsafe_offset=Int(buffer & literal_mask)]
+        entry = literal_table.unsafe_offset(Int(buffer & literal_mask))[]
         _refill_bulk(bits.input, offset, buffer, available)
         _copy_match_bulk(output, position, distance, length)
         position += length
@@ -662,7 +666,9 @@ def inflate_raw(
                     var mask = UInt64((1 << literals.root) - 1)
                     var begin = written
                     for _ in range(4):
-                        var value = table[unsafe_offset=Int(bits.buffer & mask)]
+                        var value = table.unsafe_offset(
+                            Int(bits.buffer & mask)
+                        )[]
                         if value & 0x8000 == 0:
                             break
                         output[written] = UInt8(value >> 16)

@@ -1,20 +1,13 @@
 from std.math import pi
 from std.builtin._enum import __Enum
+from std.enums import enum_to_string
 from std.sys.info import size_of
 from std.bit import count_trailing_zeros
 from std.memory import pack_bits
 
 
 def enum_label[T: __Enum](value: T) -> String:
-    comptime names = ParameterList[T._enum_case_names]()
-    var discriminant = value._get_enum_discriminant()
-    comptime for index in range(len(names)):
-        if discriminant == index:
-            comptime label = (
-                String(StringLiteral[names[index]]()).lower().replace("_", "-")
-            )
-            return label
-    return ""
+    return String(enum_to_string(value)).lower().replace("_", "-")
 
 
 def print_size_of[type: AnyType]():

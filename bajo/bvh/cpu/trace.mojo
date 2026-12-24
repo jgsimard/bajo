@@ -223,9 +223,7 @@ def _trace_bounds_bvh_impl[
                     ordered_overflow.unsafe_ptr(), stack_ptr, task
                 )
             else:
-                _insert_pending_task(
-                    ordered_stack.unsafe_ptr(), stack_ptr, task
-                )
+                _insert_pending_task(ordered_stack.ptr(), stack_ptr, task)
 
             stack_ptr += 1
 

@@ -278,6 +278,7 @@ def refine_morton_pairs[
         var first = task * tile_size
         var end = min(first + tile_size, len(pairs))
         var head = first
+        comptime assert tile_size > 0
         var keys = Array[UInt64, tile_size](uninitialized=True)
         var saved = Array[MortonItem, tile_size](uninitialized=True)
         while head < end:
@@ -304,7 +305,7 @@ def refine_morton_pairs[
                         UInt64(morton3(c.x, c.y, c.z)) << 8
                     ) | UInt64(i - head)
                     saved[i - head] = pair
-                sort(Span(unsafe_ptr=keys.unsafe_ptr(), length=last - head))
+                sort(Span(unsafe_ptr=keys.ptr(), length=last - head))
                 for i in range(last - head):
                     pairs.unsafe_get(head + i) = saved[
                         Int(keys[i] & UInt64(255))
@@ -549,7 +550,7 @@ def _build_lbvh_parallel[
             task.node_idx,
             task.first,
             task.count,
-            next_node.unsafe_ptr(),
+            next_node.ptr(),
         )
 
     var task_count = len(frontier)

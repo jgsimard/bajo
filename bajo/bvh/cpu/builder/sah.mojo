@@ -180,6 +180,7 @@ def _find_sah_split_parallel[
             bin_scale.set_axis[axis](0.0)
 
     comptime bins_per_worker = 3 * BVH_BINS
+    comptime assert bins_per_worker > 0
     var partial_bins = List[BoundsBin[frame]](
         length=worker_count * bins_per_worker,
         fill=BoundsBin[frame](),
@@ -219,7 +220,7 @@ def _find_sah_split_parallel[
     )
     comptime width = simd_width_of[UInt32]()
     comptime words = bins_per_worker * words_per_bin
-    var destination = bins.unsafe_ptr().unsafe_bitcast[UInt32]()
+    var destination = bins.ptr().unsafe_bitcast[UInt32]()
     var partials = partial_bins.unsafe_ptr().unsafe_bitcast[UInt32]()
     var zero = SIMD[.uint32, width](0)
     for worker_idx in range(worker_count):

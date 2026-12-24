@@ -326,7 +326,7 @@ def cie_xyz[
     valid &= rounded.ge(360) & rounded.le(830)
     var index = valid.select(rounded - 360, 0)
     var records = TileTensor(
-        ptr=table.unsafe_ptr().unsafe_bitcast[Float32](),
+        ptr=table.ptr().unsafe_bitcast[Float32](),
         layout=row_major(Coord(len(table), Idx[3])),
     )
     return Vec3.select(

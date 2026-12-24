@@ -88,9 +88,7 @@ def zsobol_sample_index[
         var digit = ((morton >> UInt64(shift)) & UInt64(3)).cast[.uint32]()
         var higher = morton >> UInt64(shift + 2)
         var permutation = (_mix_bits(higher ^ salt) >> UInt64(24)) % UInt64(24)
-        var packed = permutations.unsafe_ptr().unsafe_gather(
-            permutation.cast[.int]()
-        )
+        var packed = permutations.ptr().unsafe_gather(permutation.cast[.int]())
         var permuted = (packed >> (digit * UInt32(2))) & UInt32(3)
         result |= permuted.cast[.uint64]() << UInt64(shift)
     if odd:

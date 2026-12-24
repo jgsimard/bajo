@@ -87,8 +87,9 @@ struct PathPacket[length: SIMDLength](TilePacket):
         type_of(row_major[Self.FLOAT_FIELDS, Int(Self.length)]()),
         origin_of(self.floats),
     ]:
+        comptime assert Self.FLOAT_FIELDS > 0
         return TileTensor(
-            ptr=self.floats.unsafe_ptr().unsafe_bitcast[Float32](),
+            ptr=self.floats.ptr().unsafe_bitcast[Float32](),
             layout=row_major[Self.FLOAT_FIELDS, Int(Self.length)](),
         )
 
@@ -285,8 +286,9 @@ struct ShadePacket[length: SIMDLength](TilePacket):
         type_of(row_major[Self.FLOAT_FIELDS, Int(Self.length)]()),
         origin_of(self.floats),
     ]:
+        comptime assert Self.FLOAT_FIELDS > 0
         return TileTensor(
-            ptr=self.floats.unsafe_ptr().unsafe_bitcast[Float32](),
+            ptr=self.floats.ptr().unsafe_bitcast[Float32](),
             layout=row_major[Self.FLOAT_FIELDS, Int(Self.length)](),
         )
 

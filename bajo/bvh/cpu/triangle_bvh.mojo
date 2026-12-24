@@ -738,7 +738,7 @@ struct _TriangleBuild[
                     ) {imm, mut leaf_ranges, mut next_leaf} -> UInt32:
                         var block_idx = Atomic.fetch_add[
                             ordering=Ordering.relaxed
-                        ](next_leaf.unsafe_ptr(), UInt32(1))
+                        ](next_leaf.ptr(), UInt32(1))
                         leaf_ranges[Int(block_idx)] = WideLeafRange(
                             first_item, item_count
                         )

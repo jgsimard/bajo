@@ -249,35 +249,35 @@ struct BinaryBoundsBvh[
                 mut queue_lock,
             }:
                 while True:
-                    _acquire_top_down_queue_lock(queue_lock.unsafe_ptr())
+                    _acquire_top_down_queue_lock(queue_lock.ptr())
                     var size = queue_size[0]
                     if size > 0:
                         size -= 1
                         queue_size[0] = size
                         var node_idx = work_nodes[Int(size)]
                         var bounds = work_centroid_bounds[Int(size)]
-                        _release_top_down_queue_lock(queue_lock.unsafe_ptr())
+                        _release_top_down_queue_lock(queue_lock.ptr())
 
                         self._subdivide_queued_top_down(
                             node_idx,
                             bounds,
-                            next_node.unsafe_ptr(),
+                            next_node.ptr(),
                             work_nodes,
                             work_centroid_bounds,
-                            queue_size.unsafe_ptr(),
-                            outstanding.unsafe_ptr(),
-                            queue_lock.unsafe_ptr(),
+                            queue_size.ptr(),
+                            outstanding.ptr(),
+                            queue_lock.ptr(),
                         )
 
-                        _acquire_top_down_queue_lock(queue_lock.unsafe_ptr())
+                        _acquire_top_down_queue_lock(queue_lock.ptr())
                         outstanding[0] -= 1
                         var finished = outstanding[0] == 0
-                        _release_top_down_queue_lock(queue_lock.unsafe_ptr())
+                        _release_top_down_queue_lock(queue_lock.ptr())
                         if finished:
                             return
                     else:
                         var finished = outstanding[0] == 0
-                        _release_top_down_queue_lock(queue_lock.unsafe_ptr())
+                        _release_top_down_queue_lock(queue_lock.ptr())
                         if finished:
                             return
 

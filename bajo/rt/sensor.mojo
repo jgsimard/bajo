@@ -46,9 +46,9 @@ def canon_sensor_sample[
     wavelengths: SampledWavelengths[width],
     kind: FilmSensorKind = .canon_eos_5d_mkiv,
 ) -> Vec3[.float32, .world, width]:
-    var responses = global_constant[CANON_RESPONSE]().unsafe_ptr()
+    var responses = global_constant[CANON_RESPONSE]().ptr()
     if kind == .canon_eos_100d:
-        responses = global_constant[canon_eos_100d_response]().unsafe_ptr()
+        responses = global_constant[canon_eos_100d_response]().ptr()
     comptime if is_gpu() or width == 1:
         var result = Vec3[.float32, .world, width](0)
         var weighted = radiance.safe_divide(wavelengths.pdf)
@@ -150,9 +150,9 @@ def _sensor_transform(
         return identity^
     var t = temperature if temperature != 0 else 6500
     ref observer = global_constant[CIE_XYZ]()
-    var response = global_constant[CANON_RESPONSE]().unsafe_ptr()
+    var response = global_constant[CANON_RESPONSE]().ptr()
     if kind == .canon_eos_100d:
-        response = global_constant[canon_eos_100d_response]().unsafe_ptr()
+        response = global_constant[canon_eos_100d_response]().ptr()
     ref chart = global_constant[SENSOR_SWATCHES]()
     ref d65 = global_constant[D65]()
     var illumination = List[Float64](length=471, fill=0)

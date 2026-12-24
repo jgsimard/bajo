@@ -401,7 +401,7 @@ def _nearest_neighbors_impl[
         )
         masked_store(
             best_neighbors.cast[.int](),
-            nearest.unsafe_ptr().unsafe_offset(cluster_base),
+            nearest.ptr().unsafe_offset(cluster_base),
             active,
         )
 

@@ -45,7 +45,7 @@ def _linearize_png_rows(
                     .cast[.int32]()
                 )
                 output.unsafe_offset(x).unsafe_store[width=_SRGB_SIMD_WIDTH](
-                    table.unsafe_ptr().unsafe_gather(indices)
+                    table.ptr().unsafe_gather(indices)
                 )
             for x in range(end, row_bytes):
                 output.unsafe_offset(x)[] = table[Int(row.unsafe_offset(x)[])]

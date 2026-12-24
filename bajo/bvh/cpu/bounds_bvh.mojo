@@ -430,7 +430,8 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
 
         var node = WideBvhNode[Self.frame, Self.width]()
 
-        node.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
+        comptime assert Int(Self.width) > 0
+        node.aabb = Self._frontier_bounds(bvh, pool.ptr(), p_size)
 
         # Leaf storage precedes recursive children, preserving packed offsets.
         var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
@@ -447,7 +448,7 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
                 packed_data[i] = encode_internal_ref(
                     self._collapse(bvh, pool[i], frontier_fn, pack_leaf_fn)
                 )
-        node.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
+        node.data = packed_data.ptr().unsafe_load[Self.width]()
 
         self.nodes[wide_idx] = node^
         return UInt32(wide_idx)
@@ -474,7 +475,8 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
         var root = WideBvhNode[Self.frame, Self.width]()
         var task_bins = List[UInt32](capacity=Int(Self.width))
 
-        root.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
+        comptime assert Int(Self.width) > 0
+        root.aabb = Self._frontier_bounds(bvh, pool.ptr(), p_size)
         var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
         for lane in range(p_size):
             ref node = bvh.nodes[Int(pool[lane])]
@@ -486,7 +488,7 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
                 var child_wide_idx = UInt32(len(task_bins) + 1)
                 packed_data[lane] = encode_internal_ref(child_wide_idx)
                 task_bins.append(pool[lane])
-        root.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
+        root.data = packed_data.ptr().unsafe_load[Self.width]()
 
         self.nodes[0] = root^
         var next_node = [UInt32(len(task_bins) + 1)]
@@ -497,7 +499,7 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
                 task_bins[task_idx],
                 UInt32(task_idx + 1),
                 frontier_fn,
-                next_node.unsafe_ptr(),
+                next_node.ptr(),
                 pack_leaf_fn,
             )
 
@@ -522,7 +524,8 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
         var p_size = frontier[1]
         var node = WideBvhNode[Self.frame, Self.width]()
 
-        node.aabb = Self._frontier_bounds(bvh, pool.unsafe_ptr(), p_size)
+        comptime assert Int(Self.width) > 0
+        node.aabb = Self._frontier_bounds(bvh, pool.ptr(), p_size)
         var packed_data = Array[UInt32, Self.width](fill=EMPTY_LANE)
         for lane in range(p_size):
             ref binary_node = bvh.nodes[Int(pool[lane])]
@@ -548,7 +551,7 @@ struct BoundsBvh[frame: Frame, width: SIMDLength](Copyable):
                     next_node,
                     pack_leaf_fn,
                 )
-        node.data = packed_data.unsafe_ptr().unsafe_load[Self.width]()
+        node.data = packed_data.ptr().unsafe_load[Self.width]()
 
         self.nodes[Int(wide_idx)] = node^
 

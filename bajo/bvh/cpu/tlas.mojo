@@ -60,7 +60,9 @@ comptime CpuBlasTraceFn[
 
 def _packet_lane_array[
     dtype: DType, length: SIMDLength
-](values: SIMD[dtype, length]) -> Array[Scalar[dtype], length]:
+](values: SIMD[dtype, length]) -> Array[Scalar[dtype], length] where (
+    Int(length) > 0
+):
     comptime if size_of[SIMD[dtype, length]]() != Int(length) * size_of[
         Scalar[dtype]
     ]():
@@ -69,7 +71,7 @@ def _packet_lane_array[
             fill_with=lambda (i: Int) -> Scalar[dtype]: values[i]
         )
     var result = Array[Scalar[dtype], length](uninitialized=True)
-    result.unsafe_ptr().unsafe_store(0, values)
+    result.ptr().unsafe_store(0, values)
     return result^
 
 
@@ -864,7 +866,7 @@ struct CpuTlas[
         valid: SIMD[.bool, length] = SIMD[.bool, length](fill=True),
     ) -> Hit[.world, length]:
         """Traverse the TLAS and each surviving BLAS as masked packets."""
-        comptime assert length > 1
+        comptime assert Int(length) > 0
         var hit = Hit[.world, length].miss(rays.t_max)
         var reciprocal_direction = rays.reciprocal_direction()
         comptime candidate_capacity = 16
@@ -1043,14 +1045,14 @@ struct CpuTlas[
 
         # Every lane starts as a fully initialized miss and only hit lanes
         # are overwritten. These arrays have exactly one packet's storage.
-        hit.t = closest_t.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.u = result_u.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.v = result_v.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.prim = result_prim.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.inst = result_inst.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.normal.x = result_nx.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.normal.y = result_ny.unsafe_ptr().unsafe_load[width=Int(length)]()
-        hit.normal.z = result_nz.unsafe_ptr().unsafe_load[width=Int(length)]()
+        hit.t = closest_t.ptr().unsafe_load[width=Int(length)]()
+        hit.u = result_u.ptr().unsafe_load[width=Int(length)]()
+        hit.v = result_v.ptr().unsafe_load[width=Int(length)]()
+        hit.prim = result_prim.ptr().unsafe_load[width=Int(length)]()
+        hit.inst = result_inst.ptr().unsafe_load[width=Int(length)]()
+        hit.normal.x = result_nx.ptr().unsafe_load[width=Int(length)]()
+        hit.normal.y = result_ny.ptr().unsafe_load[width=Int(length)]()
+        hit.normal.z = result_nz.ptr().unsafe_load[width=Int(length)]()
 
         comptime if simd_normal_transforms:
             comptime if not translations_only:
